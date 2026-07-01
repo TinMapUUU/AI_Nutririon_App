@@ -1,0 +1,19 @@
+from app.models.user import User, UserProfile
+from app.models.food import Food, FoodDatabaseVN
+from app.models.food_log import FoodLog
+from app.models.recipe import Recipe
+from app.models.subscription import Subscription
+from app.models.ai_scan import AIScan
+from app.models.meal_plan import MealPlan
+
+__all__ = [
+    "User",
+    "UserProfile",
+    "Food",
+    "FoodDatabaseVN",
+    "FoodLog",
+    "Recipe",
+    "Subscription",
+    "AIScan",
+    "MealPlan",
+]

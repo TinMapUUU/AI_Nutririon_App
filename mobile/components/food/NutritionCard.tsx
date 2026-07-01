@@ -1,0 +1,84 @@
+import { StyleSheet, Text, View } from "react-native";
+
+import { Card } from "@/components/ui/Card";
+import { colors, spacing, typography } from "@/constants/theme";
+
+type NutritionCardProps = {
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+};
+
+export function NutritionCard({ calories, protein, carbs, fat }: NutritionCardProps) {
+  return (
+    <Card>
+      <Text style={styles.title}>Tong dinh duong</Text>
+      <View style={styles.row}>
+        <Macro label="Calories" value={`${Math.round(calories)}`} unit="kcal" color={colors.primary} />
+        <Macro label="Protein" value={protein.toFixed(1)} unit="g" color={colors.protein} />
+        <Macro label="Carbs" value={carbs.toFixed(1)} unit="g" color={colors.carbs} />
+        <Macro label="Fat" value={fat.toFixed(1)} unit="g" color={colors.fat} />
+      </View>
+    </Card>
+  );
+}
+
+function Macro({
+  label,
+  value,
+  unit,
+  color,
+}: {
+  label: string;
+  value: string;
+  unit: string;
+  color: string;
+}) {
+  return (
+    <View style={styles.macro}>
+      <View style={[styles.dot, { backgroundColor: color }]} />
+      <Text style={styles.value}>{value}</Text>
+      <Text style={styles.unit}>{unit}</Text>
+      <Text style={styles.label}>{label}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  title: {
+    color: colors.text,
+    fontSize: typography.subheading,
+    fontWeight: "800",
+    marginBottom: spacing.md,
+  },
+  row: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+  },
+  macro: {
+    flex: 1,
+    alignItems: "center",
+    gap: spacing.xs,
+  },
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  value: {
+    color: colors.text,
+    fontSize: typography.subheading,
+    fontWeight: "800",
+  },
+  unit: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+  },
+  label: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    fontWeight: "600",
+  },
+});

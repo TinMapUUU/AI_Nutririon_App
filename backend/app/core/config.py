@@ -1,0 +1,32 @@
+from pydantic_settings import BaseSettings
+
+
+class Settings(BaseSettings):
+    DATABASE_URL: str
+    SUPABASE_URL: str = ""
+    SUPABASE_SERVICE_KEY: str = ""
+    SUPABASE_JWT_SECRET: str = ""
+    OPENAI_API_KEY: str = ""
+    ANTHROPIC_API_KEY: str = ""
+    STRIPE_SECRET_KEY: str = ""
+    STRIPE_WEBHOOK_SECRET: str = ""
+    REVENUECAT_API_KEY: str = ""
+    STRIPE_PREMIUM_PRICE_ID: str = ""
+    STRIPE_FAMILY_PRICE_ID: str = ""
+    ENVIRONMENT: str = "development"
+    CORS_ORIGINS: str = "http://localhost:3000,http://localhost:8081"
+    AI_SCAN_DAILY_FREE_LIMIT: int = 5
+    S3_BUCKET: str = ""
+    S3_REGION: str = "ap-southeast-1"
+    AWS_ACCESS_KEY_ID: str = ""
+    AWS_SECRET_ACCESS_KEY: str = ""
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        return [o.strip() for o in self.CORS_ORIGINS.split(",")]
+
+    class Config:
+        env_file = ".env"
+
+
+settings = Settings()

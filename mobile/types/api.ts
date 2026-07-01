@@ -1,0 +1,163 @@
+export type Gender = "male" | "female" | "other";
+export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
+export type SubscriptionPlan = "free" | "premium" | "family";
+export type SubscriptionStatus = "active" | "cancelled" | "expired" | "trial";
+export type FoodSource = "usda" | "custom" | "ai_generated" | "user_created";
+
+export type UserProfile = {
+  id: string;
+  user_id: string;
+  height_cm: number | null;
+  weight_kg: number | null;
+  target_weight_kg: number | null;
+  weekly_goal_kg: number | null;
+  goal: string | null;
+  activity_level: string | null;
+  daily_calorie_goal: number | null;
+  daily_protein_goal_g: number | null;
+  daily_carbs_goal_g: number | null;
+  daily_fat_goal_g: number | null;
+  updated_at: string;
+};
+
+export type UserResponse = {
+  id: string;
+  email: string;
+  name: string;
+  avatar_url: string | null;
+  dob: string | null;
+  gender: Gender | null;
+  onboarding_completed: boolean;
+  created_at: string;
+  profile: UserProfile | null;
+};
+
+export type OnboardingPayload = {
+  name: string;
+  dob?: string;
+  gender?: Gender;
+  height_cm?: number;
+  weight_kg?: number;
+  target_weight_kg?: number;
+  weekly_goal_kg?: number;
+  goal?: string;
+  activity_level?: string;
+};
+
+export type FoodSearchResult = {
+  id: string;
+  name: string;
+  name_vi: string | null;
+  calories_per_100g: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  image_url: string | null;
+};
+
+export type FoodResponse = FoodSearchResult & {
+  fiber_g: number;
+  sugar_g: number;
+  sodium_mg: number;
+  barcode: string | null;
+  source: FoodSource;
+  is_verified: boolean;
+  created_at: string;
+};
+
+export type FoodLogResponse = {
+  id: string;
+  user_id: string;
+  food_id: string;
+  quantity_g: number;
+  meal_type: MealType;
+  image_url: string | null;
+  note: string | null;
+  logged_at: string;
+  created_at: string;
+  food: FoodResponse;
+};
+
+export type DailySummary = {
+  date: string;
+  total_calories: number;
+  total_protein_g: number;
+  total_carbs_g: number;
+  total_fat_g: number;
+  calorie_goal: number | null;
+  logs: FoodLogResponse[];
+};
+
+export type FoodLogCreatePayload = {
+  food_id: string;
+  quantity_g: number;
+  meal_type: MealType;
+  logged_at?: string;
+  note?: string;
+};
+
+export type AIScanResult = {
+  food_name: string;
+  food_name_vi: string | null;
+  confidence: number;
+  estimated_quantity_g: number;
+  calories_per_100g: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  alternatives: Record<string, unknown>[];
+};
+
+export type AIScanResponse = {
+  scan_id: string;
+  image_url: string;
+  result: AIScanResult | null;
+  scanned_at: string;
+  daily_scans_used: number;
+  daily_scans_limit: number;
+};
+
+export type ConfirmScanPayload = {
+  scan_id: string;
+  food_id?: string;
+  quantity_g: number;
+  meal_type: MealType;
+  create_log?: boolean;
+};
+
+export type Recipe = {
+  id: string;
+  user_id: string;
+  title: string;
+  description: string | null;
+  instructions: string | null;
+  ingredients: Record<string, unknown>[] | null;
+  servings: number;
+  prep_time_min: number | null;
+  cook_time_min: number | null;
+  image_url: string | null;
+  nutrition_per_serving: Record<string, unknown> | null;
+  is_public: boolean;
+  created_at: string;
+};
+
+export type RecipeCreatePayload = {
+  title: string;
+  description?: string;
+  instructions?: string;
+  ingredients?: Record<string, unknown>[];
+  servings?: number;
+  prep_time_min?: number;
+  cook_time_min?: number;
+  image_url?: string;
+  is_public?: boolean;
+};
+
+export type Subscription = {
+  id: string;
+  user_id: string;
+  plan: SubscriptionPlan;
+  status: SubscriptionStatus;
+  expires_at: string | null;
+  created_at: string;
+};

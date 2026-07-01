@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "AI Nutrition",
+    "slug": "ai-nutrition",
+    "scheme": "ainutrition",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.ainutrition.app"
+    },
+    "android": {
+      "package": "com.ainutrition.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#F7FBF7"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Cho phep AI Nutrition truy cap anh bua an.",
+          "cameraPermission": "Cho phep AI Nutrition chup anh bua an."
+        }
+      ]
+    ],
+    "extra": {
+      "router": {
+        "origin": false
+      }
+    }
+  }
+}
