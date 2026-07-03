@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { colors, radius, spacing, typography } from "@/constants/theme";
-import { useFoodStore } from "@/stores/foodStore";
+import { formatDateInput, useFoodStore } from "@/stores/foodStore";
 import type { MealType } from "@/types/api";
 
 const mealOptions: Array<{ label: string; value: MealType }> = [
@@ -25,11 +25,56 @@ const mealOptions: Array<{ label: string; value: MealType }> = [
   { label: "Phu", value: "snack" },
 ];
 
+const FALLBACK_ERROR_MESSAGE = "Đã xảy ra lỗi, vui lòng thử lại";
+
+function getErrorMessage(error: unknown): string {
+  if (!error) {
+    return FALLBACK_ERROR_MESSAGE;
+  }
+
+  if (typeof error === "string") {
+    return error || FALLBACK_ERROR_MESSAGE;
+  }
+
+  if (Array.isArray(error)) {
+    return getErrorMessage(error[0]);
+  }
+
+  if (typeof error === "object") {
+    const record = error as Record<string, unknown>;
+    const response = record.response as { data?: unknown } | undefined;
+
+    if (response?.data) {
+      return getErrorMessage(response.data);
+    }
+
+    if (record.detail) {
+      return getErrorMessage(record.detail);
+    }
+
+    if (record.message) {
+      return getErrorMessage(record.message);
+    }
+
+    if (record.msg) {
+      return getErrorMessage(record.msg);
+    }
+  }
+
+  const text = String(error);
+  return text && text !== "[object Object]" ? text : FALLBACK_ERROR_MESSAGE;
+}
+
+function getTodayLoggedAt(): string {
+  return `${formatDateInput(new Date())}T12:00:00.000Z`;
+}
+
 export default function ScanScreen() {
   const { scanImage, scanResult, confirmScan, resetScan, isLoading, error } = useFoodStore();
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [quantity, setQuantity] = useState("250");
   const [mealType, setMealType] = useState<MealType>("lunch");
+  const errorMessage = error ? getErrorMessage(error) : null;
 
   async function pickImage(source: "camera" | "library") {
     try {
@@ -87,6 +132,7 @@ export default function ScanScreen() {
         scan_id: scanResult.scan_id,
         quantity_g: quantityValue,
         meal_type: mealType,
+        logged_at: getTodayLoggedAt(),
       });
       setImageUri(null);
       setQuantity("250");
@@ -168,7 +214,7 @@ export default function ScanScreen() {
               </Pressable>
             ))}
           </View>
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {errorMessage ? <Text style={styles.error}>{errorMessage}</Text> : null}
           <Button loading={isLoading} onPress={handleConfirm} title="Xac nhan va luu" />
           <Button onPress={resetScan} title="Bo ket qua" variant="ghost" />
         </Card>

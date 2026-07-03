@@ -11,6 +11,7 @@ Migration hiện tại:
 | `001` | `backend/alembic/versions/001_initial_schema.py` | Schema nền ban đầu |
 | `002` | `backend/alembic/versions/002_final_schema.py` | Schema v2: VN food DB, macro totals, profile goals, scan metadata |
 | `003` | `backend/alembic/versions/003_align_timestamp_timezones.py` | Chuẩn hóa timestamp sang timezone-aware |
+| `004` | `backend/alembic/versions/004_add_food_scan_tracking.py` | Thêm `foods.scan_count` và `foods.last_scanned` để tích lũy scan |
 
 Lệnh:
 
@@ -42,7 +43,7 @@ alembic check
 | `user_profiles` | `height_cm`, `weight_kg`, `target_weight_kg`, `weekly_goal_kg`, `goal`, `activity_level`, `daily_*_goal` |
 | `subscriptions` | `plan`, `status`, `trial_ends_at`, `expires_at`, Stripe/RevenueCat ids |
 | `food_database_vn` | `name_vi`, `name_en`, `pth_class_index`, `pth_class_name`, nutrition, `image_vector` |
-| `foods` | `name`, `name_vi`, `cuisine_type`, nutrition per 100g, `serving_size_g`, `source`, `vn_food_id`, `created_by` |
+| `foods` | `name`, `name_vi`, `cuisine_type`, nutrition per 100g, `serving_size_g`, `source`, `vn_food_id`, `scan_count`, `last_scanned`, `created_by` |
 | `food_logs` | `quantity_g`, `meal_type`, `calories_total`, `protein_total_g`, `carbs_total_g`, `fat_total_g`, `logged_at` |
 | `ai_scans` | `model_used`, `confidence`, `inference_time_ms`, `ai_result`, `vn_food_id`, `confirmed_food_id` |
 | `recipes` | `title`, `ingredients`, `nutrition_per_serving`, `cuisine_type`, `tags`, `is_public` |
@@ -93,4 +94,5 @@ alembic check
 - `food_logs` đã lưu sẵn macro totals; không nên tính lại từ `foods` ở client nếu API đã trả total.
 - `food_database_vn` đã seed 54 món bằng `backend/scripts/seed_vn_foods.py`; script upsert theo `pth_class_index` để không tạo bản ghi trùng.
 - `003` làm timestamp timezone-aware; nếu pgAdmin hiện `timestamp without time zone` thì có thể đang mở DB/connection cũ.
+- `004` bổ sung scan tracking cho `foods`; `POST /ai-scan/confirm` tăng `scan_count` và cập nhật `last_scanned` khi tái dùng hoặc tạo food từ scan.
 - Docker DB đúng là `localhost:5433/ai_nutrition`.

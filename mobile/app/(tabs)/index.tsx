@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   RefreshControl,
@@ -8,7 +8,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import {
   Bot,
   Camera,
@@ -84,9 +84,11 @@ export default function DashboardScreen() {
     }
   }, [backendUser?.profile, fetchDailySummary]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load])
+  );
 
   const calorieGoal = dailySummary?.calorie_goal ?? profile?.daily_calorie_goal ?? null;
   const hasCalorieGoal = calorieGoal !== null && calorieGoal > 0;

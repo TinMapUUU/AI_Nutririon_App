@@ -1,10 +1,12 @@
 import type { ImagePickerAsset } from "expo-image-picker";
+import { Platform } from "react-native";
 import { create } from "zustand";
 
 import { apiClient, getApiErrorMessage } from "@/lib/api";
 import type {
   AIScanResponse,
   ConfirmScanPayload,
+  ConfirmScanResponse,
   DailySummary,
   FoodCreatePayload,
   FoodResponse,
@@ -29,7 +31,7 @@ type FoodState = {
   createFoodLog: (payload: FoodLogCreatePayload) => Promise<FoodLogResponse>;
   deleteFoodLog: (logId: string) => Promise<void>;
   scanImage: (asset: ImagePickerAsset) => Promise<AIScanResponse>;
-  confirmScan: (payload: ConfirmScanPayload) => Promise<void>;
+  confirmScan: (payload: ConfirmScanPayload) => Promise<ConfirmScanResponse>;
   fetchRecipes: (query?: string) => Promise<void>;
   createRecipe: (payload: RecipeCreatePayload) => Promise<Recipe>;
   resetScan: () => void;
@@ -59,6 +61,29 @@ function getAssetMimeType(asset: ImagePickerAsset): string {
     return "image/heic";
   }
   return "image/jpeg";
+}
+
+async function appendScanImage(formData: FormData, asset: ImagePickerAsset): Promise<void> {
+  const mimeType = getAssetMimeType(asset);
+  const extension = mimeType.split("/")[1] ?? "jpg";
+  const fileName = `meal.${extension === "jpeg" ? "jpg" : extension}`;
+
+  if (Platform.OS === "web") {
+    const response = await fetch(asset.uri);
+    const blob = await response.blob();
+    const file = typeof File !== "undefined"
+      ? new File([blob], fileName, { type: blob.type || mimeType })
+      : blob;
+
+    formData.append("file", file, fileName);
+    return;
+  }
+
+  formData.append("file", {
+    uri: asset.uri,
+    name: fileName,
+    type: mimeType,
+  } as unknown as Blob);
 }
 
 export const useFoodStore = create<FoodState>((set, get) => ({
@@ -142,24 +167,18 @@ export const useFoodStore = create<FoodState>((set, get) => ({
   },
 
   scanImage: async (asset) => {
-    set({ isLoading: true, error: null });
+    set({ isLoading: true, error: null, scanResult: null });
     try {
-      const mimeType = getAssetMimeType(asset);
-      const extension = mimeType.split("/")[1] ?? "jpg";
       const formData = new FormData();
-      formData.append("file", {
-        uri: asset.uri,
-        name: `meal.${extension}`,
-        type: mimeType,
-      } as unknown as Blob);
+      await appendScanImage(formData, asset);
 
       const { data } = await apiClient.post<AIScanResponse>("/ai-scan/", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
+        headers: Platform.OS === "web" ? undefined : { "Content-Type": "multipart/form-data" },
       });
-      set({ scanResult: data });
+      set({ scanResult: data, error: null });
       return data;
     } catch (error) {
-      set({ error: getApiErrorMessage(error) });
+      set({ error: getApiErrorMessage(error), scanResult: null });
       throw error;
     } finally {
       set({ isLoading: false });
@@ -169,12 +188,14 @@ export const useFoodStore = create<FoodState>((set, get) => ({
   confirmScan: async (payload) => {
     set({ isLoading: true, error: null });
     try {
-      await apiClient.post("/ai-scan/confirm", {
+      const { data } = await apiClient.post<ConfirmScanResponse>("/ai-scan/confirm", {
         create_log: true,
         ...payload,
       });
       set({ scanResult: null });
-      await get().fetchDailySummary();
+      const refreshDate = (payload.logged_at ?? data.logged_at ?? formatDateInput(new Date())).slice(0, 10);
+      await get().fetchDailySummary(refreshDate);
+      return data;
     } catch (error) {
       set({ error: getApiErrorMessage(error) });
       throw error;

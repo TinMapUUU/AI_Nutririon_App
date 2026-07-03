@@ -12,6 +12,7 @@ from app.schemas.food_log import FoodLogCreate, FoodLogResponse, DailySummary
 import uuid
 
 router = APIRouter()
+APP_TIMEZONE = timezone(timedelta(hours=7))
 
 
 @router.get("/daily", response_model=DailySummary)
@@ -22,8 +23,10 @@ async def get_daily_summary(
     db: AsyncSession = Depends(get_db),
 ):
     target_date = summary_date or log_date or date_type.today()
-    start = datetime.combine(target_date, time.min, tzinfo=timezone.utc)
-    end = start + timedelta(days=1)
+    start_local = datetime.combine(target_date, time.min, tzinfo=APP_TIMEZONE)
+    end_local = start_local + timedelta(days=1)
+    start = start_local.astimezone(timezone.utc)
+    end = end_local.astimezone(timezone.utc)
 
     totals_result = await db.execute(
         select(

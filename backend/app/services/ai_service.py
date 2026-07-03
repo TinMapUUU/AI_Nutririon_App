@@ -1,8 +1,13 @@
 import base64
 import json
+import logging
+
 from openai import AsyncOpenAI
 from app.core.config import settings
 from app.schemas.ai_scan import AIScanResult
+
+logger = logging.getLogger(__name__)
+OPENAI_AUTH_ERROR_MESSAGE = "OPENAI_API_KEY is invalid or expired. Create a new key in OpenAI dashboard and update backend/.env."
 
 SYSTEM_PROMPT = """You are a professional nutritionist AI. Analyze food images and return accurate nutritional data.
 Always respond with valid JSON only, no markdown, no explanation."""
@@ -26,28 +31,53 @@ Be precise. Use standard nutritional databases as reference."""
 
 
 async def analyze_food_image(image_url: str) -> AIScanResult:
-    if not settings.OPENAI_API_KEY:
-        raise ValueError("OPENAI_API_KEY is not configured")
+    if not settings.AI_SCAN_OPENAI_FALLBACK_ENABLED:
+        logger.info("DEV MODE: GPT-4o mock response — không gọi API thật")
+        return AIScanResult(
+            food_name="Mock Food (dev mode)",
+            food_name_vi="Món ăn thử nghiệm",
+            confidence=0.5,
+            estimated_quantity_g=150,
+            calories_per_100g=120,
+            protein_g=8.0,
+            carbs_g=15.0,
+            fat_g=3.0,
+            alternatives=[],
+        )
 
-    client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
+    api_key = (settings.OPENAI_API_KEY or "").strip()
+    if not api_key:
+        raise ValueError("OPENAI_API_KEY is not configured. Set it or disable AI_SCAN_OPENAI_FALLBACK_ENABLED.")
+
+    if api_key.startswith("sk-sk-"):
+        raise ValueError("OPENAI_API_KEY is invalid: remove the duplicate 'sk-' prefix or create a new key.")
+
+    client = AsyncOpenAI(api_key=api_key)
 
     if image_url.startswith("data:"):
         image_content = {"type": "image_url", "image_url": {"url": image_url}}
     else:
         image_content = {"type": "image_url", "image_url": {"url": image_url, "detail": "high"}}
 
-    response = await client.chat.completions.create(
-        model="gpt-4o",
-        max_tokens=500,
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {
-                "role": "user",
-                "content": [image_content, {"type": "text", "text": USER_PROMPT}],
-            },
-        ],
-        response_format={"type": "json_object"},
-    )
+    try:
+        response = await client.chat.completions.create(
+            model="gpt-4o",
+            max_tokens=500,
+            messages=[
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {
+                    "role": "user",
+                    "content": [image_content, {"type": "text", "text": USER_PROMPT}],
+                },
+            ],
+            response_format={"type": "json_object"},
+        )
+    except Exception as exc:
+        logger.exception("OpenAI food image analysis failed")
+        status_code = getattr(exc, "status_code", None)
+        if status_code == 401 or exc.__class__.__name__ == "AuthenticationError":
+            raise ValueError(OPENAI_AUTH_ERROR_MESSAGE) from exc
+        raise RuntimeError("OpenAI image analysis request failed") from exc
 
     raw = response.choices[0].message.content
     data = json.loads(raw)

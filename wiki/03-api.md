@@ -43,7 +43,7 @@ Sau khi Supabase login thành công, frontend gọi `POST /api/v1/auth/sync` đ�
 | GET | `/api/v1/food-logs/daily?date=` | Có | Daily summary theo ngày; SUM trực tiếp các cột computed trong `food_logs` |
 | POST | `/api/v1/food-logs` | Có | Tạo food log thủ công; backend tự compute và lưu nutrition totals |
 | DELETE | `/api/v1/food-logs/{log_id}` | Có | Xóa log của current user |
-| POST | `/api/v1/ai-scan/` | Có | Upload ảnh và nhận diện dinh dưỡng |
+| POST | `/api/v1/ai-scan/` | Có | Upload ảnh, thử local `.pth` trước, fallback GPT-4o/mock và nhận diện dinh dưỡng |
 | POST | `/api/v1/ai-scan/confirm` | Có | Confirm scan, tạo food/log nếu cần |
 | GET | `/api/v1/recipes/?q=&limit=&offset=` | Có | List recipes |
 | POST | `/api/v1/recipes/` | Có | Tạo recipe |
@@ -127,6 +127,8 @@ Nếu `food_database_vn` chưa có dữ liệu hoặc không có kết quả kh�
 
 Endpoint trả tổng dinh dưỡng trong ngày của current user. Backend không tính lại nutrition từ `foods`; tổng ngày được SUM trực tiếp từ các cột đã computed trong `food_logs`: `calories_total`, `protein_total_g`, `carbs_total_g`, `fat_total_g`.
 
+`date=YYYY-MM-DD` được hiểu theo ngày Việt Nam UTC+7. Backend convert ranh giới ngày local sang UTC trước khi query `food_logs.logged_at`, tránh lỗi log lưu buổi tối theo UTC bị rơi sang ngày trước và không hiện trên Home/Diary.
+
 Response:
 
 ```json
@@ -181,6 +183,98 @@ fat_total_g = fat_g * quantity_g / 100
 
 Response trả `FoodLogResponse` đã insert, gồm đủ 4 computed fields và `food` để UI hiển thị `food.name` / `food.name_vi`. Nếu `food_id` không tồn tại, API trả HTTP 404 `Food not found`.
 
+### `POST /ai-scan/`
+
+Request multipart:
+
+```text
+file=<image/jpeg|image/png|image/webp|image/heic>
+```
+
+Backend chạy hybrid routing. Quota free scan chỉ được kiểm tra khi `AI_SCAN_FREE_LIMIT_ENABLED=true`:
+
+1. Đếm `ai_scans` của current user trong ngày.
+2. Nếu `AI_SCAN_FREE_LIMIT_ENABLED=true` và user free đã đạt `AI_SCAN_DAILY_FREE_LIMIT`, API trả HTTP 429 và không chạy local model/GPT.
+3. Thử `app.state.local_model.predict(image_bytes)` nếu local `.pth` model đã load.
+4. Nếu confidence `>= LOCAL_MODEL_CONFIDENCE_THRESHOLD`, map `pth_class_index` sang `food_database_vn`, trả nutrition từ DB và lưu `model_used="local_pth"`.
+5. Nếu local model chưa load, lỗi, confidence thấp, hoặc thiếu mapping DB, fallback GPT-4o.
+6. Trong `ENVIRONMENT=development`, GPT-4o fallback trả mock result và không gọi OpenAI thật.
+
+Response:
+
+```json
+{
+  "scan_id": "uuid",
+  "image_url": "data:image/png;base64,...",
+  "model_used": "local_pth",
+  "vn_food_id": 42,
+  "result": {
+    "food_name": "Phở",
+    "food_name_vi": "Phở",
+    "confidence": 0.82,
+    "estimated_quantity_g": 350.0,
+    "calories_per_100g": 180.0,
+    "protein_g": 12.0,
+    "carbs_g": 24.0,
+    "fat_g": 4.0,
+    "alternatives": []
+  },
+  "scanned_at": "2026-07-03T08:30:00Z",
+  "daily_scans_used": 1,
+  "daily_scans_limit": 999
+}
+```
+
+Khi fallback GPT-4o/mock, `model_used="gpt4o"` và `vn_food_id=null`.
+
+Free-user quota error chỉ xuất hiện khi `AI_SCAN_FREE_LIMIT_ENABLED=true`:
+
+```json
+{
+  "detail": "Đã đạt giới hạn 5 lần scan/ngày. Nâng cấp Premium để scan không giới hạn.",
+  "scans_used": 5,
+  "scans_limit": 5,
+  "upgrade_url": "/subscription"
+}
+```
+
+### `POST /ai-scan/confirm`
+
+Request body:
+
+```json
+{
+  "scan_id": "uuid",
+  "food_id": null,
+  "quantity_g": 150,
+  "meal_type": "lunch",
+  "logged_at": "2026-07-04T12:00:00.000Z",
+  "create_log": true
+}
+```
+
+Backend xử lý:
+
+1. Lấy `ai_scans` theo `scan_id` và current user.
+2. Nếu request có `food_id`, backend dùng food đó.
+3. Nếu `food_id=null` và scan có `vn_food_id`, backend tìm `foods.vn_food_id`; nếu chưa có thì tạo `foods` từ `food_database_vn` với `source="vn_database"`, `is_verified=true`.
+4. Nếu `food_id=null` và scan là GPT-4o/mock, backend tìm food trùng tên bằng ILIKE; nếu chưa có thì tạo `foods` với `source="ai_generated"`, `is_verified=false`.
+5. Khi tạo hoặc tái dùng food từ scan, backend cập nhật `scan_count` và `last_scanned`.
+6. Backend cập nhật `ai_scans.confirmed_food_id`, `is_confirmed=true`.
+7. Nếu request có `logged_at`, backend dùng thời điểm đó cho `food_logs.logged_at`; nếu không có thì dùng thời điểm confirm.
+8. Nếu `create_log=true`, backend tạo `food_logs` và compute `calories_total`, `protein_total_g`, `carbs_total_g`, `fat_total_g` từ nutrition per 100g của food.
+
+Response:
+
+```json
+{
+  "food_id": "uuid",
+  "food_log_id": "uuid-or-null",
+  "logged_at": "2026-07-04T12:00:00+00:00",
+  "message": "Đã xác nhận và lưu vào nhật ký"
+}
+```
+
 ## Lỗi chung
 
 FastAPI trả lỗi dạng:
@@ -193,11 +287,36 @@ Mobile gom lỗi qua `getApiErrorMessage` trong `mobile/lib/api.ts`.
 
 ## Quota
 
-AI scan có quota free theo `AI_SCAN_DAILY_FREE_LIMIT`.
+AI scan quota hiện tạm thời tắt mặc định bằng `AI_SCAN_FREE_LIMIT_ENABLED=false` để tiện demo/dev và test local `.pth`.
 
-| User | Giới hạn |
+| Trạng thái | Cấu hình | Hành vi |
 |---|---|
-| Free | Mặc định 5 scan/ngày |
-| Premium/Family active | Không giới hạn thực tế; response dùng giới hạn cao |
+| Không cần limit | `AI_SCAN_FREE_LIMIT_ENABLED=false` | Không trả HTTP 429; response dùng `daily_scans_limit=999` |
+| Cần limit free | `AI_SCAN_FREE_LIMIT_ENABLED=true` và `AI_SCAN_DAILY_FREE_LIMIT=5` | Free user bị chặn sau 5 scan/ngày |
+| Premium/Family active | `subscriptions.plan` là `premium` hoặc `family` | Không bị chặn; response dùng `daily_scans_limit=999` |
 
-Vượt quota trả HTTP 429.
+Khi cần bật limit:
+
+```env
+AI_SCAN_FREE_LIMIT_ENABLED=true
+AI_SCAN_DAILY_FREE_LIMIT=5
+```
+
+Khi không cần limit:
+
+```env
+AI_SCAN_FREE_LIMIT_ENABLED=false
+```
+
+Sau khi đổi `backend/.env`, restart backend để config được load lại.
+
+Nếu bật limit, vượt quota trả HTTP 429 trước khi chạy inference:
+
+```json
+{
+  "detail": "Đã đạt giới hạn 5 lần scan/ngày. Nâng cấp Premium để scan không giới hạn.",
+  "scans_used": 5,
+  "scans_limit": 5,
+  "upgrade_url": "/subscription"
+}
+```

@@ -114,6 +114,7 @@ Backend:
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Có nếu bật Stripe | Checkout/webhook |
 | `REVENUECAT_API_KEY` | Chưa dùng | Dự phòng mobile IAP |
 | `CORS_ORIGINS` | Có cho web local | Nên gồm `http://localhost:3000` |
+| `AI_SCAN_FREE_LIMIT_ENABLED` | Không | `false` để tắt quota scan free trong demo/dev; `true` để bật chặn theo ngày |
 | `AI_SCAN_DAILY_FREE_LIMIT` | Không | Quota free scan mặc định |
 | `S3_*`, `AWS_*` | Chưa dùng | Dự phòng storage |
 

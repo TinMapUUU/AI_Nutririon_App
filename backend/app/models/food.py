@@ -80,6 +80,8 @@ class Food(Base):
     vn_food_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("food_database_vn.id"), nullable=True)
     image_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    scan_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    last_scanned: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_by: Mapped[str | None] = mapped_column(UUID(as_uuid=False), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow, nullable=False)
 

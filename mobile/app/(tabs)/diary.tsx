@@ -12,12 +12,13 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { ChevronLeft, ChevronRight, Plus, Search, X } from "lucide-react-native";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { colors, radius, spacing, typography } from "@/constants/theme";
+import { getApiErrorMessage } from "@/lib/api";
 import { formatDateInput, useFoodStore } from "@/stores/foodStore";
 import type { FoodLogResponse, FoodSearchResult, MealType } from "@/types/api";
 
@@ -141,9 +142,11 @@ export default function DiaryScreen() {
     }
   }, [fetchDailySummary, selectedDate]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load])
+  );
 
   useEffect(() => {
     const routeOpen = normalizeParam(params.open);
@@ -366,6 +369,7 @@ export default function DiaryScreen() {
     Number.isFinite(manualQuantity) && manualQuantity > 0 && Number.isFinite(manualCaloriesValue)
       ? (manualCaloriesValue * manualQuantity) / 100
       : 0;
+  const errorMessage = error ? getApiErrorMessage(error) : null;
 
   return (
     <>
@@ -392,7 +396,7 @@ export default function DiaryScreen() {
           </View>
         </View>
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {errorMessage ? <Text style={styles.error}>{errorMessage}</Text> : null}
 
         {isLoading && !dailySummary ? (
           <Card style={styles.loadingCard}>

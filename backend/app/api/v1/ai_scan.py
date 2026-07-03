@@ -1,24 +1,39 @@
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, and_
-from datetime import datetime, date
+import logging
+import uuid
+from datetime import datetime, date, timezone
 from time import perf_counter
+
+from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, status
+from fastapi.responses import JSONResponse
+from PIL import UnidentifiedImageError
+from pydantic import ValidationError
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, func, and_, or_
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.core.config import settings
 from app.models.user import User
-from app.models.food import Food, FoodSource
+from app.models.food import CuisineType, Food, FoodDatabaseVN, FoodSource
 from app.models.food_log import FoodLog, MealType
 from app.models.ai_scan import AIScan, ScanModel
 from app.models.subscription import Subscription, SubscriptionPlan, SubscriptionStatus
-from app.schemas.ai_scan import AIScanResponse, ConfirmScanRequest
+from app.schemas.ai_scan import AIScanResponse, AIScanResult, ConfirmScanRequest
 from app.services.ai_service import analyze_food_image, encode_image_to_base64
-import uuid
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic"}
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
+
+
+def _validation_error_message(exc: ValidationError) -> str:
+    errors = exc.errors()
+    if errors:
+        message = errors[0].get("msg")
+        if message:
+            return str(message)
+    return str(exc)
 
 
 async def _get_daily_scan_count(db: AsyncSession, user_id: str) -> int:
@@ -42,12 +57,259 @@ async def _is_premium(db: AsyncSession, user_id: str) -> bool:
     return result.scalar_one_or_none() is not None
 
 
+def _get_scan_limit(is_premium: bool) -> int:
+    if is_premium or not settings.AI_SCAN_FREE_LIMIT_ENABLED:
+        return 999
+    return settings.AI_SCAN_DAILY_FREE_LIMIT
+
+
+async def _build_local_scan_result(
+    db: AsyncSession,
+    prediction: dict,
+) -> tuple[AIScanResult, int] | None:
+    class_index = int(prediction["class_index"])
+    result = await db.execute(
+        select(FoodDatabaseVN).where(
+            FoodDatabaseVN.pth_class_index == class_index,
+            FoodDatabaseVN.is_active.is_(True),
+        )
+    )
+    food_vn = result.scalar_one_or_none()
+    if not food_vn:
+        logger.warning("Local model predicted class_index=%s but food_database_vn row was not found", class_index)
+        return None
+
+    return (
+        AIScanResult(
+            food_name=food_vn.name_vi,
+            food_name_vi=food_vn.name_vi,
+            confidence=float(prediction["confidence"]),
+            estimated_quantity_g=float(food_vn.serving_size_g or 100.0),
+            calories_per_100g=float(food_vn.calories_per_100g),
+            protein_g=float(food_vn.protein_g),
+            carbs_g=float(food_vn.carbs_g),
+            fat_g=float(food_vn.fat_g),
+            alternatives=(prediction.get("top3") or [])[1:],
+        ),
+        food_vn.id,
+    )
+
+
+async def _try_local_model_scan(
+    request: Request,
+    db: AsyncSession,
+    image_bytes: bytes,
+) -> tuple[AIScanResult, ScanModel, int, int | None] | None:
+    local_model = getattr(request.app.state, "local_model", None)
+    if local_model is None or not local_model.is_available:
+        return None
+
+    try:
+        prediction = local_model.predict(image_bytes)
+    except Exception as exc:
+        logger.warning("Local model prediction failed; falling back to GPT-4o: %s", exc)
+        return None
+
+    confidence = float(prediction.get("confidence", 0.0))
+    if confidence < settings.LOCAL_MODEL_CONFIDENCE_THRESHOLD:
+        logger.info(
+            "Local model confidence %.4f below threshold %.4f; falling back to GPT-4o",
+            confidence,
+            settings.LOCAL_MODEL_CONFIDENCE_THRESHOLD,
+        )
+        return None
+
+    local_result = await _build_local_scan_result(db, prediction)
+    if local_result is None:
+        return None
+
+    result, vn_food_id = local_result
+    return result, ScanModel.LOCAL_PTH, int(prediction.get("inference_time_ms", 0)), vn_food_id
+
+
+def _escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _ai_float(ai_result: dict, key: str, default: float = 0.0) -> float:
+    value = ai_result.get(key, default)
+    if value is None:
+        return default
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _touch_food_scan(food: Food, scanned_at: datetime) -> None:
+    food.scan_count = (food.scan_count or 0) + 1
+    food.last_scanned = scanned_at
+
+
+async def _get_food_by_id(db: AsyncSession, food_id: str) -> Food:
+    result = await db.execute(select(Food).where(Food.id == food_id))
+    food = result.scalar_one_or_none()
+    if not food:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Food not found")
+    return food
+
+
+async def _get_or_create_food_from_vn_database(
+    db: AsyncSession,
+    vn_food_id: int,
+    scanned_at: datetime,
+) -> Food:
+    existing_result = await db.execute(select(Food).where(Food.vn_food_id == vn_food_id).limit(1))
+    food = existing_result.scalar_one_or_none()
+    if food:
+        _touch_food_scan(food, scanned_at)
+        return food
+
+    vn_result = await db.execute(select(FoodDatabaseVN).where(FoodDatabaseVN.id == vn_food_id))
+    vn_food = vn_result.scalar_one_or_none()
+    if not vn_food:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Vietnamese food mapping not found")
+
+    food = Food(
+        id=str(uuid.uuid4()),
+        name=vn_food.name_en or vn_food.name_vi,
+        name_vi=vn_food.name_vi,
+        cuisine_type=CuisineType.VIETNAMESE,
+        calories_per_100g=vn_food.calories_per_100g,
+        protein_g=vn_food.protein_g,
+        carbs_g=vn_food.carbs_g,
+        fat_g=vn_food.fat_g,
+        fiber_g=vn_food.fiber_g,
+        serving_size_g=vn_food.serving_size_g,
+        source=FoodSource.VN_DATABASE,
+        vn_food_id=vn_food.id,
+        is_verified=True,
+        scan_count=1,
+        last_scanned=scanned_at,
+    )
+    db.add(food)
+    await db.flush()
+    return food
+
+
+async def _get_or_create_food_from_ai_result(
+    db: AsyncSession,
+    ai_result: dict,
+    scanned_at: datetime,
+) -> Food:
+    food_name = str(ai_result.get("food_name") or "Unknown food").strip() or "Unknown food"
+    food_name_vi = ai_result.get("food_name_vi")
+    food_name_vi = str(food_name_vi).strip() if food_name_vi else None
+
+    conditions = [Food.name.ilike(_escape_like(food_name), escape="\\")]
+    if food_name_vi:
+        conditions.append(Food.name_vi.ilike(_escape_like(food_name_vi), escape="\\"))
+
+    existing_result = await db.execute(select(Food).where(or_(*conditions)).limit(1))
+    food = existing_result.scalar_one_or_none()
+    if food:
+        _touch_food_scan(food, scanned_at)
+        return food
+
+    food = Food(
+        id=str(uuid.uuid4()),
+        name=food_name,
+        name_vi=food_name_vi,
+        calories_per_100g=_ai_float(ai_result, "calories_per_100g"),
+        protein_g=_ai_float(ai_result, "protein_g"),
+        carbs_g=_ai_float(ai_result, "carbs_g"),
+        fat_g=_ai_float(ai_result, "fat_g"),
+        serving_size_g=_ai_float(ai_result, "estimated_quantity_g", 100.0),
+        source=FoodSource.AI_GENERATED,
+        is_verified=False,
+        scan_count=1,
+        last_scanned=scanned_at,
+    )
+    db.add(food)
+    await db.flush()
+    return food
+
+
+async def _resolve_confirmed_food(
+    db: AsyncSession,
+    scan: AIScan,
+    food_id: str | None,
+    scanned_at: datetime,
+) -> Food:
+    if food_id:
+        return await _get_food_by_id(db, food_id)
+
+    if scan.vn_food_id:
+        return await _get_or_create_food_from_vn_database(db, scan.vn_food_id, scanned_at)
+
+    if not scan.ai_result:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Scan result is empty")
+
+    return await _get_or_create_food_from_ai_result(db, scan.ai_result, scanned_at)
+
+
+@router.post("/test-local")
+async def test_local_scan(request: Request, file: UploadFile = File(...)):
+    if settings.ENVIRONMENT != "development":
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+    if file.content_type not in ALLOWED_CONTENT_TYPES:
+        raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail="Unsupported image format")
+
+    image_bytes = await file.read()
+    if not image_bytes:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Image is required")
+    if len(image_bytes) > MAX_FILE_SIZE:
+        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Image too large (max 10MB)")
+
+    local_model = getattr(request.app.state, "local_model", None)
+    if local_model is None or not local_model.is_available:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Local model is not loaded")
+
+    try:
+        return local_model.predict(image_bytes)
+    except UnidentifiedImageError:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid image file")
+    except RuntimeError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Local prediction failed: {str(exc)}")
+
+
 @router.post("/", response_model=AIScanResponse, status_code=status.HTTP_201_CREATED)
 async def scan_food(
+    request: Request,
     file: UploadFile = File(...),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    try:
+        return await _scan_food_impl(
+            request=request,
+            file=file,
+            current_user=current_user,
+            db=db,
+        )
+    except HTTPException:
+        raise
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Dữ liệu không hợp lệ: {_validation_error_message(exc)}",
+        ) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Lỗi server: {str(exc)}",
+        ) from exc
+
+
+async def _scan_food_impl(
+    request: Request,
+    file: UploadFile,
+    current_user: User,
+    db: AsyncSession,
+) -> AIScanResponse | JSONResponse:
     if file.content_type not in ALLOWED_CONTENT_TYPES:
         raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail="Unsupported image format")
 
@@ -57,29 +319,45 @@ async def scan_food(
 
     is_premium = await _is_premium(db, current_user.id)
     daily_count = await _get_daily_scan_count(db, current_user.id)
+    daily_scan_limit = _get_scan_limit(is_premium)
 
-    if not is_premium and daily_count >= settings.AI_SCAN_DAILY_FREE_LIMIT:
-        raise HTTPException(
+    if settings.AI_SCAN_FREE_LIMIT_ENABLED and not is_premium and daily_count >= settings.AI_SCAN_DAILY_FREE_LIMIT:
+        return JSONResponse(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"Free plan limit: {settings.AI_SCAN_DAILY_FREE_LIMIT} scans/day. Upgrade to Premium for unlimited scans.",
+            content={
+                "detail": (
+                    f"Đã đạt giới hạn {settings.AI_SCAN_DAILY_FREE_LIMIT} lần scan/ngày. "
+                    "Nâng cấp Premium để scan không giới hạn."
+                ),
+                "scans_used": min(daily_count, settings.AI_SCAN_DAILY_FREE_LIMIT),
+                "scans_limit": settings.AI_SCAN_DAILY_FREE_LIMIT,
+                "upgrade_url": "/subscription",
+            },
         )
 
     image_data_url = await encode_image_to_base64(image_bytes, file.content_type)
 
-    started_at = perf_counter()
-    try:
-        result = await analyze_food_image(image_data_url)
-    except Exception as e:
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"AI analysis failed: {str(e)}")
-    inference_time_ms = int((perf_counter() - started_at) * 1000)
+    local_scan = await _try_local_model_scan(request, db, image_bytes)
+    if local_scan:
+        result, model_used, inference_time_ms, vn_food_id = local_scan
+    else:
+        started_at = perf_counter()
+        try:
+            result = await analyze_food_image(image_data_url)
+        except Exception as e:
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"AI analysis failed: {str(e)}")
+        inference_time_ms = int((perf_counter() - started_at) * 1000)
+        model_used = ScanModel.GPT4O
+        vn_food_id = None
 
     scan = AIScan(
         id=str(uuid.uuid4()),
         user_id=current_user.id,
         image_url=image_data_url[:100],
-        model_used=ScanModel.GPT4O,
+        model_used=model_used,
         confidence=result.confidence,
         inference_time_ms=inference_time_ms,
+        vn_food_id=vn_food_id,
         ai_result=result.model_dump(),
         scanned_at=datetime.utcnow(),
     )
@@ -89,10 +367,12 @@ async def scan_food(
     return AIScanResponse(
         scan_id=scan.id,
         image_url=scan.image_url,
+        model_used=scan.model_used.value,
+        vn_food_id=scan.vn_food_id,
         result=result,
         scanned_at=scan.scanned_at,
         daily_scans_used=daily_count + 1,
-        daily_scans_limit=settings.AI_SCAN_DAILY_FREE_LIMIT if not is_premium else 999,
+        daily_scans_limit=daily_scan_limit,
     )
 
 
@@ -109,47 +389,46 @@ async def confirm_scan(
     if not scan:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Scan not found")
 
-    food_id = body.food_id
-    food = None
-    if not food_id and scan.ai_result:
-        ai = scan.ai_result
-        food = Food(
-            id=str(uuid.uuid4()),
-            name=ai.get("food_name", "Unknown"),
-            name_vi=ai.get("food_name_vi"),
-            calories_per_100g=ai.get("calories_per_100g", 0),
-            protein_g=ai.get("protein_g", 0),
-            carbs_g=ai.get("carbs_g", 0),
-            fat_g=ai.get("fat_g", 0),
-            source=FoodSource.AI_GENERATED,
-        )
-        db.add(food)
-        await db.flush()
-        food_id = food.id
-    elif food_id:
-        food_result = await db.execute(select(Food).where(Food.id == food_id))
-        food = food_result.scalar_one_or_none()
-        if not food:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Food not found")
+    try:
+        meal_type = MealType(body.meal_type)
+    except ValueError:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Invalid meal_type")
 
-    scan.confirmed_food_id = food_id
+    if body.quantity_g <= 0:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="quantity_g must be greater than 0")
+
+    confirmed_at = datetime.utcnow()
+    logged_at = body.logged_at or confirmed_at
+    if logged_at.tzinfo is None:
+        logged_at = logged_at.replace(tzinfo=timezone.utc)
+    food = await _resolve_confirmed_food(db, scan, body.food_id, confirmed_at)
+
+    scan.confirmed_food_id = food.id
     scan.is_confirmed = True
 
-    if body.create_log and food_id and food:
+    food_log_id = None
+    if body.create_log:
         multiplier = body.quantity_g / 100
         log = FoodLog(
             id=str(uuid.uuid4()),
             user_id=current_user.id,
-            food_id=food_id,
+            food_id=food.id,
             quantity_g=body.quantity_g,
-            meal_type=MealType(body.meal_type),
+            meal_type=meal_type,
             calories_total=food.calories_per_100g * multiplier,
             protein_total_g=food.protein_g * multiplier,
             carbs_total_g=food.carbs_g * multiplier,
             fat_total_g=food.fat_g * multiplier,
-            logged_at=datetime.utcnow(),
+            logged_at=logged_at,
         )
         db.add(log)
+        await db.flush()
+        food_log_id = log.id
 
     await db.flush()
-    return {"message": "Scan confirmed", "food_id": food_id}
+    return {
+        "food_id": food.id,
+        "food_log_id": food_log_id,
+        "logged_at": logged_at.isoformat() if food_log_id else None,
+        "message": "Đã xác nhận và lưu vào nhật ký",
+    }

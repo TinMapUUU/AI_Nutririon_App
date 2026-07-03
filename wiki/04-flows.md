@@ -111,20 +111,44 @@ Diary/Scan tạo `food_logs`; Home đọc daily summary để hiển thị tổn
 
 ### Mô tả
 
-User upload ảnh, backend kiểm tra quota, gọi OpenAI Vision, lưu `ai_scans`. Khi confirm có thể tạo food/log.
+User upload ảnh, backend kiểm tra quota, thử local `.pth` classifier trước, fallback GPT-4o nếu model chưa load hoặc confidence thấp. Khi confirm có thể tạo food/log.
 
 ### Bước chính
 
 1. `mobile/app/(tabs)/scan.tsx` chọn/chụp ảnh bằng `expo-image-picker`.
-2. `foodStore.scanImage` gửi multipart tới `POST /ai-scan/`.
+2. `foodStore.scanImage` gửi multipart tới `POST /ai-scan/`; trên web, asset URI được convert sang `Blob/File` để backend nhận đúng `UploadFile`.
 3. Backend kiểm tra file, quota free/premium.
-4. `ai_service.py` gọi GPT-4o và chuẩn hóa JSON.
-5. Backend lưu `ai_scans` với `model_used`, `confidence`, `inference_time_ms`.
-6. User confirm qua `POST /ai-scan/confirm`.
+4. `backend/app/api/v1/ai_scan.py` đọc `app.state.local_model`; nếu model đã load thì gọi `LocalModelService.predict(image_bytes)`.
+5. Nếu local confidence `>= LOCAL_MODEL_CONFIDENCE_THRESHOLD`, backend tra `food_database_vn` theo `pth_class_index`, map nutrition sang `AIScanResult`, lưu `model_used="local_pth"` và `vn_food_id`.
+6. Nếu local model chưa load, lỗi, thiếu DB mapping, hoặc confidence thấp, backend fallback sang `analyze_food_image`.
+7. Trong `ENVIRONMENT=development`, `ai_service.py` trả GPT-4o mock result và log `DEV MODE: GPT-4o mock response — không gọi API thật`; production mới gọi OpenAI thật.
+8. Backend lưu `ai_scans` với `model_used`, `confidence`, `inference_time_ms`, `vn_food_id` nếu có.
+9. User confirm qua `POST /ai-scan/confirm`, frontend gửi thêm `logged_at` theo ngày hiện tại để log vào đúng ngày Diary.
+10. Sau confirm thành công, `foodStore.confirmScan` clear scan result và refresh daily summary theo `logged_at`.
 
-### Giai đoạn sau
+### Confirm scan và tích lũy DB
 
-File `.pth` nhận diện 54 món Việt nên tích hợp sau khi hoàn thiện `food_database_vn`, mapping class index và flow confirm scan.
+1. Backend lấy `ai_scans` theo `scan_id` và current user.
+2. Nếu UI gửi `food_id`, backend dùng food có sẵn.
+3. Nếu không có `food_id` nhưng scan có `vn_food_id`, backend tái dùng `foods.vn_food_id`; nếu chưa có thì tạo food từ `food_database_vn` với `source="vn_database"` và `is_verified=true`.
+4. Nếu scan không có `vn_food_id`, backend dùng `ai_result` GPT-4o/mock, tìm food trùng tên bằng ILIKE; nếu chưa có thì tạo food `source="ai_generated"`, `is_verified=false`.
+5. Food tạo/tái dùng từ scan được tăng `scan_count` và cập nhật `last_scanned`.
+6. Backend set `ai_scans.confirmed_food_id`, `is_confirmed=true`.
+7. Nếu `create_log=true`, backend tạo `food_logs` với macro totals computed từ `foods` và quantity user nhập.
+8. `GET /food-logs/daily?date=YYYY-MM-DD` gom log theo ranh giới ngày Việt Nam UTC+7, nên Home/Diary hiển thị đúng các log vừa lưu.
+9. Home và Diary refetch daily summary khi tab được focus, tránh hiển thị dữ liệu cũ sau khi scan/confirm.
+
+### Edge cases
+
+| Case | Xử lý |
+|---|---|
+| Local model chưa load trong Docker image cũ | Fallback GPT-4o; development dùng mock, không gọi API thật |
+| Local confidence thấp hơn threshold | Fallback GPT-4o/mock |
+| Local class index không có trong `food_database_vn` | Fallback GPT-4o/mock |
+| Production thiếu `OPENAI_API_KEY` khi cần fallback | Backend trả lỗi AI analysis failed |
+| User confirm lại cùng scan nhiều lần | Food được tái dùng; nếu `create_log=true` có thể tạo thêm log mới theo quantity gửi lên |
+| Backend trả Pydantic validation error dạng object/array | API/Scan UI chuẩn hóa thành string message trước khi render |
+| Log được lưu UTC nhưng UI xem theo ngày Việt Nam | Daily summary dùng timezone UTC+7 để query theo ngày local |
 
 ## Profile và Settings
 

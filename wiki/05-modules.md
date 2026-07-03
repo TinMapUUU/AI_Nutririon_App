@@ -19,8 +19,9 @@
 | `backend/app/api/v1/profiles.py` | `/profiles/me` GET/PUT | Profile CRUD trực tiếp |
 | `backend/app/api/v1/foods.py` | `/foods/search`, `/foods/{id}`, `/foods/` | Food catalog |
 | `backend/app/api/v1/food_logs.py` | `/food-logs/daily`, `/food-logs/` | Daily summary, create/delete log |
-| `backend/app/api/v1/ai_scan.py` | `/ai-scan/`, `/ai-scan/confirm` | Scan ảnh, quota, confirm |
+| `backend/app/api/v1/ai_scan.py` | `/ai-scan/`, `/ai-scan/confirm`, `/ai-scan/test-local` | Scan ảnh GPT-4o, quota, confirm, test local model trong development |
 | `backend/app/services/ai_service.py` | `analyze_food_image` | Gọi GPT-4o Vision |
+| `backend/app/services/local_model_service.py` | `LocalModelService.load`, `predict` | Load ResNet18 `.pth` một lần khi startup, preprocess ImageNet và trả top-3 prediction |
 | `backend/app/api/v1/recipes.py` | `/recipes` CRUD | Recipe cá nhân/public |
 | `backend/app/api/v1/subscriptions.py` | `/subscriptions/me`, checkout, webhook | Subscription và Stripe |
 | `backend/app/services/subscription_service.py` | Stripe session/webhook helpers | Verify webhook signature |
@@ -45,7 +46,7 @@
 | `mobile/lib/api.ts` | Axios client, inject Bearer token | Base URL từ `EXPO_PUBLIC_API_URL` |
 | `mobile/lib/storage.ts` | SecureStore native, localStorage web | Dùng cho Supabase session |
 | `mobile/stores/authStore.ts` | Auth, sync backend, onboarding, sign out | `backendUser` là nguồn profile trên UI |
-| `mobile/stores/foodStore.ts` | Daily summary, search/log, scan, recipes | Refresh summary sau create/delete/confirm |
+| `mobile/stores/foodStore.ts` | Daily summary, search/log, scan, recipes | Web scan upload dùng `Blob/File`; refresh summary sau create/delete/confirm theo `logged_at` |
 
 ## Mobile screens
 
@@ -55,9 +56,9 @@
 | Tabs guard | `mobile/app/(tabs)/_layout.tsx` | Chặn vào tab nếu chưa auth/onboarding; ẩn Settings khỏi tab |
 | Login/Register | `mobile/app/(auth)/login.tsx`, `register.tsx` | Supabase email/password |
 | Onboarding | `mobile/app/(auth)/onboarding.tsx` | Thiết lập profile lần đầu |
-| Home | `mobile/app/(tabs)/index.tsx` | Daily dashboard with calorie SVG ring and profile-based macro bars |
-| Diary | `mobile/app/(tabs)/diary.tsx` | Date picker, daily food log fetch, grouped meal sections, bottom sheet search/add flow, long-press delete confirm, footer calorie progress |
-| Scan | `mobile/app/(tabs)/scan.tsx` | Upload image, confirm scan |
+| Home | `mobile/app/(tabs)/index.tsx` | Daily dashboard with calorie SVG ring and profile-based macro bars; refetch summary khi tab focus |
+| Diary | `mobile/app/(tabs)/diary.tsx` | Date picker, daily food log fetch, grouped meal sections, bottom sheet search/add flow, long-press delete confirm, footer calorie progress; refetch khi tab focus |
+| Scan | `mobile/app/(tabs)/scan.tsx` | Upload image, confirm scan, render error message dạng string và gửi `logged_at` khi lưu log |
 | Recipes | `mobile/app/(tabs)/recipes.tsx` | List/create recipes |
 | Profile | `mobile/app/(tabs)/profile.tsx` | Editable profile + subscription |
 | Settings | `mobile/app/(tabs)/settings.tsx` | Account/app/logout |

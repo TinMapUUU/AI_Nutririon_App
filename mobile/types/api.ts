@@ -145,7 +145,15 @@ export type ConfirmScanPayload = {
   food_id?: string;
   quantity_g: number;
   meal_type: MealType;
+  logged_at?: string;
   create_log?: boolean;
+};
+
+export type ConfirmScanResponse = {
+  food_id: string;
+  food_log_id: string | null;
+  logged_at: string | null;
+  message: string;
 };
 
 export type Recipe = {

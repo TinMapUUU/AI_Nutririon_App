@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from datetime import datetime
 from typing import Optional
 
@@ -16,15 +16,16 @@ class AIScanResult(BaseModel):
 
 
 class AIScanResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True, protected_namespaces=())
+
     scan_id: str
     image_url: str
+    model_used: str
+    vn_food_id: Optional[int] = None
     result: Optional[AIScanResult] = None
     scanned_at: datetime
     daily_scans_used: int
     daily_scans_limit: int
-
-    class Config:
-        from_attributes = True
 
 
 class ConfirmScanRequest(BaseModel):
@@ -32,4 +33,5 @@ class ConfirmScanRequest(BaseModel):
     food_id: Optional[str] = None
     quantity_g: float
     meal_type: str
+    logged_at: Optional[datetime] = None
     create_log: bool = True
