@@ -6,6 +6,8 @@ import type {
   AIScanResponse,
   ConfirmScanPayload,
   DailySummary,
+  FoodCreatePayload,
+  FoodResponse,
   FoodLogCreatePayload,
   FoodLogResponse,
   FoodSearchResult,
@@ -23,6 +25,7 @@ type FoodState = {
   setSelectedDate: (date: string) => void;
   fetchDailySummary: (date?: string) => Promise<void>;
   searchFoods: (query: string) => Promise<FoodSearchResult[]>;
+  createFood: (payload: FoodCreatePayload) => Promise<FoodResponse>;
   createFoodLog: (payload: FoodLogCreatePayload) => Promise<FoodLogResponse>;
   deleteFoodLog: (logId: string) => Promise<void>;
   scanImage: (asset: ImagePickerAsset) => Promise<AIScanResponse>;
@@ -34,7 +37,10 @@ type FoodState = {
 };
 
 export function formatDateInput(date: Date): string {
-  return date.toISOString().slice(0, 10);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 function getAssetMimeType(asset: ImagePickerAsset): string {
@@ -70,7 +76,7 @@ export const useFoodStore = create<FoodState>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const { data } = await apiClient.get<DailySummary>("/food-logs/daily", {
-        params: { log_date: logDate },
+        params: { date: logDate },
       });
       set({ dailySummary: data, selectedDate: logDate });
     } catch (error) {
@@ -97,10 +103,21 @@ export const useFoodStore = create<FoodState>((set, get) => ({
     }
   },
 
+  createFood: async (payload) => {
+    set({ error: null });
+    try {
+      const { data } = await apiClient.post<FoodResponse>("/foods/", payload);
+      return data;
+    } catch (error) {
+      set({ error: getApiErrorMessage(error) });
+      throw error;
+    }
+  },
+
   createFoodLog: async (payload) => {
     set({ isLoading: true, error: null });
     try {
-      const { data } = await apiClient.post<FoodLogResponse>("/food-logs/", payload);
+      const { data } = await apiClient.post<FoodLogResponse>("/food-logs", payload);
       await get().fetchDailySummary();
       return data;
     } catch (error) {

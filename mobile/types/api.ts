@@ -2,7 +2,7 @@ export type Gender = "male" | "female" | "other";
 export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
 export type SubscriptionPlan = "free" | "premium" | "family";
 export type SubscriptionStatus = "active" | "cancelled" | "expired" | "trial";
-export type FoodSource = "usda" | "custom" | "ai_generated" | "user_created";
+export type FoodSource = "usda" | "custom" | "ai_generated" | "user_created" | "vn_database";
 
 export type UserProfile = {
   id: string;
@@ -52,7 +52,9 @@ export type FoodSearchResult = {
   protein_g: number;
   carbs_g: number;
   fat_g: number;
-  image_url: string | null;
+  serving_size_g: number;
+  source: string;
+  image_url?: string | null;
 };
 
 export type FoodResponse = FoodSearchResult & {
@@ -65,12 +67,33 @@ export type FoodResponse = FoodSearchResult & {
   created_at: string;
 };
 
+export type FoodCreatePayload = {
+  name: string;
+  name_vi?: string | null;
+  cuisine_type?: string | null;
+  calories_per_100g: number;
+  protein_g?: number;
+  carbs_g?: number;
+  fat_g?: number;
+  fiber_g?: number;
+  sugar_g?: number;
+  sodium_mg?: number;
+  serving_size_g?: number;
+  barcode?: string | null;
+  image_url?: string | null;
+  source?: FoodSource;
+};
+
 export type FoodLogResponse = {
   id: string;
   user_id: string;
   food_id: string;
   quantity_g: number;
   meal_type: MealType;
+  calories_total: number;
+  protein_total_g: number;
+  carbs_total_g: number;
+  fat_total_g: number;
   image_url: string | null;
   note: string | null;
   logged_at: string;

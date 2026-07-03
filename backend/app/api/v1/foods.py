@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends, Query, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, or_
+from sqlalchemy import case, select, or_
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.user import User
-from app.models.food import Food
+from app.models.food import Food, FoodDatabaseVN, FoodSource
 from app.schemas.food import FoodCreate, FoodResponse, FoodSearchResult
 import uuid
 
@@ -18,17 +18,85 @@ async def search_foods(
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
-    result = await db.execute(
+    query = q.strip()
+    if not query:
+        return []
+
+    pattern = f"%{query}%"
+    results: list[FoodSearchResult] = []
+    included_vn_food_ids: set[int] = set()
+
+    foods_result = await db.execute(
         select(Food)
         .where(
             or_(
-                Food.name.ilike(f"%{q}%"),
-                Food.name_vi.ilike(f"%{q}%"),
+                Food.name.ilike(pattern),
+                Food.name_vi.ilike(pattern),
             )
+        )
+        .order_by(
+            case((Food.source == FoodSource.VN_DATABASE, 0), else_=1),
+            Food.name_vi,
+            Food.name,
         )
         .limit(limit)
     )
-    return result.scalars().all()
+    for food in foods_result.scalars().all():
+        if food.vn_food_id is not None:
+            included_vn_food_ids.add(food.vn_food_id)
+        results.append(_food_to_search_result(food))
+
+    if len(results) >= limit:
+        return results[:limit]
+
+    vn_result = await db.execute(
+        select(FoodDatabaseVN)
+        .where(
+            FoodDatabaseVN.is_active.is_(True),
+            or_(
+                FoodDatabaseVN.name_vi.ilike(pattern),
+                FoodDatabaseVN.name_en.ilike(pattern),
+            ),
+        )
+        .order_by(FoodDatabaseVN.name_vi)
+        .limit(min(100, max(limit * 2, limit + len(included_vn_food_ids))))
+    )
+    for vn_food in vn_result.scalars().all():
+        if vn_food.id in included_vn_food_ids:
+            continue
+        results.append(_vn_food_to_search_result(vn_food))
+        if len(results) >= limit:
+            break
+
+    return results
+
+
+def _food_to_search_result(food: Food) -> FoodSearchResult:
+    return FoodSearchResult(
+        id=food.id,
+        name=food.name,
+        name_vi=food.name_vi,
+        calories_per_100g=food.calories_per_100g,
+        protein_g=food.protein_g,
+        carbs_g=food.carbs_g,
+        fat_g=food.fat_g,
+        serving_size_g=food.serving_size_g,
+        source=food.source.value,
+    )
+
+
+def _vn_food_to_search_result(food: FoodDatabaseVN) -> FoodSearchResult:
+    return FoodSearchResult(
+        id=f"vn-{food.id}",
+        name=food.name_en or food.name_vi,
+        name_vi=food.name_vi,
+        calories_per_100g=food.calories_per_100g,
+        protein_g=food.protein_g,
+        carbs_g=food.carbs_g,
+        fat_g=food.fat_g,
+        serving_size_g=food.serving_size_g,
+        source="food_database_vn",
+    )
 
 
 @router.get("/barcode/{barcode}", response_model=FoodResponse)

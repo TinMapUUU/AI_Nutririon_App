@@ -4,54 +4,65 @@
 
 AI Nutrition App
 
-## Mục đích / Vấn đề giải quyết
+## Mục đích
 
-Ứng dụng dinh dưỡng subscription-based: người dùng đăng nhập bằng Supabase, onboarding mục tiêu cá nhân, scan ảnh bữa ăn bằng AI, ghi nhật ký món ăn, xem daily macro/calorie summary và nâng cấp premium để mở giới hạn scan.
+Ứng dụng theo dõi dinh dưỡng có đăng nhập Supabase, onboarding mục tiêu cá nhân, dashboard calorie/macro, nhật ký bữa ăn, scan món ăn bằng AI, recipe, profile, subscription và định hướng AI coach.
 
-## Tech stack phát hiện từ code
+Hiện trạng 2026-07-03:
+
+- Đăng ký/đăng nhập Supabase hoạt động.
+- User mới được sync vào PostgreSQL qua backend.
+- Docker PostgreSQL dùng database `ai_nutrition`.
+- Web demo chạy ở `http://localhost:3000`.
+- Home đã là dashboard panel cho web.
+- Profile chỉnh sửa được mục tiêu cá nhân.
+- Settings đã tách thành trang riêng.
+
+## Tech stack
 
 | Layer | Công nghệ |
 |---|---|
 | Backend | FastAPI, Python 3.12, SQLAlchemy 2.0 async, Alembic, Pydantic v2, asyncpg |
 | Database/cache | PostgreSQL 16, Redis 7 |
-| Auth | Supabase Auth JWT, `python-jose` |
-| Mobile | Expo SDK 51, React Native 0.74, TypeScript, Expo Router, Zustand, Axios |
-| AI | OpenAI GPT-4o Vision trong `backend/app/services/ai_service.py`; Anthropic key mới ở config, chưa có service dùng trực tiếp |
-| Payments | Stripe checkout/webhook ở backend; RevenueCat env/config dự phòng cho mobile IAP, chưa có endpoint xử lý |
+| Auth | Supabase Auth; backend verify access token qua Supabase Auth endpoint bằng `SUPABASE_SERVICE_KEY` |
+| Frontend | Expo SDK 51, React Native Web, TypeScript, Expo Router, Zustand, Axios |
+| UI | `lucide-react-native`, custom `Button`, `Card`, `Input`, `MacroRing` |
+| AI | OpenAI GPT-4o Vision cho scan; local `.pth` định hướng giai đoạn sau |
+| Payments | Stripe backend có sẵn; RevenueCat/payment Việt Nam định hướng giai đoạn sau |
 | Infra | Docker, Docker Compose, GitHub Actions backend CI |
 
 ## Cấu trúc thư mục cấp cao
 
 ```text
 ai-nutrition-app/
-|-- .github/
-|   `-- workflows/          Backend CI; mobile CI hiện là file trống
+|-- .github/workflows/       Backend CI
 |-- backend/
-|   |-- alembic/            Alembic env và migration schema ban đầu
-|   |-- app/                FastAPI app: api, core, models, schemas, services
-|   `-- tests/              Pytest async, hiện có health/auth smoke tests
+|   |-- alembic/             Migration 001, 002, 003
+|   |-- app/
+|   |   |-- api/v1/          FastAPI routes
+|   |   |-- core/            Config, DB, auth dependencies
+|   |   |-- models/          SQLAlchemy models
+|   |   |-- schemas/         Pydantic schemas
+|   |   `-- services/        Auth, AI, subscription services
+|   `-- tests/               Pytest smoke tests
 |-- mobile/
-|   |-- app/                Expo Router screens: auth, tabs, root guard
-|   |-- components/         UI và food components
-|   |-- lib/                Axios client, Supabase client, secure storage
-|   |-- stores/             Zustand auth/food stores
-|   `-- types/              TypeScript API contracts
-|-- wiki/                   Bộ wiki này
-|-- docker-compose.yml      Postgres, Redis, backend
-`-- README.md              Setup ngắn và danh sách endpoint
+|   |-- app/                 Expo Router screens
+|   |-- components/          UI và food components
+|   |-- lib/                 Axios, Supabase, storage
+|   |-- stores/              Zustand stores
+|   |-- types/               API TypeScript contracts
+|   `-- scripts/start-web.js Expo web launcher port 3000
+|-- wiki/                    Bộ wiki này
+`-- docker-compose.yml       PostgreSQL, Redis, backend
 ```
 
 ## Cách chạy local
 
-Backend theo `README.md` và `docker-compose.yml`:
+### Backend bằng Docker
 
-```bash
-cp backend/.env.example backend/.env
-docker compose up db redis -d
-cd backend
-pip install -r requirements.txt
-alembic upgrade head
-uvicorn app.main:app --reload
+```powershell
+cd "D:\Work\Do An\ai-nutrition-app"
+docker compose up -d db redis backend
 ```
 
 Endpoint kiểm tra:
@@ -59,43 +70,58 @@ Endpoint kiểm tra:
 | URL | Mục đích |
 |---|---|
 | `http://localhost:8000/health` | Health check |
-| `http://localhost:8000/docs` | Swagger UI trong môi trường development |
+| `http://localhost:8000/docs` | Swagger UI khi `ENVIRONMENT=development` |
 
-Mobile theo `mobile/package.json`:
+### Database Docker trong pgAdmin
 
-```bash
-cd mobile
-npm install
-npm run start
+| Field | Giá trị |
+|---|---|
+| Host | `localhost` |
+| Port | `5433` |
+| Database | `ai_nutrition` |
+| Username | `postgres` |
+| Password | `password` |
+
+Lưu ý: nếu chạy backend local bằng terminal thì `backend/.env DATABASE_URL` nên trỏ về `localhost:5433/ai_nutrition`. Docker backend override bằng `db:5432/ai_nutrition`.
+
+### Frontend web
+
+```powershell
+cd "D:\Work\Do An\ai-nutrition-app\mobile"
+npm.cmd run web
 ```
+
+Khi Metro cache lỗi hoặc web load mãi:
+
+```powershell
+npm.cmd run web:clear
+```
+
+Web demo: `http://localhost:3000`
 
 ## Biến môi trường quan trọng
 
-Backend từ `backend/.env.example` và `backend/app/core/config.py`:
+Backend:
 
 | Biến | Bắt buộc | Mục đích |
 |---|---:|---|
 | `DATABASE_URL` | Có | SQLAlchemy async URL đến PostgreSQL |
 | `SUPABASE_URL` | Có | Supabase project URL |
-| `SUPABASE_SERVICE_KEY` | Có khi dùng admin/server-side Supabase | Có trong config nhưng hiện chưa được gọi |
-| `SUPABASE_JWT_SECRET` | Có | Verify JWT Supabase trong `core/security.py` |
-| `OPENAI_API_KEY` | Có cho AI scan | Gọi GPT-4o trong `ai_service.py` |
-| `ANTHROPIC_API_KEY` | Không | Dự phòng Claude coach, chưa có implementation |
-| `STRIPE_SECRET_KEY` | Có cho checkout/webhook | Tạo Stripe checkout và verify webhook |
-| `STRIPE_WEBHOOK_SECRET` | Có cho webhook | Verify Stripe signature |
-| `STRIPE_PREMIUM_PRICE_ID` | Có cho premium checkout | Price ID plan premium |
-| `STRIPE_FAMILY_PRICE_ID` | Có cho family checkout | Price ID plan family |
-| `REVENUECAT_API_KEY` | Không | Dự phòng mobile IAP |
-| `ENVIRONMENT` | Không | `development` bật `/docs` và SQL echo |
-| `CORS_ORIGINS` | Không | Danh sách origin phân tách bằng dấu phẩy |
-| `AI_SCAN_DAILY_FREE_LIMIT` | Không | Mặc định 5 scan/ngày |
-| `S3_BUCKET`, `S3_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Không | Storage dự phòng, chưa có module dùng |
+| `SUPABASE_SERVICE_KEY` | Có | Backend gọi Supabase Auth `/auth/v1/user` để verify token |
+| `SUPABASE_JWT_SECRET` | Không còn là đường verify chính | Giữ trong config nhưng auth hiện dùng service key |
+| `OPENAI_API_KEY` | Có cho AI scan | Gọi GPT-4o Vision |
+| `ANTHROPIC_API_KEY` | Chưa dùng | Dự phòng AI coach |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Có nếu bật Stripe | Checkout/webhook |
+| `REVENUECAT_API_KEY` | Chưa dùng | Dự phòng mobile IAP |
+| `CORS_ORIGINS` | Có cho web local | Nên gồm `http://localhost:3000` |
+| `AI_SCAN_DAILY_FREE_LIMIT` | Không | Quota free scan mặc định |
+| `S3_*`, `AWS_*` | Chưa dùng | Dự phòng storage |
 
-Mobile từ `mobile/.env.example`:
+Frontend:
 
 | Biến | Mục đích |
 |---|---|
-| `EXPO_PUBLIC_API_URL` | Base URL API, mặc định `http://localhost:8000/api/v1` |
-| `EXPO_PUBLIC_SUPABASE_URL` | Supabase URL cho mobile client |
-| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon key |
-| `EXPO_PUBLIC_APP_SCHEME` | Deep link scheme, mặc định `ainutrition` |
+| `EXPO_PUBLIC_API_URL` | Base URL API, ví dụ `http://localhost:8000/api/v1` |
+| `EXPO_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon/public hoặc publishable key |
+| `EXPO_PUBLIC_APP_SCHEME` | Deep link scheme |

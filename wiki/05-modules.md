@@ -1,221 +1,74 @@
 # Tham chiếu module
 
-## Backend App
-
-### Vị trí
-
-`backend/app/main.py`
-
-### Trách nhiệm
-
-Tạo FastAPI app, cấu hình CORS, mount `api_router` tại `/api/v1`, expose `/health`. Swagger chỉ bật khi `ENVIRONMENT=development`.
-
-### Interface công khai
-
-`app`, `GET /health`
-
-### Phụ thuộc
-
-`FastAPI`, `CORSMiddleware`, `settings`, `api_router`
-
-### Lưu ý khi sửa
-
-Không import model/service nặng ở startup nếu không cần; app đang không tạo DB schema tự động, migration do Alembic quản lý.
-
-## Core Config/Database/Security
-
-### Vị trí
-
-`backend/app/core/config.py`, `backend/app/core/database.py`, `backend/app/core/security.py`, `backend/app/core/dependencies.py`
-
-### Trách nhiệm
-
-Load env, tạo async DB session, verify JWT Supabase, cung cấp dependency current user/premium.
-
-### Interface công khai
-
-`settings`, `get_db`, `verify_supabase_token`, `extract_user_id`, `get_current_user`, `get_premium_user`
-
-### Phụ thuộc
-
-`pydantic-settings`, SQLAlchemy async, `python-jose`, FastAPI dependency injection.
-
-### Lưu ý khi sửa
-
-`get_db` commit sau mỗi request thành công; nếu route tự commit/rollback cần tránh double transaction logic. `get_current_user` yêu cầu user đã sync trong DB.
-
-## Auth API/Service
-
-### Vị trí
-
-`backend/app/api/v1/auth.py`, `backend/app/services/auth_service.py`
-
-### Trách nhiệm
-
-Sync Supabase user, trả current user, hoàn tất onboarding và tính calorie goal.
-
-### Interface công khai
-
-`POST /auth/sync`, `POST /auth/onboarding`, `GET /auth/me`, `get_or_create_user`, `complete_onboarding`
-
-### Phụ thuộc
-
-`User`, `UserProfile`, `Subscription`, Supabase JWT helpers.
-
-### Lưu ý khi sửa
-
-`sync_user` phải giữ kiểm tra `token_user_id == body.supabase_uid` để tránh mạo danh. Công thức calorie hiện đơn giản; nếu đổi cần cập nhật onboarding wiki và test.
-
-## Foods and Food Logs
-
-### Vị trí
-
-`backend/app/api/v1/foods.py`, `backend/app/api/v1/food_logs.py`, `backend/app/models/food.py`, `backend/app/models/food_log.py`
-
-### Trách nhiệm
-
-Search/lookup/create food; tạo/xóa log; tính daily summary.
-
-### Interface công khai
-
-`GET /foods/search`, `GET /foods/barcode/{barcode}`, `GET /foods/{food_id}`, `POST /foods/`, `GET /food-logs/daily`, `POST /food-logs/`, `DELETE /food-logs/{log_id}`
-
-### Phụ thuộc
-
-SQLAlchemy models `Food`, `FoodLog`, `UserProfile`; schemas `FoodCreate`, `FoodLogCreate`, `DailySummary`.
-
-### Lưu ý khi sửa
-
-Daily summary tính macro từ `food.*_per_100g` và `quantity_g`; nếu thêm serving/unit cần giữ backward compatibility hoặc đổi schema/API rõ ràng.
-
-## AI Scan
-
-### Vị trí
-
-`backend/app/api/v1/ai_scan.py`, `backend/app/services/ai_service.py`, `backend/app/models/ai_scan.py`
-
-### Trách nhiệm
-
-Nhận ảnh, kiểm tra free limit/premium, gọi GPT-4o Vision, lưu kết quả scan, confirm scan thành food/log.
-
-### Interface công khai
-
-`POST /ai-scan/`, `POST /ai-scan/confirm`, `analyze_food_image`, `encode_image_to_base64`
-
-### Phụ thuộc
-
-OpenAI SDK, `AIScan`, `Food`, `FoodLog`, `Subscription`, settings `AI_SCAN_DAILY_FREE_LIMIT`.
-
-### Lưu ý khi sửa
-
-Không lưu data URL đầy đủ vào `image_url` hiện tại vì code đang cắt 100 ký tự; nếu cần lưu ảnh thật hãy thêm storage service và migration. Confirm đang convert `meal_type` bằng enum thủ công, cần validate kỹ nếu mở API public.
-
-## Subscriptions
-
-### Vị trí
-
-`backend/app/api/v1/subscriptions.py`, `backend/app/services/subscription_service.py`, `backend/app/models/subscription.py`
-
-### Trách nhiệm
-
-Đọc subscription, tạo Stripe checkout, xử lý Stripe webhook để active/cancel plan.
-
-### Interface công khai
-
-`GET /subscriptions/me`, `POST /subscriptions/checkout`, `POST /subscriptions/webhook/stripe`, `create_checkout_session`, `handle_stripe_webhook`
-
-### Phụ thuộc
-
-Stripe SDK, `Subscription`, `SubscriptionPlan`, `SubscriptionStatus`, env Stripe.
-
-### Lưu ý khi sửa
-
-Webhook không dùng auth nhưng phải verify `stripe-signature`. Nếu thêm RevenueCat, cần quy định source of truth khi Stripe và RevenueCat cùng có trạng thái.
-
-## Recipes
-
-### Vị trí
-
-`backend/app/api/v1/recipes.py`, `backend/app/models/recipe.py`
-
-### Trách nhiệm
-
-CRUD recipe cá nhân, cho phép đọc recipe public.
-
-### Interface công khai
-
-`GET /recipes/`, `POST /recipes/`, `GET /recipes/{recipe_id}`, `PUT /recipes/{recipe_id}`, `DELETE /recipes/{recipe_id}`
-
-### Phụ thuộc
-
-`Recipe`, SQLAlchemy, Pydantic models local trong route file.
-
-### Lưu ý khi sửa
-
-File route đang định nghĩa `RecipeCreate/RecipeResponse` cục bộ dù có `backend/app/schemas/recipe.py`; nên thống nhất nếu schema phát triển.
-
-## Mobile Auth Store
-
-### Vị trí
-
-`mobile/stores/authStore.ts`
-
-### Trách nhiệm
-
-Khởi tạo Supabase session, auth email/password/Google, sync backend, onboarding, sign out.
-
-### Interface công khai
-
-`initialize`, `signIn`, `signUp`, `signInWithGoogle`, `syncBackend`, `completeOnboarding`, `signOut`
-
-### Phụ thuộc
-
-Supabase client, Axios API client, Expo Linking/WebBrowser, Zustand.
-
-### Lưu ý khi sửa
-
-`isUserOnboarded` dựa vào profile fields truthy; giá trị `0` sẽ bị xem là chưa onboard. Token backend được inject ở Axios interceptor, không truyền tay trong store.
-
-## Mobile Food Store
-
-### Vị trí
-
-`mobile/stores/foodStore.ts`
-
-### Trách nhiệm
-
-Fetch daily summary, search food, create/delete logs, scan/confirm image, fetch/create recipes.
-
-### Interface công khai
-
-`fetchDailySummary`, `searchFoods`, `createFoodLog`, `deleteFoodLog`, `scanImage`, `confirmScan`, `fetchRecipes`, `createRecipe`
-
-### Phụ thuộc
-
-Axios API client, Expo ImagePicker asset type, Zustand.
-
-### Lưu ý khi sửa
-
-Sau create/delete/confirm, store refresh daily summary. Nếu thêm optimistic update cần giữ đồng bộ `selectedDate`.
-
-## Mobile Navigation and Screens
-
-### Vị trí
-
-`mobile/app/_layout.tsx`, `mobile/app/(auth)/*`, `mobile/app/(tabs)/*`
-
-### Trách nhiệm
-
-Guard route theo auth/onboarding và UI chính: dashboard, scan, diary, recipes, profile.
-
-### Interface công khai
-
-Expo Router file-based routes.
-
-### Phụ thuộc
-
-Expo Router, stores, UI components, lucide-react-native.
-
-### Lưu ý khi sửa
-
-Root guard phụ thuộc `segments[0]` và `segments[1]`; khi thêm route auth/tabs mới cần kiểm tra redirect không vòng lặp.
+## Backend core
+
+| Module | Trách nhiệm | Lưu ý khi sửa |
+|---|---|---|
+| `backend/app/main.py` | Tạo FastAPI app, CORS, `/health`, mount `/api/v1` | Không tạo schema tự động ở startup |
+| `backend/app/core/config.py` | Load env bằng Pydantic Settings | Không hardcode secret |
+| `backend/app/core/database.py` | Async engine/session, commit/rollback theo request | Route không nên tự quản lý transaction nếu không cần |
+| `backend/app/core/security.py` | Verify Supabase token qua Auth endpoint | Cần `SUPABASE_URL` và `SUPABASE_SERVICE_KEY` |
+| `backend/app/core/dependencies.py` | `get_current_user`, `get_premium_user` | User phải sync DB trước |
+
+## Backend API/service
+
+| Module | Interface chính | Trách nhiệm |
+|---|---|---|
+| `backend/app/api/v1/auth.py` | `/auth/sync`, `/auth/onboarding`, `/auth/me` | Sync user, onboarding/profile update |
+| `backend/app/services/auth_service.py` | `get_or_create_user`, `complete_onboarding` | Tạo user/profile/subscription, tính calorie/macro |
+| `backend/app/api/v1/profiles.py` | `/profiles/me` GET/PUT | Profile CRUD trực tiếp |
+| `backend/app/api/v1/foods.py` | `/foods/search`, `/foods/{id}`, `/foods/` | Food catalog |
+| `backend/app/api/v1/food_logs.py` | `/food-logs/daily`, `/food-logs/` | Daily summary, create/delete log |
+| `backend/app/api/v1/ai_scan.py` | `/ai-scan/`, `/ai-scan/confirm` | Scan ảnh, quota, confirm |
+| `backend/app/services/ai_service.py` | `analyze_food_image` | Gọi GPT-4o Vision |
+| `backend/app/api/v1/recipes.py` | `/recipes` CRUD | Recipe cá nhân/public |
+| `backend/app/api/v1/subscriptions.py` | `/subscriptions/me`, checkout, webhook | Subscription và Stripe |
+| `backend/app/services/subscription_service.py` | Stripe session/webhook helpers | Verify webhook signature |
+
+## Backend models
+
+| File | Model chính | Ghi chú |
+|---|---|---|
+| `models/user.py` | `User`, `UserProfile` | Goal/activity enum, macro goals, onboarding flag |
+| `models/subscription.py` | `Subscription` | Free/premium/family |
+| `models/food.py` | `FoodDatabaseVN`, `Food` | VN database + catalog |
+| `models/food_log.py` | `FoodLog` | Lưu macro totals |
+| `models/ai_scan.py` | `AIScan` | `model_used`, confidence, local/gpt4o |
+| `models/recipe.py` | `Recipe` | Cuisine/tags |
+| `models/meal_plan.py` | `MealPlan` | Chưa có API |
+
+## Mobile stores/libs
+
+| Module | Trách nhiệm | Lưu ý |
+|---|---|---|
+| `mobile/lib/supabase.ts` | Tạo Supabase client, validate env public | Frontend chỉ dùng anon/public key |
+| `mobile/lib/api.ts` | Axios client, inject Bearer token | Base URL từ `EXPO_PUBLIC_API_URL` |
+| `mobile/lib/storage.ts` | SecureStore native, localStorage web | Dùng cho Supabase session |
+| `mobile/stores/authStore.ts` | Auth, sync backend, onboarding, sign out | `backendUser` là nguồn profile trên UI |
+| `mobile/stores/foodStore.ts` | Daily summary, search/log, scan, recipes | Refresh summary sau create/delete/confirm |
+
+## Mobile screens
+
+| Screen | File | Trạng thái |
+|---|---|---|
+| Root guard | `mobile/app/_layout.tsx` | Điều hướng auth/onboarding/tabs |
+| Tabs guard | `mobile/app/(tabs)/_layout.tsx` | Chặn vào tab nếu chưa auth/onboarding; ẩn Settings khỏi tab |
+| Login/Register | `mobile/app/(auth)/login.tsx`, `register.tsx` | Supabase email/password |
+| Onboarding | `mobile/app/(auth)/onboarding.tsx` | Thiết lập profile lần đầu |
+| Home | `mobile/app/(tabs)/index.tsx` | Daily dashboard with calorie SVG ring and profile-based macro bars |
+| Diary | `mobile/app/(tabs)/diary.tsx` | Date picker, daily food log fetch, grouped meal sections, bottom sheet search/add flow, long-press delete confirm, footer calorie progress |
+| Scan | `mobile/app/(tabs)/scan.tsx` | Upload image, confirm scan |
+| Recipes | `mobile/app/(tabs)/recipes.tsx` | List/create recipes |
+| Profile | `mobile/app/(tabs)/profile.tsx` | Editable profile + subscription |
+| Settings | `mobile/app/(tabs)/settings.tsx` | Account/app/logout |
+
+## UI components
+
+| Component | Vai trò |
+|---|---|
+| `Button` | Primary/secondary/ghost/danger, icon + loading |
+| `Card` | Panel/card surface |
+| `Input` | Labeled text input |
+| `MacroRing` | Calorie progress ring |
+| `NutritionCard` | Macro tổng cũ, vẫn dùng được ở màn khác |
+| `FoodLogItem` | Row log món ăn |

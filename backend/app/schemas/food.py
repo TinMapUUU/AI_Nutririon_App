@@ -40,13 +40,12 @@ class FoodSearchResult(BaseModel):
     id: str
     name: str
     name_vi: Optional[str] = None
-    cuisine_type: Optional[CuisineType] = None
     calories_per_100g: float
     protein_g: float
     carbs_g: float
     fat_g: float
     serving_size_g: float
-    image_url: Optional[str] = None
+    source: str
 
     class Config:
         from_attributes = True

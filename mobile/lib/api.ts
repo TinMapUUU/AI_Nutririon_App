@@ -1,6 +1,7 @@
 import axios, { AxiosError } from "axios";
 
 import { supabase } from "@/lib/supabase";
+import type { UserProfile } from "@/types/api";
 
 export const apiClient = axios.create({
   baseURL: process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:8000/api/v1",
@@ -37,4 +38,9 @@ export function getApiErrorMessage(error: unknown): string {
   }
 
   return "Unexpected error";
+}
+
+export async function getProfile(): Promise<UserProfile> {
+  const { data } = await apiClient.get<UserProfile>("/profiles/me");
+  return data;
 }

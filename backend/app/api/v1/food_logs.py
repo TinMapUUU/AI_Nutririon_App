@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Query, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from sqlalchemy.orm import selectinload
-from datetime import datetime, date
+from datetime import date as date_type, datetime, time, timedelta, timezone
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.user import User, UserProfile
@@ -16,12 +16,28 @@ router = APIRouter()
 
 @router.get("/daily", response_model=DailySummary)
 async def get_daily_summary(
-    log_date: date = Query(default_factory=date.today),
+    summary_date: date_type | None = Query(default=None, alias="date"),
+    log_date: date_type | None = Query(default=None, include_in_schema=False),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    start = datetime.combine(log_date, datetime.min.time())
-    end = datetime.combine(log_date, datetime.max.time())
+    target_date = summary_date or log_date or date_type.today()
+    start = datetime.combine(target_date, time.min, tzinfo=timezone.utc)
+    end = start + timedelta(days=1)
+
+    totals_result = await db.execute(
+        select(
+            func.coalesce(func.sum(FoodLog.calories_total), 0.0),
+            func.coalesce(func.sum(FoodLog.protein_total_g), 0.0),
+            func.coalesce(func.sum(FoodLog.carbs_total_g), 0.0),
+            func.coalesce(func.sum(FoodLog.fat_total_g), 0.0),
+        ).where(
+            FoodLog.user_id == current_user.id,
+            FoodLog.logged_at >= start,
+            FoodLog.logged_at < end,
+        )
+    )
+    total_calories, total_protein, total_carbs, total_fat = totals_result.one()
 
     result = await db.execute(
         select(FoodLog)
@@ -29,32 +45,30 @@ async def get_daily_summary(
         .where(
             FoodLog.user_id == current_user.id,
             FoodLog.logged_at >= start,
-            FoodLog.logged_at <= end,
+            FoodLog.logged_at < end,
         )
         .order_by(FoodLog.logged_at)
     )
     logs = result.scalars().all()
 
-    total_calories = sum(l.calories_total for l in logs)
-    total_protein = sum(l.protein_total_g for l in logs)
-    total_carbs = sum(l.carbs_total_g for l in logs)
-    total_fat = sum(l.fat_total_g for l in logs)
-
-    profile_result = await db.execute(select(UserProfile).where(UserProfile.user_id == current_user.id))
-    profile = profile_result.scalar_one_or_none()
+    profile_result = await db.execute(
+        select(UserProfile.daily_calorie_goal).where(UserProfile.user_id == current_user.id)
+    )
+    calorie_goal = profile_result.scalar_one_or_none()
 
     return DailySummary(
-        date=log_date,
-        total_calories=round(total_calories, 1),
-        total_protein_g=round(total_protein, 1),
-        total_carbs_g=round(total_carbs, 1),
-        total_fat_g=round(total_fat, 1),
-        calorie_goal=profile.daily_calorie_goal if profile else None,
+        date=target_date,
+        total_calories=round(float(total_calories), 1),
+        total_protein_g=round(float(total_protein), 1),
+        total_carbs_g=round(float(total_carbs), 1),
+        total_fat_g=round(float(total_fat), 1),
+        calorie_goal=calorie_goal,
         logs=logs,
     )
 
 
-@router.post("/", response_model=FoodLogResponse, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=FoodLogResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/", response_model=FoodLogResponse, status_code=status.HTTP_201_CREATED, include_in_schema=False)
 async def create_food_log(
     body: FoodLogCreate,
     current_user: User = Depends(get_current_user),
@@ -101,3 +115,4 @@ async def delete_food_log(
     if not log:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Log not found")
     await db.delete(log)
+    await db.commit()

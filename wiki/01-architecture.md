@@ -4,69 +4,71 @@
 
 ```mermaid
 flowchart TD
-  Mobile[Expo React Native app] -->|Bearer Supabase access token| API[FastAPI /api/v1]
-  Mobile -->|email/password, Google OAuth| Supabase[Supabase Auth]
-  API -->|JWT verify via SUPABASE_JWT_SECRET| Supabase
-  API --> DB[(PostgreSQL)]
-  API --> Redis[(Redis)]
+  Web[Expo React Native Web localhost:3000] -->|Axios + Bearer token| API[FastAPI localhost:8000 /api/v1]
+  Web -->|email/password, OAuth| Supabase[Supabase Auth]
+  API -->|GET /auth/v1/user + service key| Supabase
+  API --> DB[(PostgreSQL 16 ai_nutrition)]
+  API --> Redis[(Redis 7)]
   API --> OpenAI[OpenAI GPT-4o Vision]
   API --> Stripe[Stripe Checkout/Webhook]
-  API -.future.-> RevenueCat[RevenueCat mobile IAP]
-  API -.future.-> Anthropic[Claude coach]
+  API -.future.-> RevenueCat[RevenueCat / mobile IAP]
+  API -.future.-> PTH[Local .pth food classifier]
 ```
 
-## Service/module lõi và trách nhiệm
+## Trách nhiệm chính
 
-| Module | Vai trò |
+| Lớp | Trách nhiệm |
 |---|---|
-| `backend/app/main.py` | Khởi tạo FastAPI, CORS, `/health`, mount router `/api/v1` |
-| `backend/app/core/config.py` | Load env bằng Pydantic Settings |
-| `backend/app/core/database.py` | Async engine/session, transaction commit/rollback theo request |
-| `backend/app/core/security.py` | Decode Supabase JWT HS256, audience `authenticated` |
-| `backend/app/core/dependencies.py` | Dependency lấy current user và kiểm tra premium |
-| `backend/app/api/v1/*.py` | Route FastAPI theo domain: auth, profile, food, log, scan, recipe, subscription |
-| `backend/app/services/auth_service.py` | Sync user, tạo profile/subscription free, tính calorie goal khi onboarding |
-| `backend/app/services/ai_service.py` | Encode ảnh base64, gọi GPT-4o và chuẩn hóa kết quả dinh dưỡng |
-| `backend/app/services/subscription_service.py` | Tạo Stripe checkout, xử lý webhook subscription |
-| `mobile/stores/authStore.ts` | Supabase auth, sync backend, onboarding state |
-| `mobile/stores/foodStore.ts` | Daily summary, food search/log, AI scan/confirm, recipes |
-| `mobile/lib/api.ts` | Axios client, tự inject Bearer token từ Supabase session |
+| Mobile/Web | Auth UI, route guard, dashboard, diary, scan, recipes, profile, settings |
+| Zustand stores | Giữ auth/session/backend user, daily summary, food logs, scan, recipes |
+| API client | Inject Bearer token từ Supabase session vào request backend |
+| FastAPI | Verify token, sync user, xử lý nghiệp vụ, trả JSON API |
+| PostgreSQL | Source of truth cho user mirror, profile, subscription, food, logs, scan, recipes |
+| Supabase | Identity provider; không thay thế DB nghiệp vụ local |
+| OpenAI | Nhận diện món ăn từ ảnh ở luồng AI scan |
 
-## Mẫu giao tiếp giữa module
+## Mẫu giao tiếp
 
 | Pattern | Mô tả |
 |---|---|
-| Mobile -> Backend | Axios dùng `EXPO_PUBLIC_API_URL`; interceptor thêm `Authorization: Bearer <Supabase access_token>` |
-| Backend auth | `get_current_user` verify JWT, lấy `sub`, query bảng `users`; nếu user chưa sync trả 404 |
-| Backend DB | Route nhận `AsyncSession` từ `get_db`; dependency commit khi success, rollback khi exception |
-| AI scan | Route nhận multipart image, encode data URL, gọi OpenAI, lưu `ai_scans.ai_result` JSONB |
-| Subscription | Checkout session lưu `metadata.user_id` và `metadata.plan`; webhook update dòng `subscriptions` |
-| Mobile route guard | `mobile/app/_layout.tsx` chuyển hướng login/onboarding/tabs dựa vào session và profile |
+| Auth | Frontend đăng nhập Supabase, sau đó gọi `POST /auth/sync` để mirror user vào PostgreSQL |
+| API auth | Backend nhận Bearer token, gọi Supabase Auth endpoint để lấy user id thật |
+| DB transaction | `get_db` commit khi request thành công, rollback khi exception |
+| Dashboard | Home gọi `GET /food-logs/daily`, kết hợp `backendUser.profile` để hiển thị mục tiêu |
+| Profile update | Profile gọi lại `POST /auth/onboarding` để cập nhật mục tiêu và tính lại calorie/macro |
+| Settings | Trang ẩn trong tab route, vào từ Profile, không hiện ở bottom tab |
 
-## Cách sử dụng database
+## Module lõi
 
-PostgreSQL là source of truth cho user mirror, profile, food catalog, logs, scans, recipes, meal plans và subscriptions. Supabase chỉ là identity provider; user phải được sync qua `POST /api/v1/auth/sync` trước khi gọi endpoint cần `get_current_user`.
-
-SQLAlchemy models nằm trong `backend/app/models/`; Alembic import tất cả model ở `backend/alembic/env.py` để autogenerate metadata. Migration hiện tại là `backend/alembic/versions/001_initial_schema.py`.
-
-Redis được khai báo trong `docker-compose.yml`, nhưng chưa có module backend sử dụng cache/queue.
+| Module | Vai trò |
+|---|---|
+| `backend/app/main.py` | Tạo FastAPI app, CORS, `/health`, mount `/api/v1` |
+| `backend/app/core/security.py` | Verify Supabase token bằng `SUPABASE_SERVICE_KEY` |
+| `backend/app/services/auth_service.py` | Sync user, tạo profile/subscription, onboarding/profile update |
+| `backend/app/api/v1/food_logs.py` | Tạo/xóa log và trả daily summary |
+| `backend/app/api/v1/ai_scan.py` | AI scan quota, upload, confirm scan |
+| `mobile/stores/authStore.ts` | Supabase auth, backend sync, onboarding state |
+| `mobile/stores/foodStore.ts` | Daily summary, food search/log, scan, recipes |
+| `mobile/app/(tabs)/index.tsx` | Web dashboard Home |
+| `mobile/app/(tabs)/profile.tsx` | Profile editable form và subscription panel |
+| `mobile/app/(tabs)/settings.tsx` | Settings/account/logout |
 
 ## Dịch vụ bên ngoài
 
 | Service | Hiện trạng |
 |---|---|
-| Supabase Auth | Đang dùng trong mobile và backend JWT middleware |
-| OpenAI GPT-4o | Đang dùng cho food image scan trong `ai_service.py` |
-| Anthropic Claude | Có env/dependency, chưa có service gọi |
-| Stripe | Có checkout và webhook backend; profile mobile hiện báo payment chưa bật |
-| RevenueCat | Có env/dependency định hướng, chưa có backend/mobile integration thật |
-| S3/AWS | Có env dự phòng, chưa có storage service |
+| Supabase Auth | Đang dùng thật cho register/login và token verification |
+| OpenAI GPT-4o | Backend đã có service scan ảnh |
+| Anthropic | Có env, chưa có service dùng trực tiếp |
+| Stripe | Có checkout/webhook backend; chưa phù hợp merchant Việt Nam nếu không có tài khoản hỗ trợ |
+| RevenueCat | Định hướng mobile IAP, chưa tích hợp thật |
+| S3/R2 | Có env dự phòng, chưa có storage service |
 
-## Hạ tầng
+## Hạ tầng local
 
 | Thành phần | File | Ghi chú |
 |---|---|---|
-| Docker backend | `backend/Dockerfile` | Python 3.12 slim, install requirements, expose 8000 |
-| Compose | `docker-compose.yml` | Postgres 16, Redis 7, backend reload; backend phụ thuộc DB healthy |
-| Backend CI | `.github/workflows/backend-ci.yml` | Setup Python 3.12, Postgres service, Alembic upgrade, pytest, ruff |
-| Mobile CI | `.github/workflows/mobile-ci.yml` | File tồn tại nhưng đang trống |
+| Docker Compose | `docker-compose.yml` | DB host port `5433`, backend `8000`, Redis `6379` |
+| Backend image | `backend/Dockerfile` | Python 3.12 |
+| Frontend launcher | `mobile/scripts/start-web.js` | Chạy Expo web port `3000`, offline mode |
+| Backend CI | `.github/workflows/backend-ci.yml` | Alembic, pytest, ruff |

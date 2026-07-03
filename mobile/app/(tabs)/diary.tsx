@@ -1,30 +1,99 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Alert,
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
-import { ChevronLeft, ChevronRight, Search } from "lucide-react-native";
+import { useLocalSearchParams } from "expo-router";
+import { ChevronLeft, ChevronRight, Plus, Search, X } from "lucide-react-native";
 
-import { FoodLogItem } from "@/components/food/FoodLogItem";
-import { NutritionCard } from "@/components/food/NutritionCard";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { Input } from "@/components/ui/Input";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import { formatDateInput, useFoodStore } from "@/stores/foodStore";
-import type { FoodSearchResult, MealType } from "@/types/api";
+import type { FoodLogResponse, FoodSearchResult, MealType } from "@/types/api";
 
-const mealOptions: Array<{ label: string; value: MealType }> = [
-  { label: "Sang", value: "breakfast" },
-  { label: "Trua", value: "lunch" },
-  { label: "Toi", value: "dinner" },
-  { label: "Phu", value: "snack" },
+type SheetMode = "search" | "manual";
+
+const mealSections: Array<{ label: string; value: MealType }> = [
+  { label: "Bữa sáng", value: "breakfast" },
+  { label: "Bữa trưa", value: "lunch" },
+  { label: "Bữa tối", value: "dinner" },
+  { label: "Bữa phụ", value: "snack" },
 ];
+
+function parseDateInput(dateValue: string): Date {
+  const [year = 0, month = 1, day = 1] = dateValue.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
+function formatDisplayDate(dateValue: string): string {
+  const today = formatDateInput(new Date());
+  const yesterday = parseDateInput(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+
+  if (dateValue === today) {
+    return "Hôm nay";
+  }
+
+  if (dateValue === formatDateInput(yesterday)) {
+    return "Hôm qua";
+  }
+
+  const date = parseDateInput(dateValue);
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  return `${day}/${month}/${date.getFullYear()}`;
+}
+
+function getFoodName(log: FoodLogResponse): string {
+  return log.food.name_vi || log.food.name;
+}
+
+function getSearchFoodName(food: FoodSearchResult): string {
+  return food.name_vi || food.name;
+}
+
+function getLogCalories(log: FoodLogResponse): number {
+  return Number(log.calories_total ?? 0);
+}
+
+function getMealTotal(logs: FoodLogResponse[]): number {
+  return logs.reduce((total, log) => total + getLogCalories(log), 0);
+}
+
+function getMealLabel(mealType: MealType | null): string {
+  return mealSections.find((section) => section.value === mealType)?.label ?? "";
+}
+
+function getDefaultQuantity(food: FoodSearchResult): number {
+  const servingSize = Number(food.serving_size_g ?? 0);
+  return Number.isFinite(servingSize) && servingSize > 0 ? servingSize : 100;
+}
+
+function getLoggedAt(dateValue: string): string {
+  return `${dateValue}T12:00:00.000Z`;
+}
+
+function isMealType(value: unknown): value is MealType {
+  return value === "breakfast" || value === "lunch" || value === "dinner" || value === "snack";
+}
+
+function normalizeParam(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function parsePositiveNumber(value: string): number {
+  return Number(value.replace(",", "."));
+}
 
 export default function DiaryScreen() {
   const {
@@ -34,14 +103,35 @@ export default function DiaryScreen() {
     fetchDailySummary,
     setSelectedDate,
     searchFoods,
+    createFood,
     createFoodLog,
     deleteFoodLog,
     error,
   } = useFoodStore();
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<FoodSearchResult[]>([]);
-  const [quantity, setQuantity] = useState("150");
-  const [mealType, setMealType] = useState<MealType>("lunch");
+  const params = useLocalSearchParams<{
+    meal_type?: string;
+    mode?: string;
+    open?: string;
+  }>();
+  const routeOpenRef = useRef<string | null>(null);
+  const searchInputRef = useRef<TextInput | null>(null);
+  const [activeMealType, setActiveMealType] = useState<MealType | null>(null);
+  const [sheetMode, setSheetMode] = useState<SheetMode>("search");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<FoodSearchResult[]>([]);
+  const [selectedFood, setSelectedFood] = useState<FoodSearchResult | null>(null);
+  const [quantity, setQuantity] = useState("100");
+  const [manualName, setManualName] = useState("");
+  const [manualCalories, setManualCalories] = useState("");
+  const [manualProtein, setManualProtein] = useState("0");
+  const [manualCarbs, setManualCarbs] = useState("0");
+  const [manualFat, setManualFat] = useState("0");
+  const [isSearchLoading, setIsSearchLoading] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [sheetError, setSheetError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<FoodLogResponse | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -55,135 +145,613 @@ export default function DiaryScreen() {
     void load();
   }, [load]);
 
-  async function handleSearch() {
-    try {
-      setResults(await searchFoods(query));
-    } catch {
-      Alert.alert("Tim kiem that bai", "Kiem tra ket noi backend.");
-    }
-  }
-
-  async function addFood(food: FoodSearchResult) {
-    const quantityValue = Number(quantity);
-    if (!Number.isFinite(quantityValue) || quantityValue <= 0) {
-      Alert.alert("So luong khong hop le", "Nhap gram lon hon 0.");
+  useEffect(() => {
+    const routeOpen = normalizeParam(params.open);
+    if (!routeOpen || routeOpenRef.current === routeOpen) {
       return;
     }
 
+    routeOpenRef.current = routeOpen;
+    const routeMealType = normalizeParam(params.meal_type);
+    const routeMode = normalizeParam(params.mode);
+    openAddSheet(isMealType(routeMealType) ? routeMealType : "lunch", routeMode === "manual" ? "manual" : "search");
+  }, [params.meal_type, params.mode, params.open]);
+
+  useEffect(() => {
+    if (!activeMealType) {
+      return;
+    }
+
+    const query = searchQuery.trim();
+    if (query.length < 1) {
+      setSearchResults([]);
+      setIsSearchLoading(false);
+      setSheetError(null);
+      return;
+    }
+
+    let isActive = true;
+    const timeoutId = setTimeout(async () => {
+      setIsSearchLoading(true);
+      setSheetError(null);
+
+      try {
+        const results = await searchFoods(query);
+        if (isActive) {
+          setSearchResults(results);
+        }
+      } catch {
+        if (isActive) {
+          setSearchResults([]);
+          setSheetError("Không thể tìm món. Kiểm tra kết nối backend.");
+        }
+      } finally {
+        if (isActive) {
+          setIsSearchLoading(false);
+        }
+      }
+    }, 300);
+
+    return () => {
+      isActive = false;
+      clearTimeout(timeoutId);
+    };
+  }, [activeMealType, searchFoods, searchQuery]);
+
+  function shiftDate(delta: number) {
+    const nextDate = parseDateInput(selectedDate);
+    nextDate.setDate(nextDate.getDate() + delta);
+    setSelectedDate(formatDateInput(nextDate));
+  }
+
+  function resetSheetState() {
+    setSheetMode("search");
+    setSearchQuery("");
+    setSearchResults([]);
+    setSelectedFood(null);
+    setQuantity("100");
+    setManualName("");
+    setManualCalories("");
+    setManualProtein("0");
+    setManualCarbs("0");
+    setManualFat("0");
+    setIsSearchLoading(false);
+    setSheetError(null);
+  }
+
+  function openAddSheet(mealType: MealType, mode: SheetMode = "search") {
+    resetSheetState();
+    setSheetMode(mode);
+    setActiveMealType(mealType);
+  }
+
+  function closeAddSheet() {
+    setActiveMealType(null);
+    resetSheetState();
+  }
+
+  function handleSelectFood(food: FoodSearchResult) {
+    setSelectedFood(food);
+    setQuantity(String(Math.round(getDefaultQuantity(food))));
+    setSheetError(null);
+  }
+
+  async function handleAddFoodLog() {
+    if (!selectedFood || !activeMealType) {
+      return;
+    }
+
+    const quantityValue = Number(quantity.replace(",", "."));
+    if (!Number.isFinite(quantityValue) || quantityValue <= 0) {
+      setSheetError("Nhập gram lớn hơn 0.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    setSheetError(null);
     try {
+      await createFoodLog({
+        food_id: selectedFood.id,
+        quantity_g: quantityValue,
+        meal_type: activeMealType,
+        logged_at: getLoggedAt(selectedDate),
+      });
+      closeAddSheet();
+    } catch {
+      setSheetError("Không thể thêm món vào bữa. Kiểm tra món đã chọn hoặc backend.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleAddManualFoodLog() {
+    if (!activeMealType) {
+      return;
+    }
+
+    const name = manualName.trim();
+    const quantityValue = parsePositiveNumber(quantity);
+    const caloriesValue = parsePositiveNumber(manualCalories);
+    const proteinValue = parsePositiveNumber(manualProtein);
+    const carbsValue = parsePositiveNumber(manualCarbs);
+    const fatValue = parsePositiveNumber(manualFat);
+
+    if (!name) {
+      setSheetError("Nhập tên món.");
+      return;
+    }
+
+    if (!Number.isFinite(quantityValue) || quantityValue <= 0) {
+      setSheetError("Nhập gram lớn hơn 0.");
+      return;
+    }
+
+    if (!Number.isFinite(caloriesValue) || caloriesValue < 0) {
+      setSheetError("Nhập calories/100g hợp lệ.");
+      return;
+    }
+
+    if (
+      !Number.isFinite(proteinValue) ||
+      !Number.isFinite(carbsValue) ||
+      !Number.isFinite(fatValue) ||
+      proteinValue < 0 ||
+      carbsValue < 0 ||
+      fatValue < 0
+    ) {
+      setSheetError("Macro/100g không được âm.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    setSheetError(null);
+    try {
+      const food = await createFood({
+        name,
+        name_vi: name,
+        calories_per_100g: caloriesValue,
+        protein_g: proteinValue,
+        carbs_g: carbsValue,
+        fat_g: fatValue,
+        serving_size_g: quantityValue,
+        source: "user_created",
+      });
+
       await createFoodLog({
         food_id: food.id,
         quantity_g: quantityValue,
-        meal_type: mealType,
+        meal_type: activeMealType,
+        logged_at: getLoggedAt(selectedDate),
       });
-      setResults([]);
-      setQuery("");
+      closeAddSheet();
     } catch {
-      Alert.alert("Them mon that bai", "Khong the tao food log.");
+      setSheetError("Không thể tạo món thủ công. Kiểm tra backend và dữ liệu nhập.");
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
-  async function handleDelete(logId: string) {
+  async function deleteLog(log: FoodLogResponse) {
+    setIsDeleting(true);
+    setDeleteError(null);
     try {
-      await deleteFoodLog(logId);
+      await deleteFoodLog(log.id);
+      setDeleteTarget(null);
     } catch {
-      Alert.alert("Xoa that bai", "Khong the xoa food log nay.");
+      setDeleteError("Không thể xóa món này. Kiểm tra kết nối backend.");
+    } finally {
+      setIsDeleting(false);
     }
   }
 
-  function shiftDate(delta: number) {
-    const next = new Date(`${selectedDate}T00:00:00`);
-    next.setDate(next.getDate() + delta);
-    setSelectedDate(formatDateInput(next));
+  function confirmDeleteLog(log: FoodLogResponse) {
+    setDeleteError(null);
+    setDeleteTarget(log);
   }
+
+  const logs = dailySummary?.logs ?? [];
+  const totalCalories = Number(dailySummary?.total_calories ?? 0);
+  const calorieGoal = Number(dailySummary?.calorie_goal ?? 0);
+  const progress = calorieGoal > 0 ? Math.min(totalCalories / calorieGoal, 1) : 0;
+  const progressWidth = `${Math.round(progress * 100)}%` as `${number}%`;
+  const isSheetOpen = activeMealType !== null;
+  const selectedQuantity = Number(quantity.replace(",", "."));
+  const previewCalories =
+    selectedFood && Number.isFinite(selectedQuantity) && selectedQuantity > 0
+      ? (selectedFood.calories_per_100g * selectedQuantity) / 100
+      : 0;
+  const manualQuantity = parsePositiveNumber(quantity);
+  const manualCaloriesValue = parsePositiveNumber(manualCalories);
+  const manualPreviewCalories =
+    Number.isFinite(manualQuantity) && manualQuantity > 0 && Number.isFinite(manualCaloriesValue)
+      ? (manualCaloriesValue * manualQuantity) / 100
+      : 0;
 
   return (
-    <ScrollView
-      contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={isLoading} onRefresh={load} />}
-    >
-      <View style={styles.header}>
-        <Text style={styles.title}>Diary</Text>
-        <View style={styles.dateControls}>
-          <Pressable accessibilityRole="button" onPress={() => shiftDate(-1)} style={styles.iconButton}>
-            <ChevronLeft color={colors.text} size={20} />
-          </Pressable>
-          <Text style={styles.date}>{selectedDate}</Text>
-          <Pressable accessibilityRole="button" onPress={() => shiftDate(1)} style={styles.iconButton}>
-            <ChevronRight color={colors.text} size={20} />
-          </Pressable>
+    <>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={isLoading} onRefresh={load} />}
+      >
+        <View style={styles.header}>
+          <View>
+            <Text style={styles.eyebrow}>Diary</Text>
+            <Text style={styles.title}>Nhật ký bữa ăn</Text>
+          </View>
+          <View style={styles.dateControls}>
+            <Pressable accessibilityLabel="Ngày trước" accessibilityRole="button" onPress={() => shiftDate(-1)} style={styles.iconButton}>
+              <ChevronLeft color={colors.text} size={20} />
+            </Pressable>
+            <View style={styles.dateLabel}>
+              <Text style={styles.dateTitle}>{formatDisplayDate(selectedDate)}</Text>
+              <Text style={styles.dateValue}>{selectedDate}</Text>
+            </View>
+            <Pressable accessibilityLabel="Ngày sau" accessibilityRole="button" onPress={() => shiftDate(1)} style={styles.iconButton}>
+              <ChevronRight color={colors.text} size={20} />
+            </Pressable>
+          </View>
         </View>
-      </View>
 
-      <NutritionCard
-        calories={dailySummary?.total_calories ?? 0}
-        carbs={dailySummary?.total_carbs_g ?? 0}
-        fat={dailySummary?.total_fat_g ?? 0}
-        protein={dailySummary?.total_protein_g ?? 0}
-      />
+        {error ? <Text style={styles.error}>{error}</Text> : null}
 
-      <Card style={styles.searchCard}>
-        <Input
-          autoCapitalize="none"
-          label="Tim mon an"
-          onChangeText={setQuery}
-          onSubmitEditing={handleSearch}
-          placeholder="Com ga, pho bo..."
-          value={query}
-        />
-        <View style={styles.inline}>
-          <Input
-            keyboardType="decimal-pad"
-            label="Gram"
-            onChangeText={setQuantity}
-            value={quantity}
-            containerStyle={styles.inlineInput}
-          />
-          <View style={styles.mealColumn}>
-            <Text style={styles.label}>Bua</Text>
-            <View style={styles.segmented}>
-              {mealOptions.map((item) => (
+        {isLoading && !dailySummary ? (
+          <Card style={styles.loadingCard}>
+            <ActivityIndicator color={colors.primary} />
+            <Text style={styles.loadingText}>Đang tải nhật ký...</Text>
+          </Card>
+        ) : null}
+
+        {logs.length === 0 && !isLoading ? (
+          <Card style={styles.emptyCard}>
+            <Text style={styles.emptyTitle}>Chưa có bữa ăn nào</Text>
+            <Text style={styles.emptyText}>Các món đã ghi trong ngày sẽ hiển thị theo từng bữa ở đây.</Text>
+          </Card>
+        ) : null}
+
+        <View style={styles.mealList}>
+          {mealSections.map((section) => {
+            const sectionLogs = logs.filter((log) => log.meal_type === section.value);
+            const sectionCalories = getMealTotal(sectionLogs);
+
+            return (
+              <Card key={section.value} style={styles.mealCard}>
+                <View style={styles.mealHeader}>
+                  <View>
+                    <Text style={styles.mealTitle}>{section.label}</Text>
+                    <Text style={styles.mealMeta}>{Math.round(sectionCalories)} kcal</Text>
+                  </View>
+                  <Pressable accessibilityLabel={`Thêm món ${section.label}`} accessibilityRole="button" onPress={() => openAddSheet(section.value)} style={styles.addButton}>
+                    <Plus color={colors.primary} size={18} />
+                  </Pressable>
+                </View>
+
+                {sectionLogs.length ? (
+                  <View style={styles.foodList}>
+                    {sectionLogs.map((log) => (
+                      <Pressable
+                        accessibilityHint="Nhấn giữ để xóa món"
+                        accessibilityRole="button"
+                        delayLongPress={450}
+                        key={log.id}
+                        onLongPress={() => confirmDeleteLog(log)}
+                        style={({ pressed }) => [styles.foodRow, pressed ? styles.foodRowPressed : null]}
+                      >
+                        <View style={styles.foodText}>
+                          <Text style={styles.foodName}>{getFoodName(log)}</Text>
+                          <Text style={styles.foodMeta}>{Math.round(log.quantity_g)} g · Nhấn giữ để xóa</Text>
+                        </View>
+                        <Text style={styles.foodCalories}>{Math.round(getLogCalories(log))} kcal</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : (
+                  <Text style={styles.emptyMeal}>Chưa có món nào.</Text>
+                )}
+              </Card>
+            );
+          })}
+        </View>
+
+        <Card style={styles.summaryCard}>
+          <View style={styles.summaryHeader}>
+            <Text style={styles.summaryTitle}>Tổng kết ngày</Text>
+            <Text style={styles.summaryValue}>
+              {Math.round(totalCalories)} / {Math.round(calorieGoal)} kcal
+            </Text>
+          </View>
+          <View style={styles.progressTrack}>
+            <View style={[styles.progressFill, { width: progressWidth }]} />
+          </View>
+          <Text style={styles.summaryMeta}>
+            {Math.max(Math.round(calorieGoal - totalCalories), 0)} kcal còn lại
+          </Text>
+        </Card>
+      </ScrollView>
+
+      <Modal
+        animationType="slide"
+        onRequestClose={closeAddSheet}
+        onShow={() => {
+          setTimeout(() => searchInputRef.current?.focus(), 50);
+        }}
+        transparent
+        visible={isSheetOpen}
+      >
+        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.modalRoot}>
+          <Pressable disabled={isSubmitting} onPress={closeAddSheet} style={StyleSheet.absoluteFillObject} />
+          <View style={styles.sheet}>
+            <View style={styles.grabber} />
+            <View style={styles.sheetHeader}>
+              <View>
+                <Text style={styles.sheetEyebrow}>Thêm món</Text>
+                <Text style={styles.sheetTitle}>{getMealLabel(activeMealType)}</Text>
+              </View>
+              <Pressable accessibilityLabel="Đóng" accessibilityRole="button" disabled={isSubmitting} onPress={closeAddSheet} style={styles.closeButton}>
+                <X color={colors.text} size={18} />
+              </Pressable>
+            </View>
+
+            <ScrollView contentContainerStyle={styles.sheetContent} keyboardShouldPersistTaps="handled">
+              <View style={styles.modeSwitch}>
                 <Pressable
                   accessibilityRole="button"
-                  key={item.value}
-                  onPress={() => setMealType(item.value)}
-                  style={[styles.segment, mealType === item.value ? styles.segmentActive : null]}
+                  disabled={isSubmitting}
+                  onPress={() => {
+                    setSheetMode("search");
+                    setSheetError(null);
+                  }}
+                  style={[styles.modeButton, sheetMode === "search" ? styles.modeButtonActive : null]}
                 >
-                  <Text style={[styles.segmentText, mealType === item.value ? styles.segmentTextActive : null]}>
-                    {item.label}
-                  </Text>
+                  <Text style={[styles.modeText, sheetMode === "search" ? styles.modeTextActive : null]}>Tìm DB</Text>
                 </Pressable>
-              ))}
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={isSubmitting}
+                  onPress={() => {
+                    setSheetMode("manual");
+                    setSelectedFood(null);
+                    setSheetError(null);
+                  }}
+                  style={[styles.modeButton, sheetMode === "manual" ? styles.modeButtonActive : null]}
+                >
+                  <Text style={[styles.modeText, sheetMode === "manual" ? styles.modeTextActive : null]}>Nhập thủ công</Text>
+                </Pressable>
+              </View>
+
+              {sheetError ? <Text style={styles.sheetError}>{sheetError}</Text> : null}
+
+              {sheetMode === "search" ? (
+                <>
+                  <View style={styles.searchBox}>
+                    <Search color={colors.textMuted} size={18} />
+                    <TextInput
+                      autoCapitalize="none"
+                      editable={!isSubmitting}
+                      onChangeText={(value) => {
+                        setSearchQuery(value);
+                        setSelectedFood(null);
+                      }}
+                      placeholder="Tìm món ăn..."
+                      placeholderTextColor={colors.textMuted}
+                      ref={searchInputRef}
+                      returnKeyType="search"
+                      style={styles.searchInput}
+                      value={searchQuery}
+                    />
+                  </View>
+
+                  {selectedFood ? (
+                    <View style={styles.formCard}>
+                      <View style={styles.selectedHeader}>
+                        <View style={styles.selectedText}>
+                          <Text style={styles.selectedName}>{getSearchFoodName(selectedFood)}</Text>
+                          <Text style={styles.selectedMeta}>{Math.round(selectedFood.calories_per_100g)} kcal/100g</Text>
+                        </View>
+                        <Pressable accessibilityRole="button" disabled={isSubmitting} onPress={() => setSelectedFood(null)} style={styles.changeButton}>
+                          <Text style={styles.changeText}>Đổi món</Text>
+                        </Pressable>
+                      </View>
+
+                      <View style={styles.quantityGroup}>
+                        <Text style={styles.inputLabel}>Gram</Text>
+                        <TextInput
+                          editable={!isSubmitting}
+                          keyboardType="decimal-pad"
+                          onChangeText={setQuantity}
+                          placeholder="100"
+                          placeholderTextColor={colors.textMuted}
+                          style={styles.quantityInput}
+                          value={quantity}
+                        />
+                      </View>
+
+                      <View style={styles.previewCard}>
+                        <Text style={styles.previewTitle}>Preview</Text>
+                        <Text style={styles.previewText}>
+                          {getSearchFoodName(selectedFood)} · {Number.isFinite(selectedQuantity) ? selectedQuantity : 0} g ·{" "}
+                          {Math.round(previewCalories)} kcal
+                        </Text>
+                      </View>
+
+                      <Button loading={isSubmitting} onPress={handleAddFoodLog} title="Thêm vào bữa" />
+                    </View>
+                  ) : null}
+
+                  {!selectedFood ? (
+                    <View style={styles.results}>
+                      {isSearchLoading ? (
+                        <View style={styles.inlineLoading}>
+                          <ActivityIndicator color={colors.primary} />
+                          <Text style={styles.loadingText}>Đang tìm món...</Text>
+                        </View>
+                      ) : null}
+
+                      {!isSearchLoading && searchQuery.trim().length > 0 && searchResults.length === 0 ? (
+                        <View style={styles.emptySearchCard}>
+                          <Text style={styles.sheetEmpty}>Không tìm thấy món phù hợp.</Text>
+                          <Button onPress={() => setSheetMode("manual")} title="Nhập món thủ công" variant="secondary" />
+                        </View>
+                      ) : null}
+
+                      {!isSearchLoading && searchQuery.trim().length === 0 ? (
+                        <Text style={styles.sheetEmpty}>Nhập tên món để tìm trong food database hoặc chuyển sang nhập thủ công.</Text>
+                      ) : null}
+
+                      {searchResults.map((food) => (
+                        <Pressable accessibilityRole="button" key={food.id} onPress={() => handleSelectFood(food)} style={styles.resultRow}>
+                          <View style={styles.resultText}>
+                            <Text style={styles.resultName}>{getSearchFoodName(food)}</Text>
+                            <Text style={styles.resultMeta}>{Math.round(food.calories_per_100g)} kcal/100g</Text>
+                          </View>
+                          <Text style={styles.pickText}>Chọn</Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  ) : null}
+                </>
+              ) : (
+                <View style={styles.formCard}>
+                  <View style={styles.quantityGroup}>
+                    <Text style={styles.inputLabel}>Tên món</Text>
+                    <TextInput
+                      editable={!isSubmitting}
+                      onChangeText={setManualName}
+                      placeholder="Ví dụ: Cơm gà tự nhập"
+                      placeholderTextColor={colors.textMuted}
+                      style={styles.quantityInput}
+                      value={manualName}
+                    />
+                  </View>
+
+                  <View style={styles.inlineInputs}>
+                    <View style={styles.inlineInput}>
+                      <Text style={styles.inputLabel}>Gram đã ăn</Text>
+                      <TextInput
+                        editable={!isSubmitting}
+                        keyboardType="decimal-pad"
+                        onChangeText={setQuantity}
+                        placeholder="150"
+                        placeholderTextColor={colors.textMuted}
+                        style={styles.quantityInput}
+                        value={quantity}
+                      />
+                    </View>
+                    <View style={styles.inlineInput}>
+                      <Text style={styles.inputLabel}>Kcal/100g</Text>
+                      <TextInput
+                        editable={!isSubmitting}
+                        keyboardType="decimal-pad"
+                        onChangeText={setManualCalories}
+                        placeholder="180"
+                        placeholderTextColor={colors.textMuted}
+                        style={styles.quantityInput}
+                        value={manualCalories}
+                      />
+                    </View>
+                  </View>
+
+                  <View style={styles.inlineInputs}>
+                    <View style={styles.inlineInput}>
+                      <Text style={styles.inputLabel}>Protein/100g</Text>
+                      <TextInput
+                        editable={!isSubmitting}
+                        keyboardType="decimal-pad"
+                        onChangeText={setManualProtein}
+                        placeholder="0"
+                        placeholderTextColor={colors.textMuted}
+                        style={styles.quantityInput}
+                        value={manualProtein}
+                      />
+                    </View>
+                    <View style={styles.inlineInput}>
+                      <Text style={styles.inputLabel}>Carbs/100g</Text>
+                      <TextInput
+                        editable={!isSubmitting}
+                        keyboardType="decimal-pad"
+                        onChangeText={setManualCarbs}
+                        placeholder="0"
+                        placeholderTextColor={colors.textMuted}
+                        style={styles.quantityInput}
+                        value={manualCarbs}
+                      />
+                    </View>
+                    <View style={styles.inlineInput}>
+                      <Text style={styles.inputLabel}>Fat/100g</Text>
+                      <TextInput
+                        editable={!isSubmitting}
+                        keyboardType="decimal-pad"
+                        onChangeText={setManualFat}
+                        placeholder="0"
+                        placeholderTextColor={colors.textMuted}
+                        style={styles.quantityInput}
+                        value={manualFat}
+                      />
+                    </View>
+                  </View>
+
+                  <View style={styles.previewCard}>
+                    <Text style={styles.previewTitle}>Preview</Text>
+                    <Text style={styles.previewText}>
+                      {manualName.trim() || "Món thủ công"} · {Number.isFinite(manualQuantity) ? manualQuantity : 0} g ·{" "}
+                      {Math.round(manualPreviewCalories)} kcal
+                    </Text>
+                  </View>
+
+                  <Button loading={isSubmitting} onPress={handleAddManualFoodLog} title="Tạo món và thêm vào bữa" />
+                </View>
+              )}
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      <Modal
+        animationType="fade"
+        onRequestClose={() => {
+          if (!isDeleting) {
+            setDeleteTarget(null);
+          }
+        }}
+        transparent
+        visible={deleteTarget !== null}
+      >
+        <View style={styles.confirmRoot}>
+          <Pressable
+            disabled={isDeleting}
+            onPress={() => setDeleteTarget(null)}
+            style={StyleSheet.absoluteFillObject}
+          />
+          <View style={styles.confirmDialog}>
+            <View style={styles.confirmIcon}>
+              <X color={colors.danger} size={22} />
+            </View>
+            <Text style={styles.confirmTitle}>Xóa {deleteTarget ? getFoodName(deleteTarget) : "món này"}?</Text>
+            <Text style={styles.confirmText}>Món này sẽ được xóa khỏi nhật ký bữa ăn và tổng dinh dưỡng sẽ cập nhật lại.</Text>
+            {deleteError ? <Text style={styles.confirmError}>{deleteError}</Text> : null}
+            <View style={styles.confirmActions}>
+              <Button
+                disabled={isDeleting}
+                onPress={() => setDeleteTarget(null)}
+                style={styles.confirmButton}
+                title="Hủy"
+                variant="secondary"
+              />
+              <Button
+                loading={isDeleting}
+                onPress={() => {
+                  if (deleteTarget) {
+                    void deleteLog(deleteTarget);
+                  }
+                }}
+                style={styles.confirmButton}
+                title="Xóa"
+                variant="danger"
+              />
             </View>
           </View>
         </View>
-        <Button icon={<Search color={colors.surface} size={18} />} onPress={handleSearch} title="Tim kiem" />
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-
-        {results.map((food) => (
-          <Pressable accessibilityRole="button" key={food.id} onPress={() => addFood(food)} style={styles.result}>
-            <View style={styles.resultText}>
-              <Text style={styles.resultName}>{food.name_vi || food.name}</Text>
-              <Text style={styles.resultMeta}>
-                {Math.round(food.calories_per_100g)} kcal/100g - P {food.protein_g.toFixed(1)}g
-              </Text>
-            </View>
-            <Text style={styles.addText}>Them</Text>
-          </Pressable>
-        ))}
-      </Card>
-
-      <View style={styles.logList}>
-        <Text style={styles.sectionTitle}>Da ghi nhan</Text>
-        {dailySummary?.logs.length ? (
-          dailySummary.logs.map((log) => <FoodLogItem key={log.id} log={log} onDelete={handleDelete} />)
-        ) : (
-          <Card>
-            <Text style={styles.empty}>Chua co mon nao trong ngay nay.</Text>
-          </Card>
-        )}
-      </View>
-    </ScrollView>
+      </Modal>
+    </>
   );
 }
 
@@ -192,83 +760,332 @@ const styles = StyleSheet.create({
     padding: spacing.xl,
     gap: spacing.lg,
     backgroundColor: colors.background,
+    paddingBottom: spacing.xxl,
   },
   header: {
     paddingTop: spacing.lg,
     gap: spacing.md,
   },
+  eyebrow: {
+    color: colors.primary,
+    fontSize: typography.caption,
+    fontWeight: "900",
+    textTransform: "uppercase",
+  },
   title: {
     color: colors.text,
     fontSize: typography.title,
     fontWeight: "900",
+    marginTop: spacing.xs,
   },
   dateControls: {
+    minHeight: 64,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    padding: spacing.sm,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: spacing.md,
   },
   iconButton: {
     width: 44,
     height: 44,
     borderRadius: radius.pill,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.surfaceMuted,
     borderWidth: 1,
     borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
-  date: {
+  dateLabel: {
+    flex: 1,
+    alignItems: "center",
+  },
+  dateTitle: {
+    color: colors.text,
+    fontSize: typography.subheading,
+    fontWeight: "900",
+    textAlign: "center",
+  },
+  dateValue: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    marginTop: spacing.xs,
+    textAlign: "center",
+  },
+  loadingCard: {
+    minHeight: 96,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+  },
+  loadingText: {
+    color: colors.textMuted,
+    fontSize: typography.body,
+  },
+  emptyCard: {
+    gap: spacing.xs,
+  },
+  emptyTitle: {
+    color: colors.text,
+    fontSize: typography.subheading,
+    fontWeight: "900",
+  },
+  emptyText: {
+    color: colors.textMuted,
+    fontSize: typography.body,
+    lineHeight: 22,
+  },
+  mealList: {
+    gap: spacing.md,
+  },
+  mealCard: {
+    gap: spacing.md,
+  },
+  mealHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.md,
+  },
+  mealTitle: {
+    color: colors.text,
+    fontSize: typography.subheading,
+    fontWeight: "900",
+  },
+  mealMeta: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    marginTop: spacing.xs,
+  },
+  addButton: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  foodList: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  foodRow: {
+    minHeight: 58,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    paddingVertical: spacing.md,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.md,
+  },
+  foodRowPressed: {
+    opacity: 0.72,
+  },
+  foodText: {
+    flex: 1,
+  },
+  foodName: {
     color: colors.text,
     fontSize: typography.body,
     fontWeight: "800",
   },
-  searchCard: {
-    gap: spacing.md,
-  },
-  inline: {
-    flexDirection: "row",
-    gap: spacing.md,
-  },
-  inlineInput: {
-    flex: 0.8,
-  },
-  mealColumn: {
-    flex: 1.2,
-    gap: spacing.xs,
-  },
-  label: {
-    color: colors.text,
+  foodMeta: {
+    color: colors.textMuted,
     fontSize: typography.caption,
-    fontWeight: "800",
+    marginTop: spacing.xs,
   },
-  segmented: {
+  foodCalories: {
+    color: colors.text,
+    fontSize: typography.body,
+    fontWeight: "900",
+  },
+  emptyMeal: {
+    color: colors.textMuted,
+    fontSize: typography.body,
+  },
+  summaryCard: {
+    gap: spacing.md,
+  },
+  summaryHeader: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.xs,
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.md,
   },
-  segment: {
-    minHeight: 32,
+  summaryTitle: {
+    color: colors.text,
+    fontSize: typography.subheading,
+    fontWeight: "900",
+  },
+  summaryValue: {
+    color: colors.text,
+    fontSize: typography.body,
+    fontWeight: "900",
+    textAlign: "right",
+  },
+  progressTrack: {
+    height: 12,
     borderRadius: radius.pill,
+    backgroundColor: colors.surfaceMuted,
+    overflow: "hidden",
+  },
+  progressFill: {
+    height: "100%",
+    borderRadius: radius.pill,
+    backgroundColor: colors.primary,
+  },
+  summaryMeta: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    textAlign: "right",
+  },
+  error: {
+    color: colors.danger,
+    fontSize: typography.caption,
+    fontWeight: "700",
+  },
+  modalRoot: {
+    flex: 1,
+    justifyContent: "flex-end",
+    backgroundColor: "rgba(20, 35, 24, 0.42)",
+    paddingHorizontal: spacing.md,
+  },
+  sheet: {
+    width: "100%",
+    maxWidth: 720,
+    maxHeight: "92%",
+    alignSelf: "center",
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.lg,
     borderWidth: 1,
     borderColor: colors.border,
-    paddingHorizontal: spacing.sm,
+  },
+  grabber: {
+    width: 48,
+    height: 5,
+    borderRadius: radius.pill,
+    backgroundColor: colors.border,
+    alignSelf: "center",
+    marginBottom: spacing.md,
+  },
+  sheetHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.md,
+  },
+  sheetEyebrow: {
+    color: colors.primary,
+    fontSize: typography.caption,
+    fontWeight: "900",
+    textTransform: "uppercase",
+  },
+  sheetTitle: {
+    color: colors.text,
+    fontSize: typography.heading,
+    fontWeight: "900",
+    marginTop: spacing.xs,
+  },
+  closeButton: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceMuted,
     alignItems: "center",
     justifyContent: "center",
   },
-  segmentActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+  sheetContent: {
+    gap: spacing.md,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.md,
   },
-  segmentText: {
+  modeSwitch: {
+    minHeight: 48,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.xs,
+    flexDirection: "row",
+    gap: spacing.xs,
+  },
+  modeButton: {
+    flex: 1,
+    minHeight: 38,
+    borderRadius: radius.sm,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: spacing.sm,
+  },
+  modeButtonActive: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  modeText: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    fontWeight: "900",
+  },
+  modeTextActive: {
+    color: colors.primaryDark,
+  },
+  searchBox: {
+    minHeight: 48,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceMuted,
+    paddingHorizontal: spacing.md,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  searchInput: {
+    flex: 1,
+    minHeight: 48,
     color: colors.text,
-    fontSize: 11,
-    fontWeight: "800",
+    fontSize: typography.body,
   },
-  segmentTextActive: {
-    color: colors.surface,
+  sheetError: {
+    color: colors.danger,
+    fontSize: typography.caption,
+    fontWeight: "700",
   },
-  result: {
-    minHeight: 58,
+  results: {
+    gap: spacing.sm,
+  },
+  inlineLoading: {
+    minHeight: 72,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+  },
+  sheetEmpty: {
+    color: colors.textMuted,
+    fontSize: typography.body,
+    textAlign: "center",
+    paddingVertical: spacing.lg,
+  },
+  emptySearchCard: {
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceMuted,
+    padding: spacing.md,
+    gap: spacing.md,
+  },
+  resultRow: {
+    minHeight: 62,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
@@ -291,26 +1108,148 @@ const styles = StyleSheet.create({
     fontSize: typography.caption,
     marginTop: spacing.xs,
   },
-  addText: {
+  pickText: {
     color: colors.primary,
+    fontSize: typography.body,
     fontWeight: "900",
   },
-  logList: {
+  formCard: {
     gap: spacing.md,
   },
-  sectionTitle: {
+  selectedHeader: {
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceMuted,
+    padding: spacing.md,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.md,
+  },
+  selectedText: {
+    flex: 1,
+  },
+  selectedName: {
     color: colors.text,
-    fontSize: typography.subheading,
+    fontSize: typography.body,
     fontWeight: "900",
   },
-  empty: {
+  selectedMeta: {
     color: colors.textMuted,
+    fontSize: typography.caption,
+    marginTop: spacing.xs,
+  },
+  changeButton: {
+    minHeight: 36,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: spacing.md,
+  },
+  changeText: {
+    color: colors.primary,
+    fontSize: typography.caption,
+    fontWeight: "900",
+  },
+  quantityGroup: {
+    gap: spacing.xs,
+  },
+  inlineInputs: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.md,
+  },
+  inlineInput: {
+    minWidth: 140,
+    flex: 1,
+    gap: spacing.xs,
+  },
+  inputLabel: {
+    color: colors.text,
+    fontSize: typography.caption,
+    fontWeight: "800",
+  },
+  quantityInput: {
+    minHeight: 48,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    color: colors.text,
     fontSize: typography.body,
+    paddingHorizontal: spacing.md,
+  },
+  previewCard: {
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceMuted,
+    padding: spacing.md,
+    gap: spacing.xs,
+  },
+  previewTitle: {
+    color: colors.text,
+    fontSize: typography.caption,
+    fontWeight: "900",
+    textTransform: "uppercase",
+  },
+  previewText: {
+    color: colors.text,
+    fontSize: typography.body,
+    fontWeight: "800",
+  },
+  confirmRoot: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(20, 35, 24, 0.42)",
+    padding: spacing.xl,
+  },
+  confirmDialog: {
+    width: "100%",
+    maxWidth: 420,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    padding: spacing.xl,
+    gap: spacing.md,
+    alignItems: "center",
+  },
+  confirmIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.pill,
+    backgroundColor: "#FEE2E2",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  confirmTitle: {
+    color: colors.text,
+    fontSize: typography.heading,
+    fontWeight: "900",
     textAlign: "center",
   },
-  error: {
+  confirmText: {
+    color: colors.textMuted,
+    fontSize: typography.body,
+    lineHeight: 22,
+    textAlign: "center",
+  },
+  confirmError: {
     color: colors.danger,
     fontSize: typography.caption,
     fontWeight: "700",
+    textAlign: "center",
+  },
+  confirmActions: {
+    width: "100%",
+    flexDirection: "row",
+    gap: spacing.md,
+  },
+  confirmButton: {
+    flex: 1,
   },
 });

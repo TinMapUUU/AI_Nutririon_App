@@ -1,5 +1,6 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -19,14 +20,15 @@ import {
   Target,
   Utensils,
 } from "lucide-react-native";
+import Svg, { Circle } from "react-native-svg";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { MacroRing } from "@/components/ui/MacroRing";
 import { colors, radius, spacing, typography } from "@/constants/theme";
+import { getProfile } from "@/lib/api";
 import { useAuthStore } from "@/stores/authStore";
-import { useFoodStore } from "@/stores/foodStore";
-import type { FoodLogResponse } from "@/types/api";
+import { formatDateInput, useFoodStore } from "@/stores/foodStore";
+import type { FoodLogResponse, UserProfile } from "@/types/api";
 
 const mealLabels: Record<FoodLogResponse["meal_type"], string> = {
   breakfast: "Sang",
@@ -53,38 +55,65 @@ const recommendations = [
   },
 ];
 
+const macroFatColor = "#EAB308";
+
 export default function DashboardScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const { backendUser } = useAuthStore();
   const { dailySummary, fetchDailySummary, isLoading } = useFoodStore();
+  const [profile, setProfile] = useState<UserProfile | null>(backendUser?.profile ?? null);
+  const [isProfileLoading, setIsProfileLoading] = useState(false);
   const isWide = width >= 980;
 
   const load = useCallback(async () => {
+    const today = formatDateInput(new Date());
     try {
-      await fetchDailySummary();
+      await fetchDailySummary(today);
     } catch {
       // Error state is stored in foodStore and rendered by Expo without crashing.
     }
-  }, [fetchDailySummary]);
+
+    setIsProfileLoading(true);
+    try {
+      setProfile(await getProfile());
+    } catch {
+      setProfile(backendUser?.profile ?? null);
+    } finally {
+      setIsProfileLoading(false);
+    }
+  }, [backendUser?.profile, fetchDailySummary]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  const profile = backendUser?.profile;
-  const calorieGoal = dailySummary?.calorie_goal ?? profile?.daily_calorie_goal ?? 2000;
+  const calorieGoal = dailySummary?.calorie_goal ?? profile?.daily_calorie_goal ?? null;
+  const hasCalorieGoal = calorieGoal !== null && calorieGoal > 0;
+  const displayCalorieGoal = calorieGoal ?? 0;
   const calories = dailySummary?.total_calories ?? 0;
   const protein = dailySummary?.total_protein_g ?? 0;
   const carbs = dailySummary?.total_carbs_g ?? 0;
   const fat = dailySummary?.total_fat_g ?? 0;
-  const remaining = Math.max(calorieGoal - calories, 0);
+  const remaining = hasCalorieGoal ? Math.max(displayCalorieGoal - calories, 0) : 0;
   const mealCount = dailySummary?.logs.length ?? 0;
-  const proteinGoal = profile?.daily_protein_goal_g ?? Math.round((calorieGoal * 0.3) / 4);
-  const carbsGoal = profile?.daily_carbs_goal_g ?? Math.round((calorieGoal * 0.4) / 4);
-  const fatGoal = profile?.daily_fat_goal_g ?? Math.round((calorieGoal * 0.3) / 9);
+  const proteinGoal = profile?.daily_protein_goal_g ?? 0;
+  const carbsGoal = profile?.daily_carbs_goal_g ?? 0;
+  const fatGoal = profile?.daily_fat_goal_g ?? 0;
   const weight = profile?.weight_kg ?? null;
   const targetWeight = profile?.target_weight_kg ?? null;
+  const dashboardLoading = isLoading || isProfileLoading;
+
+  function openManualDiary() {
+    router.push({
+      pathname: "/(tabs)/diary",
+      params: {
+        meal_type: "lunch",
+        mode: "manual",
+        open: Date.now().toString(),
+      },
+    });
+  }
 
   return (
     <ScrollView
@@ -97,7 +126,9 @@ export default function DashboardScreen() {
             <Text style={styles.eyebrow}>AI Nutrition</Text>
             <Text style={styles.greeting}>Xin chao, {backendUser?.name ?? "ban"}</Text>
             <Text style={styles.subtitle}>
-              Hom nay con {formatKcal(remaining)} kcal de dat muc tieu.
+              {hasCalorieGoal
+                ? `Hom nay con ${formatKcal(remaining)} de dat muc tieu.`
+                : "Hoan tat ho so de xem muc tieu."}
             </Text>
           </View>
           <View style={[styles.headerActions, isWide ? styles.headerActionsWide : null]}>
@@ -109,7 +140,7 @@ export default function DashboardScreen() {
             />
             <Button
               icon={<Plus color={colors.text} size={18} />}
-              onPress={() => router.push("/(tabs)/diary")}
+              onPress={openManualDiary}
               title="Them thu cong"
               variant="secondary"
               style={isWide ? styles.actionButtonWide : null}
@@ -121,7 +152,7 @@ export default function DashboardScreen() {
           <MetricCard
             icon={<Target color={colors.primary} size={20} />}
             label="Calories con lai"
-            value={formatKcal(remaining)}
+            value={hasCalorieGoal ? formatKcal(remaining) : "--"}
             width={isWide ? "23.5%" : "48%"}
           />
           <MetricCard
@@ -139,7 +170,7 @@ export default function DashboardScreen() {
           <MetricCard
             icon={<Scale color={colors.fat} size={20} />}
             label="Muc tieu ngay"
-            value={formatKcal(calorieGoal)}
+            value={hasCalorieGoal ? formatKcal(displayCalorieGoal) : "--"}
             width={isWide ? "23.5%" : "48%"}
           />
         </View>
@@ -151,19 +182,33 @@ export default function DashboardScreen() {
                 <Text style={styles.sectionTitle}>Tong quan ngay</Text>
                 <Text style={styles.sectionSubtitle}>{dailySummary?.date ?? "Hom nay"}</Text>
               </View>
-              <View style={styles.statusPill}>
-                <Text style={styles.statusPillText}>{Math.round(progressOf(calories, calorieGoal) * 100)}%</Text>
-              </View>
+              {hasCalorieGoal ? (
+                <View style={styles.statusPill}>
+                  <Text style={styles.statusPillText}>{Math.round(progressOf(calories, displayCalorieGoal) * 100)}%</Text>
+                </View>
+              ) : null}
             </View>
 
-            <View style={[styles.calorieBody, isWide ? styles.calorieBodyWide : null]}>
-              <MacroRing calories={calories} goal={calorieGoal} size={isWide ? 210 : 184} />
-              <View style={styles.macroStack}>
-                <MacroProgress label="Protein" value={protein} goal={proteinGoal} color={colors.protein} />
-                <MacroProgress label="Carbs" value={carbs} goal={carbsGoal} color={colors.carbs} />
-                <MacroProgress label="Fat" value={fat} goal={fatGoal} color={colors.fat} />
+            {dashboardLoading && !dailySummary ? (
+              <View style={styles.loadingPanel}>
+                <ActivityIndicator color={colors.primary} />
+                <Text style={styles.loadingText}>Dang tai tong quan...</Text>
               </View>
-            </View>
+            ) : hasCalorieGoal ? (
+              <View style={[styles.calorieBody, isWide ? styles.calorieBodyWide : null]}>
+                <CalorieRing calories={calories} goal={displayCalorieGoal} remaining={remaining} size={isWide ? 220 : 188} />
+                <View style={styles.macroStack}>
+                  <MacroBar label="Protein" value={protein} goal={proteinGoal} color={colors.protein} />
+                  <MacroBar label="Carbs" value={carbs} goal={carbsGoal} color={colors.carbs} />
+                  <MacroBar label="Fat" value={fat} goal={fatGoal} color={macroFatColor} />
+                </View>
+              </View>
+            ) : (
+              <View style={styles.goalMissing}>
+                <Text style={styles.goalMissingTitle}>Hoan tat ho so de xem muc tieu</Text>
+                <Text style={styles.goalMissingText}>Cap nhat chieu cao, can nang, muc tieu va muc do van dong trong Profile.</Text>
+              </View>
+            )}
           </Card>
 
           <View style={[styles.sideColumn, isWide ? styles.sideColumnWide : null]}>
@@ -172,7 +217,7 @@ export default function DashboardScreen() {
                 <Bot color={colors.primary} size={20} />
                 <Text style={styles.sectionTitle}>AI coach</Text>
               </View>
-              <Text style={styles.coachText}>{getCoachSummary(calories, calorieGoal, mealCount)}</Text>
+              <Text style={styles.coachText}>{getCoachSummary(calories, displayCalorieGoal, mealCount)}</Text>
               <Button
                 icon={<Sparkles color={colors.text} size={18} />}
                 onPress={() => router.push("/(tabs)/recipes")}
@@ -209,7 +254,7 @@ export default function DashboardScreen() {
               </View>
               <Button
                 icon={<Plus color={colors.text} size={18} />}
-                onPress={() => router.push("/(tabs)/diary")}
+                onPress={openManualDiary}
                 title="Them"
                 variant="ghost"
               />
@@ -270,7 +315,62 @@ function MetricCard({
   );
 }
 
-function MacroProgress({
+function CalorieRing({
+  calories,
+  goal,
+  remaining,
+  size,
+}: {
+  calories: number;
+  goal: number;
+  remaining: number;
+  size: number;
+}) {
+  const strokeWidth = 16;
+  const radiusValue = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radiusValue;
+  const rawProgress = goal > 0 ? calories / goal : 0;
+  const progress = Math.min(rawProgress, 1);
+  const strokeDashoffset = circumference * (1 - progress);
+  const ringColor = rawProgress > 1 ? colors.danger : rawProgress >= 0.9 ? colors.accent : colors.primary;
+
+  return (
+    <View style={styles.ringColumn}>
+      <View style={[styles.ringContainer, { width: size, height: size }]}>
+        <Svg width={size} height={size}>
+          <Circle
+            cx={size / 2}
+            cy={size / 2}
+            fill="transparent"
+            r={radiusValue}
+            stroke={colors.surfaceMuted}
+            strokeWidth={strokeWidth}
+          />
+          <Circle
+            cx={size / 2}
+            cy={size / 2}
+            fill="transparent"
+            origin={`${size / 2}, ${size / 2}`}
+            r={radiusValue}
+            rotation="-90"
+            stroke={ringColor}
+            strokeDasharray={`${circumference} ${circumference}`}
+            strokeDashoffset={strokeDashoffset}
+            strokeLinecap="round"
+            strokeWidth={strokeWidth}
+          />
+        </Svg>
+        <View style={styles.ringCenter}>
+          <Text style={styles.ringCalories}>{Math.round(calories).toLocaleString("en-US")}</Text>
+          <Text style={styles.ringGoal}>/ {Math.round(goal).toLocaleString("en-US")} kcal</Text>
+        </View>
+      </View>
+      <Text style={styles.remainingText}>Con lai {Math.round(remaining).toLocaleString("en-US")} kcal</Text>
+    </View>
+  );
+}
+
+function MacroBar({
   label,
   value,
   goal,
@@ -284,16 +384,14 @@ function MacroProgress({
   const progress = progressOf(value, goal);
 
   return (
-    <View style={styles.macroProgress}>
-      <View style={styles.macroProgressTop}>
-        <Text style={styles.macroLabel}>{label}</Text>
-        <Text style={styles.macroValue}>
-          {value.toFixed(1)}g / {goal}g
-        </Text>
+    <View style={styles.macroBarRow}>
+      <Text style={styles.macroBarLabel}>{label}</Text>
+      <View style={styles.macroBarTrack}>
+        <View style={[styles.macroBarFill, { width: `${Math.round(progress * 100)}%`, backgroundColor: color }]} />
       </View>
-      <View style={styles.progressTrack}>
-        <View style={[styles.progressFill, { width: `${Math.round(progress * 100)}%`, backgroundColor: color }]} />
-      </View>
+      <Text style={styles.macroBarValue}>
+        {value.toFixed(1)}g / {Math.round(goal)}g
+      </Text>
     </View>
   );
 }
@@ -478,39 +576,99 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
   },
+  loadingPanel: {
+    minHeight: 260,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+  },
+  loadingText: {
+    color: colors.textMuted,
+    fontSize: typography.body,
+    fontWeight: "700",
+  },
+  goalMissing: {
+    minHeight: 240,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceMuted,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: spacing.xl,
+    gap: spacing.sm,
+  },
+  goalMissingTitle: {
+    color: colors.text,
+    fontSize: typography.subheading,
+    fontWeight: "900",
+    textAlign: "center",
+  },
+  goalMissingText: {
+    color: colors.textMuted,
+    fontSize: typography.body,
+    lineHeight: 22,
+    textAlign: "center",
+  },
+  ringColumn: {
+    alignItems: "center",
+    gap: spacing.md,
+  },
+  ringContainer: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  ringCenter: {
+    position: "absolute",
+    alignItems: "center",
+  },
+  ringCalories: {
+    color: colors.text,
+    fontSize: 40,
+    fontWeight: "900",
+  },
+  ringGoal: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    fontWeight: "700",
+  },
+  remainingText: {
+    color: colors.text,
+    fontSize: typography.body,
+    fontWeight: "900",
+  },
   macroStack: {
     flex: 1,
     width: "100%",
     gap: spacing.lg,
   },
-  macroProgress: {
-    gap: spacing.sm,
-  },
-  macroProgressTop: {
+  macroBarRow: {
+    minHeight: 42,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
     gap: spacing.md,
   },
-  macroLabel: {
+  macroBarLabel: {
+    width: 70,
     color: colors.text,
     fontSize: typography.body,
     fontWeight: "800",
   },
-  macroValue: {
-    color: colors.textMuted,
-    fontSize: typography.caption,
-    fontWeight: "700",
-  },
-  progressTrack: {
-    height: 10,
+  macroBarTrack: {
+    flex: 1,
+    height: 12,
     borderRadius: radius.pill,
     backgroundColor: colors.surfaceMuted,
     overflow: "hidden",
   },
-  progressFill: {
+  macroBarFill: {
     height: "100%",
     borderRadius: radius.pill,
+  },
+  macroBarValue: {
+    width: 112,
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    fontWeight: "800",
+    textAlign: "right",
   },
   sideColumn: {
     gap: spacing.lg,
