@@ -150,6 +150,22 @@ User upload ảnh, backend kiểm tra quota, thử local `.pth` classifier trư�
 | Backend trả Pydantic validation error dạng object/array | API/Scan UI chuẩn hóa thành string message trước khi render |
 | Log được lưu UTC nhưng UI xem theo ngày Việt Nam | Daily summary dùng timezone UTC+7 để query theo ngày local |
 
+### Kết quả test C1-9 ngày 2026-07-06
+
+Môi trường test: Docker backend/db đang chạy, `ENVIRONMENT=development`, local `.pth` load OK, `food_database_vn` có 54 món, `LOCAL_MODEL_CONFIDENCE_THRESHOLD=0.99`, `AI_SCAN_FREE_LIMIT_ENABLED=false`, `AI_SCAN_OPENAI_FALLBACK_ENABLED=true`.
+
+| Hạng mục | Kết quả thực tế |
+|---|---|
+| Local raw inference | `/ai-scan/test-local` với ảnh phở trả top-1 `pho`, confidence `0.2929`, `inference_time_ms=721`, round-trip `1233ms` |
+| Local warm average | 5 lần predict trực tiếp trên ảnh phở: `[187, 171, 218, 227, 167]ms`, trung bình `194ms` |
+| Flow chính local | Không đạt với ảnh phở test vì confidence `0.2929 < 0.99`; nếu gọi `/ai-scan/` sẽ fallback |
+| DB scan history | `ai_scans`: `local_pth=7` bản ghi, avg `474.14ms`; `gpt4o=11` bản ghi, avg `2980.64ms`; confirmed `8/18` |
+| Fallback mock dev | Không đúng config hiện tại: `AI_SCAN_OPENAI_FALLBACK_ENABLED=true` nên fallback sẽ gọi OpenAI thật, không trả `Mock Food (dev mode)` |
+| Free limit/paywall | Không test được 429 vì `AI_SCAN_FREE_LIMIT_ENABLED=false`; DB đã có free user scan `6` lần trong ngày mà không bị chặn |
+| Database food/log | `foods.source='ai_generated'` có dữ liệu; `food_logs` gần nhất có đủ `calories_total`, `protein_total_g`, `carbs_total_g`, `fat_total_g` |
+
+Edge case phát hiện: threshold `0.99` quá cao so với ảnh ngoài dataset; kể cả ảnh phở được local model đoán đúng class vẫn fallback. Nếu muốn ưu tiên tiết kiệm token bằng local model, cần hạ threshold hoặc đánh giá lại calibration/confidence của model.
+
 ## Profile và Settings
 
 ### Mô tả

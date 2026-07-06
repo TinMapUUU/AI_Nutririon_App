@@ -10,13 +10,14 @@ logger = logging.getLogger(__name__)
 OPENAI_AUTH_ERROR_MESSAGE = "OPENAI_API_KEY is invalid or expired. Create a new key in OpenAI dashboard and update backend/.env."
 
 SYSTEM_PROMPT = """You are a professional nutritionist AI. Analyze food images and return accurate nutritional data.
-Always respond with valid JSON only, no markdown, no explanation."""
+Always respond with valid JSON only, no markdown, no explanation.
+Always return food_name in English and food_name_vi in Vietnamese. food_name_vi must never be null."""
 
 USER_PROMPT = """Analyze this food image and identify ALL visible food items.
 Return a JSON object with this exact structure:
 {
   "food_name": "English name of primary food",
-  "food_name_vi": "Vietnamese name if Vietnamese dish, else null",
+  "food_name_vi": "Vietnamese translation of primary food name",
   "confidence": 0.0-1.0,
   "estimated_quantity_g": estimated grams visible,
   "calories_per_100g": number,
@@ -24,9 +25,10 @@ Return a JSON object with this exact structure:
   "carbs_g": number,
   "fat_g": number,
   "alternatives": [
-    {"food_name": "...", "confidence": 0.0-1.0}
+    {"food_name": "English alternative name", "food_name_vi": "Vietnamese alternative name", "confidence": 0.0-1.0}
   ]
 }
+Use Vietnamese for food_name_vi even when the dish is not Vietnamese.
 Be precise. Use standard nutritional databases as reference."""
 
 

@@ -1,7 +1,7 @@
 import axios from "axios";
 
 import { supabase } from "@/lib/supabase";
-import type { UserProfile } from "@/types/api";
+import type { DailySummary, DatesWithLogsResponse, Subscription, UserProfile } from "@/types/api";
 
 export const apiClient = axios.create({
   baseURL: process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:8000/api/v1",
@@ -80,7 +80,32 @@ export function getApiErrorMessage(error: unknown): string {
   return normalizeErrorMessage(error) ?? DEFAULT_API_ERROR_MESSAGE;
 }
 
+export function isRequestCanceled(error: unknown): boolean {
+  return axios.isCancel(error) || (axios.isAxiosError(error) && error.code === "ERR_CANCELED");
+}
+
 export async function getProfile(): Promise<UserProfile> {
   const { data } = await apiClient.get<UserProfile>("/profiles/me");
   return data;
+}
+
+export async function getSubscription(): Promise<Subscription> {
+  const { data } = await apiClient.get<Subscription>("/subscriptions/me");
+  return data;
+}
+
+export async function getDailySummary(date: string, signal?: AbortSignal): Promise<DailySummary> {
+  const { data } = await apiClient.get<DailySummary>("/food-logs/daily", {
+    params: { date },
+    signal,
+  });
+  return data;
+}
+
+export async function getDatesWithLogs(month: string, signal?: AbortSignal): Promise<string[]> {
+  const { data } = await apiClient.get<DatesWithLogsResponse>("/food-logs/dates-with-logs", {
+    params: { month },
+    signal,
+  });
+  return data.dates;
 }

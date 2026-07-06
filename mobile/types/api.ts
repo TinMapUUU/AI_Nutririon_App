@@ -111,6 +111,10 @@ export type DailySummary = {
   logs: FoodLogResponse[];
 };
 
+export type DatesWithLogsResponse = {
+  dates: string[];
+};
+
 export type FoodLogCreatePayload = {
   food_id: string;
   quantity_g: number;
@@ -119,21 +123,40 @@ export type FoodLogCreatePayload = {
   note?: string;
 };
 
+export type AIScanModelUsed = "local_pth" | "gpt4o";
+
+export type AIScanAlternative = {
+  class_index?: number;
+  class_name?: string;
+  food_name?: string;
+  food_name_vi?: string | null;
+  confidence?: number;
+  estimated_quantity_g?: number;
+  serving_size_g?: number;
+  calories_per_100g?: number;
+  protein_g?: number;
+  carbs_g?: number;
+  fat_g?: number;
+};
+
 export type AIScanResult = {
   food_name: string;
   food_name_vi: string | null;
   confidence: number;
   estimated_quantity_g: number;
+  serving_size_g?: number;
   calories_per_100g: number;
   protein_g: number;
   carbs_g: number;
   fat_g: number;
-  alternatives: Record<string, unknown>[];
+  alternatives: AIScanAlternative[];
 };
 
 export type AIScanResponse = {
   scan_id: string;
   image_url: string;
+  model_used: AIScanModelUsed;
+  vn_food_id: number | null;
   result: AIScanResult | null;
   scanned_at: string;
   daily_scans_used: number;

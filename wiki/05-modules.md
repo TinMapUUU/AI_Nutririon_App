@@ -56,9 +56,9 @@
 | Tabs guard | `mobile/app/(tabs)/_layout.tsx` | Chặn vào tab nếu chưa auth/onboarding; ẩn Settings khỏi tab |
 | Login/Register | `mobile/app/(auth)/login.tsx`, `register.tsx` | Supabase email/password |
 | Onboarding | `mobile/app/(auth)/onboarding.tsx` | Thiết lập profile lần đầu |
-| Home | `mobile/app/(tabs)/index.tsx` | Daily dashboard with calorie SVG ring and profile-based macro bars; refetch summary khi tab focus |
-| Diary | `mobile/app/(tabs)/diary.tsx` | Date picker, daily food log fetch, grouped meal sections, bottom sheet search/add flow, long-press delete confirm, footer calorie progress; refetch khi tab focus |
-| Scan | `mobile/app/(tabs)/scan.tsx` | Upload image, confirm scan, render error message dạng string và gửi `logged_at` khi lưu log |
+| Home | `mobile/app/(tabs)/index.tsx` | Daily dashboard with CalendarPicker, dates-with-logs dots by month, calorie SVG ring and profile-based macro bars; selected date sync qua `foodStore`, refetch summary khi tab focus |
+| Diary | `mobile/app/(tabs)/diary.tsx` | CalendarPicker thay nút ngày trước/sau, daily food log fetch theo selected date dùng chung với Home, grouped meal sections, bottom sheet search/add flow, long-press delete confirm, footer calorie progress; refetch khi tab focus |
+| Scan | `mobile/app/(tabs)/scan.tsx` | Camera/gallery upload, preview ảnh, loading nhận diện, badge model scan, confidence bar, nutrition preview realtime theo khẩu phần, serving selector 0.5/1/1.5/2 phần, advanced gram input, backend trả `serving_size_g` từ `local_pth`/`food_database_vn` hoặc `gpt4o.estimated_quantity_g` rồi UI fallback 100g, alternatives, retry lỗi, paywall modal khi API trả 429, scan counter cho Free, confirm lưu log và reset màn |
 | Recipes | `mobile/app/(tabs)/recipes.tsx` | List/create recipes |
 | Profile | `mobile/app/(tabs)/profile.tsx` | Editable profile + subscription |
 | Settings | `mobile/app/(tabs)/settings.tsx` | Account/app/logout |
@@ -68,8 +68,10 @@
 | Component | Vai trò |
 |---|---|
 | `Button` | Primary/secondary/ghost/danger, icon + loading |
+| `CalendarPicker` | Month grid 7 cột cho Home/Diary, highlight ngày chọn/hôm nay, dot ngày có log, khóa ngày tương lai |
 | `Card` | Panel/card surface |
 | `Input` | Labeled text input |
 | `MacroRing` | Calorie progress ring |
 | `NutritionCard` | Macro tổng cũ, vẫn dùng được ở màn khác |
 | `FoodLogItem` | Row log món ăn |
+| `PaywallModal` | Modal chặn scan khi Free user hết lượt; hiển thị `{scans_used}/{scans_limit}`, nút upgrade sang Profile và note lượt scan reset khi sang ngày mới |

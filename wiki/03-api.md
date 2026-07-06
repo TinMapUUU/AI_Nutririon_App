@@ -41,6 +41,7 @@ Sau khi Supabase login thành công, frontend gọi `POST /api/v1/auth/sync` đ�
 | GET | `/api/v1/foods/{food_id}` | Có | Lấy food |
 | POST | `/api/v1/foods/` | Có | Tạo food user/custom |
 | GET | `/api/v1/food-logs/daily?date=` | Có | Daily summary theo ngày; SUM trực tiếp các cột computed trong `food_logs` |
+| GET | `/api/v1/food-logs/dates-with-logs?month=` | Có | Danh sách ngày trong tháng có ít nhất một `food_log`, tính theo timezone Việt Nam UTC+7 |
 | POST | `/api/v1/food-logs` | Có | Tạo food log thủ công; backend tự compute và lưu nutrition totals |
 | DELETE | `/api/v1/food-logs/{log_id}` | Có | Xóa log của current user |
 | POST | `/api/v1/ai-scan/` | Có | Upload ảnh, thử local `.pth` trước, fallback GPT-4o/mock và nhận diện dinh dưỡng |
@@ -158,6 +159,18 @@ Response:
   ]
 }
 ```
+
+### `GET /food-logs/dates-with-logs?month=YYYY-MM`
+
+Endpoint trả các ngày có ít nhất một log của current user trong tháng đã chọn, dùng ngày local Việt Nam khi nhóm log:
+
+```json
+{
+  "dates": ["2026-07-03", "2026-07-04"]
+}
+```
+
+Backend lấy ngày bằng `DATE(logged_at AT TIME ZONE 'Asia/Ho_Chi_Minh')` và lọc tháng bằng `DATE_TRUNC('month', logged_at AT TIME ZONE 'Asia/Ho_Chi_Minh')`, nên log buổi tối theo giờ Việt Nam vẫn được đánh dot đúng ngày trên lịch Home/Diary.
 
 ### `POST /food-logs`
 

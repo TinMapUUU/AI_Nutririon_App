@@ -13,13 +13,14 @@ import {
   View,
 } from "react-native";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
-import { ChevronLeft, ChevronRight, Plus, Search, X } from "lucide-react-native";
+import { Plus, Search, X } from "lucide-react-native";
 
 import { Button } from "@/components/ui/Button";
+import { CalendarPicker } from "@/components/ui/CalendarPicker";
 import { Card } from "@/components/ui/Card";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import { getApiErrorMessage } from "@/lib/api";
-import { formatDateInput, useFoodStore } from "@/stores/foodStore";
+import { useFoodStore } from "@/stores/foodStore";
 import type { FoodLogResponse, FoodSearchResult, MealType } from "@/types/api";
 
 type SheetMode = "search" | "manual";
@@ -30,30 +31,6 @@ const mealSections: Array<{ label: string; value: MealType }> = [
   { label: "Bữa tối", value: "dinner" },
   { label: "Bữa phụ", value: "snack" },
 ];
-
-function parseDateInput(dateValue: string): Date {
-  const [year = 0, month = 1, day = 1] = dateValue.split("-").map(Number);
-  return new Date(year, month - 1, day);
-}
-
-function formatDisplayDate(dateValue: string): string {
-  const today = formatDateInput(new Date());
-  const yesterday = parseDateInput(today);
-  yesterday.setDate(yesterday.getDate() - 1);
-
-  if (dateValue === today) {
-    return "Hôm nay";
-  }
-
-  if (dateValue === formatDateInput(yesterday)) {
-    return "Hôm qua";
-  }
-
-  const date = parseDateInput(dateValue);
-  const day = String(date.getDate()).padStart(2, "0");
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  return `${day}/${month}/${date.getFullYear()}`;
-}
 
 function getFoodName(log: FoodLogResponse): string {
   return log.food.name_vi || log.food.name;
@@ -99,9 +76,11 @@ function parsePositiveNumber(value: string): number {
 export default function DiaryScreen() {
   const {
     selectedDate,
+    datesWithLogs,
     dailySummary,
     isLoading,
     fetchDailySummary,
+    fetchDatesWithLogs,
     setSelectedDate,
     searchFoods,
     createFood,
@@ -116,6 +95,8 @@ export default function DiaryScreen() {
   }>();
   const routeOpenRef = useRef<string | null>(null);
   const searchInputRef = useRef<TextInput | null>(null);
+  const selectedDateRef = useRef(selectedDate);
+  const summaryFetchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [activeMealType, setActiveMealType] = useState<MealType | null>(null);
   const [sheetMode, setSheetMode] = useState<SheetMode>("search");
   const [searchQuery, setSearchQuery] = useState("");
@@ -136,11 +117,48 @@ export default function DiaryScreen() {
 
   const load = useCallback(async () => {
     try {
-      await fetchDailySummary(selectedDate);
+      await fetchDailySummary(selectedDateRef.current);
     } catch {
       // Error state is stored in foodStore and shown inline.
     }
-  }, [fetchDailySummary, selectedDate]);
+  }, [fetchDailySummary]);
+
+  const loadDatesWithLogs = useCallback(
+    async (month: string) => {
+      try {
+        await fetchDatesWithLogs(month);
+      } catch {
+        // Calendar dots are a secondary hint; daily logs remain usable.
+      }
+    },
+    [fetchDatesWithLogs]
+  );
+
+  const selectCalendarDate = useCallback(
+    (date: string) => {
+      selectedDateRef.current = date;
+      setSelectedDate(date);
+      if (summaryFetchDebounceRef.current) {
+        clearTimeout(summaryFetchDebounceRef.current);
+      }
+      summaryFetchDebounceRef.current = setTimeout(() => {
+        void fetchDailySummary(date);
+      }, 300);
+    },
+    [fetchDailySummary, setSelectedDate]
+  );
+
+  useEffect(() => {
+    selectedDateRef.current = selectedDate;
+  }, [selectedDate]);
+
+  useEffect(() => {
+    return () => {
+      if (summaryFetchDebounceRef.current) {
+        clearTimeout(summaryFetchDebounceRef.current);
+      }
+    };
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -200,12 +218,6 @@ export default function DiaryScreen() {
       clearTimeout(timeoutId);
     };
   }, [activeMealType, searchFoods, searchQuery]);
-
-  function shiftDate(delta: number) {
-    const nextDate = parseDateInput(selectedDate);
-    nextDate.setDate(nextDate.getDate() + delta);
-    setSelectedDate(formatDateInput(nextDate));
-  }
 
   function resetSheetState() {
     setSheetMode("search");
@@ -382,18 +394,12 @@ export default function DiaryScreen() {
             <Text style={styles.eyebrow}>Diary</Text>
             <Text style={styles.title}>Nhật ký bữa ăn</Text>
           </View>
-          <View style={styles.dateControls}>
-            <Pressable accessibilityLabel="Ngày trước" accessibilityRole="button" onPress={() => shiftDate(-1)} style={styles.iconButton}>
-              <ChevronLeft color={colors.text} size={20} />
-            </Pressable>
-            <View style={styles.dateLabel}>
-              <Text style={styles.dateTitle}>{formatDisplayDate(selectedDate)}</Text>
-              <Text style={styles.dateValue}>{selectedDate}</Text>
-            </View>
-            <Pressable accessibilityLabel="Ngày sau" accessibilityRole="button" onPress={() => shiftDate(1)} style={styles.iconButton}>
-              <ChevronRight color={colors.text} size={20} />
-            </Pressable>
-          </View>
+          <CalendarPicker
+            selectedDate={selectedDate}
+            onDateSelect={selectCalendarDate}
+            datesWithLogs={datesWithLogs}
+            onMonthChange={loadDatesWithLogs}
+          />
         </View>
 
         {errorMessage ? <Text style={styles.error}>{errorMessage}</Text> : null}
@@ -781,44 +787,6 @@ const styles = StyleSheet.create({
     fontSize: typography.title,
     fontWeight: "900",
     marginTop: spacing.xs,
-  },
-  dateControls: {
-    minHeight: 64,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    padding: spacing.sm,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.md,
-  },
-  iconButton: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceMuted,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  dateLabel: {
-    flex: 1,
-    alignItems: "center",
-  },
-  dateTitle: {
-    color: colors.text,
-    fontSize: typography.subheading,
-    fontWeight: "900",
-    textAlign: "center",
-  },
-  dateValue: {
-    color: colors.textMuted,
-    fontSize: typography.caption,
-    marginTop: spacing.xs,
-    textAlign: "center",
   },
   loadingCard: {
     minHeight: 96,

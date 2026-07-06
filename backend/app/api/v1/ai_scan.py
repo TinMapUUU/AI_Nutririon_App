@@ -85,6 +85,7 @@ async def _build_local_scan_result(
             food_name_vi=food_vn.name_vi,
             confidence=float(prediction["confidence"]),
             estimated_quantity_g=float(food_vn.serving_size_g or 100.0),
+            serving_size_g=float(food_vn.serving_size_g or 100.0),
             calories_per_100g=float(food_vn.calories_per_100g),
             protein_g=float(food_vn.protein_g),
             carbs_g=float(food_vn.carbs_g),
@@ -346,6 +347,7 @@ async def _scan_food_impl(
             result = await analyze_food_image(image_data_url)
         except Exception as e:
             raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"AI analysis failed: {str(e)}")
+        result.serving_size_g = result.estimated_quantity_g
         inference_time_ms = int((perf_counter() - started_at) * 1000)
         model_used = ScanModel.GPT4O
         vn_food_id = None

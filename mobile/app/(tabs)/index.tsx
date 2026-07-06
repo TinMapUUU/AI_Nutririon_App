@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   RefreshControl,
@@ -23,11 +23,12 @@ import {
 import Svg, { Circle } from "react-native-svg";
 
 import { Button } from "@/components/ui/Button";
+import { CalendarPicker } from "@/components/ui/CalendarPicker";
 import { Card } from "@/components/ui/Card";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import { getProfile } from "@/lib/api";
 import { useAuthStore } from "@/stores/authStore";
-import { formatDateInput, useFoodStore } from "@/stores/foodStore";
+import { useFoodStore } from "@/stores/foodStore";
 import type { FoodLogResponse, UserProfile } from "@/types/api";
 
 const mealLabels: Record<FoodLogResponse["meal_type"], string> = {
@@ -61,15 +62,24 @@ export default function DashboardScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const { backendUser } = useAuthStore();
-  const { dailySummary, fetchDailySummary, isLoading } = useFoodStore();
+  const {
+    selectedDate,
+    datesWithLogs,
+    dailySummary,
+    fetchDailySummary,
+    fetchDatesWithLogs,
+    setSelectedDate,
+    isLoading,
+  } = useFoodStore();
+  const selectedDateRef = useRef(selectedDate);
+  const summaryFetchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(backendUser?.profile ?? null);
   const [isProfileLoading, setIsProfileLoading] = useState(false);
   const isWide = width >= 980;
 
   const load = useCallback(async () => {
-    const today = formatDateInput(new Date());
     try {
-      await fetchDailySummary(today);
+      await fetchDailySummary(selectedDateRef.current);
     } catch {
       // Error state is stored in foodStore and rendered by Expo without crashing.
     }
@@ -83,6 +93,43 @@ export default function DashboardScreen() {
       setIsProfileLoading(false);
     }
   }, [backendUser?.profile, fetchDailySummary]);
+
+  const loadDatesWithLogs = useCallback(
+    async (month: string) => {
+      try {
+        await fetchDatesWithLogs(month);
+      } catch {
+        // Calendar dots are a secondary hint; daily summary remains usable.
+      }
+    },
+    [fetchDatesWithLogs]
+  );
+
+  const selectCalendarDate = useCallback(
+    (date: string) => {
+      selectedDateRef.current = date;
+      setSelectedDate(date);
+      if (summaryFetchDebounceRef.current) {
+        clearTimeout(summaryFetchDebounceRef.current);
+      }
+      summaryFetchDebounceRef.current = setTimeout(() => {
+        void fetchDailySummary(date);
+      }, 300);
+    },
+    [fetchDailySummary, setSelectedDate]
+  );
+
+  useEffect(() => {
+    selectedDateRef.current = selectedDate;
+  }, [selectedDate]);
+
+  useEffect(() => {
+    return () => {
+      if (summaryFetchDebounceRef.current) {
+        clearTimeout(summaryFetchDebounceRef.current);
+      }
+    };
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -190,6 +237,12 @@ export default function DashboardScreen() {
                 </View>
               ) : null}
             </View>
+            <CalendarPicker
+              selectedDate={selectedDate}
+              onDateSelect={selectCalendarDate}
+              datesWithLogs={datesWithLogs}
+              onMonthChange={loadDatesWithLogs}
+            />
 
             {dashboardLoading && !dailySummary ? (
               <View style={styles.loadingPanel}>
@@ -267,8 +320,8 @@ export default function DashboardScreen() {
                 dailySummary.logs.slice(0, 5).map((log) => <MealRow key={log.id} log={log} />)
               ) : (
                 <EmptyState
-                  title="Chua co bua an nao"
-                  description="Scan anh mon an hoac them thu cong de xem tong dinh duong trong ngay."
+                  title="Chưa có bữa ăn ngày này. Scan món ăn để bắt đầu!"
+                  description="Dữ liệu dinh dưỡng sẽ hiện ở đây sau khi bạn ghi bữa ăn."
                 />
               )}
             </View>

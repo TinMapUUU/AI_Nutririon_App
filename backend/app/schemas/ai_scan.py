@@ -8,6 +8,7 @@ class AIScanResult(BaseModel):
     food_name_vi: Optional[str] = None
     confidence: float
     estimated_quantity_g: float
+    serving_size_g: Optional[float] = None
     calories_per_100g: float
     protein_g: float
     carbs_g: float

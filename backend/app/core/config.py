@@ -15,10 +15,10 @@ class Settings(BaseSettings):
     STRIPE_FAMILY_PRICE_ID: str = ""
     ENVIRONMENT: str = "development"
     CORS_ORIGINS: str = "http://localhost:3000,http://localhost:8081"
-    AI_SCAN_FREE_LIMIT_ENABLED: bool = False
+    AI_SCAN_FREE_LIMIT_ENABLED: bool = True
     AI_SCAN_DAILY_FREE_LIMIT: int = 5
     AI_SCAN_OPENAI_FALLBACK_ENABLED: bool = True
-    LOCAL_MODEL_CONFIDENCE_THRESHOLD: float = 0.99
+    LOCAL_MODEL_CONFIDENCE_THRESHOLD: float = 0.25
     S3_BUCKET: str = ""
     S3_REGION: str = "ap-southeast-1"
     AWS_ACCESS_KEY_ID: str = ""

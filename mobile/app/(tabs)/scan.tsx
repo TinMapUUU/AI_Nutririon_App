@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   Image,
   Pressable,
@@ -9,23 +10,41 @@ import {
   View,
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import { Camera, ImagePlus } from "lucide-react-native";
+import type { ImagePickerAsset } from "expo-image-picker";
+import { useRouter } from "expo-router";
+import { Camera, ChevronDown, ChevronUp, ImagePlus } from "lucide-react-native";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
+import { PaywallModal } from "@/components/ui/PaywallModal";
 import { colors, radius, spacing, typography } from "@/constants/theme";
+import { getSubscription } from "@/lib/api";
 import { formatDateInput, useFoodStore } from "@/stores/foodStore";
-import type { MealType } from "@/types/api";
+import type { AIScanAlternative, AIScanModelUsed, AIScanResult, MealType, Subscription } from "@/types/api";
 
 const mealOptions: Array<{ label: string; value: MealType }> = [
-  { label: "Sang", value: "breakfast" },
-  { label: "Trua", value: "lunch" },
-  { label: "Toi", value: "dinner" },
-  { label: "Phu", value: "snack" },
+  { label: "Sáng", value: "breakfast" },
+  { label: "Trưa", value: "lunch" },
+  { label: "Tối", value: "dinner" },
+  { label: "Phụ", value: "snack" },
+];
+
+const servingOptions: Array<{ label: string; value: number }> = [
+  { label: "0.5 phần", value: 0.5 },
+  { label: "1 phần", value: 1 },
+  { label: "1.5 phần", value: 1.5 },
+  { label: "2 phần", value: 2 },
 ];
 
 const FALLBACK_ERROR_MESSAGE = "Đã xảy ra lỗi, vui lòng thử lại";
+const FREE_LIMIT_ERROR_MESSAGE = "Đã dùng hết 5 lần scan hôm nay. Nâng cấp Premium để scan không giới hạn.";
+const CONFIDENCE_WARNING_COLOR = "#F59E0B";
+
+type ScanLimitPayload = {
+  scansUsed: number;
+  scansLimit: number;
+};
 
 function getErrorMessage(error: unknown): string {
   if (!error) {
@@ -65,26 +84,217 @@ function getErrorMessage(error: unknown): string {
   return text && text !== "[object Object]" ? text : FALLBACK_ERROR_MESSAGE;
 }
 
+function formatScanErrorMessage(error: unknown): string {
+  const message = getErrorMessage(error);
+  const normalized = message.toLowerCase();
+
+  if (
+    normalized.includes("429") ||
+    normalized.includes("quota") ||
+    normalized.includes("limit") ||
+    normalized.includes("giới hạn") ||
+    normalized.includes("gioi han")
+  ) {
+    return FREE_LIMIT_ERROR_MESSAGE;
+  }
+
+  return message;
+}
+
+function getScanLimitPayload(error: unknown): ScanLimitPayload | null {
+  if (!error || typeof error !== "object") {
+    return null;
+  }
+
+  const response = (error as { response?: { status?: number; data?: unknown } }).response;
+  if (response?.status !== 429 || !response.data || typeof response.data !== "object") {
+    return null;
+  }
+
+  const data = response.data as Record<string, unknown>;
+  const scansUsed = Number(data.scans_used);
+  const scansLimit = Number(data.scans_limit);
+
+  return {
+    scansUsed: Number.isFinite(scansUsed) ? scansUsed : 5,
+    scansLimit: Number.isFinite(scansLimit) ? scansLimit : 5,
+  };
+}
+
 function getTodayLoggedAt(): string {
   return `${formatDateInput(new Date())}T12:00:00.000Z`;
 }
 
+function clampRatio(value: number): number {
+  if (!Number.isFinite(value)) {
+    return 0;
+  }
+  return Math.min(Math.max(value, 0), 1);
+}
+
+function getFoodDisplayName(result: AIScanResult): string {
+  return result.food_name_vi || result.food_name;
+}
+
+function getConfidenceColor(confidence: number): string {
+  if (confidence >= 0.7) {
+    return colors.primary;
+  }
+
+  if (confidence >= 0.5) {
+    return CONFIDENCE_WARNING_COLOR;
+  }
+
+  return colors.danger;
+}
+
+function getAlternativeName(alternative: AIScanAlternative): string {
+  return alternative.food_name_vi || alternative.food_name || alternative.class_name || "Gợi ý khác";
+}
+
+function getAlternativeConfidence(alternative: AIScanAlternative): number {
+  return typeof alternative.confidence === "number" ? clampRatio(alternative.confidence) : 0;
+}
+
+function mergeAlternativeResult(base: AIScanResult, alternative: AIScanAlternative): AIScanResult {
+  return {
+    ...base,
+    food_name: alternative.food_name || alternative.class_name || base.food_name,
+    food_name_vi: alternative.food_name_vi ?? alternative.food_name ?? alternative.class_name ?? base.food_name_vi,
+    confidence: getAlternativeConfidence(alternative) || base.confidence,
+    estimated_quantity_g: alternative.estimated_quantity_g ?? base.estimated_quantity_g,
+    serving_size_g: alternative.serving_size_g ?? base.serving_size_g,
+    calories_per_100g: alternative.calories_per_100g ?? base.calories_per_100g,
+    protein_g: alternative.protein_g ?? base.protein_g,
+    carbs_g: alternative.carbs_g ?? base.carbs_g,
+    fat_g: alternative.fat_g ?? base.fat_g,
+  };
+}
+
+function getServingSizeG(result: AIScanResult, modelUsed: AIScanModelUsed): number {
+  const servingSize = modelUsed === "local_pth" ? result.serving_size_g : result.estimated_quantity_g;
+  return typeof servingSize === "number" && Number.isFinite(servingSize) && servingSize > 0 ? servingSize : 100;
+}
+
+function parseQuantityInput(value: string): number {
+  return Number(value.replace(",", "."));
+}
+
+function formatGramValue(value: number): string {
+  if (!Number.isFinite(value)) {
+    return "0";
+  }
+
+  const rounded = Math.round(value * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+}
+
+function getScaledNutrition(result: AIScanResult, quantityG: number) {
+  const multiplier = quantityG / 100;
+  return {
+    calories: result.calories_per_100g * multiplier,
+    protein: result.protein_g * multiplier,
+    carbs: result.carbs_g * multiplier,
+    fat: result.fat_g * multiplier,
+  };
+}
+
 export default function ScanScreen() {
-  const { scanImage, scanResult, confirmScan, resetScan, isLoading, error } = useFoodStore();
+  const router = useRouter();
+  const { scanImage, scanResult, confirmScan, resetScan, clearError, isLoading, error } = useFoodStore();
   const [imageUri, setImageUri] = useState<string | null>(null);
-  const [quantity, setQuantity] = useState("250");
+  const [selectedAsset, setSelectedAsset] = useState<ImagePickerAsset | null>(null);
+  const [selectedResult, setSelectedResult] = useState<AIScanResult | null>(null);
+  const [servingMultiplier, setServingMultiplier] = useState<number | null>(1);
+  const [manualQuantity, setManualQuantity] = useState("");
+  const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
   const [mealType, setMealType] = useState<MealType>("lunch");
-  const errorMessage = error ? getErrorMessage(error) : null;
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [subscription, setSubscription] = useState<Subscription | null>(null);
+  const [scanCounter, setScanCounter] = useState<ScanLimitPayload | null>(null);
+  const [paywall, setPaywall] = useState<ScanLimitPayload | null>(null);
+  const errorMessage = error ? formatScanErrorMessage(error) : null;
+  const showScanLoading = isLoading && imageUri !== null && !scanResult;
+  const isPremium =
+    subscription?.status === "active" &&
+    (subscription.plan === "premium" || subscription.plan === "family");
+  const remainingScans = scanCounter ? Math.max(scanCounter.scansLimit - scanCounter.scansUsed, 0) : null;
+  const showScanCounter = !isPremium && scanCounter !== null && scanCounter.scansLimit < 999;
+  const servingSizeG = selectedResult ? getServingSizeG(selectedResult, scanResult?.model_used ?? "gpt4o") : 100;
+  const manualQuantityValue = parseQuantityInput(manualQuantity);
+  const quantityValue = servingMultiplier !== null ? servingSizeG * servingMultiplier : manualQuantityValue;
+  const quantityIsValid = Number.isFinite(quantityValue) && quantityValue > 0;
+  const canConfirm = Boolean(
+    scanResult &&
+      selectedResult &&
+      mealType &&
+      quantityIsValid,
+  );
+  const confidenceRatio = selectedResult ? clampRatio(selectedResult.confidence) : 0;
+  const confidencePercent = Math.round(confidenceRatio * 100);
+  const confidenceColor = getConfidenceColor(confidenceRatio);
+  const nutritionPreview =
+    selectedResult && quantityIsValid
+      ? getScaledNutrition(selectedResult, quantityValue)
+      : null;
+  const alternatives = scanResult?.result?.alternatives?.slice(0, 2) ?? [];
+
+  useEffect(() => {
+    let isMounted = true;
+
+    getSubscription()
+      .then((data) => {
+        if (isMounted) {
+          setSubscription(data);
+        }
+      })
+      .catch(() => {
+        if (isMounted) {
+          setSubscription(null);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    setSelectedResult(scanResult?.result ?? null);
+    setServingMultiplier(1);
+    setManualQuantity("");
+    setIsAdvancedOpen(false);
+  }, [scanResult?.scan_id, scanResult?.result]);
+
+  async function scanSelectedAsset(asset: ImagePickerAsset) {
+    try {
+      const response = await scanImage(asset);
+      setScanCounter({
+        scansUsed: response.daily_scans_used,
+        scansLimit: response.daily_scans_limit,
+      });
+      setSelectedResult(response.result ?? null);
+    } catch (error) {
+      const limitPayload = getScanLimitPayload(error);
+      if (limitPayload) {
+        setScanCounter(limitPayload);
+        setPaywall(limitPayload);
+      }
+    }
+  }
 
   async function pickImage(source: "camera" | "library") {
     try {
+      setSuccessMessage(null);
+      clearError();
+
       const permission =
         source === "camera"
           ? await ImagePicker.requestCameraPermissionsAsync()
           : await ImagePicker.requestMediaLibraryPermissionsAsync();
 
       if (!permission.granted) {
-        Alert.alert("Can quyen truy cap", "Hay cap quyen camera hoac thu vien anh.");
+        Alert.alert("Cần quyền truy cập", "Hãy cấp quyền camera hoặc thư viện ảnh.");
         return;
       }
 
@@ -106,14 +316,49 @@ export default function ScanScreen() {
         return;
       }
 
-      setImageUri(result.assets[0].uri);
-      const response = await scanImage(result.assets[0]);
-      if (response.result?.estimated_quantity_g) {
-        setQuantity(String(Math.round(response.result.estimated_quantity_g)));
-      }
+      const asset = result.assets[0];
+      setSelectedAsset(asset);
+      setImageUri(asset.uri);
+      await scanSelectedAsset(asset);
     } catch {
-      Alert.alert("Scan that bai", "Khong the phan tich anh nay.");
+      // Picker/runtime errors are rendered from store state when available.
     }
+  }
+
+  async function handleRetry() {
+    setSuccessMessage(null);
+    clearError();
+
+    if (!selectedAsset) {
+      await pickImage("library");
+      return;
+    }
+
+    await scanSelectedAsset(selectedAsset);
+  }
+
+  function handleReset() {
+    resetScan();
+    clearError();
+    setImageUri(null);
+    setSelectedAsset(null);
+    setSelectedResult(null);
+    setServingMultiplier(1);
+    setManualQuantity("");
+    setIsAdvancedOpen(false);
+    setMealType("lunch");
+    setSuccessMessage(null);
+  }
+
+  function handleClosePaywall() {
+    setPaywall(null);
+    handleReset();
+  }
+
+  function handleUpgrade() {
+    setPaywall(null);
+    handleReset();
+    router.push("/(tabs)/profile");
   }
 
   async function handleConfirm() {
@@ -121,9 +366,8 @@ export default function ScanScreen() {
       return;
     }
 
-    const quantityValue = Number(quantity);
-    if (!Number.isFinite(quantityValue) || quantityValue <= 0) {
-      Alert.alert("So luong khong hop le", "Nhap gram lon hon 0.");
+    if (!quantityIsValid) {
+      Alert.alert("Số lượng không hợp lệ", "Chọn khẩu phần hoặc nhập gram lớn hơn 0.");
       return;
     }
 
@@ -134,11 +378,11 @@ export default function ScanScreen() {
         meal_type: mealType,
         logged_at: getTodayLoggedAt(),
       });
-      setImageUri(null);
-      setQuantity("250");
-      Alert.alert("Da luu", "Bua an da duoc them vao diary.");
+      handleReset();
+      setSuccessMessage("Đã lưu vào nhật ký ✅");
+      setTimeout(() => setSuccessMessage(null), 2000);
     } catch {
-      Alert.alert("Luu that bai", "Kiem tra ket noi backend va thu lai.");
+      // foodStore exposes confirm errors for inline rendering.
     }
   }
 
@@ -146,8 +390,17 @@ export default function ScanScreen() {
     <ScrollView contentContainerStyle={styles.content}>
       <View>
         <Text style={styles.title}>AI Scan</Text>
-        <Text style={styles.subtitle}>Chup anh mon an de uoc tinh calories va macro.</Text>
+        <Text style={styles.subtitle}>Chụp ảnh món ăn để ước tính calories và macro.</Text>
+        {showScanCounter ? (
+          <Text style={styles.scanCounter}>Còn {remainingScans} lần scan hôm nay</Text>
+        ) : null}
       </View>
+
+      {successMessage ? (
+        <Card style={styles.successCard}>
+          <Text style={styles.successText}>{successMessage}</Text>
+        </Card>
+      ) : null}
 
       <Card style={styles.previewCard}>
         {imageUri ? (
@@ -155,9 +408,17 @@ export default function ScanScreen() {
         ) : (
           <View style={styles.placeholder}>
             <Camera color={colors.primary} size={42} />
-            <Text style={styles.placeholderText}>Chua co anh bua an</Text>
+            <Text style={styles.placeholderText}>Chưa có ảnh bữa ăn</Text>
           </View>
         )}
+
+        {showScanLoading ? (
+          <View style={styles.scanLoading}>
+            <ActivityIndicator color={colors.primary} />
+            <Text style={styles.scanLoadingText}>Đang nhận diện...</Text>
+          </View>
+        ) : null}
+
         <View style={styles.buttonRow}>
           <Button
             icon={<Camera color={colors.surface} size={18} />}
@@ -170,36 +431,155 @@ export default function ScanScreen() {
             icon={<ImagePlus color={colors.text} size={18} />}
             loading={isLoading}
             onPress={() => pickImage("library")}
-            title="Thu vien"
+            title="Thư viện"
             variant="secondary"
             style={styles.rowButton}
           />
         </View>
       </Card>
 
-      {scanResult?.result ? (
+      {errorMessage && !scanResult ? (
+        <Card style={styles.errorCard}>
+          <Text style={styles.error}>{errorMessage}</Text>
+          <Button loading={isLoading} onPress={handleRetry} title="Thử lại" variant="secondary" />
+        </Card>
+      ) : null}
+
+      {scanResult?.result && selectedResult ? (
         <Card style={styles.resultCard}>
-          <Text style={styles.resultTitle}>
-            {scanResult.result.food_name_vi || scanResult.result.food_name}
-          </Text>
-          <Text style={styles.confidence}>
-            Do tin cay {Math.round(scanResult.result.confidence * 100)}% - Con{" "}
-            {Math.max(scanResult.daily_scans_limit - scanResult.daily_scans_used, 0)} scan
-          </Text>
-          <View style={styles.macroRow}>
-            <Macro label="Kcal/100g" value={scanResult.result.calories_per_100g.toFixed(0)} />
-            <Macro label="Protein" value={`${scanResult.result.protein_g.toFixed(1)}g`} />
-            <Macro label="Carbs" value={`${scanResult.result.carbs_g.toFixed(1)}g`} />
-            <Macro label="Fat" value={`${scanResult.result.fat_g.toFixed(1)}g`} />
+          <View style={styles.resultHeader}>
+            <View style={styles.resultTitleGroup}>
+              <Text style={styles.resultTitle}>{getFoodDisplayName(selectedResult)}</Text>
+              <Text style={styles.resultSubtitle}>{formatGramValue(servingSizeG)}g / khẩu phần</Text>
+            </View>
+            <View
+              style={[
+                styles.modelBadge,
+                scanResult.model_used === "local_pth" ? styles.modelBadgeLocal : styles.modelBadgeAi,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.modelBadgeText,
+                  scanResult.model_used === "local_pth" ? styles.modelBadgeTextLocal : styles.modelBadgeTextAi,
+                ]}
+              >
+                {scanResult.model_used === "local_pth" ? "Nhận diện nội bộ" : "AI nhận diện"}
+              </Text>
+            </View>
           </View>
 
-          <Input
-            keyboardType="decimal-pad"
-            label="So luong (gram)"
-            onChangeText={setQuantity}
-            value={quantity}
-          />
-          <Text style={styles.label}>Bua an</Text>
+          <View style={styles.confidenceBlock}>
+            <View style={styles.confidenceHeader}>
+              <Text style={styles.confidenceLabel}>Độ tin cậy</Text>
+              <Text style={[styles.confidenceValue, { color: confidenceColor }]}>{confidencePercent}%</Text>
+            </View>
+            <View style={styles.confidenceTrack}>
+              <View
+                style={[
+                  styles.confidenceFill,
+                  { width: `${confidencePercent}%` as `${number}%`, backgroundColor: confidenceColor },
+                ]}
+              />
+            </View>
+          </View>
+
+          {nutritionPreview ? (
+            <View style={styles.nutritionPreview}>
+              <Text style={styles.nutritionPreviewTitle}>Dinh dưỡng theo khẩu phần</Text>
+              <Text style={styles.nutritionPreviewText}>
+                {Math.round(nutritionPreview.calories)} kcal | {nutritionPreview.protein.toFixed(1)}g protein |{" "}
+                {nutritionPreview.carbs.toFixed(1)}g carbs | {nutritionPreview.fat.toFixed(1)}g fat
+              </Text>
+            </View>
+          ) : null}
+
+          {alternatives.length ? (
+            <View style={styles.alternativesBlock}>
+              <Text style={styles.label}>Gợi ý khác</Text>
+              <View style={styles.alternativeList}>
+                {alternatives.map((alternative, index) => (
+                  <Pressable
+                    accessibilityRole="button"
+                    key={`${getAlternativeName(alternative)}-${index}`}
+                    onPress={() => setSelectedResult(mergeAlternativeResult(scanResult.result!, alternative))}
+                    style={styles.alternativeChip}
+                  >
+                    <Text style={styles.alternativeName}>{getAlternativeName(alternative)}</Text>
+                    <Text style={styles.alternativeConfidence}>
+                      {Math.round(getAlternativeConfidence(alternative) * 100)}%
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          ) : null}
+
+          <View style={styles.per100Block}>
+            <Text style={styles.label}>Dinh dưỡng / 100g</Text>
+            <View style={styles.macroRow}>
+              <Macro label="Calories" value={`${selectedResult.calories_per_100g.toFixed(0)} kcal`} />
+              <Macro label="Protein" value={`${selectedResult.protein_g.toFixed(1)}g`} />
+              <Macro label="Carbs" value={`${selectedResult.carbs_g.toFixed(1)}g`} />
+              <Macro label="Fat" value={`${selectedResult.fat_g.toFixed(1)}g`} />
+            </View>
+          </View>
+
+          <View style={styles.quantityBlock}>
+            <Text style={styles.label}>Khẩu phần</Text>
+            <View style={styles.servingSelector}>
+              {servingOptions.map((option) => (
+                <Pressable
+                  accessibilityRole="button"
+                  key={option.value}
+                  onPress={() => {
+                    setServingMultiplier(option.value);
+                    setManualQuantity("");
+                  }}
+                  style={[
+                    styles.servingOption,
+                    servingMultiplier === option.value ? styles.servingOptionActive : null,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.servingOptionText,
+                      servingMultiplier === option.value ? styles.servingOptionTextActive : null,
+                    ]}
+                  >
+                    {option.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            <Text style={styles.servingConversion}>
+              = {formatGramValue(quantityValue)}g ({formatGramValue(servingSizeG)}g / khẩu phần)
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setIsAdvancedOpen((current) => !current)}
+              style={styles.advancedToggle}
+            >
+              <Text style={styles.advancedToggleText}>Nâng cao</Text>
+              {isAdvancedOpen ? (
+                <ChevronUp color={colors.textMuted} size={18} />
+              ) : (
+                <ChevronDown color={colors.textMuted} size={18} />
+              )}
+            </Pressable>
+            {isAdvancedOpen ? (
+              <Input
+                keyboardType="decimal-pad"
+                label="Hoặc nhập gram thủ công"
+                onChangeText={(value) => {
+                  setManualQuantity(value);
+                  setServingMultiplier(null);
+                }}
+                value={manualQuantity}
+              />
+            ) : null}
+          </View>
+          <Text style={styles.label}>Bữa ăn</Text>
           <View style={styles.segmented}>
             {mealOptions.map((item) => (
               <Pressable
@@ -215,10 +595,17 @@ export default function ScanScreen() {
             ))}
           </View>
           {errorMessage ? <Text style={styles.error}>{errorMessage}</Text> : null}
-          <Button loading={isLoading} onPress={handleConfirm} title="Xac nhan va luu" />
-          <Button onPress={resetScan} title="Bo ket qua" variant="ghost" />
+          <Button disabled={!canConfirm} loading={isLoading} onPress={handleConfirm} title="Xác nhận và lưu" />
+          <Button onPress={handleReset} title="Bỏ kết quả" variant="ghost" />
         </Card>
       ) : null}
+      <PaywallModal
+        visible={paywall !== null}
+        scansUsed={paywall?.scansUsed ?? 0}
+        scansLimit={paywall?.scansLimit ?? 5}
+        onClose={handleClosePaywall}
+        onUpgrade={handleUpgrade}
+      />
     </ScrollView>
   );
 }
@@ -249,6 +636,17 @@ const styles = StyleSheet.create({
     fontSize: typography.body,
     marginTop: spacing.xs,
   },
+  scanCounter: {
+    alignSelf: "flex-start",
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceMuted,
+    color: colors.primaryDark,
+    fontSize: typography.caption,
+    fontWeight: "900",
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
   previewCard: {
     gap: spacing.md,
   },
@@ -270,6 +668,20 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontWeight: "700",
   },
+  scanLoading: {
+    minHeight: 48,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceMuted,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+  },
+  scanLoadingText: {
+    color: colors.textMuted,
+    fontSize: typography.body,
+    fontWeight: "800",
+  },
   buttonRow: {
     flexDirection: "row",
     gap: spacing.md,
@@ -277,18 +689,149 @@ const styles = StyleSheet.create({
   rowButton: {
     flex: 1,
   },
+  successCard: {
+    backgroundColor: colors.surfaceMuted,
+    borderColor: colors.primary,
+  },
+  successText: {
+    color: colors.primary,
+    fontSize: typography.body,
+    fontWeight: "900",
+  },
+  errorCard: {
+    gap: spacing.md,
+  },
   resultCard: {
     gap: spacing.md,
+  },
+  resultHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: spacing.md,
+  },
+  resultTitleGroup: {
+    flex: 1,
+    gap: spacing.xs,
   },
   resultTitle: {
     color: colors.text,
     fontSize: typography.heading,
     fontWeight: "900",
   },
+  resultSubtitle: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    fontWeight: "700",
+  },
+  modelBadge: {
+    minHeight: 32,
+    borderRadius: radius.pill,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: spacing.md,
+  },
+  modelBadgeLocal: {
+    backgroundColor: colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: colors.primary,
+  },
+  modelBadgeAi: {
+    backgroundColor: "#F3E8FF",
+    borderWidth: 1,
+    borderColor: "#A855F7",
+  },
+  modelBadgeText: {
+    fontSize: typography.caption,
+    fontWeight: "900",
+  },
+  modelBadgeTextLocal: {
+    color: colors.primary,
+  },
+  modelBadgeTextAi: {
+    color: "#7E22CE",
+  },
   confidence: {
     color: colors.textMuted,
     fontSize: typography.caption,
     fontWeight: "700",
+  },
+  confidenceBlock: {
+    gap: spacing.sm,
+  },
+  confidenceHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.md,
+  },
+  confidenceLabel: {
+    color: colors.text,
+    fontSize: typography.caption,
+    fontWeight: "900",
+  },
+  confidenceValue: {
+    fontSize: typography.caption,
+    fontWeight: "900",
+  },
+  confidenceTrack: {
+    height: 10,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceMuted,
+    overflow: "hidden",
+  },
+  confidenceFill: {
+    height: "100%",
+    borderRadius: radius.pill,
+  },
+  nutritionPreview: {
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceMuted,
+    padding: spacing.md,
+    gap: spacing.xs,
+  },
+  nutritionPreviewTitle: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    fontWeight: "900",
+    textTransform: "uppercase",
+  },
+  nutritionPreviewText: {
+    color: colors.text,
+    fontSize: typography.body,
+    fontWeight: "900",
+  },
+  alternativesBlock: {
+    gap: spacing.sm,
+  },
+  alternativeList: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+  },
+  alternativeChip: {
+    minHeight: 40,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceMuted,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+  },
+  alternativeName: {
+    color: colors.text,
+    fontSize: typography.caption,
+    fontWeight: "900",
+  },
+  alternativeConfidence: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    fontWeight: "800",
+  },
+  per100Block: {
+    gap: spacing.sm,
   },
   macroRow: {
     flexDirection: "row",
@@ -315,6 +858,57 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: typography.caption,
     fontWeight: "800",
+  },
+  quantityBlock: {
+    gap: spacing.sm,
+  },
+  servingSelector: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+  },
+  servingOption: {
+    flex: 1,
+    minWidth: 78,
+    minHeight: 42,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceMuted,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: spacing.sm,
+  },
+  servingOptionActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  servingOptionText: {
+    color: colors.text,
+    fontSize: typography.caption,
+    fontWeight: "900",
+  },
+  servingOptionTextActive: {
+    color: colors.surface,
+  },
+  servingConversion: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    fontWeight: "800",
+  },
+  advancedToggle: {
+    minHeight: 40,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceMuted,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.md,
+  },
+  advancedToggleText: {
+    color: colors.text,
+    fontSize: typography.caption,
+    fontWeight: "900",
   },
   segmented: {
     flexDirection: "row",

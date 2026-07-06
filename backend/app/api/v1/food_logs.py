@@ -70,6 +70,36 @@ async def get_daily_summary(
     )
 
 
+@router.get("/dates-with-logs", response_model=dict[str, list[str]])
+async def get_dates_with_logs(
+    month: str = Query(..., pattern=r"^\d{4}-\d{2}$"),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        month_date = datetime.strptime(f"{month}-01", "%Y-%m-%d").date()
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="month must be in YYYY-MM format",
+        ) from exc
+
+    local_logged_at = func.timezone("Asia/Ho_Chi_Minh", FoodLog.logged_at)
+    local_log_date = func.date(local_logged_at).label("log_date")
+
+    result = await db.execute(
+        select(local_log_date)
+        .distinct()
+        .where(
+            FoodLog.user_id == current_user.id,
+            func.date_trunc("month", local_logged_at) == func.date_trunc("month", month_date),
+        )
+        .order_by(local_log_date)
+    )
+
+    return {"dates": [row[0].isoformat() for row in result.all()]}
+
+
 @router.post("", response_model=FoodLogResponse, status_code=status.HTTP_201_CREATED)
 @router.post("/", response_model=FoodLogResponse, status_code=status.HTTP_201_CREATED, include_in_schema=False)
 async def create_food_log(

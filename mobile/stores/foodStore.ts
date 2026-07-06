@@ -2,7 +2,7 @@ import type { ImagePickerAsset } from "expo-image-picker";
 import { Platform } from "react-native";
 import { create } from "zustand";
 
-import { apiClient, getApiErrorMessage } from "@/lib/api";
+import { apiClient, getApiErrorMessage, getDailySummary, getDatesWithLogs, isRequestCanceled } from "@/lib/api";
 import type {
   AIScanResponse,
   ConfirmScanPayload,
@@ -19,6 +19,7 @@ import type {
 
 type FoodState = {
   selectedDate: string;
+  datesWithLogs: string[];
   dailySummary: DailySummary | null;
   recipes: Recipe[];
   scanResult: AIScanResponse | null;
@@ -26,6 +27,7 @@ type FoodState = {
   error: string | null;
   setSelectedDate: (date: string) => void;
   fetchDailySummary: (date?: string) => Promise<void>;
+  fetchDatesWithLogs: (month?: string) => Promise<void>;
   searchFoods: (query: string) => Promise<FoodSearchResult[]>;
   createFood: (payload: FoodCreatePayload) => Promise<FoodResponse>;
   createFoodLog: (payload: FoodLogCreatePayload) => Promise<FoodLogResponse>;
@@ -38,11 +40,19 @@ type FoodState = {
   clearError: () => void;
 };
 
+let dailySummaryController: AbortController | null = null;
+let dailySummaryRequestId = 0;
+let datesWithLogsController: AbortController | null = null;
+
 export function formatDateInput(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+function getMonthInput(dateValue: string): string {
+  return dateValue.slice(0, 7);
 }
 
 function getAssetMimeType(asset: ImagePickerAsset): string {
@@ -88,6 +98,7 @@ async function appendScanImage(formData: FormData, asset: ImagePickerAsset): Pro
 
 export const useFoodStore = create<FoodState>((set, get) => ({
   selectedDate: formatDateInput(new Date()),
+  datesWithLogs: [],
   dailySummary: null,
   recipes: [],
   scanResult: null,
@@ -98,17 +109,56 @@ export const useFoodStore = create<FoodState>((set, get) => ({
 
   fetchDailySummary: async (date) => {
     const logDate = date ?? get().selectedDate;
+    dailySummaryController?.abort();
+    const controller = new AbortController();
+    const requestId = dailySummaryRequestId + 1;
+    dailySummaryController = controller;
+    dailySummaryRequestId = requestId;
+
     set({ isLoading: true, error: null });
     try {
-      const { data } = await apiClient.get<DailySummary>("/food-logs/daily", {
-        params: { date: logDate },
-      });
+      const data = await getDailySummary(logDate, controller.signal);
+      if (controller.signal.aborted || requestId !== dailySummaryRequestId) {
+        return;
+      }
       set({ dailySummary: data, selectedDate: logDate });
     } catch (error) {
+      if (isRequestCanceled(error)) {
+        return;
+      }
       set({ error: getApiErrorMessage(error) });
       throw error;
     } finally {
-      set({ isLoading: false });
+      if (dailySummaryController === controller) {
+        dailySummaryController = null;
+        set({ isLoading: false });
+      }
+    }
+  },
+
+  fetchDatesWithLogs: async (month) => {
+    const logMonth = month ?? getMonthInput(get().selectedDate);
+    datesWithLogsController?.abort();
+    const controller = new AbortController();
+    datesWithLogsController = controller;
+
+    set({ error: null });
+    try {
+      const dates = await getDatesWithLogs(logMonth, controller.signal);
+      if (controller.signal.aborted || datesWithLogsController !== controller) {
+        return;
+      }
+      set({ datesWithLogs: dates });
+    } catch (error) {
+      if (isRequestCanceled(error)) {
+        return;
+      }
+      set({ error: getApiErrorMessage(error) });
+      throw error;
+    } finally {
+      if (datesWithLogsController === controller) {
+        datesWithLogsController = null;
+      }
     }
   },
 
@@ -144,6 +194,11 @@ export const useFoodStore = create<FoodState>((set, get) => ({
     try {
       const { data } = await apiClient.post<FoodLogResponse>("/food-logs", payload);
       await get().fetchDailySummary();
+      try {
+        await get().fetchDatesWithLogs(getMonthInput(payload.logged_at ?? get().selectedDate));
+      } catch {
+        // Daily summary is the primary mutation result; calendar dots can retry on month focus/change.
+      }
       return data;
     } catch (error) {
       set({ error: getApiErrorMessage(error) });
@@ -158,6 +213,11 @@ export const useFoodStore = create<FoodState>((set, get) => ({
     try {
       await apiClient.delete(`/food-logs/${logId}`);
       await get().fetchDailySummary();
+      try {
+        await get().fetchDatesWithLogs();
+      } catch {
+        // Daily summary is the primary mutation result; calendar dots can retry on month focus/change.
+      }
     } catch (error) {
       set({ error: getApiErrorMessage(error) });
       throw error;
@@ -195,6 +255,11 @@ export const useFoodStore = create<FoodState>((set, get) => ({
       set({ scanResult: null });
       const refreshDate = (payload.logged_at ?? data.logged_at ?? formatDateInput(new Date())).slice(0, 10);
       await get().fetchDailySummary(refreshDate);
+      try {
+        await get().fetchDatesWithLogs(getMonthInput(refreshDate));
+      } catch {
+        // Daily summary is the primary mutation result; calendar dots can retry on month focus/change.
+      }
       return data;
     } catch (error) {
       set({ error: getApiErrorMessage(error) });
