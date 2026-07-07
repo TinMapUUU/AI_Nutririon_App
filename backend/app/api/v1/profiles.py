@@ -4,7 +4,8 @@ from sqlalchemy import select
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.user import User, UserProfile
-from app.schemas.user import UserProfileCreate, UserProfileResponse
+from app.schemas.user import UserProfileResponse, UserProfileUpdate, WeightGoalRequest
+from app.services.weight_goal_service import create_weight_goal_snapshot
 import uuid
 
 router = APIRouter()
@@ -24,7 +25,7 @@ async def get_my_profile(
 
 @router.put("/me", response_model=UserProfileResponse)
 async def update_my_profile(
-    body: UserProfileCreate,
+    body: UserProfileUpdate,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -34,9 +35,40 @@ async def update_my_profile(
         profile = UserProfile(id=str(uuid.uuid4()), user_id=current_user.id)
         db.add(profile)
 
-    for field, value in body.model_dump(exclude_none=True).items():
+    payload = body.model_dump(exclude_none=True)
+    age_changed = "age" in payload and payload["age"] != current_user.age
+    if "age" in payload:
+        current_user.age = payload.pop("age")
+
+    for field, value in payload.items():
         setattr(profile, field, value)
+
+    if age_changed and _can_recalculate_weight_goal(current_user, profile):
+        weight_goal_payload = WeightGoalRequest(
+            height_cm=profile.height_cm,
+            weight_kg=profile.weight_kg,
+            target_weight_kg=profile.target_weight_kg,
+            target_date=profile.target_date,
+            weekly_goal_kg=profile.weekly_goal_kg,
+            goal=profile.goal,
+            activity_level=profile.activity_level,
+        )
+        try:
+            await create_weight_goal_snapshot(db, current_user, profile, weight_goal_payload)
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
 
     await db.flush()
     await db.refresh(profile)
     return profile
+
+
+def _can_recalculate_weight_goal(user: User, profile: UserProfile) -> bool:
+    return bool(
+        user.age is not None
+        and user.gender
+        and profile.height_cm
+        and profile.weight_kg
+        and profile.goal
+        and profile.activity_level
+    )

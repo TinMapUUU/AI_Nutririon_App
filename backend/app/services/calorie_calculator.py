@@ -1,0 +1,177 @@
+from dataclasses import dataclass
+from datetime import date, timedelta
+from math import ceil
+
+from app.models.user import ActivityLevel, Gender, UserGoal
+
+# Mifflin-St Jeor and standard nutrition planning constants:
+# 7700 kcal approximates 1 kg of body fat, activity factors are common TDEE multipliers,
+# and 1200/1500 kcal are conservative minimum daily intake floors used for safety.
+KCAL_PER_KG_FAT = 7700
+FEMALE_MIN_CALORIES = 1200
+MALE_OTHER_MIN_CALORIES = 1500
+FAT_CALORIE_RATIO = 0.25
+
+ACTIVITY_FACTORS = {
+    ActivityLevel.SEDENTARY.value: 1.2,
+    ActivityLevel.LIGHT.value: 1.375,
+    ActivityLevel.MODERATE.value: 1.55,
+    ActivityLevel.ACTIVE.value: 1.725,
+    ActivityLevel.VERY_ACTIVE.value: 1.9,
+}
+
+
+@dataclass(frozen=True)
+class WeeklyRateResult:
+    weekly_rate_kg: float
+    is_feasible: bool
+    suggested_target_date: date | None
+
+
+@dataclass(frozen=True)
+class MacroResult:
+    protein_g: int
+    fat_g: int
+    carb_g: int
+
+
+@dataclass(frozen=True)
+class WeightGoalCalculation:
+    bmr: float
+    tdee: float
+    daily_calorie_goal: int
+    protein_g: int
+    fat_g: int
+    carb_g: int
+    weekly_rate_kg: float
+    is_feasible: bool
+    suggested_target_date: date | None
+
+
+def _enum_value(value: str | Gender | UserGoal | ActivityLevel) -> str:
+    return value.value if hasattr(value, "value") else str(value)
+
+
+def calculate_bmr(gender: str | Gender, weight_kg: float, height_cm: float, age: int) -> float:
+    base = 10 * weight_kg + 6.25 * height_cm - 5 * age
+    if _enum_value(gender) == Gender.FEMALE.value:
+        return base - 161
+    return base + 5
+
+
+def calculate_tdee(bmr: float, activity_level: str | ActivityLevel) -> float:
+    return bmr * ACTIVITY_FACTORS.get(_enum_value(activity_level), ACTIVITY_FACTORS[ActivityLevel.MODERATE.value])
+
+
+def get_max_safe_weekly_rate_kg(goal: str | UserGoal, current_weight_kg: float) -> float:
+    goal_value = _enum_value(goal)
+    if goal_value == UserGoal.LOSE_WEIGHT.value:
+        return min(1.0, 0.01 * current_weight_kg)
+    if goal_value == UserGoal.GAIN_MUSCLE.value:
+        return 0.005 * current_weight_kg
+    return 0.0
+
+
+def resolve_weekly_rate(
+    goal: str | UserGoal,
+    current_weight_kg: float,
+    target_weight_kg: float | None = None,
+    target_date: date | None = None,
+    weekly_rate_kg: float | None = None,
+    calculated_at: date | None = None,
+) -> WeeklyRateResult:
+    today = calculated_at or date.today()
+    goal_value = _enum_value(goal)
+    max_safe_rate = get_max_safe_weekly_rate_kg(goal, current_weight_kg)
+
+    if goal_value == UserGoal.MAINTAIN.value or max_safe_rate <= 0:
+        return WeeklyRateResult(weekly_rate_kg=0.0, is_feasible=True, suggested_target_date=None)
+
+    weight_delta = abs((target_weight_kg or current_weight_kg) - current_weight_kg)
+    requested_rate = abs(weekly_rate_kg or 0.0)
+
+    if target_date and weight_delta > 0:
+        days_available = max((target_date - today).days, 1)
+        requested_rate = weight_delta / (days_available / 7)
+
+    if requested_rate <= 0:
+        requested_rate = max_safe_rate
+
+    is_feasible = requested_rate <= max_safe_rate
+    resolved_rate = min(requested_rate, max_safe_rate)
+    suggested_target_date = None
+
+    if not is_feasible and weight_delta > 0 and resolved_rate > 0:
+        suggested_target_date = today + timedelta(days=ceil((weight_delta / resolved_rate) * 7))
+
+    return WeeklyRateResult(
+        weekly_rate_kg=round(resolved_rate, 3),
+        is_feasible=is_feasible,
+        suggested_target_date=suggested_target_date,
+    )
+
+
+def calculate_daily_calorie_goal(
+    tdee: float,
+    goal: str | UserGoal,
+    weekly_rate_kg: float,
+    gender: str | Gender,
+) -> int:
+    goal_value = _enum_value(goal)
+    daily_adjustment = (weekly_rate_kg * KCAL_PER_KG_FAT) / 7
+
+    if goal_value == UserGoal.LOSE_WEIGHT.value:
+        calories = tdee - daily_adjustment
+    elif goal_value == UserGoal.GAIN_MUSCLE.value:
+        calories = tdee + daily_adjustment
+    else:
+        calories = tdee
+
+    floor = FEMALE_MIN_CALORIES if _enum_value(gender) == Gender.FEMALE.value else MALE_OTHER_MIN_CALORIES
+    return int(round(max(calories, floor)))
+
+
+def calculate_macros(calories: int, weight_kg: float, goal: str | UserGoal) -> MacroResult:
+    protein_multiplier = 1.8 if _enum_value(goal) == UserGoal.MAINTAIN.value else 2.2
+    protein_g = int(round(weight_kg * protein_multiplier))
+    fat_g = int(round((calories * FAT_CALORIE_RATIO) / 9))
+    carb_g = int(round(max(calories - protein_g * 4 - fat_g * 9, 0) / 4))
+    return MacroResult(protein_g=protein_g, fat_g=fat_g, carb_g=carb_g)
+
+
+def calculate_weight_goal(
+    gender: str | Gender,
+    weight_kg: float,
+    height_cm: float,
+    age: int,
+    goal: str | UserGoal,
+    activity_level: str | ActivityLevel,
+    target_weight_kg: float | None = None,
+    target_date: date | None = None,
+    weekly_rate_kg: float | None = None,
+    calculated_at: date | None = None,
+) -> WeightGoalCalculation:
+    bmr = calculate_bmr(gender, weight_kg, height_cm, age)
+    tdee = calculate_tdee(bmr, activity_level)
+    rate = resolve_weekly_rate(
+        goal=goal,
+        current_weight_kg=weight_kg,
+        target_weight_kg=target_weight_kg,
+        target_date=target_date,
+        weekly_rate_kg=weekly_rate_kg,
+        calculated_at=calculated_at,
+    )
+    daily_calorie_goal = calculate_daily_calorie_goal(tdee, goal, rate.weekly_rate_kg, gender)
+    macros = calculate_macros(daily_calorie_goal, weight_kg, goal)
+
+    return WeightGoalCalculation(
+        bmr=round(bmr, 1),
+        tdee=round(tdee, 1),
+        daily_calorie_goal=daily_calorie_goal,
+        protein_g=macros.protein_g,
+        fat_g=macros.fat_g,
+        carb_g=macros.carb_g,
+        weekly_rate_kg=rate.weekly_rate_kg,
+        is_feasible=rate.is_feasible,
+        suggested_target_date=rate.suggested_target_date,
+    )

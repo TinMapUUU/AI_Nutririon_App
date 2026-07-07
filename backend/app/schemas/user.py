@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from datetime import date, datetime
 from typing import Optional
 from app.models.user import ActivityLevel, Gender, UserGoal
@@ -8,6 +8,7 @@ class UserProfileCreate(BaseModel):
     height_cm: Optional[float] = None
     weight_kg: Optional[float] = None
     target_weight_kg: Optional[float] = None
+    target_date: Optional[date] = None
     weekly_goal_kg: Optional[float] = None
     goal: Optional[UserGoal] = None
     activity_level: Optional[ActivityLevel] = None
@@ -29,7 +30,7 @@ class UserProfileResponse(UserProfileCreate):
 class UserCreate(BaseModel):
     email: EmailStr
     name: str
-    dob: Optional[date] = None
+    age: Optional[int] = Field(default=None, ge=10, le=100)
     gender: Optional[Gender] = None
 
 
@@ -39,6 +40,7 @@ class UserResponse(BaseModel):
     name: str
     avatar_url: Optional[str] = None
     dob: Optional[date] = None
+    age: Optional[int] = None
     gender: Optional[Gender] = None
     onboarding_completed: bool = False
     created_at: datetime
@@ -50,11 +52,50 @@ class UserResponse(BaseModel):
 
 class OnboardingRequest(BaseModel):
     name: str
-    dob: Optional[date] = None
+    age: Optional[int] = Field(default=None, ge=10, le=100)
     gender: Optional[Gender] = None
     height_cm: Optional[float] = None
     weight_kg: Optional[float] = None
     target_weight_kg: Optional[float] = None
+    target_date: Optional[date] = None
     weekly_goal_kg: Optional[float] = None
     goal: Optional[UserGoal] = None
     activity_level: Optional[ActivityLevel] = None
+
+
+class UserProfileUpdate(UserProfileCreate):
+    age: Optional[int] = Field(default=None, ge=10, le=100)
+
+
+class WeightGoalRequest(BaseModel):
+    height_cm: Optional[float] = None
+    weight_kg: float
+    target_weight_kg: Optional[float] = None
+    target_date: Optional[date] = None
+    weekly_goal_kg: Optional[float] = None
+    goal: UserGoal
+    activity_level: ActivityLevel
+
+
+class WeightGoalResponse(BaseModel):
+    id: str
+    user_id: str
+    current_weight_kg: float
+    target_weight_kg: Optional[float] = None
+    target_date: Optional[date] = None
+    goal: UserGoal
+    activity_level: ActivityLevel
+    weekly_rate_kg: float
+    bmr: float
+    tdee: float
+    daily_calorie_goal: int
+    protein_g: int
+    fat_g: int
+    carb_g: int
+    is_feasible: bool
+    suggested_target_date: Optional[date] = None
+    is_active: bool
+    calculated_at: datetime
+
+    class Config:
+        from_attributes = True

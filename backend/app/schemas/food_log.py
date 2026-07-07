@@ -43,3 +43,14 @@ class DailySummary(BaseModel):
     total_fat_g: float
     calorie_goal: Optional[int] = None
     logs: list[FoodLogResponse]
+
+
+class DateWithLogStats(BaseModel):
+    date: date
+    total_calories: float
+    calorie_goal: Optional[int] = None
+    ratio: float
+
+
+class DatesWithLogsResponse(BaseModel):
+    dates: list[DateWithLogStats]

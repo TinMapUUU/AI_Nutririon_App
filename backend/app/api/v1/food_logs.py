@@ -8,7 +8,7 @@ from app.core.dependencies import get_current_user
 from app.models.user import User, UserProfile
 from app.models.food import Food
 from app.models.food_log import FoodLog
-from app.schemas.food_log import FoodLogCreate, FoodLogResponse, DailySummary
+from app.schemas.food_log import DatesWithLogsResponse, FoodLogCreate, FoodLogResponse, DailySummary
 import uuid
 
 router = APIRouter()
@@ -70,7 +70,7 @@ async def get_daily_summary(
     )
 
 
-@router.get("/dates-with-logs", response_model=dict[str, list[str]])
+@router.get("/dates-with-logs", response_model=DatesWithLogsResponse)
 async def get_dates_with_logs(
     month: str = Query(..., pattern=r"^\d{4}-\d{2}$"),
     current_user: User = Depends(get_current_user),
@@ -87,17 +87,35 @@ async def get_dates_with_logs(
     local_logged_at = func.timezone("Asia/Ho_Chi_Minh", FoodLog.logged_at)
     local_log_date = func.date(local_logged_at).label("log_date")
 
+    calorie_goal_result = await db.execute(
+        select(UserProfile.daily_calorie_goal).where(UserProfile.user_id == current_user.id)
+    )
+    calorie_goal = calorie_goal_result.scalar_one_or_none()
+
     result = await db.execute(
-        select(local_log_date)
-        .distinct()
+        select(
+            local_log_date,
+            func.coalesce(func.sum(FoodLog.calories_total), 0.0).label("total_calories"),
+        )
         .where(
             FoodLog.user_id == current_user.id,
             func.date_trunc("month", local_logged_at) == func.date_trunc("month", month_date),
         )
+        .group_by(local_log_date)
         .order_by(local_log_date)
     )
 
-    return {"dates": [row[0].isoformat() for row in result.all()]}
+    return {
+        "dates": [
+            {
+                "date": row[0],
+                "total_calories": round(float(row[1]), 1),
+                "calorie_goal": calorie_goal,
+                "ratio": round(float(row[1]) / calorie_goal, 3) if calorie_goal else 0,
+            }
+            for row in result.all()
+        ]
+    }
 
 
 @router.post("", response_model=FoodLogResponse, status_code=status.HTTP_201_CREATED)

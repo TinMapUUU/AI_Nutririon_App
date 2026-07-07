@@ -38,6 +38,7 @@ class User(Base):
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     avatar_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     dob: Mapped[date | None] = mapped_column(Date, nullable=True)
+    age: Mapped[int | None] = mapped_column(Integer, nullable=True)
     gender: Mapped[Gender | None] = mapped_column(
         SAEnum(
             Gender,
@@ -71,6 +72,11 @@ class User(Base):
     )
     ai_scans: Mapped[list["AIScan"]] = relationship("AIScan", back_populates="user")
     meal_plans: Mapped[list["MealPlan"]] = relationship("MealPlan", back_populates="user")
+    weight_goals: Mapped[list["WeightGoal"]] = relationship(
+        "WeightGoal",
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
 
 
 class UserProfile(Base):
@@ -91,6 +97,7 @@ class UserProfile(Base):
     height_cm: Mapped[float | None] = mapped_column(Float, nullable=True)
     weight_kg: Mapped[float | None] = mapped_column(Float, nullable=True)
     target_weight_kg: Mapped[float | None] = mapped_column(Float, nullable=True)
+    target_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     weekly_goal_kg: Mapped[float | None] = mapped_column(Float, nullable=True)
     goal: Mapped[UserGoal | None] = mapped_column(
         SAEnum(

@@ -14,9 +14,12 @@
 
 | Module | Interface chính | Trách nhiệm |
 |---|---|---|
-| `backend/app/api/v1/auth.py` | `/auth/sync`, `/auth/onboarding`, `/auth/me` | Sync user, onboarding/profile update |
-| `backend/app/services/auth_service.py` | `get_or_create_user`, `complete_onboarding` | Tạo user/profile/subscription, tính calorie/macro |
-| `backend/app/api/v1/profiles.py` | `/profiles/me` GET/PUT | Profile CRUD trực tiếp |
+| `backend/app/api/v1/auth.py` | `/auth/sync`, `/auth/onboarding`, `/auth/me` | Sync user, onboarding tạo profile và snapshot calorie/macro |
+| `backend/app/api/v1/profile.py` | `/profile/weight-goal`, `/profile/weight-goal/active`, `/profile/weight-goal/history` | Tính lại mục tiêu cân nặng, lấy active snapshot và lịch sử |
+| `backend/app/services/auth_service.py` | `get_or_create_user`, `complete_onboarding` | Tạo user/profile/subscription, gọi weight goal service khi onboarding |
+| `backend/app/services/calorie_calculator.py` | Pure functions BMR/TDEE/rate/macro | Mifflin-St Jeor, activity factor, safe weekly rate, calorie floor, macro split |
+| `backend/app/services/weight_goal_service.py` | `create_weight_goal_snapshot`, `get_or_create_profile` | Deactivate snapshot cũ, tạo `WeightGoal`, sync kết quả về `user_profiles` |
+| `backend/app/api/v1/profiles.py` | `/profiles/me` GET/PUT | Profile CRUD; `PUT` nhận `age`, lưu vào `users`, và tính lại active weight goal nếu đủ dữ liệu |
 | `backend/app/api/v1/foods.py` | `/foods/search`, `/foods/{id}`, `/foods/` | Food catalog |
 | `backend/app/api/v1/food_logs.py` | `/food-logs/daily`, `/food-logs/` | Daily summary, create/delete log |
 | `backend/app/api/v1/ai_scan.py` | `/ai-scan/`, `/ai-scan/confirm`, `/ai-scan/test-local` | Scan ảnh GPT-4o, quota, confirm, test local model trong development |
@@ -30,7 +33,8 @@
 
 | File | Model chính | Ghi chú |
 |---|---|---|
-| `models/user.py` | `User`, `UserProfile` | Goal/activity enum, macro goals, onboarding flag |
+| `models/user.py` | `User`, `UserProfile` | Goal/activity enum, macro goals, onboarding flag, `age`, `target_date` |
+| `models/weight_goal.py` | `WeightGoal` | Snapshot mục tiêu cân nặng, BMR/TDEE, calorie/macro, feasibility, active flag |
 | `models/subscription.py` | `Subscription` | Free/premium/family |
 | `models/food.py` | `FoodDatabaseVN`, `Food` | VN database + catalog |
 | `models/food_log.py` | `FoodLog` | Lưu macro totals |
@@ -43,9 +47,9 @@
 | Module | Trách nhiệm | Lưu ý |
 |---|---|---|
 | `mobile/lib/supabase.ts` | Tạo Supabase client, validate env public | Frontend chỉ dùng anon/public key |
-| `mobile/lib/api.ts` | Axios client, inject Bearer token | Base URL từ `EXPO_PUBLIC_API_URL` |
+| `mobile/lib/api.ts` | Axios client, inject Bearer token | Base URL từ `EXPO_PUBLIC_API_URL`; có helper onboarding và weight-goal API |
 | `mobile/lib/storage.ts` | SecureStore native, localStorage web | Dùng cho Supabase session |
-| `mobile/stores/authStore.ts` | Auth, sync backend, onboarding, sign out | `backendUser` là nguồn profile trên UI |
+| `mobile/stores/authStore.ts` | Auth, sync backend, onboarding, profile age, weight goal, sign out | `backendUser`, `activeWeightGoal`, `weightGoalHistory` là nguồn profile/macro trên UI; sau PUT weight goal hoặc đổi tuổi đều refresh active snapshot |
 | `mobile/stores/foodStore.ts` | Daily summary, search/log, scan, recipes | Web scan upload dùng `Blob/File`; refresh summary sau create/delete/confirm theo `logged_at` |
 
 ## Mobile screens
@@ -55,12 +59,12 @@
 | Root guard | `mobile/app/_layout.tsx` | Điều hướng auth/onboarding/tabs |
 | Tabs guard | `mobile/app/(tabs)/_layout.tsx` | Chặn vào tab nếu chưa auth/onboarding; ẩn Settings khỏi tab |
 | Login/Register | `mobile/app/(auth)/login.tsx`, `register.tsx` | Supabase email/password |
-| Onboarding | `mobile/app/(auth)/onboarding.tsx` | Thiết lập profile lần đầu |
-| Home | `mobile/app/(tabs)/index.tsx` | Daily dashboard with CalendarPicker, dates-with-logs dots by month, calorie SVG ring and profile-based macro bars; selected date sync qua `foodStore`, refetch summary khi tab focus |
-| Diary | `mobile/app/(tabs)/diary.tsx` | CalendarPicker thay nút ngày trước/sau, daily food log fetch theo selected date dùng chung với Home, grouped meal sections, bottom sheet search/add flow, long-press delete confirm, footer calorie progress; refetch khi tab focus |
+| Onboarding | `mobile/app/(auth)/onboarding.tsx` | Wizard nhiều bước: thông tin cơ bản dùng `age`/ScrollPicker thay `dob`; mục tiêu cân nặng có nút Đề xuất theo 10 tuần để tự điền goal/tốc độ, 4 nút tốc độ vẫn override đề xuất, ngày đích dùng basic Calendar từ `react-native-calendars`; activity level, kết quả calorie/macro, cảnh báo `is_feasible=false` và info BMR/TDEE |
+| Home | `mobile/app/(tabs)/index.tsx` | Daily dashboard with CalendarPicker trên `react-native-calendars`, dot ngày có log màu vàng/xanh/đỏ theo `ratio`, calorie SVG ring và macro bars theo profile; selected date sync qua `foodStore`, refetch summary khi tab focus |
+| Diary | `mobile/app/(tabs)/diary.tsx` | CalendarPicker trên `react-native-calendars` thay nút ngày trước/sau, dot màu theo calories/goal, daily food log fetch theo selected date dùng chung với Home, grouped meal sections, bottom sheet search/add flow, long-press delete confirm, footer calorie progress; refetch khi tab focus |
 | Scan | `mobile/app/(tabs)/scan.tsx` | Camera/gallery upload, preview ảnh, loading nhận diện, badge model scan, confidence bar, nutrition preview realtime theo khẩu phần, serving selector 0.5/1/1.5/2 phần, advanced gram input, backend trả `serving_size_g` từ `local_pth`/`food_database_vn` hoặc `gpt4o.estimated_quantity_g` rồi UI fallback 100g, alternatives, retry lỗi, paywall modal khi API trả 429, scan counter cho Free, confirm lưu log và reset màn |
 | Recipes | `mobile/app/(tabs)/recipes.tsx` | List/create recipes |
-| Profile | `mobile/app/(tabs)/profile.tsx` | Editable profile + subscription |
+| Profile | `mobile/app/(tabs)/profile.tsx` | Section mục tiêu cân nặng cho sửa tuổi, chiều cao/cân nặng hiện tại, cân nặng mục tiêu, `target_date`, tốc độ tuần, goal/activity; đổi tuổi gọi `PUT /profiles/me` rồi GET active, đổi mục tiêu gọi `PUT /profile/weight-goal` rồi GET active; hiển thị calorie/macro mới, BMR/TDEE, cảnh báo feasibility và lịch sử gần đây |
 | Settings | `mobile/app/(tabs)/settings.tsx` | Account/app/logout |
 
 ## UI components
@@ -68,9 +72,10 @@
 | Component | Vai trò |
 |---|---|
 | `Button` | Primary/secondary/ghost/danger, icon + loading |
-| `CalendarPicker` | Month grid 7 cột cho Home/Diary, highlight ngày chọn/hôm nay, dot ngày có log, khóa ngày tương lai |
+| `CalendarPicker` | Wrapper `react-native-calendars` cho Home/Diary, highlight ngày chọn, khóa ngày tương lai, dot nhỏ màu vàng/xanh/đỏ theo `datesWithLogs[].ratio` và legend thiếu/vừa đủ/quá lượng |
 | `Card` | Panel/card surface |
 | `Input` | Labeled text input |
+| `ScrollPicker` | Picker số dùng cho tuổi/chiều cao/cân nặng trên mobile, render input number trên web |
 | `MacroRing` | Calorie progress ring |
 | `NutritionCard` | Macro tổng cũ, vẫn dùng được ở màn khác |
 | `FoodLogItem` | Row log món ăn |

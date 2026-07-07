@@ -1,18 +1,267 @@
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { ChevronLeft, ChevronRight } from "lucide-react-native";
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { Calendar } from "react-native-calendars";
 
 import { colors, radius, spacing, typography } from "@/constants/theme";
 
 type CalendarPickerProps = {
   selectedDate: string;
   onDateSelect: (date: string) => void;
-  datesWithLogs: string[];
+  datesWithLogs: Array<{ date: string; ratio: number }>;
   onMonthChange: (month: string) => void;
 };
 
-const weekDays = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
-const dayCellWidth = `${100 / 7}%` as `${number}%`;
+type CalendarDay = {
+  dateString: string;
+};
+
+type CalendarMonth = {
+  year: number;
+  month: number;
+};
+
+type MarkedDate = {
+  selected?: boolean;
+  selectedColor?: string;
+  selectedTextColor?: string;
+  startingDay?: boolean;
+  endingDay?: boolean;
+  color?: string;
+  customContainerStyle?: {
+    borderWidth: number;
+    borderColor: string;
+  };
+};
+
+type MarkedDates = Record<string, MarkedDate>;
+
+const START_YEAR = 2020;
+const SELECTED_COLOR = "#3B82F6";
+const LOW_COLOR = "#F59E0B";
+const OK_COLOR = "#10B981";
+const HIGH_COLOR = "#EF4444";
+const MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
+
+export function CalendarPicker({
+  selectedDate,
+  onDateSelect,
+  datesWithLogs,
+  onMonthChange,
+}: CalendarPickerProps) {
+  const [visibleMonth, setVisibleMonth] = useState(getMonthStart(selectedDate));
+  const [isPickerOpen, setIsPickerOpen] = useState(false);
+  const [pendingYear, setPendingYear] = useState(parseYearMonth(visibleMonth).year);
+  const [pendingMonth, setPendingMonth] = useState(parseYearMonth(visibleMonth).month);
+
+  const currentYear = new Date().getFullYear();
+  const years = useMemo(
+    () => Array.from({ length: currentYear - START_YEAR + 1 }, (_, index) => START_YEAR + index),
+    [currentYear]
+  );
+
+  useEffect(() => {
+    const selectedMonth = getMonthStart(selectedDate);
+    setVisibleMonth((current) => (getMonthValue(current) === getMonthValue(selectedMonth) ? current : selectedMonth));
+  }, [selectedDate]);
+
+  const markedDates = useMemo<MarkedDates>(() => {
+    const nextMarked: MarkedDates = {};
+    const sortedLogs = [...datesWithLogs].sort((left, right) => left.date.localeCompare(right.date));
+    const logDates = new Set(sortedLogs.map((item) => item.date));
+
+    for (const item of sortedLogs) {
+      nextMarked[item.date] = createPeriodMark({
+        ratio: item.ratio,
+        isStart: !logDates.has(shiftDateValue(item.date, -1)),
+        isEnd: !logDates.has(shiftDateValue(item.date, 1)),
+      });
+    }
+
+    const selectedLog = sortedLogs.find((item) => item.date === selectedDate);
+    nextMarked[selectedDate] = selectedLog
+      ? {
+          ...nextMarked[selectedDate],
+          selected: true,
+          selectedColor: SELECTED_COLOR,
+          customContainerStyle: {
+            borderWidth: 2,
+            borderColor: SELECTED_COLOR,
+          },
+        }
+      : {
+          selected: true,
+          selectedColor: SELECTED_COLOR,
+          selectedTextColor: colors.surface,
+          startingDay: true,
+          endingDay: true,
+          color: SELECTED_COLOR,
+        };
+
+    return nextMarked;
+  }, [datesWithLogs, selectedDate]);
+
+  function openPicker() {
+    const current = parseYearMonth(visibleMonth);
+    setPendingYear(current.year);
+    setPendingMonth(current.month);
+    setIsPickerOpen(true);
+  }
+
+  function handleMonthChange(month: CalendarMonth) {
+    const nextMonth = formatMonthStart(month.year, month.month);
+    setVisibleMonth(nextMonth);
+    onMonthChange(formatMonthValue(month.year, month.month));
+  }
+
+  function confirmPicker() {
+    const nextMonth = formatMonthStart(pendingYear, pendingMonth);
+    setVisibleMonth(nextMonth);
+    onMonthChange(formatMonthValue(pendingYear, pendingMonth));
+    setIsPickerOpen(false);
+  }
+
+  return (
+    <View style={styles.container}>
+      <Calendar
+        key={visibleMonth}
+        current={visibleMonth}
+        enableSwipeMonths
+        firstDay={1}
+        hideExtraDays={false}
+        markedDates={markedDates}
+        markingType="period"
+        maxDate={formatDateValue(new Date())}
+        onDayPress={(day: CalendarDay) => onDateSelect(day.dateString)}
+        onMonthChange={handleMonthChange}
+        renderHeader={() => (
+          <TouchableOpacity accessibilityRole="button" onPress={openPicker} style={styles.headerButton}>
+            <Text style={styles.headerTitle}>{formatHeaderLabel(visibleMonth)}</Text>
+          </TouchableOpacity>
+        )}
+        theme={{
+          arrowColor: colors.text,
+          calendarBackground: colors.surface,
+          dayTextColor: colors.text,
+          monthTextColor: colors.text,
+          selectedDayBackgroundColor: SELECTED_COLOR,
+          selectedDayTextColor: colors.surface,
+          textDayFontWeight: "800",
+          textDisabledColor: colors.textMuted,
+          textMonthFontWeight: "900",
+          textSectionTitleColor: colors.textMuted,
+          todayTextColor: colors.primary,
+        }}
+      />
+      <View style={styles.legend}>
+        <Text style={styles.legendText}>🟡 Thiếu calo</Text>
+        <Text style={styles.legendText}>🟢 Vừa đủ</Text>
+        <Text style={styles.legendText}>🔴 Quá lượng</Text>
+      </View>
+
+      <Modal animationType="fade" transparent visible={isPickerOpen} onRequestClose={() => setIsPickerOpen(false)}>
+        <Pressable style={styles.modalBackdrop} onPress={() => setIsPickerOpen(false)}>
+          <Pressable style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Chọn tháng/năm</Text>
+            <Text style={styles.modalLabel}>Năm</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.yearList}>
+              {years.map((year) => (
+                <Pressable
+                  accessibilityRole="button"
+                  key={year}
+                  onPress={() => setPendingYear(year)}
+                  style={[styles.yearButton, pendingYear === year ? styles.optionActive : null]}
+                >
+                  <Text style={[styles.optionText, pendingYear === year ? styles.optionTextActive : null]}>{year}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+
+            <Text style={styles.modalLabel}>Tháng</Text>
+            <View style={styles.monthGrid}>
+              {MONTHS.map((month) => (
+                <Pressable
+                  accessibilityRole="button"
+                  key={month}
+                  onPress={() => setPendingMonth(month)}
+                  style={[styles.monthButton, pendingMonth === month ? styles.optionActive : null]}
+                >
+                  <Text style={[styles.optionText, pendingMonth === month ? styles.optionTextActive : null]}>
+                    T{month}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+
+            <View style={styles.modalActions}>
+              <Pressable accessibilityRole="button" onPress={() => setIsPickerOpen(false)} style={styles.actionButton}>
+                <Text style={styles.actionText}>Đóng</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={confirmPicker} style={[styles.actionButton, styles.confirmButton]}>
+                <Text style={[styles.actionText, styles.confirmText]}>Xác nhận</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
+
+function getRatioColor(ratio: number): string {
+  if (ratio < 0.8) {
+    return LOW_COLOR;
+  }
+  if (ratio <= 1.1) {
+    return OK_COLOR;
+  }
+  return HIGH_COLOR;
+}
+
+function createPeriodMark({
+  ratio,
+  isStart,
+  isEnd,
+}: {
+  ratio: number;
+  isStart: boolean;
+  isEnd: boolean;
+}): MarkedDate {
+  const color = getRatioColor(ratio);
+
+  if (isStart && isEnd) {
+    return {
+      startingDay: true,
+      endingDay: true,
+      color,
+    };
+  }
+
+  if (isStart) {
+    return {
+      startingDay: true,
+      color,
+    };
+  }
+
+  if (isEnd) {
+    return {
+      endingDay: true,
+      color,
+    };
+  }
+
+  return {
+    color,
+  };
+}
 
 function formatDateValue(date: Date): string {
   const year = date.getFullYear();
@@ -21,147 +270,45 @@ function formatDateValue(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-function parseMonthValue(monthValue: string): Date {
-  const [yearText, monthText] = monthValue.split("-");
-  const year = Number(yearText ?? 0);
-  const month = Number(monthText ?? 1);
-  return new Date(year, month - 1, 1);
+function shiftDateValue(dateValue: string, days: number): string {
+  const parts = dateValue.split("-");
+  const year = Number(parts[0]);
+  const month = Number(parts[1]);
+  const day = Number(parts[2]);
+  const date = new Date(year, month - 1, day);
+  date.setDate(date.getDate() + days);
+  return formatDateValue(date);
 }
 
-function formatMonthValue(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  return `${year}-${month}`;
+function getMonthStart(dateValue: string): string {
+  return `${dateValue.slice(0, 7)}-01`;
 }
 
-function addMonths(monthValue: string, delta: number): string {
-  const date = parseMonthValue(monthValue);
-  date.setMonth(date.getMonth() + delta);
-  return formatMonthValue(date);
+function getMonthValue(dateValue: string): string {
+  return dateValue.slice(0, 7);
 }
 
-function getMonthTitle(monthValue: string): string {
-  const date = parseMonthValue(monthValue);
-  return `Tháng ${date.getMonth() + 1}, ${date.getFullYear()}`;
+function formatMonthStart(year: number, month: number): string {
+  return `${year}-${String(month).padStart(2, "0")}-01`;
 }
 
-export function CalendarPicker({
-  selectedDate,
-  onDateSelect,
-  datesWithLogs,
-  onMonthChange,
-}: CalendarPickerProps) {
-  const todayValue = formatDateValue(new Date());
-  const [visibleMonth, setVisibleMonth] = useState(() => selectedDate.slice(0, 7) || todayValue.slice(0, 7));
-  const datesWithLogsSet = useMemo(() => new Set(datesWithLogs), [datesWithLogs]);
+function formatMonthValue(year: number, month: number): string {
+  return `${year}-${String(month).padStart(2, "0")}`;
+}
 
-  useEffect(() => {
-    const selectedMonth = selectedDate.slice(0, 7);
-    if (selectedMonth && selectedMonth !== visibleMonth) {
-      setVisibleMonth(selectedMonth);
-    }
-  }, [selectedDate, visibleMonth]);
+function parseYearMonth(dateValue: string): { year: number; month: number } {
+  const parts = dateValue.split("-");
+  const year = Number(parts[0]);
+  const month = Number(parts[1]);
+  return {
+    year: Number.isFinite(year) ? year : new Date().getFullYear(),
+    month: Number.isFinite(month) ? month : new Date().getMonth() + 1,
+  };
+}
 
-  useEffect(() => {
-    onMonthChange(visibleMonth);
-  }, [onMonthChange, visibleMonth]);
-
-  const days = useMemo(() => {
-    const firstDayOfMonth = parseMonthValue(visibleMonth);
-    const mondayOffset = (firstDayOfMonth.getDay() + 6) % 7;
-    const gridStart = new Date(firstDayOfMonth);
-    gridStart.setDate(1 - mondayOffset);
-
-    return Array.from({ length: 42 }, (_, index) => {
-      const date = new Date(gridStart);
-      date.setDate(gridStart.getDate() + index);
-      const dateValue = formatDateValue(date);
-
-      return {
-        dateValue,
-        day: date.getDate(),
-        isCurrentMonth: date.getMonth() === firstDayOfMonth.getMonth(),
-        isFuture: dateValue > todayValue,
-      };
-    });
-  }, [todayValue, visibleMonth]);
-
-  return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Pressable
-          accessibilityLabel="Tháng trước"
-          accessibilityRole="button"
-          onPress={() => setVisibleMonth((current) => addMonths(current, -1))}
-          style={styles.monthButton}
-        >
-          <ChevronLeft color={colors.text} size={18} />
-        </Pressable>
-        <Text style={styles.monthTitle}>{getMonthTitle(visibleMonth)}</Text>
-        <Pressable
-          accessibilityLabel="Tháng sau"
-          accessibilityRole="button"
-          onPress={() => setVisibleMonth((current) => addMonths(current, 1))}
-          style={styles.monthButton}
-        >
-          <ChevronRight color={colors.text} size={18} />
-        </Pressable>
-      </View>
-
-      <View style={styles.weekRow}>
-        {weekDays.map((day) => (
-          <Text key={day} style={styles.weekDay}>
-            {day}
-          </Text>
-        ))}
-      </View>
-
-      <View style={styles.grid}>
-        {days.map((item) => {
-          const isSelected = item.dateValue === selectedDate;
-          const isToday = item.dateValue === todayValue;
-          const hasLog = datesWithLogsSet.has(item.dateValue);
-          const isDisabled = item.isFuture;
-
-          return (
-            <Pressable
-              accessibilityLabel={item.dateValue}
-              accessibilityRole="button"
-              disabled={isDisabled}
-              key={item.dateValue}
-              onPress={() => onDateSelect(item.dateValue)}
-              style={({ pressed }) => [
-                styles.dayCell,
-                !item.isCurrentMonth ? styles.dayCellMuted : null,
-                isDisabled ? styles.dayCellDisabled : null,
-                pressed && !isDisabled ? styles.dayCellPressed : null,
-              ]}
-            >
-              <View
-                style={[
-                  styles.dayCircle,
-                  isToday && !isSelected ? styles.todayCircle : null,
-                  isSelected ? styles.selectedCircle : null,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.dayText,
-                    !item.isCurrentMonth ? styles.dayTextMuted : null,
-                    isDisabled ? styles.dayTextDisabled : null,
-                    isSelected ? styles.selectedDayText : null,
-                  ]}
-                >
-                  {item.day}
-                </Text>
-              </View>
-              <View style={[styles.dot, hasLog ? styles.dotActive : null]} />
-            </Pressable>
-          );
-        })}
-      </View>
-    </View>
-  );
+function formatHeaderLabel(dateValue: string): string {
+  const { year, month } = parseYearMonth(dateValue);
+  return `Tháng ${month}, ${year}`;
 }
 
 const styles = StyleSheet.create({
@@ -170,101 +317,125 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
-    padding: spacing.md,
-    gap: spacing.sm,
+    overflow: "hidden",
+    paddingBottom: spacing.sm,
   },
-  header: {
-    minHeight: 40,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.md,
-  },
-  monthButton: {
-    width: 38,
-    height: 38,
-    borderRadius: radius.pill,
+  headerButton: {
+    minHeight: 36,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.surfaceMuted,
-    borderWidth: 1,
-    borderColor: colors.border,
+    paddingHorizontal: spacing.md,
   },
-  monthTitle: {
+  headerTitle: {
+    color: colors.text,
+    fontSize: typography.body,
+    fontWeight: "900",
+  },
+  legend: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    gap: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+  },
+  legendText: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    fontWeight: "800",
+  },
+  modalBackdrop: {
     flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(20, 35, 24, 0.36)",
+    padding: spacing.xl,
+  },
+  modalCard: {
+    width: "100%",
+    maxWidth: 420,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  modalTitle: {
     color: colors.text,
     fontSize: typography.subheading,
     fontWeight: "900",
-    textAlign: "center",
   },
-  weekRow: {
-    flexDirection: "row",
-  },
-  weekDay: {
-    width: dayCellWidth,
+  modalLabel: {
     color: colors.textMuted,
     fontSize: typography.caption,
-    fontWeight: "900",
-    textAlign: "center",
-  },
-  grid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-  },
-  dayCell: {
-    width: dayCellWidth,
-    aspectRatio: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 2,
-  },
-  dayCellMuted: {
-    opacity: 0.42,
-  },
-  dayCellDisabled: {
-    opacity: 0.24,
-  },
-  dayCellPressed: {
-    opacity: 0.72,
-  },
-  dayCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: radius.pill,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "transparent",
-  },
-  todayCircle: {
-    borderColor: colors.primary,
-    backgroundColor: colors.surfaceMuted,
-  },
-  selectedCircle: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primary,
-  },
-  dayText: {
-    color: colors.text,
-    fontSize: typography.body,
     fontWeight: "800",
   },
-  dayTextMuted: {
-    color: colors.textMuted,
+  yearList: {
+    gap: spacing.sm,
   },
-  dayTextDisabled: {
-    color: colors.textMuted,
+  yearButton: {
+    minHeight: 38,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.surface,
   },
-  selectedDayText: {
+  monthGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+  },
+  monthButton: {
+    width: "22.5%",
+    minHeight: 40,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surface,
+  },
+  optionActive: {
+    borderColor: SELECTED_COLOR,
+    backgroundColor: SELECTED_COLOR,
+  },
+  optionText: {
+    color: colors.text,
+    fontSize: typography.caption,
+    fontWeight: "900",
+  },
+  optionTextActive: {
     color: colors.surface,
   },
-  dot: {
-    width: 5,
-    height: 5,
-    borderRadius: radius.pill,
-    backgroundColor: "transparent",
+  modalActions: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: spacing.sm,
   },
-  dotActive: {
-    backgroundColor: colors.primary,
+  actionButton: {
+    minHeight: 42,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: spacing.lg,
+    backgroundColor: colors.surface,
+  },
+  confirmButton: {
+    borderColor: SELECTED_COLOR,
+    backgroundColor: SELECTED_COLOR,
+  },
+  actionText: {
+    color: colors.text,
+    fontSize: typography.caption,
+    fontWeight: "900",
+  },
+  confirmText: {
+    color: colors.surface,
   },
 });

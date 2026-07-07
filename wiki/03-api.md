@@ -35,13 +35,16 @@ Sau khi Supabase login thành công, frontend gọi `POST /api/v1/auth/sync` đ�
 | POST | `/api/v1/auth/onboarding` | Có | Cập nhật user/profile, set `onboarding_completed`, tính calorie/macro goal |
 | GET | `/api/v1/auth/me` | Có | Lấy current backend user |
 | GET | `/api/v1/profiles/me` | Có | Lấy profile hiện tại |
-| PUT | `/api/v1/profiles/me` | Có | Upsert profile fields trực tiếp |
+| PUT | `/api/v1/profiles/me` | Có | Upsert profile fields; nhận `age` để cập nhật tuổi và tính lại active weight goal nếu đủ dữ liệu |
+| PUT | `/api/v1/profile/weight-goal` | Có | Tính lại mục tiêu cân nặng, calorie và macro; tạo snapshot active mới |
+| GET | `/api/v1/profile/weight-goal/active` | Có | Lấy snapshot mục tiêu cân nặng đang active |
+| GET | `/api/v1/profile/weight-goal/history` | Có | Lấy lịch sử snapshot mục tiêu cân nặng, mới nhất trước |
 | GET | `/api/v1/foods/search?q=&limit=` | Có | Search hợp nhất trong `foods` và `food_database_vn` |
 | GET | `/api/v1/foods/barcode/{barcode}` | Có | Lookup barcode |
 | GET | `/api/v1/foods/{food_id}` | Có | Lấy food |
 | POST | `/api/v1/foods/` | Có | Tạo food user/custom |
 | GET | `/api/v1/food-logs/daily?date=` | Có | Daily summary theo ngày; SUM trực tiếp các cột computed trong `food_logs` |
-| GET | `/api/v1/food-logs/dates-with-logs?month=` | Có | Danh sách ngày trong tháng có ít nhất một `food_log`, tính theo timezone Việt Nam UTC+7 |
+| GET | `/api/v1/food-logs/dates-with-logs?month=` | Có | Danh sách ngày trong tháng có ít nhất một `food_log`, kèm calories/goal/ratio, tính theo timezone Việt Nam UTC+7 |
 | POST | `/api/v1/food-logs` | Có | Tạo food log thủ công; backend tự compute và lưu nutrition totals |
 | DELETE | `/api/v1/food-logs/{log_id}` | Có | Xóa log của current user |
 | POST | `/api/v1/ai-scan/` | Có | Upload ảnh, thử local `.pth` trước, fallback GPT-4o/mock và nhận diện dinh dưỡng |
@@ -73,21 +76,91 @@ Ràng buộc: `supabase_uid` phải khớp với user id lấy từ Supabase tok
 
 ### `POST /auth/onboarding`
 
-Frontend Profile hiện tái dùng endpoint này để cập nhật hồ sơ:
+Onboarding gửi thông tin cơ bản, mục tiêu và mức vận động. Backend cập nhật `users`, tạo/cập nhật `user_profiles`, set `onboarding_completed=true`, deactivate `weight_goals` cũ rồi tạo snapshot active mới:
 
 ```json
 {
   "name": "minh",
+  "age": 28,
+  "gender": "male",
   "height_cm": 175,
   "weight_kg": 63,
   "target_weight_kg": 70,
+  "target_date": "2026-10-01",
   "weekly_goal_kg": 0.3,
   "goal": "gain_muscle",
   "activity_level": "active"
 }
 ```
 
-Response là `UserResponse` kèm `profile`.
+Response là `UserResponse` kèm `profile` đã sync `daily_calorie_goal`, `daily_protein_goal_g`, `daily_carbs_goal_g`, `daily_fat_goal_g`. Nếu thiếu `age`, `gender`, `height_cm`, `weight_kg`, `goal` hoặc `activity_level`, API trả HTTP 422.
+
+### `PUT /profiles/me`
+
+Endpoint này vẫn upsert các field trong `user_profiles`; riêng `age` được lưu vào `users.age`. Khi `age` thay đổi và profile đã đủ `height_cm`, `weight_kg`, `goal`, `activity_level`, backend tự tạo lại active `weight_goals` snapshot để lần gọi `GET /profile/weight-goal/active` kế tiếp trả BMR/TDEE/calorie/macro mới.
+
+Request sửa tuổi:
+
+```json
+{
+  "age": 29
+}
+```
+
+Response vẫn là `UserProfileResponse`; mobile cập nhật `backendUser.age` trong store từ request đã lưu thành công.
+
+### `PUT /profile/weight-goal`
+
+Profile dùng endpoint này để sửa lại mục tiêu sau onboarding. Backend dùng Mifflin-St Jeor để tính BMR, nhân activity factor ra TDEE, clamp tốc độ giảm/tăng cân an toàn, rồi lưu snapshot mới vào `weight_goals`.
+
+Request:
+
+```json
+{
+  "height_cm": 175,
+  "weight_kg": 63,
+  "target_weight_kg": 70,
+  "target_date": "2026-10-01",
+  "weekly_goal_kg": 0.3,
+  "goal": "gain_muscle",
+  "activity_level": "active"
+}
+```
+
+Response:
+
+```json
+{
+  "id": "uuid",
+  "user_id": "uuid",
+  "current_weight_kg": 63.0,
+  "target_weight_kg": 70.0,
+  "target_date": "2026-10-01",
+  "goal": "gain_muscle",
+  "activity_level": "active",
+  "weekly_rate_kg": 0.3,
+  "bmr": 1580.0,
+  "tdee": 2725.5,
+  "daily_calorie_goal": 3055,
+  "protein_g": 139,
+  "fat_g": 85,
+  "carb_g": 434,
+  "is_feasible": true,
+  "suggested_target_date": null,
+  "is_active": true,
+  "calculated_at": "2026-07-07T08:30:00Z"
+}
+```
+
+Nếu `target_date` hoặc `weekly_goal_kg` yêu cầu tốc độ vượt ngưỡng an toàn, backend vẫn lưu nhưng trả `is_feasible=false`, clamp `weekly_rate_kg` về mức an toàn và set `suggested_target_date`.
+
+### `GET /profile/weight-goal/active`
+
+Trả snapshot `WeightGoalResponse` đang active của current user. Nếu chưa có snapshot, trả HTTP 404 `Active weight goal not found`.
+
+### `GET /profile/weight-goal/history`
+
+Trả mảng `WeightGoalResponse[]` của current user, order theo `calculated_at DESC`.
 
 ### `GET /foods/search?q=<chuỗi>&limit=20`
 
@@ -166,11 +239,18 @@ Endpoint trả các ngày có ít nhất một log của current user trong thá
 
 ```json
 {
-  "dates": ["2026-07-03", "2026-07-04"]
+  "dates": [
+    {
+      "date": "2026-07-03",
+      "total_calories": 1850.0,
+      "calorie_goal": 2000,
+      "ratio": 0.925
+    }
+  ]
 }
 ```
 
-Backend lấy ngày bằng `DATE(logged_at AT TIME ZONE 'Asia/Ho_Chi_Minh')` và lọc tháng bằng `DATE_TRUNC('month', logged_at AT TIME ZONE 'Asia/Ho_Chi_Minh')`, nên log buổi tối theo giờ Việt Nam vẫn được đánh dot đúng ngày trên lịch Home/Diary.
+Backend lấy ngày bằng `DATE(logged_at AT TIME ZONE 'Asia/Ho_Chi_Minh')`, lọc tháng bằng `DATE_TRUNC('month', logged_at AT TIME ZONE 'Asia/Ho_Chi_Minh')`, `SUM(calories_total)` theo ngày và tính `ratio = total_calories / user_profiles.daily_calorie_goal`. Mobile dùng `ratio` để đánh dot lịch: `<0.80` thiếu, `0.80-1.10` vừa đủ, `>1.10` quá lượng.
 
 ### `POST /food-logs`
 

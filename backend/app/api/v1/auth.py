@@ -42,7 +42,10 @@ async def onboarding(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    user = await complete_onboarding(db, current_user, body)
+    try:
+        user = await complete_onboarding(db, current_user, body)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
     await db.refresh(user, ["profile"])
     return user
 

@@ -1,7 +1,18 @@
 import axios from "axios";
 
 import { supabase } from "@/lib/supabase";
-import type { DailySummary, DatesWithLogsResponse, Subscription, UserProfile } from "@/types/api";
+import type {
+  DailySummary,
+  DateWithLogStats,
+  DatesWithLogsResponse,
+  OnboardingPayload,
+  Subscription,
+  UserProfile,
+  UserProfileUpdatePayload,
+  UserResponse,
+  WeightGoalPayload,
+  WeightGoalResponse,
+} from "@/types/api";
 
 export const apiClient = axios.create({
   baseURL: process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:8000/api/v1",
@@ -89,6 +100,31 @@ export async function getProfile(): Promise<UserProfile> {
   return data;
 }
 
+export async function updateProfile(payload: UserProfileUpdatePayload): Promise<UserProfile> {
+  const { data } = await apiClient.put<UserProfile>("/profiles/me", payload);
+  return data;
+}
+
+export async function submitOnboarding(payload: OnboardingPayload): Promise<UserResponse> {
+  const { data } = await apiClient.post<UserResponse>("/auth/onboarding", payload);
+  return data;
+}
+
+export async function updateWeightGoal(payload: WeightGoalPayload): Promise<WeightGoalResponse> {
+  const { data } = await apiClient.put<WeightGoalResponse>("/profile/weight-goal", payload);
+  return data;
+}
+
+export async function getWeightGoalHistory(): Promise<WeightGoalResponse[]> {
+  const { data } = await apiClient.get<WeightGoalResponse[]>("/profile/weight-goal/history");
+  return data;
+}
+
+export async function getActiveWeightGoal(): Promise<WeightGoalResponse> {
+  const { data } = await apiClient.get<WeightGoalResponse>("/profile/weight-goal/active");
+  return data;
+}
+
 export async function getSubscription(): Promise<Subscription> {
   const { data } = await apiClient.get<Subscription>("/subscriptions/me");
   return data;
@@ -102,7 +138,7 @@ export async function getDailySummary(date: string, signal?: AbortSignal): Promi
   return data;
 }
 
-export async function getDatesWithLogs(month: string, signal?: AbortSignal): Promise<string[]> {
+export async function getDatesWithLogs(month: string, signal?: AbortSignal): Promise<DateWithLogStats[]> {
   const { data } = await apiClient.get<DatesWithLogsResponse>("/food-logs/dates-with-logs", {
     params: { month },
     signal,

@@ -3,9 +3,17 @@ import * as WebBrowser from "expo-web-browser";
 import { create } from "zustand";
 import type { Session, User as SupabaseUser } from "@supabase/supabase-js";
 
-import { apiClient, getApiErrorMessage } from "@/lib/api";
+import {
+  apiClient,
+  getActiveWeightGoal,
+  getApiErrorMessage,
+  getWeightGoalHistory,
+  submitOnboarding,
+  updateProfile,
+  updateWeightGoal as updateWeightGoalRequest,
+} from "@/lib/api";
 import { assertSupabaseConfigured, isSupabaseConfigured, supabase } from "@/lib/supabase";
-import type { OnboardingPayload, UserResponse } from "@/types/api";
+import type { OnboardingPayload, UserResponse, WeightGoalPayload, WeightGoalResponse } from "@/types/api";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -13,6 +21,8 @@ type AuthState = {
   session: Session | null;
   supabaseUser: SupabaseUser | null;
   backendUser: UserResponse | null;
+  activeWeightGoal: WeightGoalResponse | null;
+  weightGoalHistory: WeightGoalResponse[];
   initialized: boolean;
   isLoading: boolean;
   error: string | null;
@@ -23,7 +33,12 @@ type AuthState = {
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   syncBackend: (session: Session) => Promise<UserResponse>;
-  completeOnboarding: (payload: OnboardingPayload) => Promise<void>;
+  completeOnboarding: (payload: OnboardingPayload) => Promise<WeightGoalResponse | null>;
+  finishOnboarding: () => void;
+  loadActiveWeightGoal: () => Promise<WeightGoalResponse | null>;
+  loadWeightGoalHistory: () => Promise<WeightGoalResponse[]>;
+  updateProfileAge: (age: number) => Promise<WeightGoalResponse | null>;
+  updateWeightGoal: (payload: WeightGoalPayload) => Promise<WeightGoalResponse>;
   clearError: () => void;
 };
 
@@ -50,6 +65,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   session: null,
   supabaseUser: null,
   backendUser: null,
+  activeWeightGoal: null,
+  weightGoalHistory: [],
   initialized: false,
   isLoading: false,
   error: null,
@@ -93,12 +110,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
               session: null,
               supabaseUser: null,
               backendUser: null,
+              activeWeightGoal: null,
+              weightGoalHistory: [],
               isOnboarded: false,
               error: getApiErrorMessage(error),
             });
           });
         } else {
-          set({ backendUser: null, isOnboarded: false });
+          set({ backendUser: null, activeWeightGoal: null, weightGoalHistory: [], isOnboarded: false });
         }
       });
     } catch (error) {
@@ -106,6 +125,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         session: null,
         supabaseUser: null,
         backendUser: null,
+        activeWeightGoal: null,
+        weightGoalHistory: [],
         isOnboarded: false,
         error: getApiErrorMessage(error),
       });
@@ -239,6 +260,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         session: null,
         supabaseUser: null,
         backendUser: null,
+        activeWeightGoal: null,
+        weightGoalHistory: [],
         isOnboarded: false,
       });
     } catch (error) {
@@ -257,10 +280,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     };
 
     const { data } = await apiClient.post<UserResponse>("/auth/sync", payload);
+    let activeWeightGoal: WeightGoalResponse | null = null;
+    if (isUserOnboarded(data)) {
+      try {
+        activeWeightGoal = await getActiveWeightGoal();
+      } catch {
+        activeWeightGoal = null;
+      }
+    }
     set({
       session,
       supabaseUser: session.user,
       backendUser: data,
+      activeWeightGoal,
       isOnboarded: isUserOnboarded(data),
     });
     return data;
@@ -269,11 +301,121 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   completeOnboarding: async (payload) => {
     set({ isLoading: true, error: null });
     try {
-      const { data } = await apiClient.post<UserResponse>("/auth/onboarding", payload);
+      const data = await submitOnboarding(payload);
+      let activeWeightGoal: WeightGoalResponse | null = null;
+      try {
+        activeWeightGoal = await getActiveWeightGoal();
+      } catch {
+        activeWeightGoal = null;
+      }
       set({
         backendUser: data,
-        isOnboarded: isUserOnboarded(data),
+        activeWeightGoal,
+        isOnboarded: false,
       });
+      return activeWeightGoal;
+    } catch (error) {
+      set({ error: getApiErrorMessage(error) });
+      throw error;
+    } finally {
+      set({ isLoading: false });
+    }
+  },
+
+  finishOnboarding: () => {
+    set({ isOnboarded: isUserOnboarded(get().backendUser) });
+  },
+
+  loadActiveWeightGoal: async () => {
+    try {
+      const activeWeightGoal = await getActiveWeightGoal();
+      set({ activeWeightGoal });
+      return activeWeightGoal;
+    } catch (error) {
+      const message = getApiErrorMessage(error);
+      if (!message.toLowerCase().includes("not found")) {
+        set({ error: message });
+      }
+      set({ activeWeightGoal: null });
+      return null;
+    }
+  },
+
+  loadWeightGoalHistory: async () => {
+    try {
+      const weightGoalHistory = await getWeightGoalHistory();
+      set({ weightGoalHistory });
+      return weightGoalHistory;
+    } catch (error) {
+      set({ error: getApiErrorMessage(error), weightGoalHistory: [] });
+      return [];
+    }
+  },
+
+  updateProfileAge: async (age) => {
+    set({ isLoading: true, error: null });
+    try {
+      const profile = await updateProfile({ age });
+      const backendUser = get().backendUser;
+      let activeWeightGoal: WeightGoalResponse | null = null;
+      try {
+        activeWeightGoal = await getActiveWeightGoal();
+      } catch {
+        activeWeightGoal = get().activeWeightGoal;
+      }
+
+      set({
+        activeWeightGoal,
+        backendUser: backendUser
+          ? {
+              ...backendUser,
+              age,
+              profile: backendUser.profile ? { ...backendUser.profile, ...profile } : profile,
+            }
+          : backendUser,
+      });
+      return activeWeightGoal;
+    } catch (error) {
+      set({ error: getApiErrorMessage(error) });
+      throw error;
+    } finally {
+      set({ isLoading: false });
+    }
+  },
+
+  updateWeightGoal: async (payload) => {
+    set({ isLoading: true, error: null });
+    try {
+      await updateWeightGoalRequest(payload);
+      const activeWeightGoal = await getActiveWeightGoal();
+      const backendUser = get().backendUser;
+      const nextProfile = backendUser?.profile
+        ? {
+            ...backendUser.profile,
+            height_cm: payload.height_cm ?? backendUser.profile.height_cm,
+            weight_kg: activeWeightGoal.current_weight_kg,
+            target_weight_kg: activeWeightGoal.target_weight_kg,
+            target_date: activeWeightGoal.target_date,
+            weekly_goal_kg: activeWeightGoal.weekly_rate_kg,
+            goal: activeWeightGoal.goal,
+            activity_level: activeWeightGoal.activity_level,
+            daily_calorie_goal: activeWeightGoal.daily_calorie_goal,
+            daily_protein_goal_g: activeWeightGoal.protein_g,
+            daily_carbs_goal_g: activeWeightGoal.carb_g,
+            daily_fat_goal_g: activeWeightGoal.fat_g,
+            updated_at: new Date().toISOString(),
+          }
+        : null;
+
+      set({
+        activeWeightGoal,
+        backendUser: backendUser && nextProfile ? { ...backendUser, profile: nextProfile } : backendUser,
+        weightGoalHistory: [
+          activeWeightGoal,
+          ...get().weightGoalHistory.filter((item) => item.id !== activeWeightGoal.id),
+        ],
+      });
+      return activeWeightGoal;
     } catch (error) {
       set({ error: getApiErrorMessage(error) });
       throw error;

@@ -5,6 +5,7 @@ from app.models.recipe import Recipe
 from app.models.subscription import Subscription
 from app.models.ai_scan import AIScan
 from app.models.meal_plan import MealPlan
+from app.models.weight_goal import WeightGoal
 
 __all__ = [
     "User",
@@ -16,4 +17,5 @@ __all__ = [
     "Subscription",
     "AIScan",
     "MealPlan",
+    "WeightGoal",
 ]

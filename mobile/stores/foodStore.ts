@@ -8,6 +8,7 @@ import type {
   ConfirmScanPayload,
   ConfirmScanResponse,
   DailySummary,
+  DateWithLogStats,
   FoodCreatePayload,
   FoodResponse,
   FoodLogCreatePayload,
@@ -19,7 +20,7 @@ import type {
 
 type FoodState = {
   selectedDate: string;
-  datesWithLogs: string[];
+  datesWithLogs: DateWithLogStats[];
   dailySummary: DailySummary | null;
   recipes: Recipe[];
   scanResult: AIScanResponse | null;

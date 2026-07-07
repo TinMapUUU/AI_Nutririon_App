@@ -1,4 +1,6 @@
 export type Gender = "male" | "female" | "other";
+export type UserGoal = "lose_weight" | "maintain" | "gain_muscle";
+export type ActivityLevel = "sedentary" | "light" | "moderate" | "active" | "very_active";
 export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
 export type SubscriptionPlan = "free" | "premium" | "family";
 export type SubscriptionStatus = "active" | "cancelled" | "expired" | "trial";
@@ -10,9 +12,10 @@ export type UserProfile = {
   height_cm: number | null;
   weight_kg: number | null;
   target_weight_kg: number | null;
+  target_date: string | null;
   weekly_goal_kg: number | null;
-  goal: string | null;
-  activity_level: string | null;
+  goal: UserGoal | null;
+  activity_level: ActivityLevel | null;
   daily_calorie_goal: number | null;
   daily_protein_goal_g: number | null;
   daily_carbs_goal_g: number | null;
@@ -26,6 +29,7 @@ export type UserResponse = {
   name: string;
   avatar_url: string | null;
   dob: string | null;
+  age: number | null;
   gender: Gender | null;
   onboarding_completed: boolean;
   created_at: string;
@@ -34,14 +38,50 @@ export type UserResponse = {
 
 export type OnboardingPayload = {
   name: string;
-  dob?: string;
+  age?: number;
   gender?: Gender;
   height_cm?: number;
   weight_kg?: number;
   target_weight_kg?: number;
+  target_date?: string;
   weekly_goal_kg?: number;
-  goal?: string;
-  activity_level?: string;
+  goal?: UserGoal;
+  activity_level?: ActivityLevel;
+};
+
+export type UserProfileUpdatePayload = Partial<UserProfile> & {
+  age?: number;
+};
+
+export type WeightGoalPayload = {
+  height_cm?: number;
+  weight_kg: number;
+  target_weight_kg?: number;
+  target_date?: string;
+  weekly_goal_kg?: number;
+  goal: UserGoal;
+  activity_level: ActivityLevel;
+};
+
+export type WeightGoalResponse = {
+  id: string;
+  user_id: string;
+  current_weight_kg: number;
+  target_weight_kg: number | null;
+  target_date: string | null;
+  goal: UserGoal;
+  activity_level: ActivityLevel;
+  weekly_rate_kg: number;
+  bmr: number;
+  tdee: number;
+  daily_calorie_goal: number;
+  protein_g: number;
+  fat_g: number;
+  carb_g: number;
+  is_feasible: boolean;
+  suggested_target_date: string | null;
+  is_active: boolean;
+  calculated_at: string;
 };
 
 export type FoodSearchResult = {
@@ -111,8 +151,15 @@ export type DailySummary = {
   logs: FoodLogResponse[];
 };
 
+export type DateWithLogStats = {
+  date: string;
+  total_calories: number;
+  calorie_goal: number | null;
+  ratio: number;
+};
+
 export type DatesWithLogsResponse = {
-  dates: string[];
+  dates: DateWithLogStats[];
 };
 
 export type FoodLogCreatePayload = {
