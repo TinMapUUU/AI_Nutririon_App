@@ -7,15 +7,25 @@ import {
   apiClient,
   getActiveWeightGoal,
   getApiErrorMessage,
+  getApiStatusCode,
   getWeightGoalHistory,
   submitOnboarding,
   updateProfile,
   updateWeightGoal as updateWeightGoalRequest,
 } from "@/lib/api";
-import { assertSupabaseConfigured, isSupabaseConfigured, supabase } from "@/lib/supabase";
+import {
+  assertSupabaseConfigured,
+  clearSupabaseSessionLocally,
+  getFreshSupabaseSession,
+  isSupabaseConfigured,
+  refreshSupabaseSession,
+  supabase,
+} from "@/lib/supabase";
 import type { OnboardingPayload, UserResponse, WeightGoalPayload, WeightGoalResponse } from "@/types/api";
 
 WebBrowser.maybeCompleteAuthSession();
+
+let authStateListenerRegistered = false;
 
 type AuthState = {
   session: Session | null;
@@ -61,6 +71,39 @@ function getDisplayName(user: SupabaseUser, fallbackEmail: string): string {
   return String(metadataName || "Nutrition User");
 }
 
+async function postSyncUser(session: Session): Promise<UserResponse> {
+  const payload = {
+    supabase_uid: session.user.id,
+    email: session.user.email ?? "",
+    name: getDisplayName(session.user, session.user.email ?? "user@example.com"),
+  };
+
+  const { data } = await apiClient.post<UserResponse>("/auth/sync", payload);
+  return data;
+}
+
+async function syncUserWithFreshToken(session: Session): Promise<{ session: Session; user: UserResponse }> {
+  const freshSession = await getFreshSupabaseSession(session);
+  if (!freshSession) {
+    throw new Error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+  }
+
+  try {
+    return { session: freshSession, user: await postSyncUser(freshSession) };
+  } catch (error) {
+    if (getApiStatusCode(error) !== 401) {
+      throw error;
+    }
+
+    const refreshedSession = await refreshSupabaseSession();
+    if (!refreshedSession) {
+      throw error;
+    }
+
+    return { session: refreshedSession, user: await postSyncUser(refreshedSession) };
+  }
+}
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   session: null,
   supabaseUser: null,
@@ -83,12 +126,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     set({ isLoading: true, error: null });
     try {
-      const { data, error } = await supabase.auth.getSession();
-      if (error) {
-        throw error;
-      }
-
-      const session = data.session;
+      const session = await getFreshSupabaseSession();
       set({
         session,
         supabaseUser: session?.user ?? null,
@@ -98,29 +136,42 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         await get().syncBackend(session);
       }
 
-      supabase.auth.onAuthStateChange((_event, nextSession) => {
-        set({
-          session: nextSession,
-          supabaseUser: nextSession?.user ?? null,
-        });
+      if (!authStateListenerRegistered) {
+        authStateListenerRegistered = true;
+        supabase.auth.onAuthStateChange((event, nextSession) => {
+          if (event === "INITIAL_SESSION") {
+            return;
+          }
 
-        if (nextSession) {
-          void get().syncBackend(nextSession).catch((error) => {
-            set({
-              session: null,
-              supabaseUser: null,
-              backendUser: null,
-              activeWeightGoal: null,
-              weightGoalHistory: [],
-              isOnboarded: false,
-              error: getApiErrorMessage(error),
-            });
+          set({
+            session: nextSession,
+            supabaseUser: nextSession?.user ?? null,
           });
-        } else {
-          set({ backendUser: null, activeWeightGoal: null, weightGoalHistory: [], isOnboarded: false });
-        }
-      });
+
+          if (nextSession) {
+            void get().syncBackend(nextSession).catch((error) => {
+              if (getApiStatusCode(error) === 401) {
+                void clearSupabaseSessionLocally().catch(() => undefined);
+              }
+              set({
+                session: null,
+                supabaseUser: null,
+                backendUser: null,
+                activeWeightGoal: null,
+                weightGoalHistory: [],
+                isOnboarded: false,
+                error: getApiErrorMessage(error),
+              });
+            });
+          } else {
+            set({ backendUser: null, activeWeightGoal: null, weightGoalHistory: [], isOnboarded: false });
+          }
+        });
+      }
     } catch (error) {
+      if (getApiStatusCode(error) === 401) {
+        await clearSupabaseSessionLocally().catch(() => undefined);
+      }
       set({
         session: null,
         supabaseUser: null,
@@ -273,13 +324,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   syncBackend: async (session) => {
-    const payload = {
-      supabase_uid: session.user.id,
-      email: session.user.email ?? "",
-      name: getDisplayName(session.user, session.user.email ?? "user@example.com"),
-    };
-
-    const { data } = await apiClient.post<UserResponse>("/auth/sync", payload);
+    const { session: freshSession, user: data } = await syncUserWithFreshToken(session);
     let activeWeightGoal: WeightGoalResponse | null = null;
     if (isUserOnboarded(data)) {
       try {
@@ -289,8 +334,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
     }
     set({
-      session,
-      supabaseUser: session.user,
+      session: freshSession,
+      supabaseUser: freshSession.user,
       backendUser: data,
       activeWeightGoal,
       isOnboarded: isUserOnboarded(data),

@@ -1,11 +1,20 @@
 import axios from "axios";
+import type { ImagePickerAsset } from "expo-image-picker";
+import { Platform } from "react-native";
 
-import { supabase } from "@/lib/supabase";
+import { getFreshSupabaseSession } from "@/lib/supabase";
 import type {
   DailySummary,
   DateWithLogStats,
   DatesWithLogsResponse,
+  GeneratedRecipe,
   OnboardingPayload,
+  FoodLogResponse,
+  LogFromRecipePayload,
+  Recipe,
+  RecipeCreatePayload,
+  RecipeOptimizePayload,
+  RecipeOptimizeResponse,
   Subscription,
   UserProfile,
   UserProfileUpdatePayload,
@@ -20,8 +29,8 @@ export const apiClient = axios.create({
 });
 
 apiClient.interceptors.request.use(async (config) => {
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
+  const session = await getFreshSupabaseSession();
+  const token = session?.access_token;
 
   config.headers = config.headers ?? {};
   const headers = config.headers as Record<string, string>;
@@ -91,8 +100,53 @@ export function getApiErrorMessage(error: unknown): string {
   return normalizeErrorMessage(error) ?? DEFAULT_API_ERROR_MESSAGE;
 }
 
+export function getApiStatusCode(error: unknown): number | null {
+  return axios.isAxiosError(error) ? error.response?.status ?? null : null;
+}
+
 export function isRequestCanceled(error: unknown): boolean {
   return axios.isCancel(error) || (axios.isAxiosError(error) && error.code === "ERR_CANCELED");
+}
+
+function getAssetMimeType(asset: ImagePickerAsset): string {
+  if (asset.mimeType) {
+    return asset.mimeType;
+  }
+
+  const extension = asset.uri.split(".").pop()?.toLowerCase();
+  if (extension === "png") {
+    return "image/png";
+  }
+  if (extension === "webp") {
+    return "image/webp";
+  }
+  if (extension === "heic") {
+    return "image/heic";
+  }
+  return "image/jpeg";
+}
+
+async function appendImageFile(formData: FormData, asset: ImagePickerAsset): Promise<void> {
+  const mimeType = getAssetMimeType(asset);
+  const extension = mimeType.split("/")[1] ?? "jpg";
+  const fileName = `recipe.${extension === "jpeg" ? "jpg" : extension}`;
+
+  if (Platform.OS === "web") {
+    const response = await fetch(asset.uri);
+    const blob = await response.blob();
+    const file = typeof File !== "undefined"
+      ? new File([blob], fileName, { type: blob.type || mimeType })
+      : blob;
+
+    formData.append("file", file, fileName);
+    return;
+  }
+
+  formData.append("file", {
+    uri: asset.uri,
+    name: fileName,
+    type: mimeType,
+  } as unknown as Blob);
 }
 
 export async function getProfile(): Promise<UserProfile> {
@@ -144,4 +198,59 @@ export async function getDatesWithLogs(month: string, signal?: AbortSignal): Pro
     signal,
   });
   return data.dates;
+}
+
+export async function getRecipes(search?: string): Promise<Recipe[]> {
+  const { data } = await apiClient.get<Recipe[]>("/recipes", {
+    params: search?.trim() ? { q: search.trim() } : undefined,
+  });
+  return data;
+}
+
+export async function getRecipe(id: string): Promise<Recipe> {
+  const { data } = await apiClient.get<Recipe>(`/recipes/${id}`);
+  return data;
+}
+
+export async function createRecipe(payload: RecipeCreatePayload): Promise<Recipe> {
+  const { data } = await apiClient.post<Recipe>("/recipes", payload);
+  return data;
+}
+
+export async function updateRecipe(id: string, payload: RecipeCreatePayload): Promise<Recipe> {
+  const { data } = await apiClient.put<Recipe>(`/recipes/${id}`, payload);
+  return data;
+}
+
+export async function generateRecipeFromUrl(url: string): Promise<GeneratedRecipe> {
+  const { data } = await apiClient.post<GeneratedRecipe>("/recipes/generate-from-url", { url });
+  return data;
+}
+
+export async function generateRecipeFromImage(asset: ImagePickerAsset): Promise<GeneratedRecipe> {
+  const formData = new FormData();
+  await appendImageFile(formData, asset);
+  const { data } = await apiClient.post<GeneratedRecipe>("/recipes/generate-from-image", formData, {
+    headers: Platform.OS === "web" ? undefined : { "Content-Type": "multipart/form-data" },
+  });
+  return data;
+}
+
+export async function optimizeRecipe(payload: RecipeOptimizePayload): Promise<RecipeOptimizeResponse> {
+  const { data } = await apiClient.post<RecipeOptimizeResponse>("/recipes/optimize", payload);
+  return data;
+}
+
+export async function pinRecipe(id: string, pinned: boolean): Promise<Recipe> {
+  const { data } = await apiClient.patch<Recipe>(`/recipes/${id}/pin`, { pinned });
+  return data;
+}
+
+export async function deleteRecipe(id: string): Promise<void> {
+  await apiClient.delete(`/recipes/${id}`);
+}
+
+export async function logFromRecipe(payload: LogFromRecipePayload): Promise<FoodLogResponse> {
+  const { data } = await apiClient.post<FoodLogResponse>("/food-logs/from-recipe", payload);
+  return data;
 }

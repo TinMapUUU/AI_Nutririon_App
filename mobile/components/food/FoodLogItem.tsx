@@ -17,14 +17,17 @@ const mealLabels: Record<FoodLogResponse["meal_type"], string> = {
 };
 
 export function FoodLogItem({ log, onDelete }: FoodLogItemProps) {
-  const calories = (log.food.calories_per_100g * log.quantity_g) / 100;
+  const name = log.recipe?.label ?? log.recipe?.name ?? log.food?.name_vi ?? log.food?.name ?? "Recipe da xoa";
+  const quantityLabel = log.recipe || log.servings_logged
+    ? `${log.servings_logged ?? 1} serving`
+    : `${Math.round(log.quantity_g)}g`;
 
   return (
     <View style={styles.container}>
       <View style={styles.content}>
-        <Text style={styles.name}>{log.food.name_vi || log.food.name}</Text>
+        <Text style={styles.name}>{name}</Text>
         <Text style={styles.meta}>
-          {mealLabels[log.meal_type]} - {Math.round(log.quantity_g)}g - {Math.round(calories)} kcal
+          {mealLabels[log.meal_type]} - {quantityLabel} - {Math.round(log.calories_total)} kcal
         </Text>
       </View>
       {onDelete ? (

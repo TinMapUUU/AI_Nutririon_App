@@ -2,7 +2,15 @@ import type { ImagePickerAsset } from "expo-image-picker";
 import { Platform } from "react-native";
 import { create } from "zustand";
 
-import { apiClient, getApiErrorMessage, getDailySummary, getDatesWithLogs, isRequestCanceled } from "@/lib/api";
+import {
+  apiClient,
+  createRecipe as createRecipeApi,
+  getApiErrorMessage,
+  getDailySummary,
+  getDatesWithLogs,
+  getRecipes,
+  isRequestCanceled,
+} from "@/lib/api";
 import type {
   AIScanResponse,
   ConfirmScanPayload,
@@ -273,10 +281,8 @@ export const useFoodStore = create<FoodState>((set, get) => ({
   fetchRecipes: async (query) => {
     set({ isLoading: true, error: null });
     try {
-      const { data } = await apiClient.get<Recipe[]>("/recipes/", {
-        params: query ? { q: query } : undefined,
-      });
-      set({ recipes: data });
+      const recipes = await getRecipes(query);
+      set({ recipes });
     } catch (error) {
       set({ error: getApiErrorMessage(error) });
       throw error;
@@ -288,9 +294,9 @@ export const useFoodStore = create<FoodState>((set, get) => ({
   createRecipe: async (payload) => {
     set({ isLoading: true, error: null });
     try {
-      const { data } = await apiClient.post<Recipe>("/recipes/", payload);
-      set({ recipes: [data, ...get().recipes] });
-      return data;
+      const recipe = await createRecipeApi(payload);
+      set({ recipes: [recipe, ...get().recipes] });
+      return recipe;
     } catch (error) {
       set({ error: getApiErrorMessage(error) });
       throw error;

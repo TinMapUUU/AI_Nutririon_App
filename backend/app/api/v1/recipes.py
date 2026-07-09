@@ -1,81 +1,1086 @@
-from fastapi import APIRouter, Depends, Query, HTTPException, status
+import json
+import ipaddress
+import re
+import socket
+import uuid
+from dataclasses import dataclass
+from html import unescape
+from html.parser import HTMLParser
+from typing import Any, Optional
+from urllib.parse import quote, urljoin, urlparse
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+import httpx
+from openai import AsyncOpenAI
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, or_
-from pydantic import BaseModel
-from typing import Optional
-from datetime import datetime
+
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
-from app.models.food import CuisineType
-from app.models.user import User
 from app.models.recipe import Recipe
-import uuid
+from app.models.user import User, UserProfile
+from app.models.weight_goal import WeightGoal
+from app.schemas.recipe import (
+    RecipeCreate,
+    RecipeGenerateFromUrlRequest,
+    RecipeGeneratedResponse,
+    RecipeOptimizeRequest,
+    RecipeOptimizeResponse,
+    RecipePinRequest,
+    RecipeResponse,
+    RecipeUpdate,
+)
+from app.services.ai_service import encode_image_to_base64
 
 router = APIRouter()
 
-
-class RecipeCreate(BaseModel):
-    title: str
-    description: Optional[str] = None
-    instructions: Optional[str] = None
-    ingredients: Optional[list[dict]] = None
-    servings: int = 1
-    cuisine_type: Optional[CuisineType] = None
-    tags: Optional[list] = None
-    prep_time_min: Optional[int] = None
-    cook_time_min: Optional[int] = None
-    image_url: Optional[str] = None
-    is_public: bool = False
-
-
-class RecipeResponse(BaseModel):
-    id: str
-    user_id: str
-    title: str
-    description: Optional[str] = None
-    instructions: Optional[str] = None
-    ingredients: Optional[list[dict]] = None
-    servings: int
-    cuisine_type: Optional[CuisineType] = None
-    tags: Optional[list] = None
-    prep_time_min: Optional[int] = None
-    cook_time_min: Optional[int] = None
-    image_url: Optional[str] = None
-    nutrition_per_serving: Optional[dict] = None
-    is_public: bool
-    created_at: datetime
-
-    class Config:
-        from_attributes = True
+URL_RECIPE_ERROR = "Không nhận diện được công thức từ đường dẫn này. Thử link khác."
+YOUTUBE_UNAVAILABLE_ERROR = "Không đọc được metadata YouTube: video không khả dụng, riêng tư hoặc bị giới hạn. Thử link video công khai khác."
+TIKTOK_NO_CONTENT_ERROR = "Không đọc được nội dung video TikTok này"
+TIKTOK_INSUFFICIENT_RECIPE_DETAIL_ERROR = "Caption TikTok không đủ nguyên liệu hoặc cách làm để tạo công thức đáng tin cậy. Hãy dùng link có mô tả chi tiết hơn hoặc tải ảnh/chụp màn hình công thức."
+TIKTOK_NOT_FOUND_ERROR = "Video TikTok không tồn tại hoặc đã bị xóa"
+TIKTOK_PRIVATE_ERROR = "Video riêng tư, không thể truy cập"
+TIKTOK_UNAVAILABLE_ERROR = "Video không khả dụng ở khu vực này"
+IMAGE_RECIPE_ERROR = "Không nhận diện được món ăn hoặc công thức trong ảnh này."
+OPTIMIZE_ERROR = "Không thể tối ưu công thức lúc này."
+MAX_URL_CONTENT_BYTES = 1_500_000
+MAX_PAGE_TEXT_CHARS = 10_000
+MAX_RECIPE_CONTEXT_CHARS = 14_000
+URL_FETCH_TIMEOUT = httpx.Timeout(connect=5.0, read=15.0, write=5.0, pool=5.0)
+URL_FETCH_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/120.0.0.0 Safari/537.36"
+    ),
+    "Accept": "text/html,application/xhtml+xml,application/json,text/plain;q=0.9,*/*;q=0.8",
+    "Accept-Language": "vi-VN,vi;q=0.9,en;q=0.8",
+}
 
 
-@router.get("/", response_model=list[RecipeResponse])
-async def list_recipes(
-    q: Optional[str] = Query(None),
-    limit: int = Query(20, ge=1, le=50),
-    offset: int = Query(0, ge=0),
+@dataclass
+class UrlContent:
+    url: str
+    final_url: str
+    title: str | None
+    description: str | None
+    image_url: str | None
+    text: str
+    structured_recipe: str | None
+    youtube_metadata: str | None
+    tiktok_caption: str | None
+    source_reliability: str
+
+
+async def get_owned_recipe_or_404(
+    recipe_id: str,
+    current_user: User,
+    db: AsyncSession,
+) -> Recipe:
+    result = await db.execute(
+        select(Recipe).where(Recipe.id == recipe_id, Recipe.user_id == current_user.id)
+    )
+    recipe = result.scalar_one_or_none()
+    if not recipe:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Recipe not found")
+    return recipe
+
+
+async def reload_recipe(recipe_id: str, db: AsyncSession) -> Recipe:
+    result = await db.execute(select(Recipe).where(Recipe.id == recipe_id))
+    return result.scalar_one()
+
+
+def get_openai_client() -> AsyncOpenAI:
+    api_key = (settings.OPENAI_API_KEY or "").strip()
+    if not api_key:
+        raise ValueError("OPENAI_API_KEY is not configured.")
+    if api_key.startswith("sk-sk-"):
+        raise ValueError("OPENAI_API_KEY is invalid.")
+    return AsyncOpenAI(api_key=api_key)
+
+
+async def request_openai_json(messages: list[dict[str, Any]], max_tokens: int = 1200) -> dict[str, Any]:
+    client = get_openai_client()
+    response = await client.chat.completions.create(
+        model="gpt-4o",
+        max_tokens=max_tokens,
+        messages=messages,
+        response_format={"type": "json_object"},
+    )
+    raw = response.choices[0].message.content or "{}"
+    data = json.loads(raw)
+    if not isinstance(data, dict):
+        raise ValueError("OpenAI returned non-object JSON.")
+    return data
+
+
+def clean_string(value: Any) -> str | None:
+    if value is None:
+        return None
+    text = str(value).strip()
+    return text or None
+
+
+def parse_optional_int(value: Any) -> int | None:
+    if value in (None, ""):
+        return None
+    number = int(float(value))
+    return number if number >= 0 else None
+
+
+def parse_float(value: Any) -> float | None:
+    if value in (None, ""):
+        return None
+    number = float(value)
+    return number if number >= 0 else None
+
+
+def collapse_whitespace(value: str) -> str:
+    return re.sub(r"\s+", " ", value).strip()
+
+
+def truncate_text(value: str, max_chars: int) -> str:
+    value = value.strip()
+    return value if len(value) <= max_chars else f"{value[:max_chars].rstrip()}\n...[truncated]"
+
+
+def is_youtube_url(url: str) -> bool:
+    hostname = (urlparse(url).hostname or "").lower()
+    return hostname in {"youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be", "www.youtu.be"}
+
+
+def get_youtube_video_id(url: str) -> str | None:
+    parsed = urlparse(url)
+    hostname = (parsed.hostname or "").lower()
+    if hostname in {"youtu.be", "www.youtu.be"}:
+        video_id = parsed.path.strip("/").split("/")[0]
+        return video_id or None
+    if hostname in {"youtube.com", "www.youtube.com", "m.youtube.com"}:
+        if parsed.path.startswith("/shorts/") or parsed.path.startswith("/embed/"):
+            parts = [part for part in parsed.path.split("/") if part]
+            return parts[1] if len(parts) > 1 else None
+        query = dict(part.split("=", 1) for part in parsed.query.split("&") if "=" in part)
+        return query.get("v")
+    return None
+
+
+def canonical_youtube_fetch_url(url: str) -> str:
+    video_id = get_youtube_video_id(url)
+    if not video_id:
+        return url
+    return f"https://www.youtube.com/watch?v={video_id}&hl=en&gl=US&persist_hl=1"
+
+
+def is_tiktok_url(url: str) -> bool:
+    hostname = (urlparse(url).hostname or "").lower()
+    return hostname == "tiktok.com" or hostname.endswith(".tiktok.com")
+
+
+def normalize_tiktok_url(url: str) -> str:
+    parsed = urlparse(url)
+    hostname = (parsed.hostname or "").lower()
+    if not hostname or not is_tiktok_url(url):
+        return url
+
+    path = parsed.path.rstrip("/")
+    if re.match(r"^/@[^/]+/video/\d+$", path):
+        return f"{parsed.scheme}://{parsed.netloc}{path}"
+    return parsed.geturl()
+
+
+def validate_public_http_url(url: str) -> str:
+    parsed = urlparse(url.strip())
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=URL_RECIPE_ERROR)
+
+    try:
+        address_infos = socket.getaddrinfo(parsed.hostname, None)
+    except socket.gaierror as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=URL_RECIPE_ERROR) from exc
+
+    for address_info in address_infos:
+        host = address_info[4][0]
+        try:
+            ip_address = ipaddress.ip_address(host)
+        except ValueError:
+            continue
+        if (
+            ip_address.is_private
+            or ip_address.is_loopback
+            or ip_address.is_link_local
+            or ip_address.is_multicast
+            or ip_address.is_reserved
+            or ip_address.is_unspecified
+        ):
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=URL_RECIPE_ERROR)
+
+    return parsed.geturl()
+
+
+class RecipeHTMLParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.title_parts: list[str] = []
+        self.meta: dict[str, str] = {}
+        self.ld_json_scripts: list[str] = []
+        self.text_parts: list[str] = []
+        self._tag_stack: list[str] = []
+        self._current_script_type: str | None = None
+        self._current_script_parts: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        tag = tag.lower()
+        attrs_map = {key.lower(): value for key, value in attrs if value is not None}
+        self._tag_stack.append(tag)
+        if tag == "meta":
+            key = attrs_map.get("property") or attrs_map.get("name")
+            content = attrs_map.get("content")
+            if key and content:
+                self.meta[key.lower()] = collapse_whitespace(unescape(content))
+        elif tag == "script":
+            self._current_script_type = (attrs_map.get("type") or "").lower()
+            self._current_script_parts = []
+
+    def handle_endtag(self, tag: str) -> None:
+        tag = tag.lower()
+        if tag == "script":
+            if "ld+json" in (self._current_script_type or ""):
+                script = "".join(self._current_script_parts).strip()
+                if script:
+                    self.ld_json_scripts.append(script)
+            self._current_script_type = None
+            self._current_script_parts = []
+        if self._tag_stack:
+            for index in range(len(self._tag_stack) - 1, -1, -1):
+                if self._tag_stack[index] == tag:
+                    del self._tag_stack[index:]
+                    break
+
+    def handle_data(self, data: str) -> None:
+        if not data.strip():
+            return
+        current_tag = self._tag_stack[-1] if self._tag_stack else ""
+        if current_tag == "script":
+            self._current_script_parts.append(data)
+            return
+        if current_tag == "title":
+            self.title_parts.append(data)
+            return
+        if any(tag in {"style", "svg", "noscript", "template"} for tag in self._tag_stack):
+            return
+        self.text_parts.append(data)
+
+    @property
+    def title(self) -> str | None:
+        title = collapse_whitespace(" ".join(self.title_parts))
+        return title or None
+
+    @property
+    def description(self) -> str | None:
+        return (
+            self.meta.get("description")
+            or self.meta.get("og:description")
+            or self.meta.get("twitter:description")
+        )
+
+    @property
+    def image_url(self) -> str | None:
+        return self.meta.get("og:image") or self.meta.get("twitter:image")
+
+    @property
+    def text(self) -> str:
+        return truncate_text(collapse_whitespace(" ".join(self.text_parts)), MAX_PAGE_TEXT_CHARS)
+
+
+def ensure_list(value: Any) -> list[Any]:
+    if value is None:
+        return []
+    return value if isinstance(value, list) else [value]
+
+
+def jsonld_type_matches(value: Any, expected_type: str) -> bool:
+    types = ensure_list(value)
+    return any(str(item).lower() == expected_type.lower() for item in types)
+
+
+def iter_jsonld_nodes(value: Any) -> list[dict[str, Any]]:
+    nodes: list[dict[str, Any]] = []
+    if isinstance(value, dict):
+        nodes.append(value)
+        for key in ("@graph", "mainEntity", "itemListElement"):
+            for child in ensure_list(value.get(key)):
+                nodes.extend(iter_jsonld_nodes(child.get("item") if isinstance(child, dict) and "item" in child else child))
+    elif isinstance(value, list):
+        for item in value:
+            nodes.extend(iter_jsonld_nodes(item))
+    return nodes
+
+
+def instruction_to_text(value: Any) -> str | None:
+    if isinstance(value, str):
+        return collapse_whitespace(value)
+    if isinstance(value, dict):
+        return clean_string(value.get("text") or value.get("name"))
+    return None
+
+
+def extract_jsonld_recipe(parser: RecipeHTMLParser) -> str | None:
+    recipe_blocks: list[str] = []
+    for script in parser.ld_json_scripts:
+        try:
+            parsed = json.loads(script)
+        except json.JSONDecodeError:
+            continue
+
+        for node in iter_jsonld_nodes(parsed):
+            if not jsonld_type_matches(node.get("@type"), "Recipe"):
+                continue
+
+            lines: list[str] = []
+            name = clean_string(node.get("name"))
+            description = clean_string(node.get("description"))
+            if name:
+                lines.append(f"Tên món: {name}")
+            if description:
+                lines.append(f"Mô tả: {description}")
+
+            images = ensure_list(node.get("image"))
+            image_values = [
+                image.get("url") if isinstance(image, dict) else image
+                for image in images
+            ]
+            image_url = clean_string(next((item for item in image_values if item), None))
+            if image_url:
+                lines.append(f"Ảnh: {image_url}")
+
+            for key, label in (
+                ("prepTime", "Thời gian chuẩn bị"),
+                ("cookTime", "Thời gian nấu"),
+                ("totalTime", "Tổng thời gian"),
+                ("recipeYield", "Khẩu phần"),
+            ):
+                value = clean_string(node.get(key))
+                if value:
+                    lines.append(f"{label}: {value}")
+
+            nutrition = node.get("nutrition")
+            if isinstance(nutrition, dict):
+                calories = clean_string(nutrition.get("calories"))
+                if calories:
+                    lines.append(f"Calories: {calories}")
+
+            ingredients = [collapse_whitespace(str(item)) for item in ensure_list(node.get("recipeIngredient")) if str(item).strip()]
+            if ingredients:
+                lines.append("Nguyên liệu:\n" + "\n".join(f"- {ingredient}" for ingredient in ingredients))
+
+            raw_instructions = ensure_list(node.get("recipeInstructions"))
+            instructions = [text for item in raw_instructions if (text := instruction_to_text(item))]
+            if instructions:
+                lines.append("Cách làm:\n" + "\n".join(f"{index + 1}. {step}" for index, step in enumerate(instructions)))
+
+            if lines:
+                recipe_blocks.append("\n".join(lines))
+
+    if not recipe_blocks:
+        return None
+    return truncate_text("\n\n".join(recipe_blocks), MAX_RECIPE_CONTEXT_CHARS)
+
+
+def extract_balanced_json_object(text: str, marker: str) -> dict[str, Any] | None:
+    marker_index = text.find(marker)
+    if marker_index < 0:
+        return None
+    start = text.find("{", marker_index)
+    if start < 0:
+        return None
+
+    depth = 0
+    in_string = False
+    escape = False
+    for index in range(start, len(text)):
+        char = text[index]
+        if in_string:
+            if escape:
+                escape = False
+            elif char == "\\":
+                escape = True
+            elif char == '"':
+                in_string = False
+            continue
+
+        if char == '"':
+            in_string = True
+        elif char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                try:
+                    data = json.loads(text[start:index + 1])
+                except json.JSONDecodeError:
+                    return None
+                return data if isinstance(data, dict) else None
+    return None
+
+
+def extract_youtube_metadata_from_html(html: str, url: str) -> str | None:
+    if not is_youtube_url(url):
+        return None
+
+    player_response = extract_balanced_json_object(html, "ytInitialPlayerResponse")
+    if not player_response:
+        return None
+
+    video_details = player_response.get("videoDetails") if isinstance(player_response.get("videoDetails"), dict) else {}
+    microformat = player_response.get("microformat")
+    microformat_renderer = (
+        microformat.get("playerMicroformatRenderer")
+        if isinstance(microformat, dict) and isinstance(microformat.get("playerMicroformatRenderer"), dict)
+        else {}
+    )
+
+    lines: list[str] = []
+    microformat_title = microformat_renderer.get("title")
+    microformat_description = microformat_renderer.get("description")
+    title = clean_string(
+        video_details.get("title")
+        or (microformat_title.get("simpleText") if isinstance(microformat_title, dict) else microformat_title)
+    )
+    description = clean_string(
+        video_details.get("shortDescription")
+        or (
+            microformat_description.get("simpleText")
+            if isinstance(microformat_description, dict)
+            else microformat_description
+        )
+    )
+    if title:
+        lines.append(f"Tiêu đề YouTube: {title}")
+    if description:
+        lines.append(f"Mô tả YouTube: {description}")
+
+    thumbnails = video_details.get("thumbnail", {}).get("thumbnails") if isinstance(video_details.get("thumbnail"), dict) else None
+    if isinstance(thumbnails, list) and thumbnails:
+        thumbnail_url = clean_string(thumbnails[-1].get("url") if isinstance(thumbnails[-1], dict) else None)
+        if thumbnail_url:
+            lines.append(f"Ảnh thumbnail: {thumbnail_url}")
+    elif video_id := get_youtube_video_id(url):
+        lines.append(f"Ảnh thumbnail: https://img.youtube.com/vi/{video_id}/hqdefault.jpg")
+
+    channel = clean_string(video_details.get("author"))
+    if channel:
+        lines.append(f"Kênh: {channel}")
+    length_seconds = clean_string(video_details.get("lengthSeconds"))
+    if length_seconds:
+        lines.append(f"Thời lượng giây: {length_seconds}")
+
+    return "\n".join(lines) if lines else None
+
+
+def get_youtube_playability_error(html: str, url: str) -> str | None:
+    if not is_youtube_url(url):
+        return None
+    player_response = extract_balanced_json_object(html, "ytInitialPlayerResponse")
+    if not player_response or player_response.get("videoDetails"):
+        return None
+    playability = player_response.get("playabilityStatus")
+    if not isinstance(playability, dict):
+        return None
+    status_value = clean_string(playability.get("status"))
+    reason = clean_string(playability.get("reason"))
+    if status_value and status_value.upper() != "OK":
+        return reason or status_value
+    return None
+
+
+def get_nested_value(value: Any, path: list[str]) -> Any:
+    current = value
+    for key in path:
+        if not isinstance(current, dict):
+            return None
+        current = current.get(key)
+    return current
+
+
+def find_tiktok_item_struct(value: Any) -> dict[str, Any] | None:
+    if isinstance(value, dict):
+        if isinstance(value.get("itemStruct"), dict):
+            return value["itemStruct"]
+        for child in value.values():
+            found = find_tiktok_item_struct(child)
+            if found:
+                return found
+    elif isinstance(value, list):
+        for child in value:
+            found = find_tiktok_item_struct(child)
+            if found:
+                return found
+    return None
+
+
+def extract_tiktok_caption_from_universal_data(html: str) -> str | None:
+    match = re.search(
+        r"<script[^>]+id=[\"']__UNIVERSAL_DATA_FOR_REHYDRATION__[\"'][^>]*>(.*?)</script>",
+        html,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    if not match:
+        return None
+
+    raw_json = unescape(match.group(1)).strip()
+    try:
+        data = json.loads(raw_json)
+    except json.JSONDecodeError:
+        return None
+
+    caption = clean_string(
+        get_nested_value(data, ["webapp.video-detail", "itemInfo", "itemStruct", "desc"])
+        or get_nested_value(data, ["__DEFAULT_SCOPE__", "webapp.video-detail", "itemInfo", "itemStruct", "desc"])
+    )
+    if caption:
+        return caption
+
+    item_struct = find_tiktok_item_struct(data)
+    return clean_string(item_struct.get("desc")) if item_struct else None
+
+
+def extract_tiktok_caption(html: str, parser: RecipeHTMLParser) -> str | None:
+    caption = extract_tiktok_caption_from_universal_data(html)
+    if caption:
+        return caption
+
+    for key in ("description", "og:description", "twitter:description"):
+        value = clean_string(parser.meta.get(key))
+        if value and not value.lower().startswith("tiktok"):
+            return value
+    return None
+
+
+def strip_hashtags(value: str) -> str:
+    return re.sub(r"#\w+", " ", value)
+
+
+def has_detailed_tiktok_recipe_signal(caption: str) -> bool:
+    text = strip_hashtags(caption).lower()
+    quantity_hits = len(
+        re.findall(
+            r"(\d+[\d,.]*\s*(quả|muỗng|muong|thìa|thia|g|gram|kg|ml|l|chén|chen|bát|bat|tép|tep|củ|cu|miếng|mieng|lon|gói|goi)|\b(ít|it|một ít|vài|nửa)\b)",
+            text,
+            flags=re.IGNORECASE,
+        )
+    )
+    action_hits = len(
+        re.findall(
+            r"\b(cho vào|thêm|trộn|đánh|khuấy|chiên|rán|xào|nấu|luộc|hấp|nướng|rim|kho|ướp|uop|đun|cat|cắt|thái|băm|giã|pha|phi|đảo|đem đi)\b",
+            text,
+            flags=re.IGNORECASE,
+        )
+    )
+    ingredient_hits = len(
+        re.findall(
+            r"\b(trứng|trung|tiêu|tieu|hạt nêm|hat nem|bột|bot|thịt|thit|ba chỉ|ba chi|gà|ga|cá|ca|tôm|tom|tắc|tac|chanh|nước mắm|nuoc mam|đường|duong|muối|muoi|tỏi|toi|ớt|ot|hành|hanh|dầu|dau|bơ|bo|sữa|sua|rau|mì|mi|cơm|com)\b",
+            text,
+            flags=re.IGNORECASE,
+        )
+    )
+
+    return action_hits >= 1 and (quantity_hits >= 2 or (ingredient_hits >= 3 and action_hits >= 2))
+
+
+def get_tiktok_unavailable_error(html: str, status_code: int) -> str | None:
+    if status_code == 404:
+        return TIKTOK_NOT_FOUND_ERROR
+
+    normalized_html = html.lower()
+    if "this video is private" in normalized_html or "video is private" in normalized_html:
+        return TIKTOK_PRIVATE_ERROR
+    if "video unavailable" in normalized_html or "video isn't available" in normalized_html:
+        return TIKTOK_UNAVAILABLE_ERROR
+    return None
+
+
+async def fetch_limited_text(client: httpx.AsyncClient, url: str, *, parse_tiktok: bool = False) -> tuple[str, str]:
+    current_url = validate_public_http_url(url)
+    for _ in range(6):
+        async with client.stream("GET", current_url, headers=URL_FETCH_HEADERS, follow_redirects=False) as response:
+            if response.status_code in {301, 302, 303, 307, 308} and response.headers.get("location"):
+                current_url = validate_public_http_url(urljoin(current_url, response.headers["location"]))
+                continue
+            if response.status_code >= 400:
+                error_bytes = await response.aread()
+                error_text = error_bytes.decode(response.encoding or "utf-8", errors="ignore")
+                if parse_tiktok and (tiktok_error := get_tiktok_unavailable_error(error_text, response.status_code)):
+                    raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=tiktok_error)
+                raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=URL_RECIPE_ERROR)
+
+            chunks: list[bytes] = []
+            total = 0
+            async for chunk in response.aiter_bytes():
+                total += len(chunk)
+                if total > MAX_URL_CONTENT_BYTES:
+                    remaining = max(0, MAX_URL_CONTENT_BYTES - (total - len(chunk)))
+                    chunks.append(chunk[:remaining])
+                    break
+                chunks.append(chunk)
+
+            encoding = response.encoding or "utf-8"
+            final_url = normalize_tiktok_url(current_url) if parse_tiktok else current_url
+            return final_url, b"".join(chunks).decode(encoding, errors="ignore")
+
+    raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=URL_RECIPE_ERROR)
+
+
+async def fetch_youtube_oembed(client: httpx.AsyncClient, url: str) -> str | None:
+    if not is_youtube_url(url):
+        return None
+    oembed_url = f"https://www.youtube.com/oembed?url={quote(url, safe='')}&format=json"
+    try:
+        response = await client.get(oembed_url, headers=URL_FETCH_HEADERS, timeout=8)
+        if response.status_code >= 400:
+            return None
+        data = response.json()
+    except Exception:
+        return None
+
+    lines: list[str] = []
+    for key, label in (
+        ("title", "Tiêu đề YouTube"),
+        ("author_name", "Kênh"),
+        ("thumbnail_url", "Ảnh thumbnail"),
+    ):
+        value = clean_string(data.get(key))
+        if value:
+            lines.append(f"{label}: {value}")
+    return "\n".join(lines) if lines else None
+
+
+async def fetch_tiktok_oembed(client: httpx.AsyncClient, url: str) -> dict[str, str | None]:
+    if not is_tiktok_url(url):
+        return {}
+
+    oembed_url = f"https://www.tiktok.com/oembed?url={quote(url, safe='')}"
+    try:
+        response = await client.get(oembed_url, headers=URL_FETCH_HEADERS, timeout=URL_FETCH_TIMEOUT)
+        if response.status_code == 404:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=TIKTOK_NOT_FOUND_ERROR)
+        if response.status_code >= 400:
+            return {}
+        data = response.json()
+    except HTTPException:
+        raise
+    except Exception:
+        return {}
+
+    return {
+        "caption": clean_string(data.get("title")),
+        "image_url": clean_string(data.get("thumbnail_url")),
+        "author_name": clean_string(data.get("author_name")),
+    }
+
+
+def get_url_source_reliability(
+    *,
+    structured_recipe: str | None,
+    youtube_metadata: str | None,
+    text: str,
+    description: str | None,
+) -> str:
+    if structured_recipe:
+        return "high"
+    if youtube_metadata and "Mô tả YouTube:" in youtube_metadata:
+        return "high"
+    if text or description or youtube_metadata:
+        return "medium"
+    return "low"
+
+
+async def fetch_url_content(url: str) -> UrlContent:
+    if is_tiktok_url(url):
+        async with httpx.AsyncClient(timeout=URL_FETCH_TIMEOUT) as client:
+            final_url, html = await fetch_limited_text(client, url, parse_tiktok=True)
+            normalized_final_url = normalize_tiktok_url(final_url)
+            oembed = await fetch_tiktok_oembed(client, normalized_final_url)
+
+        if tiktok_error := get_tiktok_unavailable_error(html, 200):
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=tiktok_error)
+
+        parser = RecipeHTMLParser()
+        parser.feed(html)
+        caption = extract_tiktok_caption(html, parser) or clean_string(oembed.get("caption"))
+        if not caption:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=TIKTOK_NO_CONTENT_ERROR)
+        if not has_detailed_tiktok_recipe_signal(caption):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=TIKTOK_INSUFFICIENT_RECIPE_DETAIL_ERROR,
+            )
+
+        return UrlContent(
+            url=url,
+            final_url=normalized_final_url,
+            title=parser.meta.get("og:title") or parser.meta.get("twitter:title") or parser.title or clean_string(oembed.get("author_name")),
+            description=parser.description,
+            image_url=parser.image_url or clean_string(oembed.get("image_url")),
+            text="",
+            structured_recipe=None,
+            youtube_metadata=None,
+            tiktok_caption=caption,
+            source_reliability="low",
+        )
+
+    fetch_url = canonical_youtube_fetch_url(url) if is_youtube_url(url) else url
+    async with httpx.AsyncClient(timeout=URL_FETCH_TIMEOUT) as client:
+        final_url, html = await fetch_limited_text(client, fetch_url)
+        youtube_metadata = await fetch_youtube_oembed(client, final_url) or await fetch_youtube_oembed(client, url)
+
+    if get_youtube_playability_error(html, final_url):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=YOUTUBE_UNAVAILABLE_ERROR)
+
+    parser = RecipeHTMLParser()
+    parser.feed(html)
+    structured_recipe = extract_jsonld_recipe(parser)
+    html_youtube_metadata = extract_youtube_metadata_from_html(html, final_url) or extract_youtube_metadata_from_html(html, url)
+    if html_youtube_metadata:
+        youtube_metadata = "\n".join(filter(None, [youtube_metadata, html_youtube_metadata]))
+
+    image_url = parser.image_url
+    if structured_recipe:
+        image_match = re.search(r"^Ảnh:\s*(.+)$", structured_recipe, flags=re.MULTILINE)
+        if image_match:
+            image_url = image_url or image_match.group(1).strip()
+    if not image_url and youtube_metadata:
+        thumbnail_match = re.search(r"^Ảnh thumbnail:\s*(.+)$", youtube_metadata, flags=re.MULTILINE)
+        if thumbnail_match:
+            image_url = thumbnail_match.group(1).strip()
+
+    return UrlContent(
+        url=url,
+        final_url=final_url,
+        title=parser.meta.get("og:title") or parser.meta.get("twitter:title") or parser.title,
+        description=parser.description,
+        image_url=image_url,
+        text=parser.text,
+        structured_recipe=structured_recipe,
+        youtube_metadata=youtube_metadata,
+        tiktok_caption=None,
+        source_reliability=get_url_source_reliability(
+            structured_recipe=structured_recipe,
+            youtube_metadata=youtube_metadata,
+            text=parser.text,
+            description=parser.description,
+        ),
+    )
+
+
+def build_url_recipe_context(content: UrlContent) -> str:
+    lines = [
+        f"URL gốc: {content.url}",
+        f"URL cuối: {content.final_url}",
+    ]
+    if content.youtube_metadata:
+        lines.append(f"YouTube metadata:\n{content.youtube_metadata}")
+    if content.tiktok_caption:
+        lines.append(f"Caption TikTok: {content.tiktok_caption}")
+    if content.title:
+        lines.append(f"Tiêu đề trang: {content.title}")
+    if content.description:
+        lines.append(f"Mô tả trang: {content.description}")
+    if content.image_url:
+        lines.append(f"Ảnh đại diện: {content.image_url}")
+    if content.structured_recipe:
+        lines.append(f"Recipe JSON-LD đã trích xuất:\n{content.structured_recipe}")
+    if content.text:
+        lines.append(f"Nội dung trang đã rút gọn:\n{content.text}")
+    return truncate_text("\n\n".join(lines), MAX_RECIPE_CONTEXT_CHARS)
+
+
+def normalize_generated_recipe(
+    data: dict[str, Any],
+    error_detail: str,
+    source_reliability: str,
+) -> RecipeGeneratedResponse:
+    if data.get("error"):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=error_detail)
+
+    label = clean_string(data.get("label") or data.get("name") or data.get("title"))
+    image_url = clean_string(data.get("image_url") or data.get("imageUrl"))
+    cook_time_minutes = parse_optional_int(data.get("cook_time_minutes") or data.get("cookTimeMinutes"))
+    servings = parse_optional_int(data.get("servings")) or 1
+    kcal = parse_float(data.get("kcal") or data.get("calories") or data.get("caloriesPerServing"))
+    recipe_text = clean_string(data.get("recipe_text") or data.get("recipeText"))
+
+    if not label or kcal is None or not recipe_text:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=error_detail)
+
+    return RecipeGeneratedResponse(
+        label=label,
+        image_url=image_url,
+        cook_time_minutes=cook_time_minutes,
+        servings=servings,
+        kcal=kcal,
+        recipe_text=recipe_text,
+        source_reliability=source_reliability,
+    )
+
+
+def normalize_optimize_response(data: dict[str, Any]) -> RecipeOptimizeResponse:
+    if data.get("error"):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=OPTIMIZE_ERROR)
+
+    recipe_text = clean_string(data.get("recipe_text") or data.get("recipeText"))
+    kcal = parse_float(data.get("kcal") or data.get("calories"))
+    raw_changes = data.get("changes") if isinstance(data.get("changes"), list) else []
+    changes = [str(change).strip() for change in raw_changes if str(change).strip()]
+
+    if not recipe_text or kcal is None:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=OPTIMIZE_ERROR)
+
+    return RecipeOptimizeResponse(recipe_text=recipe_text, kcal=kcal, changes=changes)
+
+
+async def build_profile_context(user_id: str, db: AsyncSession) -> str:
+    profile_result = await db.execute(select(UserProfile).where(UserProfile.user_id == user_id))
+    profile = profile_result.scalar_one_or_none()
+
+    goal_result = await db.execute(
+        select(WeightGoal)
+        .where(WeightGoal.user_id == user_id, WeightGoal.is_active.is_(True))
+        .order_by(WeightGoal.calculated_at.desc())
+        .limit(1)
+    )
+    active_goal = goal_result.scalar_one_or_none()
+
+    lines: list[str] = []
+    if profile:
+        if profile.goal:
+            lines.append(f"Mục tiêu: {profile.goal.value}")
+        if profile.activity_level:
+            lines.append(f"Mức vận động: {profile.activity_level.value}")
+        if profile.height_cm:
+            lines.append(f"Chiều cao: {profile.height_cm}cm")
+        if profile.weight_kg:
+            lines.append(f"Cân nặng hiện tại: {profile.weight_kg}kg")
+        if profile.target_weight_kg:
+            lines.append(f"Mục tiêu cân nặng: {profile.target_weight_kg}kg")
+        if profile.weekly_goal_kg:
+            lines.append(f"Tốc độ: {profile.weekly_goal_kg}kg/tuần")
+        if profile.daily_calorie_goal:
+            lines.append(f"Calorie mục tiêu/ngày: {profile.daily_calorie_goal}kcal")
+        if profile.daily_protein_goal_g:
+            lines.append(f"Protein: {profile.daily_protein_goal_g}g/ngày")
+        if profile.daily_carbs_goal_g:
+            lines.append(f"Carbs: {profile.daily_carbs_goal_g}g/ngày")
+        if profile.daily_fat_goal_g:
+            lines.append(f"Fat: {profile.daily_fat_goal_g}g/ngày")
+
+    if active_goal:
+        if active_goal.target_weight_kg and not any("Mục tiêu cân nặng" in line for line in lines):
+            lines.append(f"Mục tiêu cân nặng: {active_goal.target_weight_kg}kg")
+        if active_goal.weekly_rate_kg and not any("Tốc độ" in line for line in lines):
+            lines.append(f"Tốc độ: {active_goal.weekly_rate_kg}kg/tuần")
+        if active_goal.target_date:
+            lines.append(f"Hạn mục tiêu: {active_goal.target_date.isoformat()}")
+        if active_goal.daily_calorie_goal and not any("Calorie mục tiêu" in line for line in lines):
+            lines.append(f"Calorie mục tiêu/ngày: {active_goal.daily_calorie_goal}kcal")
+        if active_goal.protein_g and not any("Protein" in line for line in lines):
+            lines.append(f"Protein: {active_goal.protein_g}g/ngày")
+
+    return "\n".join(lines) if lines else "Người dùng chưa cung cấp nhiều dữ liệu hồ sơ."
+
+
+def apply_recipe_body(recipe: Recipe, body: RecipeCreate | RecipeUpdate) -> None:
+    recipe.label = body.label.strip()
+    recipe.image_url = body.image_url
+    recipe.cook_time_minutes = body.cook_time_minutes
+    recipe.servings = body.servings
+    recipe.kcal = body.kcal
+    recipe.recipe_text = body.recipe_text.strip()
+    recipe.note = body.note
+    recipe.source = body.source
+    recipe.pinned = body.pinned
+
+
+@router.post("/generate-from-url", response_model=RecipeGeneratedResponse)
+async def generate_recipe_from_url(
+    body: RecipeGenerateFromUrlRequest,
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        url_content = await fetch_url_content(body.url)
+        page_context = build_url_recipe_context(url_content)
+        tiktok_instruction = ""
+        if url_content.tiktok_caption:
+            tiktok_instruction = f"""
+Đây là nội dung từ video TikTok nấu ăn.
+Caption/mô tả: {url_content.tiktok_caption}
+Dựa vào caption này, tạo công thức nấu ăn tiếng Việt theo hướng bảo thủ.
+Caption TikTok thường gộp nguyên liệu và thao tác thành một tiến trình; hãy tách nguyên liệu và cách làm theo đúng thứ tự xuất hiện trong caption.
+Không tự thêm nguyên liệu chính ngoài caption. Chỉ được thêm phụ liệu rất phổ biến như nước/dầu/muối/đường ở dạng "nếu cần".
+Nếu caption không có cả nguyên liệu lẫn thao tác nấu, trả về {{ "error": "Không đủ thông tin để tạo công thức" }}.
+"""
+        prompt = f"""Bạn đang nhận nội dung đã được backend tải và rút gọn từ một URL món ăn.
+Không được giả vờ tự duyệt web. Chỉ dựa vào CONTEXT bên dưới.
+
+CONTEXT:
+{page_context}
+{tiktok_instruction}
+
+Nhiệm vụ:
+- Nếu CONTEXT chứa JSON-LD Recipe, ưu tiên trích xuất chính xác từ đó.
+- Nếu là YouTube/YouTube Shorts, dùng tiêu đề, mô tả, thumbnail và text trang để nhận diện món; nếu rõ là món ăn nhưng thiếu đủ bước nấu, hãy suy luận một công thức hợp lý theo món đó.
+- Nếu là TikTok, chỉ dựa vào Caption TikTok và metadata có trong CONTEXT; giữ nguyên các nguyên liệu/thao tác xuất hiện trong caption, không bịa thêm nguyên liệu chính hay kỹ thuật nấu không được nêu.
+- Nếu là web thuần, dùng nội dung trang, meta description và text đã rút gọn.
+- recipeText phải viết tiếng Việt, gồm phần "Nguyên liệu" và "Cách làm".
+- imageUrl ưu tiên ảnh đại diện/thumbnail trong CONTEXT.
+- cookTimeMinutes, servings, kcal có thể ước lượng hợp lý nếu trang không nêu rõ.
+
+Trả về JSON duy nhất:
+{{ "label": string, "imageUrl": string | null, "cookTimeMinutes": number | null, "servings": number, "kcal": number, "recipeText": string }}
+Nếu CONTEXT không liên quan món ăn/công thức, trả {{ "error": "Không nhận diện được" }}."""
+        data = await request_openai_json(
+            [
+                {"role": "system", "content": "Bạn là AI trích xuất công thức nấu ăn. Chỉ trả JSON hợp lệ."},
+                {"role": "user", "content": prompt},
+            ],
+            max_tokens=1600,
+        )
+        error_detail = "Không đủ thông tin để tạo công thức" if url_content.tiktok_caption else URL_RECIPE_ERROR
+        generated = normalize_generated_recipe(data, error_detail, url_content.source_reliability)
+        if not generated.image_url and url_content.image_url:
+            generated.image_url = url_content.image_url
+        return generated
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=URL_RECIPE_ERROR,
+        ) from exc
+
+
+@router.post("/generate-from-image", response_model=RecipeGeneratedResponse)
+async def generate_recipe_from_image(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+):
+    if file.content_type and not file.content_type.startswith("image/"):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=IMAGE_RECIPE_ERROR)
+
+    image_bytes = await file.read()
+    if not image_bytes:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=IMAGE_RECIPE_ERROR)
+
+    image_url = await encode_image_to_base64(image_bytes, file.content_type or "image/jpeg")
+    prompt = """Phân tích ảnh. Nếu là món ăn thì suy luận công thức.
+Nếu là ảnh chứa văn bản công thức thì OCR và parse.
+Nếu không liên quan thì trả { "error": "Không nhận diện được" }.
+Trả về JSON: { "label": string, "imageUrl": string | null, "cookTimeMinutes": number | null, "servings": number, "kcal": number, "recipeText": string }.
+recipeText viết tiếng Việt, gồm nguyên liệu và các bước nấu dạng text tự do."""
+
+    try:
+        data = await request_openai_json(
+            [
+                {"role": "system", "content": "Bạn là AI nhận diện món ăn và công thức. Chỉ trả JSON hợp lệ."},
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "image_url", "image_url": {"url": image_url, "detail": "high"}},
+                        {"type": "text", "text": prompt},
+                    ],
+                },
+            ]
+        )
+        generated = normalize_generated_recipe(data, IMAGE_RECIPE_ERROR, "low")
+        if not generated.image_url:
+            generated.image_url = image_url
+        return generated
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=IMAGE_RECIPE_ERROR,
+        ) from exc
+
+
+@router.post("/optimize", response_model=RecipeOptimizeResponse)
+async def optimize_recipe(
+    body: RecipeOptimizeRequest,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    query = select(Recipe).where(Recipe.user_id == current_user.id)
-    if q:
-        query = query.where(Recipe.title.ilike(f"%{q}%"))
-    query = query.order_by(Recipe.created_at.desc()).limit(limit).offset(offset)
+    profile_context = await build_profile_context(current_user.id, db)
+    prompt = f"""Tối ưu công thức sau theo hồ sơ cá nhân người dùng.
+Hồ sơ:
+{profile_context}
+
+Công thức hiện tại:
+{body.recipe_text}
+
+Kcal hiện tại: {body.kcal}
+
+Yêu cầu:
+- Điều chỉnh nguyên liệu/khẩu phần phù hợp mục tiêu
+- Giữ nguyên phong cách món ăn
+- Trả về JSON duy nhất:
+{{
+  "recipe_text": "công thức đã tối ưu",
+  "kcal": số_kcal_mới,
+  "changes": ["mô tả thay đổi 1", "mô tả thay đổi 2"]
+}}
+changes viết tiếng Việt, ngắn gọn, giải thích lý do."""
+    try:
+        data = await request_openai_json(
+            [
+                {"role": "system", "content": "Bạn là chuyên gia dinh dưỡng. Chỉ trả JSON hợp lệ."},
+                {"role": "user", "content": prompt},
+            ]
+        )
+        return normalize_optimize_response(data)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=OPTIMIZE_ERROR,
+        ) from exc
+
+
+@router.get("", response_model=list[RecipeResponse])
+@router.get("/", response_model=list[RecipeResponse], include_in_schema=False)
+async def list_recipes(
+    q: Optional[str] = Query(None),
+    search: Optional[str] = Query(None, include_in_schema=False),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    keyword = (q or search or "").strip()
+    query = (
+        select(Recipe)
+        .where(Recipe.user_id == current_user.id)
+        .order_by(Recipe.pinned.desc(), Recipe.updated_at.desc())
+    )
+    if keyword:
+        query = query.where(Recipe.label.ilike(f"%{keyword}%"))
+
     result = await db.execute(query)
     return result.scalars().all()
 
 
-@router.post("/", response_model=RecipeResponse, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=RecipeResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/", response_model=RecipeResponse, status_code=status.HTTP_201_CREATED, include_in_schema=False)
 async def create_recipe(
     body: RecipeCreate,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    recipe = Recipe(id=str(uuid.uuid4()), user_id=current_user.id, **body.model_dump())
+    recipe = Recipe(id=str(uuid.uuid4()), user_id=current_user.id)
+    apply_recipe_body(recipe, body)
     db.add(recipe)
     await db.flush()
-    await db.refresh(recipe)
-    return recipe
+    return await reload_recipe(recipe.id, db)
 
 
 @router.get("/{recipe_id}", response_model=RecipeResponse)
@@ -84,36 +1089,33 @@ async def get_recipe(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(
-        select(Recipe).where(
-            Recipe.id == recipe_id,
-            or_(Recipe.user_id == current_user.id, Recipe.is_public == True),
-        )
-    )
-    recipe = result.scalar_one_or_none()
-    if not recipe:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Recipe not found")
-    return recipe
+    return await get_owned_recipe_or_404(recipe_id, current_user, db)
 
 
 @router.put("/{recipe_id}", response_model=RecipeResponse)
 async def update_recipe(
     recipe_id: str,
-    body: RecipeCreate,
+    body: RecipeUpdate,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(
-        select(Recipe).where(Recipe.id == recipe_id, Recipe.user_id == current_user.id)
-    )
-    recipe = result.scalar_one_or_none()
-    if not recipe:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Recipe not found")
-    for field, value in body.model_dump(exclude_none=True).items():
-        setattr(recipe, field, value)
+    recipe = await get_owned_recipe_or_404(recipe_id, current_user, db)
+    apply_recipe_body(recipe, body)
     await db.flush()
-    await db.refresh(recipe)
-    return recipe
+    return await reload_recipe(recipe.id, db)
+
+
+@router.patch("/{recipe_id}/pin", response_model=RecipeResponse)
+async def pin_recipe(
+    recipe_id: str,
+    body: RecipePinRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    recipe = await get_owned_recipe_or_404(recipe_id, current_user, db)
+    recipe.pinned = body.pinned
+    await db.flush()
+    return await reload_recipe(recipe.id, db)
 
 
 @router.delete("/{recipe_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -122,10 +1124,5 @@ async def delete_recipe(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(
-        select(Recipe).where(Recipe.id == recipe_id, Recipe.user_id == current_user.id)
-    )
-    recipe = result.scalar_one_or_none()
-    if not recipe:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Recipe not found")
+    recipe = await get_owned_recipe_or_404(recipe_id, current_user, db)
     await db.delete(recipe)

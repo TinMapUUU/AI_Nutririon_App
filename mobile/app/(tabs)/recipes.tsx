@@ -1,111 +1,754 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Alert,
+  ActivityIndicator,
+  Image,
+  Modal,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
+  useWindowDimensions,
 } from "react-native";
+import * as ImagePicker from "expo-image-picker";
+import type { ImagePickerAsset } from "expo-image-picker";
+import { useFocusEffect } from "expo-router";
+import {
+  Camera,
+  Check,
+  ImagePlus,
+  Link,
+  Pencil,
+  Pin,
+  Search,
+  Sparkles,
+  Upload,
+  X,
+} from "lucide-react-native";
 
 import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
-import { Input } from "@/components/ui/Input";
-import { colors, spacing, typography } from "@/constants/theme";
+import { colors, radius, spacing, typography } from "@/constants/theme";
+import {
+  createRecipe,
+  generateRecipeFromImage,
+  generateRecipeFromUrl,
+  getApiErrorMessage,
+  optimizeRecipe,
+  pinRecipe,
+  updateRecipe,
+} from "@/lib/api";
 import { useFoodStore } from "@/stores/foodStore";
+import type { GeneratedRecipe, Recipe, RecipeCreatePayload, RecipeSource, SourceReliability } from "@/types/api";
+
+type CreateTab = "url" | "image";
+type ReviewMode = "create" | "edit";
+
+type RecipeDraft = {
+  label: string;
+  image_url: string | null;
+  cook_time_minutes: number | null;
+  servings: number;
+  kcal: number;
+  recipe_text: string;
+  note: string | null;
+  source: RecipeSource;
+  source_reliability: SourceReliability;
+  pinned: boolean;
+};
+
+type ReviewState = {
+  mode: ReviewMode;
+  recipeId?: string;
+  data: RecipeDraft;
+};
+
+function sortRecipes(items: Recipe[]): Recipe[] {
+  return [...items].sort((left, right) => {
+    if (left.pinned !== right.pinned) {
+      return Number(right.pinned) - Number(left.pinned);
+    }
+    return Date.parse(right.updated_at) - Date.parse(left.updated_at);
+  });
+}
+
+function recipeLabel(recipe: Recipe): string {
+  return recipe.label || recipe.name || "Recipe";
+}
+
+function formatMeta(recipe: Pick<RecipeDraft, "cook_time_minutes" | "servings" | "kcal">): string {
+  const minutes = recipe.cook_time_minutes ?? 0;
+  return `${minutes} phút - ${recipe.servings} người - ${Math.round(recipe.kcal)} kcal`;
+}
+
+function parseNumber(value: string): number {
+  return Number(value.replace(",", "."));
+}
+
+function getDefaultSourceReliability(source: RecipeSource): SourceReliability {
+  return source === "image" ? "low" : "medium";
+}
+
+function getSourceBadge(recipe: Pick<RecipeDraft, "source" | "source_reliability">) {
+  if (recipe.source === "image") {
+    return {
+      label: "⚠ Ước tính từ ảnh — nên kiểm tra lại",
+      message:
+        "AI ước tính công thức từ ảnh. Gia vị và định lượng có thể không chính xác hoàn toàn. Hãy kiểm tra lại trước khi nấu.",
+      style: styles.sourceBadgeWarning,
+    };
+  }
+
+  if (recipe.source_reliability === "high") {
+    return {
+      label: "✓ Từ nguồn gốc",
+      message: "Công thức được trích xuất trực tiếp từ nguồn gốc.",
+      style: styles.sourceBadgeHigh,
+    };
+  }
+
+  if (recipe.source_reliability === "medium") {
+    return {
+      label: "↗ Từ trang web",
+      message: "Công thức được trích xuất từ nội dung trang web.",
+      style: styles.sourceBadgeMedium,
+    };
+  }
+
+  return {
+    label: "⚠ Từ caption video — nên kiểm tra lại",
+    message:
+      "Công thức được tạo từ caption video TikTok. AI không đọc được hình ảnh, thuyết minh hoặc thao tác trong video, nên nguyên liệu và bước nấu có thể thiếu. Hãy xem video gốc để xác nhận.",
+    style: styles.sourceBadgeWarning,
+  };
+}
+
+function toDraftFromGenerated(recipe: GeneratedRecipe, source: RecipeSource): RecipeDraft {
+  return {
+    label: recipe.label,
+    image_url: recipe.image_url,
+    cook_time_minutes: recipe.cook_time_minutes,
+    servings: recipe.servings || 1,
+    kcal: recipe.kcal,
+    recipe_text: recipe.recipe_text,
+    note: null,
+    source,
+    source_reliability: recipe.source_reliability ?? getDefaultSourceReliability(source),
+    pinned: false,
+  };
+}
+
+function toDraftFromRecipe(recipe: Recipe): RecipeDraft {
+  return {
+    label: recipeLabel(recipe),
+    image_url: recipe.image_url,
+    cook_time_minutes: recipe.cook_time_minutes,
+    servings: recipe.servings,
+    kcal: recipe.kcal,
+    recipe_text: recipe.recipe_text,
+    note: recipe.note,
+    source: recipe.source,
+    source_reliability: getDefaultSourceReliability(recipe.source),
+    pinned: recipe.pinned,
+  };
+}
 
 export default function RecipesScreen() {
-  const { recipes, fetchRecipes, createRecipe, isLoading, error } = useFoodStore();
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
+  const { width } = useWindowDimensions();
+  const { recipes: storeRecipes, fetchRecipes, isLoading, error: storeError } = useFoodStore();
+  const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [query, setQuery] = useState("");
+  const [screenError, setScreenError] = useState<string | null>(null);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<CreateTab>("url");
+  const [url, setUrl] = useState("");
+  const [urlError, setUrlError] = useState<string | null>(null);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [isGeneratingUrl, setIsGeneratingUrl] = useState(false);
+  const [isGeneratingImage, setIsGeneratingImage] = useState(false);
+  const [selectedImage, setSelectedImage] = useState<ImagePickerAsset | null>(null);
+  const [review, setReview] = useState<ReviewState | null>(null);
+
+  const columns = width >= 900 ? 3 : 2;
+  const contentWidth = Math.max(width - spacing.xl * 2, 280);
+  const cardWidth = Math.floor((contentWidth - spacing.md * (columns - 1)) / columns);
 
   const load = useCallback(async () => {
     try {
+      setScreenError(null);
       await fetchRecipes(query || undefined);
     } catch {
-      // Error state is stored in foodStore and shown inline.
+      // foodStore keeps the API error for inline rendering.
     }
   }, [fetchRecipes, query]);
+
+  useEffect(() => {
+    setRecipes(sortRecipes(storeRecipes));
+  }, [storeRecipes]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  async function handleCreate() {
-    if (!title.trim()) {
-      Alert.alert("Thieu ten cong thuc", "Nhap ten cong thuc truoc khi luu.");
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load])
+  );
+
+  const displayedRecipes = useMemo(() => sortRecipes(recipes), [recipes]);
+
+  async function handleGenerateFromUrl() {
+    const nextUrl = url.trim();
+    if (!nextUrl) {
+      setUrlError("Dán link món ăn trước khi tạo.");
       return;
     }
 
+    setIsGeneratingUrl(true);
+    setUrlError(null);
     try {
-      await createRecipe({
-        title: title.trim(),
-        description: description.trim() || undefined,
-        servings: 1,
-      });
-      setTitle("");
-      setDescription("");
+      const generated = await generateRecipeFromUrl(nextUrl);
+      setReview({ mode: "create", data: toDraftFromGenerated(generated, "url") });
+    } catch (generateError) {
+      setUrlError(getApiErrorMessage(generateError));
+    } finally {
+      setIsGeneratingUrl(false);
+    }
+  }
+
+  async function pickImage() {
+    setImageError(null);
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      quality: 0.85,
+    });
+    if (!result.canceled) {
+      setSelectedImage(result.assets[0] ?? null);
+    }
+  }
+
+  async function takePhoto() {
+    setImageError(null);
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) {
+      setImageError("Cần quyền camera để chụp ảnh.");
+      return;
+    }
+
+    const result = await ImagePicker.launchCameraAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      quality: 0.85,
+    });
+    if (!result.canceled) {
+      setSelectedImage(result.assets[0] ?? null);
+    }
+  }
+
+  async function handleGenerateFromImage() {
+    if (!selectedImage) {
+      return;
+    }
+
+    setIsGeneratingImage(true);
+    setImageError(null);
+    try {
+      const generated = await generateRecipeFromImage(selectedImage);
+      setReview({ mode: "create", data: toDraftFromGenerated(generated, "image") });
+    } catch (generateError) {
+      setImageError(getApiErrorMessage(generateError));
+    } finally {
+      setIsGeneratingImage(false);
+    }
+  }
+
+  function handleOpenEdit(recipe: Recipe) {
+    setReview({ mode: "edit", recipeId: recipe.id, data: toDraftFromRecipe(recipe) });
+  }
+
+  async function handleTogglePin(recipe: Recipe) {
+    const nextPinned = !recipe.pinned;
+    const previous = recipes;
+    setRecipes((current) =>
+      sortRecipes(current.map((item) => (item.id === recipe.id ? { ...item, pinned: nextPinned } : item)))
+    );
+    setScreenError(null);
+    try {
+      const updated = await pinRecipe(recipe.id, nextPinned);
+      setRecipes((current) => sortRecipes(current.map((item) => (item.id === recipe.id ? updated : item))));
+    } catch (pinError) {
+      setRecipes(previous);
+      setScreenError(getApiErrorMessage(pinError));
+    }
+  }
+
+  function handleSaved(saved: Recipe, mode: ReviewMode) {
+    setRecipes((current) => {
+      if (mode === "create") {
+        return sortRecipes([saved, ...current]);
+      }
+      return sortRecipes(current.map((recipe) => (recipe.id === saved.id ? saved : recipe)));
+    });
+    setReview(null);
+    setIsCreateOpen(false);
+    setUrl("");
+    setSelectedImage(null);
+  }
+
+  return (
+    <>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={isLoading} onRefresh={load} />}
+      >
+        <View style={styles.header}>
+          <View style={styles.searchBox}>
+            <Search color={colors.textMuted} size={18} />
+            <TextInput
+              autoCapitalize="none"
+              onChangeText={setQuery}
+              onSubmitEditing={load}
+              placeholder="Ức gà, salad..."
+              placeholderTextColor={colors.textMuted}
+              style={styles.searchInput}
+              value={query}
+            />
+          </View>
+          <Button onPress={load} title="Tìm" variant="secondary" />
+          <Button onPress={() => setIsCreateOpen((current) => !current)} title="Tạo" />
+        </View>
+
+        {isCreateOpen ? (
+          <View style={styles.createPanel}>
+            <View style={styles.tabs}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setActiveTab("url")}
+                style={[styles.tab, activeTab === "url" ? styles.tabActive : null]}
+              >
+                <Link color={activeTab === "url" ? colors.surface : colors.text} size={16} />
+                <Text style={[styles.tabText, activeTab === "url" ? styles.tabTextActive : null]}>Dán URL</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setActiveTab("image")}
+                style={[styles.tab, activeTab === "image" ? styles.tabActive : null]}
+              >
+                <ImagePlus color={activeTab === "image" ? colors.surface : colors.text} size={16} />
+                <Text style={[styles.tabText, activeTab === "image" ? styles.tabTextActive : null]}>Quét ảnh</Text>
+              </Pressable>
+            </View>
+
+            {activeTab === "url" ? (
+              <View style={styles.panelBody}>
+                <Text style={styles.inputLabel}>Dán link YouTube hoặc trang web món ăn</Text>
+                <TextInput
+                  autoCapitalize="none"
+                  keyboardType="url"
+                  onChangeText={setUrl}
+                  placeholder="https://youtube.com/..."
+                  placeholderTextColor={colors.textMuted}
+                  style={[styles.textInput, urlError ? styles.inputError : null]}
+                  value={url}
+                />
+                {urlError ? <Text style={styles.error}>{urlError}</Text> : null}
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={isGeneratingUrl}
+                  onPress={handleGenerateFromUrl}
+                  style={[styles.fullAction, isGeneratingUrl ? styles.disabled : null]}
+                >
+                  {isGeneratingUrl ? (
+                    <>
+                      <ActivityIndicator color={colors.surface} />
+                      <Text style={styles.fullActionText}>Đang tạo...</Text>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles color={colors.surface} size={18} />
+                      <Text style={styles.fullActionText}>✨ Tạo công thức</Text>
+                    </>
+                  )}
+                </Pressable>
+              </View>
+            ) : (
+              <View style={styles.panelBody}>
+                <Text style={styles.inputLabel}>Nhận diện ảnh món ăn hoặc chữ viết công thức</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={pickImage}
+                  style={styles.uploadBox}
+                >
+                  {selectedImage ? (
+                    <>
+                      <Image source={{ uri: selectedImage.uri }} style={styles.uploadPreview} />
+                      <View style={styles.uploadOverlay}>
+                        <Text style={styles.uploadOverlayText}>Đổi ảnh</Text>
+                      </View>
+                    </>
+                  ) : (
+                    <>
+                      <Upload color={colors.primary} size={24} />
+                      <Text style={styles.uploadText}>Chụp ảnh hoặc tải ảnh lên</Text>
+                    </>
+                  )}
+                </Pressable>
+                <View style={styles.imageActions}>
+                  <Button icon={<Camera color={colors.text} size={16} />} onPress={takePhoto} title="Chụp" variant="secondary" />
+                  <Button icon={<Upload color={colors.text} size={16} />} onPress={pickImage} title="Tải ảnh" variant="secondary" />
+                </View>
+                {imageError ? <Text style={styles.error}>{imageError}</Text> : null}
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={!selectedImage || isGeneratingImage}
+                  onPress={handleGenerateFromImage}
+                  style={[styles.fullAction, (!selectedImage || isGeneratingImage) ? styles.disabled : null]}
+                >
+                  {isGeneratingImage ? (
+                    <>
+                      <ActivityIndicator color={colors.surface} />
+                      <Text style={styles.fullActionText}>Đang tạo...</Text>
+                    </>
+                  ) : (
+                    <Text style={styles.fullActionText}>Quét ngay</Text>
+                  )}
+                </Pressable>
+              </View>
+            )}
+          </View>
+        ) : null}
+
+        {screenError || storeError ? <Text style={styles.error}>{screenError || storeError}</Text> : null}
+
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Công thức đã lưu</Text>
+          {isLoading ? <ActivityIndicator color={colors.primary} /> : null}
+        </View>
+
+        <View style={styles.grid}>
+          {displayedRecipes.length ? (
+            displayedRecipes.map((recipe) => (
+              <View
+                key={recipe.id}
+                style={[styles.recipeCard, { width: cardWidth }]}
+              >
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Mở công thức ${recipeLabel(recipe)}`}
+                  onPress={() => handleOpenEdit(recipe)}
+                  style={styles.cardTapTarget}
+                >
+                  {recipe.image_url ? (
+                    <Image source={{ uri: recipe.image_url }} style={styles.cardImage} />
+                  ) : (
+                    <View style={styles.cardImageFallback} />
+                  )}
+                  <View style={styles.cardShade} />
+                  <View style={styles.cardText}>
+                    <Text numberOfLines={2} style={styles.cardTitle}>{recipeLabel(recipe)}</Text>
+                    <Text numberOfLines={1} style={styles.cardMeta}>
+                      {formatMeta(toDraftFromRecipe(recipe))}
+                    </Text>
+                  </View>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={recipe.pinned ? "Bỏ ghim công thức" : "Ghim công thức"}
+                  onPress={() => handleTogglePin(recipe)}
+                  style={styles.pinButton}
+                >
+                  <Pin
+                    color={recipe.pinned ? colors.accent : colors.surface}
+                    fill={recipe.pinned ? colors.accent : "transparent"}
+                    size={18}
+                  />
+                </Pressable>
+              </View>
+            ))
+          ) : (
+            !isLoading && (
+              <View style={styles.emptyState}>
+                <Text style={styles.emptyTitle}>Chưa có công thức nào</Text>
+                <Text style={styles.emptyText}>Bấm Tạo để trích công thức từ link hoặc ảnh món ăn.</Text>
+              </View>
+            )
+          )}
+        </View>
+      </ScrollView>
+
+      {review ? (
+        <RecipeReviewModal
+          data={review.data}
+          mode={review.mode}
+          onClose={() => setReview(null)}
+          onSaved={handleSaved}
+          recipeId={review.recipeId}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function RecipeReviewModal({
+  data,
+  mode,
+  recipeId,
+  onClose,
+  onSaved,
+}: {
+  data: RecipeDraft;
+  mode: ReviewMode;
+  recipeId?: string;
+  onClose: () => void;
+  onSaved: (recipe: Recipe, mode: ReviewMode) => void;
+}) {
+  const [label, setLabel] = useState(data.label);
+  const [imageUrl, setImageUrl] = useState(data.image_url ?? "");
+  const [cookTime, setCookTime] = useState(data.cook_time_minutes ? String(data.cook_time_minutes) : "");
+  const [servings, setServings] = useState(String(data.servings));
+  const [kcal, setKcal] = useState(String(Math.round(data.kcal)));
+  const [recipeText, setRecipeText] = useState(data.recipe_text);
+  const [note, setNote] = useState(data.note ?? "");
+  const [changes, setChanges] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [optimizeError, setOptimizeError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isOptimizing, setIsOptimizing] = useState(false);
+  const [sourceInfo, setSourceInfo] = useState<string | null>(null);
+  const sourceBadge = getSourceBadge(data);
+
+  const currentMeta = formatMeta({
+    cook_time_minutes: Number.isFinite(parseNumber(cookTime)) ? Math.max(0, Math.round(parseNumber(cookTime))) : 0,
+    servings: Number.isFinite(parseNumber(servings)) ? Math.max(1, Math.round(parseNumber(servings))) : 1,
+    kcal: Number.isFinite(parseNumber(kcal)) ? Math.max(0, parseNumber(kcal)) : 0,
+  });
+
+  function buildPayload(): RecipeCreatePayload | null {
+    const cleanLabel = label.trim();
+    const cleanRecipeText = recipeText.trim();
+    const cookTimeValue = cookTime.trim() ? parseNumber(cookTime) : null;
+    const servingsValue = parseNumber(servings);
+    const kcalValue = parseNumber(kcal);
+
+    if (!cleanLabel) {
+      setError("Nhập tên món trước khi lưu.");
+      return null;
+    }
+    if (!cleanRecipeText) {
+      setError("Công thức không được để trống.");
+      return null;
+    }
+    if (!Number.isFinite(servingsValue) || servingsValue <= 0) {
+      setError("Số người ăn phải lớn hơn 0.");
+      return null;
+    }
+    if (!Number.isFinite(kcalValue) || kcalValue < 0) {
+      setError("Kcal không hợp lệ.");
+      return null;
+    }
+    if (cookTimeValue !== null && (!Number.isFinite(cookTimeValue) || cookTimeValue < 0)) {
+      setError("Thời gian nấu không hợp lệ.");
+      return null;
+    }
+
+    setError(null);
+    return {
+      label: cleanLabel,
+      image_url: imageUrl.trim() || null,
+      cook_time_minutes: cookTimeValue === null ? null : Math.round(cookTimeValue),
+      servings: Math.round(servingsValue),
+      kcal: kcalValue,
+      recipe_text: cleanRecipeText,
+      note: note.trim() || null,
+      source: data.source,
+      pinned: data.pinned,
+    };
+  }
+
+  async function handleOptimize() {
+    const kcalValue = parseNumber(kcal);
+    if (!recipeText.trim() || !Number.isFinite(kcalValue)) {
+      setOptimizeError("Không thể tối ưu lúc này. Thử lại sau.");
+      return;
+    }
+
+    setIsOptimizing(true);
+    setOptimizeError(null);
+    try {
+      const optimized = await optimizeRecipe({ recipe_text: recipeText, kcal: Math.max(0, kcalValue) });
+      setRecipeText(optimized.recipe_text);
+      setKcal(String(Math.round(optimized.kcal)));
+      setChanges(optimized.changes);
     } catch {
-      Alert.alert("Luu that bai", "Khong the tao cong thuc.");
+      setOptimizeError("Không thể tối ưu lúc này. Thử lại sau.");
+    } finally {
+      setIsOptimizing(false);
+    }
+  }
+
+  async function handleSave() {
+    const payload = buildPayload();
+    if (!payload) {
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const saved = mode === "edit" && recipeId
+        ? await updateRecipe(recipeId, payload)
+        : await createRecipe(payload);
+      onSaved(saved, mode);
+    } catch (saveError) {
+      setError(getApiErrorMessage(saveError));
+    } finally {
+      setIsSaving(false);
     }
   }
 
   return (
-    <ScrollView
-      contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={isLoading} onRefresh={load} />}
-    >
-      <View>
-        <Text style={styles.title}>Recipes</Text>
-        <Text style={styles.subtitle}>Luu cong thuc rieng va tinh dinh duong theo serving.</Text>
+    <Modal animationType="fade" onRequestClose={onClose} transparent visible>
+      <View style={styles.modalRoot}>
+        <Pressable disabled={isSaving} onPress={onClose} style={StyleSheet.absoluteFillObject} />
+        <View style={styles.modalSheet}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>Xem lại công thức</Text>
+            <Pressable accessibilityRole="button" onPress={onClose} style={styles.closeButton}>
+              <X color={colors.text} size={18} />
+            </Pressable>
+          </View>
+
+          <ScrollView contentContainerStyle={styles.modalContent} keyboardShouldPersistTaps="handled">
+            <View style={styles.reviewHero}>
+              {imageUrl ? (
+                <Image source={{ uri: imageUrl }} style={styles.reviewImage} />
+              ) : (
+                <View style={styles.reviewImageFallback} />
+              )}
+              <View style={styles.titleOverlay}>
+                <Pencil color={colors.surface} size={16} />
+                <TextInput
+                  onChangeText={setLabel}
+                  placeholder="Tên món"
+                  placeholderTextColor="rgba(255,255,255,0.78)"
+                  style={styles.titleInput}
+                  value={label}
+                />
+              </View>
+            </View>
+
+            <Text style={styles.reviewMeta}>{currentMeta}</Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setSourceInfo((current) => (current ? null : sourceBadge.message))}
+              style={[styles.sourceBadge, sourceBadge.style]}
+            >
+              <Text style={styles.sourceBadgeText}>{sourceBadge.label}</Text>
+            </Pressable>
+            {sourceInfo ? <Text style={styles.sourceInfo}>{sourceInfo}</Text> : null}
+
+            <View style={styles.inlineInputs}>
+              <View style={styles.compactInput}>
+                <Text style={styles.inputLabel}>Phút</Text>
+                <TextInput
+                  keyboardType="number-pad"
+                  onChangeText={setCookTime}
+                  placeholder="30"
+                  placeholderTextColor={colors.textMuted}
+                  style={styles.textInput}
+                  value={cookTime}
+                />
+              </View>
+              <View style={styles.compactInput}>
+                <Text style={styles.inputLabel}>Người</Text>
+                <TextInput
+                  keyboardType="number-pad"
+                  onChangeText={setServings}
+                  placeholder="2"
+                  placeholderTextColor={colors.textMuted}
+                  style={styles.textInput}
+                  value={servings}
+                />
+              </View>
+              <View style={styles.compactInput}>
+                <Text style={styles.inputLabel}>Kcal</Text>
+                <TextInput
+                  keyboardType="decimal-pad"
+                  onChangeText={setKcal}
+                  placeholder="450"
+                  placeholderTextColor={colors.textMuted}
+                  style={styles.textInput}
+                  value={kcal}
+                />
+              </View>
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Công thức</Text>
+              <TextInput
+                multiline
+                onChangeText={setRecipeText}
+                placeholder="Nguyên liệu và các bước nấu"
+                placeholderTextColor={colors.textMuted}
+                style={[styles.textInput, styles.recipeTextArea]}
+                textAlignVertical="top"
+                value={recipeText}
+              />
+            </View>
+
+            <Pressable
+              accessibilityRole="button"
+              disabled={isOptimizing}
+              onPress={handleOptimize}
+              style={[styles.optimizeButton, isOptimizing ? styles.disabled : null]}
+            >
+              {isOptimizing ? (
+                <>
+                  <ActivityIndicator color={colors.primary} />
+                  <Text style={styles.optimizeText}>Đang tối ưu...</Text>
+                </>
+              ) : (
+                <>
+                  <Sparkles color={colors.primary} size={16} />
+                  <Text style={styles.optimizeText}>✨ Tối ưu theo hồ sơ của tôi</Text>
+                </>
+              )}
+            </Pressable>
+            {optimizeError ? <Text style={styles.error}>{optimizeError}</Text> : null}
+            {changes.length ? (
+              <View style={styles.changesBox}>
+                <Text style={styles.changesTitle}>AI đã điều chỉnh:</Text>
+                {changes.map((change, index) => (
+                  <Text key={`${index}-${change}`} style={styles.changeItem}>• {change}</Text>
+                ))}
+              </View>
+            ) : null}
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Lưu ý</Text>
+              <TextInput
+                multiline
+                onChangeText={setNote}
+                placeholder="Ghi chú riêng"
+                placeholderTextColor={colors.textMuted}
+                style={[styles.textInput, styles.noteInput]}
+                textAlignVertical="top"
+                value={note}
+              />
+            </View>
+
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+            <Button
+              icon={<Check color={colors.surface} size={18} />}
+              loading={isSaving}
+              onPress={handleSave}
+              title="✓ Lưu recipe"
+            />
+          </ScrollView>
+        </View>
       </View>
-
-      <Card style={styles.form}>
-        <Input label="Ten cong thuc" onChangeText={setTitle} placeholder="Uc ga ap chao" value={title} />
-        <Input
-          label="Mo ta"
-          multiline
-          onChangeText={setDescription}
-          placeholder="Mo ta ngan ve mon an"
-          value={description}
-        />
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-        <Button loading={isLoading} onPress={handleCreate} title="Luu cong thuc" />
-      </Card>
-
-      <Card style={styles.search}>
-        <Input
-          autoCapitalize="none"
-          label="Tim cong thuc"
-          onChangeText={setQuery}
-          onSubmitEditing={load}
-          placeholder="Nhap tu khoa"
-          value={query}
-        />
-        <Button onPress={load} title="Tim" variant="secondary" />
-      </Card>
-
-      <View style={styles.list}>
-        {recipes.length ? (
-          recipes.map((recipe) => (
-            <Card key={recipe.id} style={styles.recipeCard}>
-              <Text style={styles.recipeTitle}>{recipe.title}</Text>
-              {recipe.description ? <Text style={styles.recipeDescription}>{recipe.description}</Text> : null}
-              <Text style={styles.recipeMeta}>
-                {recipe.servings} serving
-                {recipe.prep_time_min ? ` - Prep ${recipe.prep_time_min}m` : ""}
-                {recipe.cook_time_min ? ` - Cook ${recipe.cook_time_min}m` : ""}
-              </Text>
-            </Card>
-          ))
-        ) : (
-          <Card>
-            <Text style={styles.empty}>Chua co cong thuc nao.</Text>
-          </Card>
-        )}
-      </View>
-    </ScrollView>
+    </Modal>
   );
 }
 
@@ -115,51 +758,405 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
     backgroundColor: colors.background,
   },
-  title: {
-    color: colors.text,
-    fontSize: typography.title,
-    fontWeight: "900",
+  header: {
     paddingTop: spacing.lg,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
   },
-  subtitle: {
-    color: colors.textMuted,
+  searchBox: {
+    minHeight: 48,
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.md,
+  },
+  searchInput: {
+    flex: 1,
+    color: colors.text,
     fontSize: typography.body,
-    marginTop: spacing.xs,
+    minWidth: 0,
   },
-  form: {
+  createPanel: {
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    padding: spacing.md,
     gap: spacing.md,
   },
-  search: {
+  tabs: {
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  tab: {
+    minHeight: 42,
+    flex: 1,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceMuted,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+  },
+  tabActive: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primary,
+  },
+  tabText: {
+    color: colors.text,
+    fontSize: typography.body,
+    fontWeight: "800",
+  },
+  tabTextActive: {
+    color: colors.surface,
+  },
+  panelBody: {
     gap: spacing.md,
   },
-  list: {
+  inputLabel: {
+    color: colors.text,
+    fontSize: typography.caption,
+    fontWeight: "800",
+  },
+  textInput: {
+    minHeight: 48,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    color: colors.text,
+    fontSize: typography.body,
+    paddingHorizontal: spacing.md,
+  },
+  inputError: {
+    borderColor: colors.danger,
+  },
+  fullAction: {
+    minHeight: 48,
+    borderRadius: radius.md,
+    backgroundColor: colors.primary,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+  },
+  fullActionText: {
+    color: colors.surface,
+    fontSize: typography.body,
+    fontWeight: "900",
+  },
+  disabled: {
+    opacity: 0.55,
+  },
+  uploadBox: {
+    minHeight: 154,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: colors.primary,
+    backgroundColor: colors.surfaceMuted,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.md,
+    overflow: "hidden",
+  },
+  uploadText: {
+    color: colors.text,
+    fontSize: typography.body,
+    fontWeight: "800",
+    textAlign: "center",
+  },
+  uploadPreview: {
+    width: "100%",
+    height: 154,
+  },
+  uploadOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(0,0,0,0.28)",
+  },
+  uploadOverlayText: {
+    color: colors.surface,
+    fontSize: typography.body,
+    fontWeight: "900",
+  },
+  imageActions: {
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: spacing.md,
   },
-  recipeCard: {
-    gap: spacing.xs,
-  },
-  recipeTitle: {
+  sectionTitle: {
     color: colors.text,
     fontSize: typography.subheading,
     fontWeight: "900",
   },
-  recipeDescription: {
+  grid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.md,
+  },
+  recipeCard: {
+    height: 210,
+    borderRadius: 12,
+    overflow: "hidden",
+    backgroundColor: colors.surfaceMuted,
+  },
+  cardTapTarget: {
+    flex: 1,
+  },
+  cardImage: {
+    ...StyleSheet.absoluteFillObject,
+    width: "100%",
+    height: "100%",
+  },
+  cardImageFallback: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: colors.primaryDark,
+  },
+  cardShade: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0,0,0,0.18)",
+  },
+  pinButton: {
+    position: "absolute",
+    top: spacing.sm,
+    right: spacing.sm,
+    width: 34,
+    height: 34,
+    borderRadius: radius.pill,
+    backgroundColor: "rgba(0,0,0,0.38)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cardText: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    minHeight: 82,
+    justifyContent: "flex-end",
+    gap: spacing.xs,
+    padding: spacing.md,
+    backgroundColor: "rgba(0,0,0,0.46)",
+  },
+  cardTitle: {
+    color: colors.surface,
+    fontSize: typography.body,
+    fontWeight: "900",
+    lineHeight: 20,
+  },
+  cardMeta: {
+    color: "rgba(255,255,255,0.82)",
+    fontSize: typography.caption,
+    fontWeight: "700",
+  },
+  emptyState: {
+    width: "100%",
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    padding: spacing.xl,
+    gap: spacing.sm,
+  },
+  emptyTitle: {
+    color: colors.text,
+    fontSize: typography.subheading,
+    fontWeight: "900",
+    textAlign: "center",
+  },
+  emptyText: {
     color: colors.textMuted,
     fontSize: typography.body,
-    lineHeight: 21,
-  },
-  recipeMeta: {
-    color: colors.primary,
-    fontSize: typography.caption,
-    fontWeight: "800",
-  },
-  empty: {
-    color: colors.textMuted,
+    lineHeight: 22,
     textAlign: "center",
   },
   error: {
     color: colors.danger,
     fontSize: typography.caption,
     fontWeight: "700",
+  },
+  modalRoot: {
+    flex: 1,
+    justifyContent: "center",
+    backgroundColor: "rgba(20, 35, 24, 0.48)",
+    padding: spacing.md,
+  },
+  modalSheet: {
+    width: "100%",
+    maxWidth: 720,
+    maxHeight: "92%",
+    alignSelf: "center",
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    overflow: "hidden",
+  },
+  modalHeader: {
+    minHeight: 56,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  modalTitle: {
+    color: colors.text,
+    fontSize: typography.subheading,
+    fontWeight: "900",
+  },
+  closeButton: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceMuted,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalContent: {
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  reviewHero: {
+    height: 150,
+    borderRadius: radius.md,
+    overflow: "hidden",
+    backgroundColor: colors.surfaceMuted,
+  },
+  reviewImage: {
+    width: "100%",
+    height: "100%",
+  },
+  reviewImageFallback: {
+    width: "100%",
+    height: "100%",
+    backgroundColor: colors.primaryDark,
+  },
+  titleOverlay: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    minHeight: 54,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    backgroundColor: "rgba(0,0,0,0.48)",
+    paddingHorizontal: spacing.md,
+  },
+  titleInput: {
+    flex: 1,
+    minWidth: 0,
+    color: colors.surface,
+    fontSize: typography.subheading,
+    fontWeight: "900",
+  },
+  reviewMeta: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    fontWeight: "800",
+  },
+  sourceBadge: {
+    alignSelf: "flex-start",
+    minHeight: 24,
+    borderRadius: 12,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    justifyContent: "center",
+  },
+  sourceBadgeHigh: {
+    backgroundColor: "#E6F6EC",
+    borderWidth: 1,
+    borderColor: "#A6DDB8",
+  },
+  sourceBadgeMedium: {
+    backgroundColor: "#EAF2FF",
+    borderWidth: 1,
+    borderColor: "#B8D4FF",
+  },
+  sourceBadgeWarning: {
+    backgroundColor: "#FFF7D6",
+    borderWidth: 1,
+    borderColor: "#F8DE86",
+  },
+  sourceBadgeText: {
+    color: colors.text,
+    fontSize: 12,
+    fontWeight: "800",
+  },
+  sourceInfo: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    lineHeight: 18,
+  },
+  inlineInputs: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+  },
+  compactInput: {
+    minWidth: 96,
+    flex: 1,
+    gap: spacing.xs,
+  },
+  inputGroup: {
+    gap: spacing.xs,
+  },
+  recipeTextArea: {
+    minHeight: 210,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.md,
+    lineHeight: 22,
+  },
+  optimizeButton: {
+    minHeight: 42,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    backgroundColor: colors.surface,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+  },
+  optimizeText: {
+    color: colors.primary,
+    fontSize: typography.caption,
+    fontWeight: "900",
+  },
+  changesBox: {
+    gap: spacing.xs,
+  },
+  changesTitle: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    fontWeight: "900",
+  },
+  changeItem: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    lineHeight: 18,
+  },
+  noteInput: {
+    minHeight: 76,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.md,
   },
 });

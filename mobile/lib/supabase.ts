@@ -1,6 +1,7 @@
 import "react-native-url-polyfill/auto";
 
 import { createClient } from "@supabase/supabase-js";
+import type { Session } from "@supabase/supabase-js";
 
 import { secureStorage } from "@/lib/storage";
 
@@ -43,3 +44,43 @@ export const supabase = createClient(
     },
   },
 );
+
+const SESSION_REFRESH_WINDOW_SECONDS = 60;
+
+function shouldRefreshSession(session: Session): boolean {
+  if (!session.expires_at) {
+    return false;
+  }
+
+  return session.expires_at <= Math.floor(Date.now() / 1000) + SESSION_REFRESH_WINDOW_SECONDS;
+}
+
+export async function refreshSupabaseSession(): Promise<Session | null> {
+  const { data, error } = await supabase.auth.refreshSession();
+  if (error) {
+    throw error;
+  }
+  return data.session;
+}
+
+export async function getFreshSupabaseSession(session?: Session | null): Promise<Session | null> {
+  let currentSession = session ?? null;
+
+  if (!currentSession) {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) {
+      throw error;
+    }
+    currentSession = data.session;
+  }
+
+  if (currentSession && shouldRefreshSession(currentSession)) {
+    return refreshSupabaseSession();
+  }
+
+  return currentSession;
+}
+
+export async function clearSupabaseSessionLocally(): Promise<void> {
+  await supabase.auth.signOut({ scope: "local" });
+}

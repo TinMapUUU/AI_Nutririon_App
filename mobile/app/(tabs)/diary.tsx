@@ -13,7 +13,7 @@ import {
   View,
 } from "react-native";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
-import { Plus, Search, X } from "lucide-react-native";
+import { BookOpen, Plus, Search, X } from "lucide-react-native";
 
 import { Button } from "@/components/ui/Button";
 import { CalendarPicker } from "@/components/ui/CalendarPicker";
@@ -33,7 +33,27 @@ const mealSections: Array<{ label: string; value: MealType }> = [
 ];
 
 function getFoodName(log: FoodLogResponse): string {
-  return log.food.name_vi || log.food.name;
+  if (log.recipe) {
+    return log.recipe.label ?? log.recipe.name ?? "Recipe";
+  }
+  if (log.food) {
+    return log.food.name_vi || log.food.name;
+  }
+  return "Recipe da xoa";
+}
+
+function getLogSourceLabel(log: FoodLogResponse): string {
+  if (log.recipe || (!log.food && log.calories_total > 0)) {
+    return "Recipe";
+  }
+  return "Food";
+}
+
+function getLogQuantityLabel(log: FoodLogResponse): string {
+  if (log.recipe || log.servings_logged) {
+    return `${formatNumber(log.servings_logged ?? 1)} serving`;
+  }
+  return `${Math.round(log.quantity_g)} g`;
 }
 
 function getSearchFoodName(food: FoodSearchResult): string {
@@ -71,6 +91,10 @@ function normalizeParam(value: string | string[] | undefined): string | undefine
 
 function parsePositiveNumber(value: string): number {
   return Number(value.replace(",", "."));
+}
+
+function formatNumber(value: number): string {
+  return Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
 }
 
 export default function DiaryScreen() {
@@ -446,9 +470,16 @@ export default function DiaryScreen() {
                         onLongPress={() => confirmDeleteLog(log)}
                         style={({ pressed }) => [styles.foodRow, pressed ? styles.foodRowPressed : null]}
                       >
+                        {log.recipe || (!log.food && log.calories_total > 0) ? (
+                          <View style={styles.recipeIcon}>
+                            <BookOpen color={colors.primary} size={16} />
+                          </View>
+                        ) : null}
                         <View style={styles.foodText}>
                           <Text style={styles.foodName}>{getFoodName(log)}</Text>
-                          <Text style={styles.foodMeta}>{Math.round(log.quantity_g)} g · Nhấn giữ để xóa</Text>
+                          <Text style={styles.foodMeta}>
+                            {getLogSourceLabel(log)} · {getLogQuantityLabel(log)} · Nhấn giữ để xóa
+                          </Text>
                         </View>
                         <Text style={styles.foodCalories}>{Math.round(getLogCalories(log))} kcal</Text>
                       </Pressable>
@@ -859,6 +890,14 @@ const styles = StyleSheet.create({
   },
   foodRowPressed: {
     opacity: 0.72,
+  },
+  recipeIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceMuted,
+    alignItems: "center",
+    justifyContent: "center",
   },
   foodText: {
     flex: 1,

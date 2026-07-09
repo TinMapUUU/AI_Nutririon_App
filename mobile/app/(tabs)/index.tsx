@@ -452,7 +452,10 @@ function MacroBar({
 }
 
 function MealRow({ log }: { log: FoodLogResponse }) {
-  const calories = (log.food.calories_per_100g * log.quantity_g) / 100;
+  const name = log.recipe?.label ?? log.recipe?.name ?? log.food?.name_vi ?? log.food?.name ?? "Recipe da xoa";
+  const quantityLabel = log.recipe || log.servings_logged
+    ? `${log.servings_logged ?? 1} serving`
+    : `${Math.round(log.quantity_g)}g`;
 
   return (
     <View style={styles.mealRow}>
@@ -460,10 +463,10 @@ function MealRow({ log }: { log: FoodLogResponse }) {
         <Text style={styles.mealBadgeText}>{mealLabels[log.meal_type]}</Text>
       </View>
       <View style={styles.mealContent}>
-        <Text style={styles.rowTitle}>{log.food.name_vi || log.food.name}</Text>
-        <Text style={styles.rowMeta}>{Math.round(log.quantity_g)}g</Text>
+        <Text style={styles.rowTitle}>{name}</Text>
+        <Text style={styles.rowMeta}>{quantityLabel}</Text>
       </View>
-      <Text style={styles.rowKcal}>{Math.round(calories)} kcal</Text>
+      <Text style={styles.rowKcal}>{Math.round(log.calories_total)} kcal</Text>
     </View>
   );
 }

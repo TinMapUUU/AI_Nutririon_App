@@ -10,8 +10,9 @@
 6. [05-modules.md](05-modules.md) - Module/service/screen quan trọng
 7. [06-conventions.md](06-conventions.md) - Quy ước code, chạy local, test, UI
 8. [07-changelog.md](07-changelog.md) - Lịch sử cập nhật wiki
+9. [08-d1-redo-recipes-spec.md](08-d1-redo-recipes-spec.md) - Đặc tả handoff cho Task D1-redo Recipes generate + optimize
 
-Cập nhật lần cuối: 2026-07-03
+Cập nhật lần cuối: 2026-07-09
 
 ## Cách dùng với skill/agent khác
 

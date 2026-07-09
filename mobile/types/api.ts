@@ -5,6 +5,8 @@ export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
 export type SubscriptionPlan = "free" | "premium" | "family";
 export type SubscriptionStatus = "active" | "cancelled" | "expired" | "trial";
 export type FoodSource = "usda" | "custom" | "ai_generated" | "user_created" | "vn_database";
+export type RecipeSource = "url" | "image";
+export type SourceReliability = "high" | "medium" | "low";
 
 export type UserProfile = {
   id: string;
@@ -127,8 +129,10 @@ export type FoodCreatePayload = {
 export type FoodLogResponse = {
   id: string;
   user_id: string;
-  food_id: string;
+  food_id: string | null;
+  recipe_id: string | null;
   quantity_g: number;
+  servings_logged: number | null;
   meal_type: MealType;
   calories_total: number;
   protein_total_g: number;
@@ -138,7 +142,8 @@ export type FoodLogResponse = {
   note: string | null;
   logged_at: string;
   created_at: string;
-  food: FoodResponse;
+  food: FoodResponse | null;
+  recipe: RecipeSummary | null;
 };
 
 export type DailySummary = {
@@ -165,6 +170,14 @@ export type DatesWithLogsResponse = {
 export type FoodLogCreatePayload = {
   food_id: string;
   quantity_g: number;
+  meal_type: MealType;
+  logged_at?: string;
+  note?: string;
+};
+
+export type LogFromRecipePayload = {
+  recipe_id: string;
+  servings_logged: number;
   meal_type: MealType;
   logged_at?: string;
   note?: string;
@@ -226,32 +239,67 @@ export type ConfirmScanResponse = {
   message: string;
 };
 
+export type RecipeIngredient = {
+  id: string;
+  ingredient_text: string;
+  sort_order: number;
+};
+
+export type RecipeSummary = {
+  id: string;
+  label: string;
+  name?: string;
+  image_url: string | null;
+};
+
 export type Recipe = {
   id: string;
   user_id: string;
-  title: string;
-  description: string | null;
-  instructions: string | null;
-  ingredients: Record<string, unknown>[] | null;
-  servings: number;
-  prep_time_min: number | null;
-  cook_time_min: number | null;
+  label: string;
+  name?: string;
+  pinned: boolean;
+  source: RecipeSource;
   image_url: string | null;
-  nutrition_per_serving: Record<string, unknown> | null;
-  is_public: boolean;
+  cook_time_minutes: number | null;
+  servings: number;
+  kcal: number;
+  recipe_text: string;
+  note: string | null;
   created_at: string;
+  updated_at: string;
+};
+
+export type GeneratedRecipe = {
+  label: string;
+  image_url: string | null;
+  cook_time_minutes: number | null;
+  servings: number;
+  kcal: number;
+  recipe_text: string;
+  source_reliability: SourceReliability;
 };
 
 export type RecipeCreatePayload = {
-  title: string;
-  description?: string;
-  instructions?: string;
-  ingredients?: Record<string, unknown>[];
+  label: string;
+  image_url?: string | null;
+  cook_time_minutes?: number | null;
   servings?: number;
-  prep_time_min?: number;
-  cook_time_min?: number;
-  image_url?: string;
-  is_public?: boolean;
+  kcal: number;
+  recipe_text: string;
+  note?: string | null;
+  source?: RecipeSource;
+  pinned?: boolean;
+};
+
+export type RecipeOptimizePayload = {
+  recipe_text: string;
+  kcal: number;
+};
+
+export type RecipeOptimizeResponse = {
+  recipe_text: string;
+  kcal: number;
+  changes: string[];
 };
 
 export type Subscription = {

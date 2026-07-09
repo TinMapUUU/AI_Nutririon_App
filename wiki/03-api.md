@@ -46,14 +46,19 @@ Sau khi Supabase login thành công, frontend gọi `POST /api/v1/auth/sync` đ�
 | GET | `/api/v1/food-logs/daily?date=` | Có | Daily summary theo ngày; SUM trực tiếp các cột computed trong `food_logs` |
 | GET | `/api/v1/food-logs/dates-with-logs?month=` | Có | Danh sách ngày trong tháng có ít nhất một `food_log`, kèm calories/goal/ratio, tính theo timezone Việt Nam UTC+7 |
 | POST | `/api/v1/food-logs` | Có | Tạo food log thủ công; backend tự compute và lưu nutrition totals |
+| POST | `/api/v1/food-logs/from-recipe` | Có | Log recipe vào Diary theo số serving; backend nhân nutrition per serving |
 | DELETE | `/api/v1/food-logs/{log_id}` | Có | Xóa log của current user |
 | POST | `/api/v1/ai-scan/` | Có | Upload ảnh, thử local `.pth` trước, fallback GPT-4o/mock và nhận diện dinh dưỡng |
 | POST | `/api/v1/ai-scan/confirm` | Có | Confirm scan, tạo food/log nếu cần |
-| GET | `/api/v1/recipes/?q=&limit=&offset=` | Có | List recipes |
-| POST | `/api/v1/recipes/` | Có | Tạo recipe |
-| GET | `/api/v1/recipes/{recipe_id}` | Có | Lấy recipe owned/public |
-| PUT | `/api/v1/recipes/{recipe_id}` | Có | Update recipe của current user |
-| DELETE | `/api/v1/recipes/{recipe_id}` | Có | Xóa recipe |
+| GET | `/api/v1/recipes?q=` | Có | List recipe cá nhân của current user, filter theo `label`, sort `pinned DESC, updated_at DESC` |
+| POST | `/api/v1/recipes/generate-from-url` | Có | Gọi GPT-4o để trích công thức từ URL |
+| POST | `/api/v1/recipes/generate-from-image` | Có | Upload ảnh món ăn/công thức, gọi GPT-4o Vision để suy luận/OCR recipe |
+| POST | `/api/v1/recipes/optimize` | Có | Tối ưu `recipe_text` theo profile và active weight goal |
+| POST | `/api/v1/recipes` | Có | Lưu recipe đã review vào DB |
+| GET | `/api/v1/recipes/{recipe_id}` | Có | Lấy recipe của current user |
+| PUT | `/api/v1/recipes/{recipe_id}` | Có | Full update recipe của owner |
+| PATCH | `/api/v1/recipes/{recipe_id}/pin` | Có | Owner toggle ghim recipe |
+| DELETE | `/api/v1/recipes/{recipe_id}` | Có | Xóa recipe; log cũ được giữ nhờ `ON DELETE SET NULL` |
 | GET | `/api/v1/subscriptions/me` | Có | Lấy subscription |
 | POST | `/api/v1/subscriptions/checkout` | Có | Tạo Stripe checkout URL |
 | POST | `/api/v1/subscriptions/webhook/stripe` | Không | Stripe webhook, verify signature |
@@ -217,7 +222,9 @@ Response:
     {
       "id": "uuid",
       "food_id": "uuid",
+      "recipe_id": null,
       "quantity_g": 150,
+      "servings_logged": null,
       "meal_type": "lunch",
       "calories_total": 520.0,
       "protein_total_g": 35.0,
@@ -227,6 +234,25 @@ Response:
         "id": "uuid",
         "name": "Chicken rice",
         "name_vi": "Com ga"
+      },
+      "recipe": null
+    },
+    {
+      "id": "uuid",
+      "food_id": null,
+      "recipe_id": "uuid",
+      "quantity_g": 0,
+      "servings_logged": 1.5,
+      "meal_type": "dinner",
+      "calories_total": 450.0,
+      "protein_total_g": 30.0,
+      "carbs_total_g": 45.0,
+      "fat_total_g": 15.0,
+      "food": null,
+      "recipe": {
+        "id": "uuid",
+        "name": "Uc ga meal prep",
+        "image_url": null
       }
     }
   ]
@@ -274,7 +300,34 @@ carbs_total_g = carbs_g * quantity_g / 100
 fat_total_g = fat_g * quantity_g / 100
 ```
 
-Response trả `FoodLogResponse` đã insert, gồm đủ 4 computed fields và `food` để UI hiển thị `food.name` / `food.name_vi`. Nếu `food_id` không tồn tại, API trả HTTP 404 `Food not found`.
+Response trả `FoodLogResponse` đã insert, gồm đủ 4 computed fields, `food` khác null và `recipe=null`. Nếu `food_id` không tồn tại, API trả HTTP 404 `Food not found`.
+
+### `POST /food-logs/from-recipe`
+
+Endpoint riêng để log recipe theo serving, không thay đổi flow `POST /food-logs` cũ.
+
+Request body:
+
+```json
+{
+  "recipe_id": "uuid",
+  "servings_logged": 1.5,
+  "meal_type": "dinner",
+  "logged_at": "2026-07-03T12:00:00Z",
+  "note": "optional"
+}
+```
+
+Backend chỉ cho log recipe thuộc current user. Schema recipe mới chỉ lưu `kcal`, nên log recipe nhân calories theo serving và đặt macro recipe bằng 0:
+
+```text
+calories_total = recipe.kcal * servings_logged
+protein_total_g = 0
+carbs_total_g = 0
+fat_total_g = 0
+```
+
+Response là `FoodLogResponse` với `food_id=null`, `food=null`, `recipe_id` có giá trị và `recipe` là summary `{ id, label, name, image_url }`. Nếu recipe đã bị xóa sau khi log, daily summary vẫn trả log cũ với calories giữ nguyên nhưng `recipe=null`, `food=null`; mobile hiển thị fallback "Recipe da xoa".
 
 ### `POST /ai-scan/`
 
@@ -367,6 +420,123 @@ Response:
   "message": "Đã xác nhận và lưu vào nhật ký"
 }
 ```
+
+### `/recipes`
+
+Recipe là dữ liệu cá nhân của current user. Nội dung nguyên liệu và bước nấu nằm chung trong `recipe_text`; `source` là `url` hoặc `image`. Backend chỉ trả/lưu recipe thuộc owner hiện tại.
+
+Generate từ URL:
+
+```json
+{
+  "url": "https://youtube.com/..."
+}
+```
+
+Backend tự tải URL trước khi gọi GPT-4o: validate chỉ cho `http/https` public, chặn private/localhost IP, follow redirect giới hạn, trích JSON-LD `Recipe`, meta title/description/image, text trang rút gọn, YouTube oEmbed cho link YouTube/Shorts và caption TikTok cho `vm.tiktok.com`, `vt.tiktok.com`, `m.tiktok.com`, `www.tiktok.com/@user/video/{id}`. Link TikTok được resolve redirect, strip tracking params ở URL PC và trả lỗi rõ cho video đã xóa, private hoặc unavailable.
+
+`POST /recipes/generate-from-url` trả HTTP 200:
+
+```json
+{
+  "label": "Ức gà áp chảo",
+  "image_url": "https://example.com/image.jpg",
+  "cook_time_minutes": 25,
+  "servings": 2,
+  "kcal": 420,
+  "recipe_text": "Nguyên liệu...\n\nCách làm...",
+  "source_reliability": "high"
+}
+```
+
+`source_reliability` cho biết mức tin cậy của nguồn generate:
+
+| Giá trị | Khi dùng |
+|---|---|
+| `high` | Web có JSON-LD `Recipe` hoặc YouTube có metadata/description đủ rõ |
+| `medium` | Web có nội dung/meta nhưng không có structured recipe |
+| `low` | TikTok chỉ đọc được caption hoặc generate từ ảnh |
+
+Nếu URL không chứa recipe, trả HTTP 422:
+
+```json
+{"detail": "Không nhận diện được công thức từ đường dẫn này. Thử link khác."}
+```
+
+Generate từ ảnh dùng multipart field `file`; nếu ảnh không phải món ăn/công thức, trả HTTP 422:
+
+```json
+{"detail": "Không nhận diện được món ăn hoặc công thức trong ảnh này."}
+```
+
+Response ảnh cũng dùng `RecipeGeneratedResponse` và luôn trả `source_reliability="low"` vì AI ước tính từ ảnh/OCR.
+
+Optimize theo hồ sơ:
+
+```json
+{
+  "recipe_text": "Nguyên liệu...\n\nCách làm...",
+  "kcal": 420
+}
+```
+
+Backend lấy `user_profiles` và active `weight_goals`, build prompt động rồi gọi GPT-4o. Profile gần trống vẫn được gửi với phần dữ liệu hiện có, không block. Response:
+
+```json
+{
+  "recipe_text": "Công thức đã tối ưu...",
+  "kcal": 360,
+  "changes": [
+    "Giảm lượng dầu để hạ kcal.",
+    "Tăng rau để no lâu hơn."
+  ]
+}
+```
+
+Nếu không tối ưu được, trả:
+
+```json
+{"detail": "Không thể tối ưu công thức lúc này."}
+```
+
+Create/update body:
+
+```json
+{
+  "label": "Ức gà áp chảo",
+  "image_url": "https://example.com/image.jpg",
+  "cook_time_minutes": 25,
+  "servings": 2,
+  "kcal": 420,
+  "recipe_text": "Nguyên liệu...\n\nCách làm...",
+  "note": "Ít cay",
+  "source": "url",
+  "pinned": false
+}
+```
+
+Response:
+
+```json
+{
+  "id": "uuid",
+  "user_id": "uuid",
+  "label": "Ức gà áp chảo",
+  "name": "Ức gà áp chảo",
+  "pinned": false,
+  "source": "url",
+  "image_url": "https://example.com/image.jpg",
+  "cook_time_minutes": 25,
+  "servings": 2,
+  "kcal": 420,
+  "recipe_text": "Nguyên liệu...\n\nCách làm...",
+  "note": "Ít cay",
+  "created_at": "2026-07-07T12:00:00Z",
+  "updated_at": "2026-07-07T12:00:00Z"
+}
+```
+
+`PATCH /recipes/{recipe_id}/pin` body `{ "pinned": true }`, chỉ owner được pin. `GET /recipes?q=` lọc theo `Recipe.label ILIKE`, chỉ trả current user và luôn đưa recipe ghim lên đầu. `DELETE /recipes/{recipe_id}` xóa recipe nhưng không xóa Diary logs đã tạo từ recipe.
 
 ## Lỗi chung
 

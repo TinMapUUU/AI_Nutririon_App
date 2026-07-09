@@ -32,6 +32,7 @@ type MarkedDate = {
   selected?: boolean;
   selectedColor?: string;
   selectedTextColor?: string;
+  textColor?: string;
   startingDay?: boolean;
   endingDay?: boolean;
   color?: string;
@@ -71,6 +72,10 @@ export function CalendarPicker({
     const selectedMonth = getMonthStart(selectedDate);
     setVisibleMonth((current) => (getMonthValue(current) === getMonthValue(selectedMonth) ? current : selectedMonth));
   }, [selectedDate]);
+
+  useEffect(() => {
+    onMonthChange(getMonthValue(visibleMonth));
+  }, [onMonthChange, visibleMonth]);
 
   const markedDates = useMemo<MarkedDates>(() => {
     const nextMarked: MarkedDates = {};
@@ -118,13 +123,11 @@ export function CalendarPicker({
   function handleMonthChange(month: CalendarMonth) {
     const nextMonth = formatMonthStart(month.year, month.month);
     setVisibleMonth(nextMonth);
-    onMonthChange(formatMonthValue(month.year, month.month));
   }
 
   function confirmPicker() {
     const nextMonth = formatMonthStart(pendingYear, pendingMonth);
     setVisibleMonth(nextMonth);
-    onMonthChange(formatMonthValue(pendingYear, pendingMonth));
     setIsPickerOpen(false);
   }
 
@@ -241,6 +244,7 @@ function createPeriodMark({
       startingDay: true,
       endingDay: true,
       color,
+      textColor: colors.surface,
     };
   }
 
@@ -248,6 +252,7 @@ function createPeriodMark({
     return {
       startingDay: true,
       color,
+      textColor: colors.surface,
     };
   }
 
@@ -255,11 +260,13 @@ function createPeriodMark({
     return {
       endingDay: true,
       color,
+      textColor: colors.surface,
     };
   }
 
   return {
     color,
+    textColor: colors.surface,
   };
 }
 
@@ -290,10 +297,6 @@ function getMonthValue(dateValue: string): string {
 
 function formatMonthStart(year: number, month: number): string {
   return `${year}-${String(month).padStart(2, "0")}-01`;
-}
-
-function formatMonthValue(year: number, month: number): string {
-  return `${year}-${String(month).padStart(2, "0")}`;
 }
 
 function parseYearMonth(dateValue: string): { year: number; month: number } {

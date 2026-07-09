@@ -8,7 +8,14 @@ from app.core.dependencies import get_current_user
 from app.models.user import User, UserProfile
 from app.models.food import Food
 from app.models.food_log import FoodLog
-from app.schemas.food_log import DatesWithLogsResponse, FoodLogCreate, FoodLogResponse, DailySummary
+from app.models.recipe import Recipe
+from app.schemas.food_log import (
+    DailySummary,
+    DatesWithLogsResponse,
+    FoodLogCreate,
+    FoodLogResponse,
+    LogFromRecipeRequest,
+)
 import uuid
 
 router = APIRouter()
@@ -44,7 +51,7 @@ async def get_daily_summary(
 
     result = await db.execute(
         select(FoodLog)
-        .options(selectinload(FoodLog.food))
+        .options(selectinload(FoodLog.food), selectinload(FoodLog.recipe))
         .where(
             FoodLog.user_id == current_user.id,
             FoodLog.logged_at >= start,
@@ -149,6 +156,46 @@ async def create_food_log(
 
     result = await db.execute(
         select(FoodLog).options(selectinload(FoodLog.food)).where(FoodLog.id == log.id)
+    )
+    return result.scalar_one()
+
+
+@router.post("/from-recipe", response_model=FoodLogResponse, status_code=status.HTTP_201_CREATED)
+async def create_food_log_from_recipe(
+    body: LogFromRecipeRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    recipe_result = await db.execute(
+        select(Recipe).where(Recipe.id == body.recipe_id, Recipe.user_id == current_user.id)
+    )
+    recipe = recipe_result.scalar_one_or_none()
+    if not recipe:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Recipe not found")
+
+    multiplier = body.servings_logged
+    log = FoodLog(
+        id=str(uuid.uuid4()),
+        user_id=current_user.id,
+        food_id=None,
+        recipe_id=recipe.id,
+        quantity_g=0.0,
+        servings_logged=body.servings_logged,
+        meal_type=body.meal_type,
+        calories_total=recipe.kcal * multiplier,
+        protein_total_g=0.0,
+        carbs_total_g=0.0,
+        fat_total_g=0.0,
+        logged_at=body.logged_at or datetime.utcnow(),
+        note=body.note,
+    )
+    db.add(log)
+    await db.flush()
+
+    result = await db.execute(
+        select(FoodLog)
+        .options(selectinload(FoodLog.food), selectinload(FoodLog.recipe))
+        .where(FoodLog.id == log.id)
     )
     return result.scalar_one()
 
