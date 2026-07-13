@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -23,7 +23,6 @@ import {
   Pencil,
   Pin,
   Search,
-  Sparkles,
   Upload,
   X,
 } from "lucide-react-native";
@@ -32,18 +31,27 @@ import { Button } from "@/components/ui/Button";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import {
   createRecipe,
-  generateRecipeFromImage,
+  generateRecipeFromName,
   generateRecipeFromUrl,
   getApiErrorMessage,
+  identifyDishFromImage,
   optimizeRecipe,
   pinRecipe,
   updateRecipe,
 } from "@/lib/api";
 import { useFoodStore } from "@/stores/foodStore";
-import type { GeneratedRecipe, Recipe, RecipeCreatePayload, RecipeSource, SourceReliability } from "@/types/api";
+import type {
+  GeneratedRecipe,
+  Recipe,
+  RecipeCreatePayload,
+  RecipeIngredient,
+  RecipeSource,
+  SourceReliability,
+} from "@/types/api";
 
 type CreateTab = "url" | "image";
 type ReviewMode = "create" | "edit";
+type ImageFlowStatus = "idle" | "identifying" | "confirming" | "generating";
 
 type RecipeDraft = {
   label: string;
@@ -51,6 +59,7 @@ type RecipeDraft = {
   cook_time_minutes: number | null;
   servings: number;
   kcal: number;
+  ingredients: RecipeIngredient[];
   recipe_text: string;
   note: string | null;
   source: RecipeSource;
@@ -62,6 +71,19 @@ type ReviewState = {
   mode: ReviewMode;
   recipeId?: string;
   data: RecipeDraft;
+};
+
+type DishNameConfirmationState = {
+  dishName: string;
+  cuisine: string | null;
+  alternatives: string[];
+  imageUrl: string | null;
+};
+
+type IngredientSuggestionState = {
+  dishName: string;
+  suggestion: string;
+  detail: string;
 };
 
 function sortRecipes(items: Recipe[]): Recipe[] {
@@ -86,14 +108,243 @@ function parseNumber(value: string): number {
   return Number(value.replace(",", "."));
 }
 
+function parseServingsValue(value: string, fallback: number): number {
+  const number = parseNumber(value);
+  return Number.isFinite(number) && number > 0 ? number : fallback;
+}
+
+function parseIngredientAmount(value?: string | null): number | null {
+  const cleanValue = value?.trim().replace(",", ".");
+  if (!cleanValue) {
+    return null;
+  }
+
+  const fractionMatch = cleanValue.match(/^(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/);
+  if (fractionMatch) {
+    const numerator = Number(fractionMatch[1]);
+    const denominator = Number(fractionMatch[2]);
+    return denominator ? numerator / denominator : null;
+  }
+
+  const mixedFractionMatch = cleanValue.match(/^(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/);
+  if (mixedFractionMatch) {
+    const whole = Number(mixedFractionMatch[1]);
+    const numerator = Number(mixedFractionMatch[2]);
+    const denominator = Number(mixedFractionMatch[3]);
+    return denominator ? whole + numerator / denominator : null;
+  }
+
+  if (!/^\d+(?:\.\d+)?$/.test(cleanValue)) {
+    return null;
+  }
+  return Number(cleanValue);
+}
+
+function formatScaledNumber(value: number): string {
+  if (Math.abs(value - Math.round(value)) < 0.01) {
+    return String(Math.round(value));
+  }
+  return String(Number(value.toFixed(2))).replace(".", ",");
+}
+
+function ingredientName(ingredient: RecipeIngredient): string {
+  return ingredient.name?.trim() || ingredient.ingredient_text?.trim() || "Nguyên liệu";
+}
+
+function normalizeRecipeTextHeading(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+function parseIngredientsFromRecipeText(recipeText: string): RecipeIngredient[] {
+  const lines = recipeText.split(/\r?\n/);
+  const ingredients: RecipeIngredient[] = [];
+  let isInIngredients = false;
+  let isOptionalSection = false;
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    const normalized = normalizeRecipeTextHeading(line);
+    if (!line) {
+      continue;
+    }
+    if (normalized.includes("nguyen lieu")) {
+      isInIngredients = true;
+      isOptionalSection = normalized.includes("tuy chon") || normalized.includes("phu");
+      continue;
+    }
+    if (
+      isInIngredients
+      && (
+        normalized.includes("cach nau")
+        || normalized.includes("cach lam")
+        || normalized.includes("thuc hien")
+        || normalized.includes("huong dan")
+      )
+    ) {
+      break;
+    }
+    if (!isInIngredients) {
+      continue;
+    }
+
+    const cleanLine = line
+      .replace(/^[-•*]\s*/, "")
+      .replace(/\s*\((tùy chọn|tuy chon|optional|nếu thích|neu thich)\)\s*$/i, "")
+      .trim();
+    if (!cleanLine) {
+      continue;
+    }
+
+    const isOptional = /(tùy chọn|tuy chon|optional|nếu thích|neu thich|không bắt buộc|khong bat buoc)/i.test(line);
+    const match = cleanLine.match(
+      /^(\d+(?:[.,]\d+)?(?:\s+\d+\/\d+)?|\d+\/\d+)\s*(muỗng cà phê|muong ca phe|muỗng canh|muong canh|thìa cà phê|thia ca phe|thìa canh|thia canh|gram|g|kg|ml|l|quả|qua|trái|trai|củ|cu|tép|tep|nắm|nam|bó|bo|chén|chen|bát|bat|miếng|mieng|lát|lat)?\s+(.+)$/i
+    );
+
+    ingredients.push({
+      name: match?.[3]?.trim() || cleanLine,
+      amount: match?.[1]?.trim() || null,
+      unit: match?.[2]?.trim() || null,
+      is_required: !(isOptionalSection || isOptional),
+    });
+  }
+
+  return ingredients;
+}
+
+function formatIngredientAmount(
+  ingredient: RecipeIngredient,
+  baseServings: number,
+  currentServings: number
+): string {
+  const amount = ingredient.amount?.trim();
+  const unit = ingredient.unit?.trim();
+  if (!amount && !unit) {
+    return "";
+  }
+
+  const number = parseIngredientAmount(amount);
+  const scaleFactor = baseServings > 0 ? currentServings / baseServings : 1;
+  const scaledAmount = number === null ? amount : formatScaledNumber(number * scaleFactor);
+  const compactUnit = unit && ["g", "kg", "ml", "l"].includes(unit.toLowerCase());
+  return [scaledAmount, unit].filter(Boolean).join(compactUnit ? "" : " ");
+}
+
+function scaledIngredientAmountValue(
+  ingredient: RecipeIngredient,
+  baseServings: number,
+  currentServings: number
+): string | null {
+  const amount = ingredient.amount?.trim();
+  if (!amount) {
+    return null;
+  }
+
+  const number = parseIngredientAmount(amount);
+  if (number === null) {
+    return amount;
+  }
+
+  const scaleFactor = baseServings > 0 ? currentServings / baseServings : 1;
+  return formatScaledNumber(number * scaleFactor);
+}
+
+function scaleIngredientForServings(
+  ingredient: RecipeIngredient,
+  baseServings: number,
+  currentServings: number
+): RecipeIngredient {
+  return {
+    name: ingredientName(ingredient),
+    amount: scaledIngredientAmountValue(ingredient, baseServings, currentServings),
+    unit: ingredient.unit?.trim() || null,
+    is_required: ingredient.is_required !== false,
+  };
+}
+
+function groupRecipeIngredients(ingredients: RecipeIngredient[]) {
+  const cleanIngredients = ingredients.filter((ingredient) => ingredientName(ingredient));
+  return {
+    required: cleanIngredients.filter((ingredient) => ingredient.is_required !== false),
+    optional: cleanIngredients.filter((ingredient) => ingredient.is_required === false),
+  };
+}
+
+function formatIngredientLine(ingredient: RecipeIngredient): string {
+  const amount = ingredient.amount?.trim();
+  const unit = ingredient.unit?.trim();
+  const name = ingredientName(ingredient);
+  const compactUnit = unit && ["g", "kg", "ml", "l"].includes(unit.toLowerCase());
+  const quantity = [amount, unit].filter(Boolean).join(compactUnit ? "" : " ");
+  return `• ${[quantity, name].filter(Boolean).join(" ")}`;
+}
+
+function extractCookingSection(recipeText: string): string {
+  const lines = recipeText.split(/\r?\n/);
+  const startIndex = lines.findIndex((line) => {
+    const normalized = normalizeRecipeTextHeading(line);
+    return (
+      normalized.includes("cach nau")
+      || normalized.includes("cach lam")
+      || normalized.includes("thuc hien")
+      || normalized.includes("huong dan")
+    );
+  });
+
+  if (startIndex < 0) {
+    return recipeText.trim();
+  }
+
+  return lines.slice(startIndex).join("\n").trim();
+}
+
+function formatRecipeTextWithStructuredIngredients(recipeText: string, ingredients: RecipeIngredient[]): string {
+  const grouped = groupRecipeIngredients(ingredients);
+  if (!grouped.required.length && !grouped.optional.length) {
+    return recipeText;
+  }
+
+  const ingredientLines = [
+    "NGUYÊN LIỆU CHÍNH:",
+    ...grouped.required.map(formatIngredientLine),
+  ];
+  if (grouped.optional.length) {
+    ingredientLines.push("", "NGUYÊN LIỆU TÙY CHỌN:", ...grouped.optional.map(formatIngredientLine));
+  }
+
+  const cookingSection = extractCookingSection(recipeText);
+  return [ingredientLines.join("\n"), cookingSection].filter(Boolean).join("\n\n");
+}
+
+function normalizeOptimizedKcal(kcal: number, servings: number): number {
+  if (servings > 1 && kcal > 1200) {
+    const perServing = kcal / servings;
+    if (perServing >= 80 && perServing <= 1200) {
+      return perServing;
+    }
+  }
+  return kcal;
+}
+
 function getDefaultSourceReliability(source: RecipeSource): SourceReliability {
   return source === "image" ? "low" : "medium";
 }
 
 function getSourceBadge(recipe: Pick<RecipeDraft, "source" | "source_reliability">) {
   if (recipe.source === "image") {
+    if (recipe.source_reliability === "high") {
+      return {
+        label: "✓ Công thức từ database đầu bếp",
+        message:
+          "Ảnh chỉ dùng để nhận diện tên món. Công thức được tổng hợp từ knowledge base ẩm thực chuẩn nên đáng tin cậy hơn suy luận trực tiếp từ ảnh.",
+        style: styles.sourceBadgeHigh,
+      };
+    }
+
     return {
-      label: "⚠ Ước tính từ ảnh — nên kiểm tra lại",
+      label: "Công thức gợi ý từ ảnh — kiểm tra kỹ trước khi lưu",
       message:
         "AI ước tính công thức từ ảnh. Gia vị và định lượng có thể không chính xác hoàn toàn. Hãy kiểm tra lại trước khi nấu.",
       style: styles.sourceBadgeWarning,
@@ -124,6 +375,55 @@ function getSourceBadge(recipe: Pick<RecipeDraft, "source" | "source_reliability
   };
 }
 
+function getRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null;
+}
+
+function getErrorData(error: unknown): unknown {
+  const record = getRecord(error);
+  const response = getRecord(record?.response);
+  return response?.data;
+}
+
+function getIngredientSuggestion(error: unknown): IngredientSuggestionState | null {
+  const data = getRecord(getErrorData(error));
+  const detailValue = data?.detail;
+  const payload = getRecord(detailValue) ?? data;
+  const dishName = typeof payload?.dish_name === "string" ? payload.dish_name.trim() : "";
+  const suggestion = typeof payload?.suggestion === "string" ? payload.suggestion.trim() : "";
+  const detail = typeof payload?.detail === "string" ? payload.detail.trim() : "";
+
+  if (!dishName || !suggestion) {
+    return null;
+  }
+
+  return {
+    dishName,
+    suggestion,
+    detail: detail || "Đây là nguyên liệu chưa chế biến.",
+  };
+}
+
+async function readAssetAsDataUrl(asset: ImagePickerAsset): Promise<string | null> {
+  try {
+    const response = await fetch(asset.uri);
+    const blob = await response.blob();
+    return await new Promise<string | null>((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const result = reader.result;
+        resolve(typeof result === "string" ? result : null);
+      };
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}
+
 function toDraftFromGenerated(recipe: GeneratedRecipe, source: RecipeSource): RecipeDraft {
   return {
     label: recipe.label,
@@ -131,6 +431,7 @@ function toDraftFromGenerated(recipe: GeneratedRecipe, source: RecipeSource): Re
     cook_time_minutes: recipe.cook_time_minutes,
     servings: recipe.servings || 1,
     kcal: recipe.kcal,
+    ingredients: recipe.ingredients ?? [],
     recipe_text: recipe.recipe_text,
     note: null,
     source,
@@ -146,6 +447,7 @@ function toDraftFromRecipe(recipe: Recipe): RecipeDraft {
     cook_time_minutes: recipe.cook_time_minutes,
     servings: recipe.servings,
     kcal: recipe.kcal,
+    ingredients: [],
     recipe_text: recipe.recipe_text,
     note: recipe.note,
     source: recipe.source,
@@ -166,8 +468,11 @@ export default function RecipesScreen() {
   const [urlError, setUrlError] = useState<string | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
   const [isGeneratingUrl, setIsGeneratingUrl] = useState(false);
-  const [isGeneratingImage, setIsGeneratingImage] = useState(false);
+  const [imageStatus, setImageStatus] = useState<ImageFlowStatus>("idle");
   const [selectedImage, setSelectedImage] = useState<ImagePickerAsset | null>(null);
+  const [selectedImageDataUrl, setSelectedImageDataUrl] = useState<string | null>(null);
+  const [nameConfirmation, setNameConfirmation] = useState<DishNameConfirmationState | null>(null);
+  const [ingredientSuggestion, setIngredientSuggestion] = useState<IngredientSuggestionState | null>(null);
   const [review, setReview] = useState<ReviewState | null>(null);
 
   const columns = width >= 900 ? 3 : 2;
@@ -218,6 +523,16 @@ export default function RecipesScreen() {
     }
   }
 
+  async function captureAsset(asset: ImagePickerAsset | null) {
+    setSelectedImage(asset);
+    if (!asset) {
+      setSelectedImageDataUrl(null);
+      return;
+    }
+    const dataUrl = await readAssetAsDataUrl(asset);
+    setSelectedImageDataUrl(dataUrl ?? asset.uri);
+  }
+
   async function pickImage() {
     setImageError(null);
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -225,7 +540,7 @@ export default function RecipesScreen() {
       quality: 0.85,
     });
     if (!result.canceled) {
-      setSelectedImage(result.assets[0] ?? null);
+      await captureAsset(result.assets[0] ?? null);
     }
   }
 
@@ -242,7 +557,7 @@ export default function RecipesScreen() {
       quality: 0.85,
     });
     if (!result.canceled) {
-      setSelectedImage(result.assets[0] ?? null);
+      await captureAsset(result.assets[0] ?? null);
     }
   }
 
@@ -251,16 +566,55 @@ export default function RecipesScreen() {
       return;
     }
 
-    setIsGeneratingImage(true);
+    setImageStatus("identifying");
+    setImageError(null);
+    setNameConfirmation(null);
+    setIngredientSuggestion(null);
+    try {
+      const identified = await identifyDishFromImage(selectedImage);
+      const coverImageUrl = selectedImageDataUrl ?? identified.image_data_url ?? selectedImage.uri;
+      setNameConfirmation({
+        dishName: identified.dish_name,
+        cuisine: identified.cuisine,
+        alternatives: identified.alternatives ?? [],
+        imageUrl: coverImageUrl,
+      });
+      setImageStatus("confirming");
+    } catch (generateError) {
+      const ingredient = getIngredientSuggestion(generateError);
+      if (ingredient) {
+        setIngredientSuggestion(ingredient);
+      } else {
+        setImageError(getApiErrorMessage(generateError));
+      }
+    } finally {
+      setImageStatus((current) => (current === "confirming" ? current : "idle"));
+    }
+  }
+
+  async function handleGenerateFromName(dishName: string, coverImageUrl?: string | null, cuisine?: string | null) {
+    const cleanDishName = dishName.trim();
+    if (!cleanDishName) {
+      return;
+    }
+
+    setImageStatus("generating");
     setImageError(null);
     try {
-      const generated = await generateRecipeFromImage(selectedImage);
-      setReview({ mode: "create", data: toDraftFromGenerated(generated, "image") });
+      const generated = await generateRecipeFromName(cleanDishName, cuisine);
+      const imageRecipe = coverImageUrl ? { ...generated, image_url: coverImageUrl } : generated;
+      setNameConfirmation(null);
+      setIngredientSuggestion(null);
+      setReview({ mode: "create", data: toDraftFromGenerated(imageRecipe, "image") });
     } catch (generateError) {
       setImageError(getApiErrorMessage(generateError));
     } finally {
-      setIsGeneratingImage(false);
+      setImageStatus("idle");
     }
+  }
+
+  function handleConfirmDishNameChange(dishName: string) {
+    setNameConfirmation((current) => (current ? { ...current, dishName } : current));
   }
 
   function handleOpenEdit(recipe: Recipe) {
@@ -291,9 +645,14 @@ export default function RecipesScreen() {
       return sortRecipes(current.map((recipe) => (recipe.id === saved.id ? saved : recipe)));
     });
     setReview(null);
+    setNameConfirmation(null);
+    setIngredientSuggestion(null);
+    setImageStatus("idle");
     setIsCreateOpen(false);
     setUrl("");
+    setImageError(null);
     setSelectedImage(null);
+    setSelectedImageDataUrl(null);
   }
 
   return (
@@ -366,10 +725,7 @@ export default function RecipesScreen() {
                       <Text style={styles.fullActionText}>Đang tạo...</Text>
                     </>
                   ) : (
-                    <>
-                      <Sparkles color={colors.surface} size={18} />
-                      <Text style={styles.fullActionText}>✨ Tạo công thức</Text>
-                    </>
+                    <Text style={styles.fullActionText}>✨ Tạo công thức</Text>
                   )}
                 </Pressable>
               </View>
@@ -402,14 +758,21 @@ export default function RecipesScreen() {
                 {imageError ? <Text style={styles.error}>{imageError}</Text> : null}
                 <Pressable
                   accessibilityRole="button"
-                  disabled={!selectedImage || isGeneratingImage}
+                  disabled={!selectedImage || imageStatus === "identifying" || imageStatus === "generating"}
                   onPress={handleGenerateFromImage}
-                  style={[styles.fullAction, (!selectedImage || isGeneratingImage) ? styles.disabled : null]}
+                  style={[
+                    styles.fullAction,
+                    (!selectedImage || imageStatus === "identifying" || imageStatus === "generating") ? styles.disabled : null,
+                  ]}
                 >
-                  {isGeneratingImage ? (
+                  {imageStatus === "identifying" || imageStatus === "generating" ? (
                     <>
                       <ActivityIndicator color={colors.surface} />
-                      <Text style={styles.fullActionText}>Đang tạo...</Text>
+                      <Text style={styles.fullActionText}>
+                        {imageStatus === "generating"
+                          ? "Đang tạo công thức từ database đầu bếp..."
+                          : "Đang nhận diện món ăn..."}
+                      </Text>
                     </>
                   ) : (
                     <Text style={styles.fullActionText}>Quét ngay</Text>
@@ -478,6 +841,42 @@ export default function RecipesScreen() {
         </View>
       </ScrollView>
 
+      {nameConfirmation ? (
+        <DishNameConfirmModal
+          data={nameConfirmation}
+          error={imageError}
+          isLoading={imageStatus === "generating"}
+          onChangeDishName={handleConfirmDishNameChange}
+          onClose={() => {
+            if (imageStatus !== "generating") {
+              setNameConfirmation(null);
+              setImageStatus("idle");
+            }
+          }}
+          onConfirm={() =>
+            handleGenerateFromName(nameConfirmation.dishName, nameConfirmation.imageUrl, nameConfirmation.cuisine)
+          }
+        />
+      ) : null}
+
+      {ingredientSuggestion ? (
+        <IngredientSuggestionModal
+          data={ingredientSuggestion}
+          isLoading={imageStatus === "generating"}
+          onClose={() => {
+            if (imageStatus !== "generating") {
+              setIngredientSuggestion(null);
+            }
+          }}
+          onConfirm={() =>
+            handleGenerateFromName(
+              ingredientSuggestion.dishName,
+              selectedImageDataUrl ?? selectedImage?.uri ?? null,
+            )
+          }
+        />
+      ) : null}
+
       {review ? (
         <RecipeReviewModal
           data={review.data}
@@ -488,6 +887,128 @@ export default function RecipesScreen() {
         />
       ) : null}
     </>
+  );
+}
+
+function DishNameConfirmModal({
+  data,
+  error,
+  isLoading,
+  onChangeDishName,
+  onClose,
+  onConfirm,
+}: {
+  data: DishNameConfirmationState;
+  error: string | null;
+  isLoading: boolean;
+  onChangeDishName: (dishName: string) => void;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <Modal animationType="fade" onRequestClose={onClose} transparent visible>
+      <View style={styles.modalRoot}>
+        <Pressable disabled={isLoading} onPress={onClose} style={StyleSheet.absoluteFillObject} />
+        <View style={styles.modalSheet}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>Xác nhận tên món</Text>
+            <Pressable accessibilityRole="button" disabled={isLoading} onPress={onClose} style={styles.closeButton}>
+              <X color={colors.text} size={18} />
+            </Pressable>
+          </View>
+
+          <ScrollView contentContainerStyle={styles.modalContent} keyboardShouldPersistTaps="handled">
+            <View style={styles.confirmBox}>
+              {data.imageUrl ? (
+                <Image source={{ uri: data.imageUrl }} style={styles.confirmImage} />
+              ) : null}
+              <Text style={styles.confirmPrompt}>Đây có phải món này không?</Text>
+              <View style={styles.confirmInputWrap}>
+                <TextInput
+                  autoFocus
+                  onChangeText={onChangeDishName}
+                  onSubmitEditing={onConfirm}
+                  placeholder="Nhập tên món"
+                  placeholderTextColor={colors.textMuted}
+                  style={[styles.textInput, styles.confirmNameInput]}
+                  value={data.dishName}
+                />
+                <Pencil color={colors.textMuted} size={18} />
+              </View>
+            </View>
+
+            {data.alternatives.length ? (
+              <View style={styles.alternativeBlock}>
+                <Text style={styles.alternativeLabel}>Gợi ý khác:</Text>
+                <View style={styles.alternativeList}>
+                  {data.alternatives.map((alternative) => (
+                    <Pressable
+                      accessibilityRole="button"
+                      disabled={isLoading}
+                      key={alternative}
+                      onPress={() => onChangeDishName(alternative)}
+                      style={styles.alternativeChip}
+                    >
+                      <Text style={styles.alternativeText}>{alternative}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            <Button
+              loading={isLoading}
+              onPress={onConfirm}
+              title="✨ Tạo công thức"
+            />
+
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+function IngredientSuggestionModal({
+  data,
+  isLoading,
+  onClose,
+  onConfirm,
+}: {
+  data: IngredientSuggestionState;
+  isLoading: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <Modal animationType="fade" onRequestClose={onClose} transparent visible>
+      <View style={styles.modalRoot}>
+        <Pressable disabled={isLoading} onPress={onClose} style={StyleSheet.absoluteFillObject} />
+        <View style={styles.modalSheet}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>Nguyên liệu chưa chế biến</Text>
+            <Pressable accessibilityRole="button" disabled={isLoading} onPress={onClose} style={styles.closeButton}>
+              <X color={colors.text} size={18} />
+            </Pressable>
+          </View>
+
+          <View style={styles.modalContent}>
+            <View style={styles.confirmBox}>
+              <Text style={styles.confirmPrompt}>{data.detail}</Text>
+              <Text style={styles.confirmDishName}>{data.suggestion}</Text>
+            </View>
+            <Button
+              icon={<Check color={colors.surface} size={18} />}
+              loading={isLoading}
+              onPress={onConfirm}
+              title="Tìm công thức"
+            />
+            <Button disabled={isLoading} onPress={onClose} title="Hủy" variant="secondary" />
+          </View>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -510,20 +1031,26 @@ function RecipeReviewModal({
   const [servings, setServings] = useState(String(data.servings));
   const [kcal, setKcal] = useState(String(Math.round(data.kcal)));
   const [recipeText, setRecipeText] = useState(data.recipe_text);
+  const [reviewIngredients, setReviewIngredients] = useState<RecipeIngredient[]>(data.ingredients);
+  const [ingredientBaseServings, setIngredientBaseServings] = useState(data.servings);
   const [note, setNote] = useState(data.note ?? "");
   const [changes, setChanges] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [optimizeError, setOptimizeError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isOptimizing, setIsOptimizing] = useState(false);
+  const isOptimizingRef = useRef(false);
   const [sourceInfo, setSourceInfo] = useState<string | null>(null);
   const sourceBadge = getSourceBadge(data);
+  const currentServingsValue = parseServingsValue(servings, data.servings);
 
   const currentMeta = formatMeta({
     cook_time_minutes: Number.isFinite(parseNumber(cookTime)) ? Math.max(0, Math.round(parseNumber(cookTime))) : 0,
-    servings: Number.isFinite(parseNumber(servings)) ? Math.max(1, Math.round(parseNumber(servings))) : 1,
+    servings: Math.max(1, Math.round(currentServingsValue)),
     kcal: Number.isFinite(parseNumber(kcal)) ? Math.max(0, parseNumber(kcal)) : 0,
   });
+  const groupedIngredients = useMemo(() => groupRecipeIngredients(reviewIngredients), [reviewIngredients]);
+  const hasStructuredIngredients = groupedIngredients.required.length > 0 || groupedIngredients.optional.length > 0;
 
   function buildPayload(): RecipeCreatePayload | null {
     const cleanLabel = label.trim();
@@ -568,24 +1095,54 @@ function RecipeReviewModal({
   }
 
   async function handleOptimize() {
+    if (isOptimizingRef.current) {
+      return;
+    }
+
     const kcalValue = parseNumber(kcal);
     if (!recipeText.trim() || !Number.isFinite(kcalValue)) {
       setOptimizeError("Không thể tối ưu lúc này. Thử lại sau.");
       return;
     }
 
+    const currentServings = Math.max(1, Math.round(currentServingsValue));
+    const parsedIngredients = reviewIngredients.length ? [] : parseIngredientsFromRecipeText(recipeText);
+    const sourceIngredients = reviewIngredients.length ? reviewIngredients : parsedIngredients;
+    const sourceBaseServings = reviewIngredients.length ? ingredientBaseServings : currentServingsValue;
+    const ingredientsForCurrentServings = sourceIngredients.map((ingredient) =>
+      scaleIngredientForServings(ingredient, sourceBaseServings, currentServings)
+    );
+
+    isOptimizingRef.current = true;
     setIsOptimizing(true);
     setOptimizeError(null);
     try {
-      const optimized = await optimizeRecipe({ recipe_text: recipeText, kcal: Math.max(0, kcalValue) });
-      setRecipeText(optimized.recipe_text);
-      setKcal(String(Math.round(optimized.kcal)));
+      const optimized = await optimizeRecipe({
+        recipe_text: recipeText,
+        kcal: Math.max(0, kcalValue),
+        servings: currentServings,
+        ingredients: ingredientsForCurrentServings,
+      });
+      const optimizedIngredients = optimized.ingredients?.length
+        ? optimized.ingredients
+        : parseIngredientsFromRecipeText(optimized.recipe_text);
+      const nextIngredients = optimizedIngredients.length ? optimizedIngredients : ingredientsForCurrentServings;
+      setRecipeText(formatRecipeTextWithStructuredIngredients(optimized.recipe_text, nextIngredients));
+      setReviewIngredients(nextIngredients);
+      setIngredientBaseServings(currentServings);
+      setKcal(String(Math.round(normalizeOptimizedKcal(optimized.kcal, currentServings))));
       setChanges(optimized.changes);
     } catch {
       setOptimizeError("Không thể tối ưu lúc này. Thử lại sau.");
     } finally {
+      isOptimizingRef.current = false;
       setIsOptimizing(false);
     }
+  }
+
+  function handleRecipeTextChange(nextRecipeText: string) {
+    setRecipeText(nextRecipeText);
+    setReviewIngredients([]);
   }
 
   async function handleSave() {
@@ -605,6 +1162,32 @@ function RecipeReviewModal({
     } finally {
       setIsSaving(false);
     }
+  }
+
+  function renderIngredientSection(title: string, ingredients: RecipeIngredient[], isOptional = false) {
+    if (!ingredients.length) {
+      return null;
+    }
+
+    return (
+      <View style={[styles.ingredientSection, isOptional ? styles.ingredientSectionOptional : null]}>
+        <Text style={styles.ingredientSectionTitle}>{title}</Text>
+        {ingredients.map((ingredient, index) => {
+          const name = ingredientName(ingredient);
+          const amount = formatIngredientAmount(ingredient, ingredientBaseServings, currentServingsValue);
+          return (
+            <View
+              key={`${isOptional ? "optional" : "required"}-${index}-${name}`}
+              style={styles.ingredientRow}
+            >
+              <Text style={styles.ingredientBullet}>•</Text>
+              <Text numberOfLines={2} style={styles.ingredientName}>{name}</Text>
+              {amount ? <Text style={styles.ingredientAmount}>{amount}</Text> : null}
+            </View>
+          );
+        })}
+      </View>
+    );
   }
 
   return (
@@ -684,11 +1267,18 @@ function RecipeReviewModal({
               </View>
             </View>
 
+            {hasStructuredIngredients ? (
+              <View style={styles.ingredientPanel}>
+                {renderIngredientSection("Nguyên liệu chính", groupedIngredients.required)}
+                {renderIngredientSection("Nguyên liệu tùy chọn", groupedIngredients.optional, true)}
+              </View>
+            ) : null}
+
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>Công thức</Text>
               <TextInput
                 multiline
-                onChangeText={setRecipeText}
+                onChangeText={handleRecipeTextChange}
                 placeholder="Nguyên liệu và các bước nấu"
                 placeholderTextColor={colors.textMuted}
                 style={[styles.textInput, styles.recipeTextArea]}
@@ -709,10 +1299,7 @@ function RecipeReviewModal({
                   <Text style={styles.optimizeText}>Đang tối ưu...</Text>
                 </>
               ) : (
-                <>
-                  <Sparkles color={colors.primary} size={16} />
-                  <Text style={styles.optimizeText}>✨ Tối ưu theo hồ sơ của tôi</Text>
-                </>
+                <Text style={styles.optimizeText}>✨ Tối ưu theo hồ sơ của tôi</Text>
               )}
             </Pressable>
             {optimizeError ? <Text style={styles.error}>{optimizeError}</Text> : null}
@@ -720,7 +1307,9 @@ function RecipeReviewModal({
               <View style={styles.changesBox}>
                 <Text style={styles.changesTitle}>AI đã điều chỉnh:</Text>
                 {changes.map((change, index) => (
-                  <Text key={`${index}-${change}`} style={styles.changeItem}>• {change}</Text>
+                  <Text key={`${index}-${change}`} style={styles.changeItem}>
+                    <Text style={styles.ingredientBullet}>•</Text> {change}
+                  </Text>
                 ))}
               </View>
             ) : null}
@@ -740,7 +1329,6 @@ function RecipeReviewModal({
 
             {error ? <Text style={styles.error}>{error}</Text> : null}
             <Button
-              icon={<Check color={colors.surface} size={18} />}
               loading={isSaving}
               onPress={handleSave}
               title="✓ Lưu recipe"
@@ -1117,6 +1705,114 @@ const styles = StyleSheet.create({
   },
   inputGroup: {
     gap: spacing.xs,
+  },
+  ingredientPanel: {
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceMuted,
+    padding: spacing.md,
+    gap: spacing.md,
+  },
+  ingredientSection: {
+    gap: spacing.sm,
+  },
+  ingredientSectionOptional: {
+    opacity: 0.72,
+  },
+  ingredientSectionTitle: {
+    color: colors.text,
+    fontSize: typography.body,
+    fontWeight: "900",
+  },
+  ingredientRow: {
+    minHeight: 30,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  ingredientBullet: {
+    width: 18,
+    color: colors.text,
+    fontSize: 24,
+    fontWeight: "900",
+    lineHeight: 24,
+    textAlign: "center",
+  },
+  ingredientName: {
+    flex: 1,
+    minWidth: 0,
+    color: colors.text,
+    fontSize: typography.body,
+    fontWeight: "700",
+  },
+  ingredientAmount: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    fontWeight: "900",
+  },
+  confirmBox: {
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceMuted,
+    padding: spacing.lg,
+    gap: spacing.sm,
+  },
+  confirmImage: {
+    width: 120,
+    height: 120,
+    borderRadius: radius.md,
+    alignSelf: "center",
+    backgroundColor: colors.border,
+  },
+  confirmPrompt: {
+    color: colors.textMuted,
+    fontSize: typography.body,
+    fontWeight: "800",
+    lineHeight: 22,
+  },
+  confirmInputWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  confirmNameInput: {
+    flex: 1,
+    minWidth: 0,
+  },
+  confirmDishName: {
+    color: colors.text,
+    fontSize: typography.heading,
+    fontWeight: "900",
+    lineHeight: 28,
+  },
+  alternativeBlock: {
+    gap: spacing.sm,
+  },
+  alternativeLabel: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    fontWeight: "900",
+  },
+  alternativeList: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+  },
+  alternativeChip: {
+    minHeight: 36,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceMuted,
+    justifyContent: "center",
+    paddingHorizontal: spacing.md,
+  },
+  alternativeText: {
+    color: colors.text,
+    fontSize: typography.caption,
+    fontWeight: "800",
   },
   recipeTextArea: {
     minHeight: 210,

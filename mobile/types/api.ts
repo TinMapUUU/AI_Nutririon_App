@@ -7,6 +7,7 @@ export type SubscriptionStatus = "active" | "cancelled" | "expired" | "trial";
 export type FoodSource = "usda" | "custom" | "ai_generated" | "user_created" | "vn_database";
 export type RecipeSource = "url" | "image";
 export type SourceReliability = "high" | "medium" | "low";
+export type RecipeImageCategory = "meal" | "drink" | "snack" | "ingredient" | "not_food";
 
 export type UserProfile = {
   id: string;
@@ -240,9 +241,13 @@ export type ConfirmScanResponse = {
 };
 
 export type RecipeIngredient = {
-  id: string;
-  ingredient_text: string;
-  sort_order: number;
+  id?: string;
+  ingredient_text?: string;
+  sort_order?: number;
+  name?: string;
+  amount?: string | null;
+  unit?: string | null;
+  is_required?: boolean;
 };
 
 export type RecipeSummary = {
@@ -271,12 +276,29 @@ export type Recipe = {
 
 export type GeneratedRecipe = {
   label: string;
+  dish_name_vi?: string | null;
+  dish_name_en?: string | null;
+  cuisine?: string | null;
+  category?: RecipeImageCategory | null;
+  low_confidence?: boolean;
+  alternatives?: string[];
   image_url: string | null;
   cook_time_minutes: number | null;
   servings: number;
   kcal: number;
+  ingredients?: RecipeIngredient[];
   recipe_text: string;
   source_reliability: SourceReliability;
+};
+
+export type IdentifyDishResponse = {
+  dish_name: string;
+  dish_name_en: string;
+  cuisine: string;
+  category: RecipeImageCategory;
+  confidence: number;
+  alternatives: string[];
+  image_data_url: string;
 };
 
 export type RecipeCreatePayload = {
@@ -289,16 +311,22 @@ export type RecipeCreatePayload = {
   note?: string | null;
   source?: RecipeSource;
   pinned?: boolean;
+  ingredient_edits_count?: number | null;
+  recipe_text_edited?: boolean | null;
+  recipe_text_delta_chars?: number | null;
 };
 
 export type RecipeOptimizePayload = {
   recipe_text: string;
   kcal: number;
+  servings?: number;
+  ingredients?: RecipeIngredient[];
 };
 
 export type RecipeOptimizeResponse = {
   recipe_text: string;
   kcal: number;
+  ingredients?: RecipeIngredient[];
   changes: string[];
 };
 

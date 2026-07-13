@@ -1,5 +1,6 @@
 import json
 import ipaddress
+import logging
 import re
 import socket
 import uuid
@@ -22,8 +23,11 @@ from app.models.recipe import Recipe
 from app.models.user import User, UserProfile
 from app.models.weight_goal import WeightGoal
 from app.schemas.recipe import (
+    IdentifyDishResponse,
     RecipeCreate,
+    RecipeGenerateFromNameRequest,
     RecipeGenerateFromUrlRequest,
+    RecipeGeneratedIngredient,
     RecipeGeneratedResponse,
     RecipeOptimizeRequest,
     RecipeOptimizeResponse,
@@ -34,6 +38,7 @@ from app.schemas.recipe import (
 from app.services.ai_service import encode_image_to_base64
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 URL_RECIPE_ERROR = "Không nhận diện được công thức từ đường dẫn này. Thử link khác."
 YOUTUBE_UNAVAILABLE_ERROR = "Không đọc được metadata YouTube: video không khả dụng, riêng tư hoặc bị giới hạn. Thử link video công khai khác."
@@ -101,14 +106,22 @@ def get_openai_client() -> AsyncOpenAI:
     return AsyncOpenAI(api_key=api_key)
 
 
-async def request_openai_json(messages: list[dict[str, Any]], max_tokens: int = 1200) -> dict[str, Any]:
+async def request_openai_json(
+    messages: list[dict[str, Any]],
+    max_tokens: int = 1200,
+    temperature: float | None = None,
+) -> dict[str, Any]:
     client = get_openai_client()
-    response = await client.chat.completions.create(
-        model="gpt-4o",
-        max_tokens=max_tokens,
-        messages=messages,
-        response_format={"type": "json_object"},
-    )
+    request_kwargs: dict[str, Any] = {
+        "model": "gpt-4o",
+        "max_tokens": max_tokens,
+        "messages": messages,
+        "response_format": {"type": "json_object"},
+    }
+    if temperature is not None:
+        request_kwargs["temperature"] = temperature
+
+    response = await client.chat.completions.create(**request_kwargs)
     raw = response.choices[0].message.content or "{}"
     data = json.loads(raw)
     if not isinstance(data, dict):
@@ -796,6 +809,73 @@ def build_url_recipe_context(content: UrlContent) -> str:
     return truncate_text("\n\n".join(lines), MAX_RECIPE_CONTEXT_CHARS)
 
 
+def parse_bool(value: Any, default: bool = True) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return value != 0
+    if isinstance(value, str):
+        normalized = value.strip().lower()
+        if normalized in {"true", "yes", "1", "required", "main", "core", "bat buoc", "bắt buộc"}:
+            return True
+        if normalized in {"false", "no", "0", "optional", "tuy chon", "tùy chọn"}:
+            return False
+    return default
+
+
+def normalize_generated_ingredient(item: Any, *, default_required: bool) -> RecipeGeneratedIngredient | None:
+    if isinstance(item, str):
+        name = clean_string(item)
+        return RecipeGeneratedIngredient(name=name, is_required=default_required) if name else None
+    if not isinstance(item, dict):
+        return None
+
+    name = clean_string(item.get("name") or item.get("ingredient") or item.get("ingredient_name") or item.get("ingredientName"))
+    if not name:
+        text = clean_string(item.get("ingredient_text") or item.get("ingredientText") or item.get("text"))
+        if not text:
+            return None
+        name = text
+
+    return RecipeGeneratedIngredient(
+        name=name,
+        amount=clean_string(item.get("amount") or item.get("quantity")),
+        unit=clean_string(item.get("unit")),
+        is_required=parse_bool(
+            item.get("is_required")
+            if "is_required" in item
+            else item.get("isRequired")
+            if "isRequired" in item
+            else item.get("required"),
+            default_required,
+        ),
+    )
+
+
+def normalize_generated_ingredients(value: Any) -> list[RecipeGeneratedIngredient]:
+    raw_items: list[tuple[Any, bool]] = []
+    if isinstance(value, dict):
+        required = value.get("required") if isinstance(value.get("required"), list) else []
+        optional = value.get("optional") if isinstance(value.get("optional"), list) else []
+        raw_items.extend((item, True) for item in required)
+        raw_items.extend((item, False) for item in optional)
+    elif isinstance(value, list):
+        raw_items.extend((item, True) for item in value)
+
+    ingredients: list[RecipeGeneratedIngredient] = []
+    seen: set[tuple[str, str | None, str | None]] = set()
+    for item, default_required in raw_items:
+        ingredient = normalize_generated_ingredient(item, default_required=default_required)
+        if not ingredient:
+            continue
+        key = (ingredient.name.lower(), ingredient.amount, ingredient.unit)
+        if key in seen:
+            continue
+        seen.add(key)
+        ingredients.append(ingredient)
+    return ingredients
+
+
 def normalize_generated_recipe(
     data: dict[str, Any],
     error_detail: str,
@@ -809,6 +889,7 @@ def normalize_generated_recipe(
     cook_time_minutes = parse_optional_int(data.get("cook_time_minutes") or data.get("cookTimeMinutes"))
     servings = parse_optional_int(data.get("servings")) or 1
     kcal = parse_float(data.get("kcal") or data.get("calories") or data.get("caloriesPerServing"))
+    ingredients = normalize_generated_ingredients(data.get("ingredients"))
     recipe_text = clean_string(data.get("recipe_text") or data.get("recipeText"))
 
     if not label or kcal is None or not recipe_text:
@@ -820,24 +901,220 @@ def normalize_generated_recipe(
         cook_time_minutes=cook_time_minutes,
         servings=servings,
         kcal=kcal,
+        ingredients=ingredients,
         recipe_text=recipe_text,
         source_reliability=source_reliability,
     )
 
 
-def normalize_optimize_response(data: dict[str, Any]) -> RecipeOptimizeResponse:
+async def read_recipe_image(file: UploadFile) -> str:
+    if file.content_type and not file.content_type.startswith("image/"):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=IMAGE_RECIPE_ERROR)
+
+    image_bytes = await file.read()
+    if not image_bytes:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=IMAGE_RECIPE_ERROR)
+
+    return await encode_image_to_base64(image_bytes, file.content_type or "image/jpeg")
+
+
+VALID_IMAGE_CATEGORIES = {"meal", "drink", "ingredient", "snack", "not_food"}
+
+
+def normalize_image_category(value: Any) -> str:
+    category = str(value or "").strip().lower()
+    return category if category in VALID_IMAGE_CATEGORIES else "not_food"
+
+
+def clamp_confidence(value: Any) -> float:
+    number = parse_float(value)
+    if number is None:
+        return 0.0
+    return max(0.0, min(1.0, number))
+
+
+def normalize_alternatives(value: Any) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    alternatives: list[str] = []
+    for item in value[:2]:
+        text = clean_string(item)
+        if text:
+            alternatives.append(text)
+    return alternatives
+
+
+async def classify_recipe_image(image_url: str) -> tuple[str, float]:
+    prompt = """Nhìn vào ảnh này. Phân loại theo các nhóm:
+- "meal": món ăn đã nấu/chế biến hoàn chỉnh
+- "drink": đồ uống như trà sữa, sinh tố, cà phê, trà trái cây
+- "ingredient": nguyên liệu thô như rau sống, thịt chưa nấu, trái cây nguyên
+- "snack": bánh kẹo, snack, dessert
+- "not_food": không phải thực phẩm
+
+Trả về JSON duy nhất:
+{ "category": "meal|drink|ingredient|snack|not_food", "confidence": 0.0 }"""
+    data = await request_openai_json(
+        [
+            {"role": "system", "content": "Bạn là bộ phân loại ảnh thực phẩm. Chỉ trả JSON hợp lệ."},
+            {
+                "role": "user",
+                "content": [
+                    {"type": "image_url", "image_url": {"url": image_url, "detail": "high"}},
+                    {"type": "text", "text": prompt},
+                ],
+            },
+        ],
+        max_tokens=250,
+        temperature=0.2,
+    )
+    return normalize_image_category(data.get("category")), clamp_confidence(data.get("confidence"))
+
+
+async def identify_recipe_image_dish(image_url: str) -> dict[str, Any]:
+    prompt = """Nhìn vào ảnh này, tên món ăn/đồ uống là gì?
+Đưa ra TÊN CỤ THỂ nhất có thể.
+Ví dụ: không ghi "thịt kho" chung chung nếu thấy rõ là "thịt kho tiêu" hay "thịt kho gừng".
+Nếu không chắc biến thể, giữ tên cơ bản ngắn nhất và đưa biến thể vào alternatives.
+Trả về JSON duy nhất:
+{
+  "dish_name": "tên tiếng Việt ngắn gọn",
+  "dish_name_en": "English name",
+  "cuisine": "vietnamese|asian|international",
+  "category": "meal|drink|snack|ingredient",
+  "confidence": 0.0,
+  "alternatives": ["tên biến thể 1", "tên biến thể 2"]
+}
+Chỉ trả tên món, không mô tả thêm."""
+    data = await request_openai_json(
+        [
+            {"role": "system", "content": "Bạn nhận diện tên món từ ảnh. Chỉ trả JSON hợp lệ."},
+            {
+                "role": "user",
+                "content": [
+                    {"type": "image_url", "image_url": {"url": image_url, "detail": "high"}},
+                    {"type": "text", "text": prompt},
+                ],
+            },
+        ],
+        max_tokens=500,
+        temperature=0.2,
+    )
+    dish_name = clean_string(data.get("dish_name") or data.get("dishName") or data.get("label"))
+    if not dish_name:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=IMAGE_RECIPE_ERROR)
+    return {
+        "dish_name_vi": dish_name,
+        "dish_name_en": clean_string(data.get("dish_name_en") or data.get("dishNameEn") or data.get("english_name")) or dish_name,
+        "cuisine": clean_string(data.get("cuisine")) or "international",
+        "category": normalize_image_category(data.get("category")),
+        "confidence": clamp_confidence(data.get("confidence")),
+        "alternatives": normalize_alternatives(data.get("alternatives")),
+    }
+
+
+async def lookup_recipe_from_name(
+    dish_name: str,
+    *,
+    dish_name_en: str | None = None,
+    cuisine: str | None = None,
+    category: str = "meal",
+    low_confidence: bool = False,
+    alternatives: list[str] | None = None,
+) -> RecipeGeneratedResponse:
+    english_name = dish_name_en or dish_name
+    prompt = f"""Bạn là đầu bếp chuyên nghiệp với kiến thức ẩm thực sâu rộng.
+Tổng hợp công thức chuẩn cho món: {dish_name} ({english_name}).
+Quan trọng: chỉ tạo công thức đúng với tên món này.
+Không tự đổi tên món, không thêm biến thể không có trong tên.
+Không tự thêm nguyên liệu chính/biến thể không phổ biến. Ví dụ: "thịt kho" không được tự thành "thịt kho tàu" hoặc thêm trứng nếu tên món không nêu.
+Tham khảo: công thức truyền thống, các trang nấu ăn uy tín, kinh nghiệm đầu bếp nhà hàng và nội trợ phổ biến.
+
+Trả về JSON duy nhất:
+{{
+  "label": "{dish_name}",
+  "cookTimeMinutes": 30,
+  "servings": 2,
+  "kcal": 450,
+  "ingredients": [
+    {{ "name": "tên nguyên liệu", "amount": "300", "unit": "g", "is_required": true }},
+    {{ "name": "tên nguyên liệu tùy chọn", "amount": "1", "unit": "nắm", "is_required": false }}
+  ],
+  "recipeText": "NGUYÊN LIỆU...\\n\\nCÁCH NẤU...",
+  "imageUrl": null
+}}
+
+Phân loại nguyên liệu thành 2 nhóm bằng field is_required:
+- is_required=true: nguyên liệu CỐT LÕI, thiếu là không còn đúng đặc trưng của món. Ví dụ canh chua thiếu cá/tôm, me, cà chua, nước mắm thì không còn là canh chua đúng nghĩa.
+- is_required=false: nguyên liệu LÀM PHONG PHÚ hơn, thiếu vẫn ra đúng món, chỉ bớt đa dạng hương vị/kết cấu. Ví dụ canh chua thiếu đậu bắp, giá, rau bạc hà vẫn là canh chua.
+Một món có thể không có nguyên liệu optional nào; không ép phải luôn có cả true và false.
+ingredients phải là danh sách phẳng, mỗi item có name, amount, unit, is_required.
+amount chỉ chứa số hoặc cụm lượng ngắn; unit chứa đơn vị nếu có.
+
+recipeText phải gồm:
+- Phần NGUYÊN LIỆU: liệt kê đầy đủ với định lượng cụ thể
+- Phần CÁCH NẤU: các bước chi tiết theo thứ tự
+Viết hoàn toàn bằng tiếng Việt."""
+    data = await request_openai_json(
+        [
+            {"role": "system", "content": "Bạn là đầu bếp chuyên nghiệp tạo công thức chuẩn từ tên món. Chỉ trả JSON hợp lệ."},
+            {"role": "user", "content": prompt},
+        ],
+        max_tokens=2200,
+        temperature=0.2,
+    )
+    generated = normalize_generated_recipe(data, IMAGE_RECIPE_ERROR, "high")
+    return generated.model_copy(
+        update={
+            "label": generated.label or dish_name,
+            "dish_name_vi": dish_name,
+            "dish_name_en": english_name,
+            "cuisine": cuisine or "international",
+            "category": normalize_image_category(category),
+            "low_confidence": low_confidence,
+            "alternatives": alternatives or [],
+            "source_reliability": "high",
+            "image_url": None,
+        }
+    )
+
+
+def ingredient_to_prompt_payload(ingredient: RecipeGeneratedIngredient) -> dict[str, Any]:
+    return {
+        "name": ingredient.name,
+        "amount": ingredient.amount,
+        "unit": ingredient.unit,
+        "is_required": ingredient.is_required,
+    }
+
+
+def normalize_kcal_per_serving(kcal: float, servings: int) -> float:
+    if servings > 1 and kcal > 1200:
+        per_serving = kcal / servings
+        if 80 <= per_serving <= 1200:
+            return per_serving
+    return kcal
+
+
+def normalize_optimize_response(data: dict[str, Any], body: RecipeOptimizeRequest) -> RecipeOptimizeResponse:
     if data.get("error"):
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=OPTIMIZE_ERROR)
 
     recipe_text = clean_string(data.get("recipe_text") or data.get("recipeText"))
     kcal = parse_float(data.get("kcal") or data.get("calories"))
+    ingredients = normalize_generated_ingredients(data.get("ingredients")) or body.ingredients
     raw_changes = data.get("changes") if isinstance(data.get("changes"), list) else []
     changes = [str(change).strip() for change in raw_changes if str(change).strip()]
 
     if not recipe_text or kcal is None:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=OPTIMIZE_ERROR)
 
-    return RecipeOptimizeResponse(recipe_text=recipe_text, kcal=kcal, changes=changes)
+    return RecipeOptimizeResponse(
+        recipe_text=recipe_text,
+        kcal=normalize_kcal_per_serving(kcal, body.servings),
+        ingredients=ingredients,
+        changes=changes,
+    )
 
 
 async def build_profile_context(user_id: str, db: AsyncSession) -> str:
@@ -960,41 +1237,134 @@ Nếu CONTEXT không liên quan món ăn/công thức, trả {{ "error": "Không
         ) from exc
 
 
+@router.post("/identify-dish", response_model=IdentifyDishResponse)
+async def identify_dish_from_image(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+):
+    image_url = await read_recipe_image(file)
+    try:
+        category, category_confidence = await classify_recipe_image(image_url)
+        if category == "not_food" or category_confidence < 0.5:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Không nhận diện được món ăn trong ảnh. Thử ảnh khác.",
+            )
+
+        identified = await identify_recipe_image_dish(image_url)
+        dish_name = identified["dish_name_vi"]
+
+        if category == "ingredient":
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={
+                    "detail": "Đây là nguyên liệu chưa chế biến.",
+                    "suggestion": f"Bạn có muốn tìm công thức dùng {dish_name} không?",
+                    "dish_name": dish_name,
+                },
+            )
+
+        logger.info(
+            "recipe_identify_dish",
+            extra={
+                "dish_name": dish_name,
+                "category": category,
+                "category_confidence": category_confidence,
+                "dish_confidence": identified["confidence"],
+                "user_id": current_user.id,
+            },
+        )
+        return IdentifyDishResponse(
+            dish_name=dish_name,
+            dish_name_en=identified["dish_name_en"],
+            cuisine=identified["cuisine"],
+            category=category,
+            confidence=identified["confidence"],
+            alternatives=identified["alternatives"],
+            image_data_url=image_url,
+        )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=IMAGE_RECIPE_ERROR,
+        ) from exc
+
+
 @router.post("/generate-from-image", response_model=RecipeGeneratedResponse)
 async def generate_recipe_from_image(
     file: UploadFile = File(...),
     current_user: User = Depends(get_current_user),
 ):
-    if file.content_type and not file.content_type.startswith("image/"):
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=IMAGE_RECIPE_ERROR)
-
-    image_bytes = await file.read()
-    if not image_bytes:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=IMAGE_RECIPE_ERROR)
-
-    image_url = await encode_image_to_base64(image_bytes, file.content_type or "image/jpeg")
-    prompt = """Phân tích ảnh. Nếu là món ăn thì suy luận công thức.
-Nếu là ảnh chứa văn bản công thức thì OCR và parse.
-Nếu không liên quan thì trả { "error": "Không nhận diện được" }.
-Trả về JSON: { "label": string, "imageUrl": string | null, "cookTimeMinutes": number | null, "servings": number, "kcal": number, "recipeText": string }.
-recipeText viết tiếng Việt, gồm nguyên liệu và các bước nấu dạng text tự do."""
-
+    image_url = await read_recipe_image(file)
     try:
-        data = await request_openai_json(
-            [
-                {"role": "system", "content": "Bạn là AI nhận diện món ăn và công thức. Chỉ trả JSON hợp lệ."},
-                {
-                    "role": "user",
-                    "content": [
-                        {"type": "image_url", "image_url": {"url": image_url, "detail": "high"}},
-                        {"type": "text", "text": prompt},
-                    ],
+        category, category_confidence = await classify_recipe_image(image_url)
+        if category == "not_food" or category_confidence < 0.5:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Không nhận diện được món ăn trong ảnh. Thử ảnh khác.",
+            )
+
+        identified = await identify_recipe_image_dish(image_url)
+        dish_name = identified["dish_name_vi"]
+
+        if category == "ingredient":
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={
+                    "detail": "Đây là nguyên liệu chưa chế biến.",
+                    "suggestion": f"Bạn có muốn tìm công thức dùng {dish_name} không?",
+                    "dish_name": dish_name,
                 },
-            ]
+            )
+
+        generated = await lookup_recipe_from_name(
+            dish_name,
+            dish_name_en=identified["dish_name_en"],
+            cuisine=identified["cuisine"],
+            category=category,
+            low_confidence=identified["confidence"] < 0.7,
+            alternatives=identified["alternatives"],
         )
-        generated = normalize_generated_recipe(data, IMAGE_RECIPE_ERROR, "low")
-        if not generated.image_url:
-            generated.image_url = image_url
+        generated = generated.model_copy(update={"image_url": image_url})
+        logger.info(
+            "recipe_image_lookup_pipeline",
+            extra={
+                "label": generated.label,
+                "category": category,
+                "category_confidence": category_confidence,
+                "dish_confidence": identified["confidence"],
+                "user_id": current_user.id,
+            },
+        )
+        return generated
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=IMAGE_RECIPE_ERROR,
+        ) from exc
+
+
+@router.post("/generate-from-name", response_model=RecipeGeneratedResponse)
+async def generate_recipe_from_name(
+    body: RecipeGenerateFromNameRequest,
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        generated = await lookup_recipe_from_name(
+            body.dish_name.strip(),
+            cuisine=body.cuisine,
+            category="meal",
+            low_confidence=False,
+            alternatives=[],
+        )
+        logger.info(
+            "recipe_name_lookup_pipeline",
+            extra={"label": generated.label, "user_id": current_user.id},
+        )
         return generated
     except HTTPException:
         raise
@@ -1012,6 +1382,10 @@ async def optimize_recipe(
     db: AsyncSession = Depends(get_db),
 ):
     profile_context = await build_profile_context(current_user.id, db)
+    ingredient_context = json.dumps(
+        [ingredient_to_prompt_payload(ingredient) for ingredient in body.ingredients],
+        ensure_ascii=False,
+    )
     prompt = f"""Tối ưu công thức sau theo hồ sơ cá nhân người dùng.
 Hồ sơ:
 {profile_context}
@@ -1019,15 +1393,33 @@ Hồ sơ:
 Công thức hiện tại:
 {body.recipe_text}
 
-Kcal hiện tại: {body.kcal}
+Số người ăn hiện tại: {body.servings}
+Kcal hiện tại: {body.kcal} kcal / 1 người ăn
+Nguyên liệu có cấu trúc hiện tại, đã đúng theo {body.servings} người ăn:
+{ingredient_context}
 
 Yêu cầu:
-- Điều chỉnh nguyên liệu/khẩu phần phù hợp mục tiêu
+- Điều chỉnh nguyên liệu/khẩu phần phù hợp mục tiêu, nhưng lượng thực phẩm phải hợp lý cho đúng {body.servings} người ăn.
+- kcal trả về LUÔN là kcal cho 1 người ăn tiêu chuẩn, không phải tổng kcal của cả công thức.
+- Không nhân chồng định lượng nếu công thức đã được tối ưu trước đó. Nếu số người ăn không đổi, không được tự tăng lượng thực phẩm bất thường.
+- Giữ nguyên cấu trúc phân loại nguyên liệu chính/phụ bằng field is_required.
+- recipe_text phải giữ format:
+  NGUYÊN LIỆU CHÍNH:
+  • <amount> <unit> <name>
+  NGUYÊN LIỆU TÙY CHỌN:
+  • <amount> <unit> <name>
+  CÁCH NẤU:
+  1. ...
+- Nếu không có nguyên liệu tùy chọn thì bỏ hẳn section NGUYÊN LIỆU TÙY CHỌN.
+- Dùng dấu bullet tròn "•" cho từng dòng nguyên liệu.
 - Giữ nguyên phong cách món ăn
 - Trả về JSON duy nhất:
 {{
   "recipe_text": "công thức đã tối ưu",
-  "kcal": số_kcal_mới,
+  "kcal": số_kcal_mới_cho_1_người,
+  "ingredients": [
+    {{ "name": "tên nguyên liệu", "amount": "số/cụm lượng", "unit": "đơn vị hoặc null", "is_required": true }}
+  ],
   "changes": ["mô tả thay đổi 1", "mô tả thay đổi 2"]
 }}
 changes viết tiếng Việt, ngắn gọn, giải thích lý do."""
@@ -1038,7 +1430,7 @@ changes viết tiếng Việt, ngắn gọn, giải thích lý do."""
                 {"role": "user", "content": prompt},
             ]
         )
-        return normalize_optimize_response(data)
+        return normalize_optimize_response(data, body)
     except HTTPException:
         raise
     except Exception as exc:
@@ -1076,6 +1468,18 @@ async def create_recipe(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    if body.source == "image":
+        logger.info(
+            "recipe_image_final_review",
+            extra={
+                "label": body.label,
+                "ingredient_edits_count": body.ingredient_edits_count,
+                "recipe_text_edited": body.recipe_text_edited,
+                "recipe_text_delta_chars": body.recipe_text_delta_chars,
+                "user_id": current_user.id,
+            },
+        )
+
     recipe = Recipe(id=str(uuid.uuid4()), user_id=current_user.id)
     apply_recipe_body(recipe, body)
     db.add(recipe)

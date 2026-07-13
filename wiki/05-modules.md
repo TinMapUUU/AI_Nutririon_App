@@ -25,7 +25,7 @@
 | `backend/app/api/v1/ai_scan.py` | `/ai-scan/`, `/ai-scan/confirm`, `/ai-scan/test-local` | Scan ảnh GPT-4o, quota, confirm, test local model trong development |
 | `backend/app/services/ai_service.py` | `analyze_food_image` | Gọi GPT-4o Vision |
 | `backend/app/services/local_model_service.py` | `LocalModelService.load`, `predict` | Load ResNet18 `.pth` một lần khi startup, preprocess ImageNet và trả top-3 prediction |
-| `backend/app/api/v1/recipes.py` | `/recipes` CRUD, generate URL/ảnh, optimize, pin | Recipe cá nhân dùng `recipe_text`, `kcal`, `source`, `pinned`; GPT-4o trích/tối ưu theo profile; URL fetch hỗ trợ YouTube/Shorts, web recipe JSON-LD và TikTok caption với `source_reliability` |
+| `backend/app/api/v1/recipes.py` | `/recipes` CRUD, generate URL/ảnh, generate từ tên món, optimize, pin | Recipe cá nhân dùng `recipe_text`, `kcal`, `source`, `pinned`; GPT-4o trích/tối ưu theo profile; URL fetch hỗ trợ YouTube/Shorts, web recipe JSON-LD và TikTok caption với `source_reliability`; nhánh ảnh D1.6 dùng classifier ảnh, identify tên món rồi lookup công thức chuẩn từ knowledge base |
 | `backend/app/api/v1/subscriptions.py` | `/subscriptions/me`, checkout, webhook | Subscription và Stripe |
 | `backend/app/services/subscription_service.py` | Stripe session/webhook helpers | Verify webhook signature |
 
@@ -47,7 +47,7 @@
 | Module | Trách nhiệm | Lưu ý |
 |---|---|---|
 | `mobile/lib/supabase.ts` | Tạo Supabase client, validate env public | Frontend chỉ dùng anon/public key |
-| `mobile/lib/api.ts` | Axios client, inject Bearer token | Base URL từ `EXPO_PUBLIC_API_URL`; có helper onboarding, weight-goal, recipes CRUD, generate URL/ảnh, optimize, pin và `logFromRecipe` API |
+| `mobile/lib/api.ts` | Axios client, inject Bearer token | Base URL từ `EXPO_PUBLIC_API_URL`; có helper onboarding, weight-goal, recipes CRUD, generate URL, generate ảnh qua pipeline lookup, generate từ tên món, optimize, pin và `logFromRecipe` API |
 | `mobile/lib/storage.ts` | SecureStore native, localStorage web | Dùng cho Supabase session |
 | `mobile/stores/authStore.ts` | Auth, sync backend, onboarding, profile age, weight goal, sign out | `backendUser`, `activeWeightGoal`, `weightGoalHistory` là nguồn profile/macro trên UI; sau PUT weight goal hoặc đổi tuổi đều refresh active snapshot |
 | `mobile/stores/foodStore.ts` | Daily summary, search/log, scan, recipes | Web scan upload dùng `Blob/File`; refresh summary sau create/delete/confirm/log recipe theo `logged_at`; cache list recipes |
@@ -63,7 +63,7 @@
 | Home | `mobile/app/(tabs)/index.tsx` | Daily dashboard with CalendarPicker trên `react-native-calendars`, dot ngày có log màu vàng/xanh/đỏ theo `ratio`, calorie SVG ring và macro bars theo profile; selected date sync qua `foodStore`, refetch summary khi tab focus; recent meal rows hỗ trợ food log, recipe log và fallback recipe đã xóa |
 | Diary | `mobile/app/(tabs)/diary.tsx` | CalendarPicker trên `react-native-calendars` thay nút ngày trước/sau, dot màu theo calories/goal, daily food log fetch theo selected date dùng chung với Home, grouped meal sections, bottom sheet search/add flow, recipe row có icon/serving label, fallback "Recipe da xoa" khi recipe null, long-press delete confirm, footer calorie progress; refetch khi tab focus |
 | Scan | `mobile/app/(tabs)/scan.tsx` | Camera/gallery upload, preview ảnh, loading nhận diện, badge model scan, confidence bar, nutrition preview realtime theo khẩu phần, serving selector 0.5/1/1.5/2 phần, advanced gram input, backend trả `serving_size_g` từ `local_pth`/`food_database_vn` hoặc `gpt4o.estimated_quantity_g` rồi UI fallback 100g, alternatives, retry lỗi, paywall modal khi API trả 429, scan counter cho Free, confirm lưu log và reset màn |
-| Recipes | `mobile/app/(tabs)/recipes.tsx` | Search + nút Tạo; panel URL/ảnh; modal "Xem lại công thức" dùng chung create/edit, badge nguồn theo `source_reliability`, tooltip kiểm tra lại cho TikTok/ảnh, optimize theo hồ sơ, lưu note; grid cards ảnh nền 2-3 cột, pin optimistic và card ghim đứng đầu |
+| Recipes | `mobile/app/(tabs)/recipes.tsx` | Search + nút Tạo; panel URL/ảnh; URL giữ flow review cũ; ảnh dùng state `idle/identifying/confirming/generating`, gọi `/identify-dish` trước rồi luôn dừng ở modal xác nhận tên món có ảnh bìa, input sửa trực tiếp và alternative chip chỉ điền lại tên; bấm "Tạo công thức" mới gọi `/generate-from-name`; nếu ảnh là nguyên liệu thô hiện nút "Tìm công thức"; popup review dùng badge xanh "Công thức từ database đầu bếp", tách generated ingredients thành "Nguyên liệu chính" (`is_required=true`) và "Nguyên liệu tùy chọn" (`is_required=false`) với amount scale theo servings đang nhập, optimize theo hồ sơ, lưu note; grid cards ảnh nền 2-3 cột, pin optimistic và card ghim đứng đầu |
 | Profile | `mobile/app/(tabs)/profile.tsx` | Section mục tiêu cân nặng cho sửa tuổi, chiều cao/cân nặng hiện tại, cân nặng mục tiêu, `target_date`, tốc độ tuần, goal/activity; đổi tuổi gọi `PUT /profiles/me` rồi GET active, đổi mục tiêu gọi `PUT /profile/weight-goal` rồi GET active; hiển thị calorie/macro mới, BMR/TDEE, cảnh báo feasibility và lịch sử gần đây |
 | Settings | `mobile/app/(tabs)/settings.tsx` | Account/app/logout |
 

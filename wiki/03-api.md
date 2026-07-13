@@ -52,7 +52,9 @@ Sau khi Supabase login thành công, frontend gọi `POST /api/v1/auth/sync` đ�
 | POST | `/api/v1/ai-scan/confirm` | Có | Confirm scan, tạo food/log nếu cần |
 | GET | `/api/v1/recipes?q=` | Có | List recipe cá nhân của current user, filter theo `label`, sort `pinned DESC, updated_at DESC` |
 | POST | `/api/v1/recipes/generate-from-url` | Có | Gọi GPT-4o để trích công thức từ URL |
-| POST | `/api/v1/recipes/generate-from-image` | Có | Upload ảnh món ăn/công thức, gọi GPT-4o Vision để suy luận/OCR recipe |
+| POST | `/api/v1/recipes/identify-dish` | Có | Upload ảnh, phân loại food/not_food/ingredient và nhận diện tên món để mobile bắt buộc user xác nhận |
+| POST | `/api/v1/recipes/generate-from-image` | Có | Endpoint cũ tương thích: upload ảnh, nhận diện tên món rồi lookup công thức chuẩn |
+| POST | `/api/v1/recipes/generate-from-name` | Có | Tạo công thức chuẩn từ tên món do user xác nhận/sửa |
 | POST | `/api/v1/recipes/optimize` | Có | Tối ưu `recipe_text` theo profile và active weight goal |
 | POST | `/api/v1/recipes` | Có | Lưu recipe đã review vào DB |
 | GET | `/api/v1/recipes/{recipe_id}` | Có | Lấy recipe của current user |
@@ -463,13 +465,73 @@ Nếu URL không chứa recipe, trả HTTP 422:
 {"detail": "Không nhận diện được công thức từ đường dẫn này. Thử link khác."}
 ```
 
-Generate từ ảnh dùng multipart field `file`; nếu ảnh không phải món ăn/công thức, trả HTTP 422:
+Generate từ ảnh dùng pipeline D1.7: ảnh chỉ dùng để nhận diện loại thực phẩm và gợi ý tên món, mobile luôn dừng ở màn xác nhận tên món trước khi gọi lookup công thức. Nhánh URL không đổi.
+
+`POST /recipes/identify-dish` nhận multipart field `file`:
+
+1. Food classifier bằng GPT-4o Vision: `meal`, `drink`, `ingredient`, `snack`, `not_food`.
+2. Identify tên món/đồ uống bằng GPT-4o Vision: `dish_name`, `dish_name_en`, `cuisine`, `category`, `confidence`, `alternatives`.
+3. Trả `image_data_url` để mobile dùng ảnh upload làm bìa màn confirm/review.
+
+Response:
 
 ```json
-{"detail": "Không nhận diện được món ăn hoặc công thức trong ảnh này."}
+{
+  "dish_name": "Phở bò",
+  "dish_name_en": "Beef pho",
+  "cuisine": "vietnamese",
+  "category": "meal",
+  "alternatives": [],
+  "confidence": 0.92,
+  "image_data_url": "data:image/jpeg;base64,..."
+}
 ```
 
-Response ảnh cũng dùng `RecipeGeneratedResponse` và luôn trả `source_reliability="low"` vì AI ước tính từ ảnh/OCR.
+Nếu ảnh là nguyên liệu thô, API trả HTTP 422 để frontend hiện nút tìm công thức theo nguyên liệu:
+
+```json
+{
+  "detail": {
+    "detail": "Đây là nguyên liệu chưa chế biến.",
+    "suggestion": "Bạn có muốn tìm công thức dùng cà chua không?",
+    "dish_name": "cà chua"
+  }
+}
+```
+
+Nếu ảnh không phải thực phẩm hoặc confidence classifier `<0.5`, trả HTTP 422:
+
+```json
+{"detail": "Không nhận diện được món ăn trong ảnh. Thử ảnh khác."}
+```
+
+`POST /recipes/generate-from-image` vẫn tồn tại cho tương thích code cũ, nhưng mobile D1.7 không gọi trực tiếp nữa.
+
+`POST /recipes/generate-from-name` tạo công thức chuẩn từ tên món:
+
+```json
+{
+  "dish_name": "Canh chua cá",
+  "cuisine": "vietnamese"
+}
+```
+
+Response là `RecipeGeneratedResponse`; prompt khóa tên món user xác nhận, không tự đổi sang biến thể khác hoặc tự thêm nguyên liệu biến thể không có trong tên.
+Với `generate-from-name`, response có thêm `ingredients` để popup review nhóm nguyên liệu:
+
+```json
+{
+  "label": "Canh chua cá",
+  "ingredients": [
+    { "name": "Cá", "amount": "300", "unit": "g", "is_required": true },
+    { "name": "Me chua", "amount": "50", "unit": "g", "is_required": true },
+    { "name": "Đậu bắp", "amount": "100", "unit": "g", "is_required": false }
+  ],
+  "recipe_text": "Nguyên liệu...\n\nCách làm..."
+}
+```
+
+`is_required=true` là nguyên liệu cốt lõi; `is_required=false` là nguyên liệu làm phong phú hơn, thiếu vẫn ra đúng món. Field này không bắt buộc với client cũ; nếu thiếu, mobile xem nguyên liệu là nhóm chính.
 
 Optimize theo hồ sơ:
 

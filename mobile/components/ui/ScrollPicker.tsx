@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { colors, radius, spacing, typography } from "@/constants/theme";
@@ -21,17 +22,26 @@ export function ScrollPicker({
   suffix,
   onChange,
 }: ScrollPickerProps) {
+  const [draftValue, setDraftValue] = useState(String(value));
+
+  useEffect(() => {
+    setDraftValue(String(value));
+  }, [value]);
+
   const values = [];
   for (let next = min; next <= max; next += step) {
     values.push(next);
   }
 
-  function commitValue(rawValue: string) {
-    const parsed = Number(rawValue.replace(",", "."));
+  function commitValue() {
+    const parsed = Number(draftValue.replace(",", "."));
     if (!Number.isFinite(parsed)) {
+      setDraftValue(String(value));
       return;
     }
-    onChange(clamp(Math.round(parsed), min, max));
+    const nextValue = clamp(Math.round(parsed), min, max);
+    setDraftValue(String(nextValue));
+    onChange(nextValue);
   }
 
   return (
@@ -39,9 +49,11 @@ export function ScrollPicker({
       <Text style={styles.label}>{label}</Text>
       {Platform.OS === "web" ? (
         <TextInput
-          keyboardType="number-pad"
-          onChangeText={commitValue}
-          value={String(value)}
+          keyboardType="numeric"
+          onBlur={commitValue}
+          onChangeText={setDraftValue}
+          onSubmitEditing={commitValue}
+          value={draftValue}
           style={styles.input}
         />
       ) : (

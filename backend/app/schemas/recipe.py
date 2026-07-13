@@ -6,18 +6,48 @@ from pydantic import BaseModel, Field
 
 RecipeSource = Literal["url", "image"]
 SourceReliability = Literal["high", "medium", "low"]
+RecipeImageCategory = Literal["meal", "drink", "snack", "ingredient", "not_food"]
 
 
 class RecipeGenerateFromUrlRequest(BaseModel):
     url: str = Field(min_length=8, max_length=2048)
 
 
+class RecipeGenerateFromNameRequest(BaseModel):
+    dish_name: str = Field(min_length=1, max_length=255)
+    cuisine: Optional[str] = Field(default=None, max_length=64)
+
+
+class IdentifyDishResponse(BaseModel):
+    dish_name: str
+    dish_name_en: str
+    cuisine: str
+    category: RecipeImageCategory
+    confidence: float
+    alternatives: list[str] = Field(default_factory=list)
+    image_data_url: str
+
+
+class RecipeGeneratedIngredient(BaseModel):
+    name: str
+    amount: Optional[str] = None
+    unit: Optional[str] = None
+    is_required: bool = True
+
+
 class RecipeGeneratedResponse(BaseModel):
     label: str
+    dish_name_vi: Optional[str] = None
+    dish_name_en: Optional[str] = None
+    cuisine: Optional[str] = None
+    category: Optional[RecipeImageCategory] = None
+    low_confidence: bool = False
+    alternatives: list[str] = Field(default_factory=list)
     image_url: Optional[str] = None
     cook_time_minutes: Optional[int] = None
     servings: int
     kcal: float
+    ingredients: list[RecipeGeneratedIngredient] = Field(default_factory=list)
     recipe_text: str
     source_reliability: SourceReliability
 
@@ -25,11 +55,14 @@ class RecipeGeneratedResponse(BaseModel):
 class RecipeOptimizeRequest(BaseModel):
     recipe_text: str = Field(min_length=1)
     kcal: float = Field(ge=0)
+    servings: int = Field(default=1, gt=0)
+    ingredients: list[RecipeGeneratedIngredient] = Field(default_factory=list)
 
 
 class RecipeOptimizeResponse(BaseModel):
     recipe_text: str
     kcal: float
+    ingredients: list[RecipeGeneratedIngredient] = Field(default_factory=list)
     changes: list[str]
 
 
@@ -47,6 +80,9 @@ class RecipeCreate(BaseModel):
     note: Optional[str] = None
     source: RecipeSource = "url"
     pinned: bool = False
+    ingredient_edits_count: Optional[int] = Field(default=None, ge=0)
+    recipe_text_edited: Optional[bool] = None
+    recipe_text_delta_chars: Optional[int] = Field(default=None, ge=0)
 
 
 class RecipeUpdate(RecipeCreate):

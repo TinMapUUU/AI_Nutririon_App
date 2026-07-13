@@ -8,6 +8,7 @@ import type {
   DateWithLogStats,
   DatesWithLogsResponse,
   GeneratedRecipe,
+  IdentifyDishResponse,
   OnboardingPayload,
   FoodLogResponse,
   LogFromRecipePayload,
@@ -232,6 +233,23 @@ export async function generateRecipeFromImage(asset: ImagePickerAsset): Promise<
   await appendImageFile(formData, asset);
   const { data } = await apiClient.post<GeneratedRecipe>("/recipes/generate-from-image", formData, {
     headers: Platform.OS === "web" ? undefined : { "Content-Type": "multipart/form-data" },
+  });
+  return data;
+}
+
+export async function identifyDishFromImage(asset: ImagePickerAsset): Promise<IdentifyDishResponse> {
+  const formData = new FormData();
+  await appendImageFile(formData, asset);
+  const { data } = await apiClient.post<IdentifyDishResponse>("/recipes/identify-dish", formData, {
+    headers: Platform.OS === "web" ? undefined : { "Content-Type": "multipart/form-data" },
+  });
+  return data;
+}
+
+export async function generateRecipeFromName(dishName: string, cuisine?: string | null): Promise<GeneratedRecipe> {
+  const { data } = await apiClient.post<GeneratedRecipe>("/recipes/generate-from-name", {
+    dish_name: dishName,
+    cuisine: cuisine || undefined,
   });
   return data;
 }
