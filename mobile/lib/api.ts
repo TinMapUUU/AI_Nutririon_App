@@ -14,6 +14,7 @@ import type {
   LogFromRecipePayload,
   Recipe,
   RecipeCreatePayload,
+  RecipeNutritionReference,
   RecipeOptimizePayload,
   RecipeOptimizeResponse,
   Subscription,
@@ -246,10 +247,15 @@ export async function identifyDishFromImage(asset: ImagePickerAsset): Promise<Id
   return data;
 }
 
-export async function generateRecipeFromName(dishName: string, cuisine?: string | null): Promise<GeneratedRecipe> {
+export async function generateRecipeFromName(
+  dishName: string,
+  cuisine?: string | null,
+  nutritionReference?: RecipeNutritionReference | null
+): Promise<GeneratedRecipe> {
   const { data } = await apiClient.post<GeneratedRecipe>("/recipes/generate-from-name", {
     dish_name: dishName,
     cuisine: cuisine || undefined,
+    nutrition_reference: nutritionReference || undefined,
   });
   return data;
 }

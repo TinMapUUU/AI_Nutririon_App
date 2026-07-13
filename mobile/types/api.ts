@@ -250,6 +250,19 @@ export type RecipeIngredient = {
   is_required?: boolean;
 };
 
+export type RecipeNutritionReference = {
+  source: string;
+  dish_name: string;
+  vn_food_id?: number | null;
+  pth_class_index?: number | null;
+  serving_size_g: number;
+  calories_per_100g: number;
+  calories_per_serving: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+};
+
 export type RecipeSummary = {
   id: string;
   label: string;
@@ -297,8 +310,10 @@ export type IdentifyDishResponse = {
   cuisine: string;
   category: RecipeImageCategory;
   confidence: number;
+  recognition_source?: string;
   alternatives: string[];
   image_data_url: string;
+  nutrition_reference?: RecipeNutritionReference | null;
 };
 
 export type RecipeCreatePayload = {

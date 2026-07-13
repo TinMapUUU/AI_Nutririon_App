@@ -13,9 +13,23 @@ class RecipeGenerateFromUrlRequest(BaseModel):
     url: str = Field(min_length=8, max_length=2048)
 
 
+class RecipeNutritionReference(BaseModel):
+    source: str
+    dish_name: str
+    vn_food_id: Optional[int] = None
+    pth_class_index: Optional[int] = None
+    serving_size_g: float = Field(gt=0)
+    calories_per_100g: float = Field(ge=0)
+    calories_per_serving: float = Field(ge=0)
+    protein_g: float = Field(ge=0)
+    carbs_g: float = Field(ge=0)
+    fat_g: float = Field(ge=0)
+
+
 class RecipeGenerateFromNameRequest(BaseModel):
     dish_name: str = Field(min_length=1, max_length=255)
     cuisine: Optional[str] = Field(default=None, max_length=64)
+    nutrition_reference: Optional[RecipeNutritionReference] = None
 
 
 class IdentifyDishResponse(BaseModel):
@@ -24,8 +38,10 @@ class IdentifyDishResponse(BaseModel):
     cuisine: str
     category: RecipeImageCategory
     confidence: float
+    recognition_source: str = "gpt4o"
     alternatives: list[str] = Field(default_factory=list)
     image_data_url: str
+    nutrition_reference: Optional[RecipeNutritionReference] = None
 
 
 class RecipeGeneratedIngredient(BaseModel):

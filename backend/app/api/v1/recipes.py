@@ -10,7 +10,7 @@ from html.parser import HTMLParser
 from typing import Any, Optional
 from urllib.parse import quote, urljoin, urlparse
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 import httpx
 from openai import AsyncOpenAI
 from sqlalchemy import select
@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
+from app.models.food import FoodDatabaseVN
 from app.models.recipe import Recipe
 from app.models.user import User, UserProfile
 from app.models.weight_goal import WeightGoal
@@ -29,6 +30,7 @@ from app.schemas.recipe import (
     RecipeGenerateFromUrlRequest,
     RecipeGeneratedIngredient,
     RecipeGeneratedResponse,
+    RecipeNutritionReference,
     RecipeOptimizeRequest,
     RecipeOptimizeResponse,
     RecipePinRequest,
@@ -907,7 +909,7 @@ def normalize_generated_recipe(
     )
 
 
-async def read_recipe_image(file: UploadFile) -> str:
+async def read_recipe_image(file: UploadFile) -> tuple[bytes, str]:
     if file.content_type and not file.content_type.startswith("image/"):
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=IMAGE_RECIPE_ERROR)
 
@@ -915,7 +917,96 @@ async def read_recipe_image(file: UploadFile) -> str:
     if not image_bytes:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=IMAGE_RECIPE_ERROR)
 
-    return await encode_image_to_base64(image_bytes, file.content_type or "image/jpeg")
+    return image_bytes, await encode_image_to_base64(image_bytes, file.content_type or "image/jpeg")
+
+
+def build_recipe_nutrition_reference(food_vn: FoodDatabaseVN) -> RecipeNutritionReference:
+    serving_size_g = float(food_vn.serving_size_g or 100.0)
+    calories_per_100g = float(food_vn.calories_per_100g)
+    return RecipeNutritionReference(
+        source="local_pth",
+        dish_name=food_vn.name_vi,
+        vn_food_id=food_vn.id,
+        pth_class_index=food_vn.pth_class_index,
+        serving_size_g=serving_size_g,
+        calories_per_100g=calories_per_100g,
+        calories_per_serving=calories_per_100g * serving_size_g / 100,
+        protein_g=float(food_vn.protein_g),
+        carbs_g=float(food_vn.carbs_g),
+        fat_g=float(food_vn.fat_g),
+    )
+
+
+def recipe_reference_matches_dish(dish_name: str, reference: RecipeNutritionReference | None) -> bool:
+    if not reference:
+        return False
+    clean_dish_name = dish_name.strip().lower()
+    clean_reference_name = reference.dish_name.strip().lower()
+    return bool(
+        clean_dish_name
+        and clean_reference_name
+        and (
+            clean_dish_name == clean_reference_name
+            or clean_dish_name in clean_reference_name
+            or clean_reference_name in clean_dish_name
+        )
+    )
+
+
+async def try_identify_recipe_with_local_model(
+    request: Request,
+    db: AsyncSession,
+    image_bytes: bytes,
+) -> tuple[FoodDatabaseVN, float, list[str], int] | None:
+    local_model = getattr(request.app.state, "local_model", None)
+    if local_model is None or not local_model.is_available:
+        return None
+
+    try:
+        prediction = local_model.predict(image_bytes)
+    except Exception as exc:
+        logger.warning("Recipe local model prediction failed; falling back to GPT-4o: %s", exc)
+        return None
+
+    confidence = float(prediction.get("confidence", 0.0))
+    if confidence < settings.LOCAL_MODEL_CONFIDENCE_THRESHOLD:
+        logger.info(
+            "Recipe local model confidence %.4f below threshold %.4f; falling back to GPT-4o",
+            confidence,
+            settings.LOCAL_MODEL_CONFIDENCE_THRESHOLD,
+        )
+        return None
+
+    top3 = prediction.get("top3") if isinstance(prediction.get("top3"), list) else []
+    class_indices = [
+        int(item["class_index"])
+        for item in top3
+        if isinstance(item, dict) and item.get("class_index") is not None
+    ]
+    if not class_indices:
+        class_indices = [int(prediction["class_index"])]
+
+    result = await db.execute(
+        select(FoodDatabaseVN).where(
+            FoodDatabaseVN.pth_class_index.in_(class_indices),
+            FoodDatabaseVN.is_active.is_(True),
+        )
+    )
+    foods_by_class_index = {food.pth_class_index: food for food in result.scalars().all()}
+    food_vn = foods_by_class_index.get(int(prediction["class_index"]))
+    if not food_vn:
+        logger.warning(
+            "Recipe local model predicted class_index=%s but food_database_vn row was not found",
+            prediction.get("class_index"),
+        )
+        return None
+
+    alternatives = [
+        alternative.name_vi
+        for index in class_indices[1:3]
+        if (alternative := foods_by_class_index.get(index)) and alternative.name_vi != food_vn.name_vi
+    ]
+    return food_vn, confidence, alternatives, int(prediction.get("inference_time_ms", 0))
 
 
 VALID_IMAGE_CATEGORIES = {"meal", "drink", "ingredient", "snack", "not_food"}
@@ -1021,14 +1112,26 @@ async def lookup_recipe_from_name(
     category: str = "meal",
     low_confidence: bool = False,
     alternatives: list[str] | None = None,
+    nutrition_reference: RecipeNutritionReference | None = None,
 ) -> RecipeGeneratedResponse:
     english_name = dish_name_en or dish_name
+    nutrition_context = ""
+    if nutrition_reference and recipe_reference_matches_dish(dish_name, nutrition_reference):
+        nutrition_context = f"""
+Dữ liệu dinh dưỡng chuẩn từ food_database_vn cho món này:
+- Khẩu phần chuẩn: {nutrition_reference.serving_size_g:g}g
+- Calories chuẩn: {nutrition_reference.calories_per_100g:g} kcal / 100g
+- Calories tham chiếu cho 1 khẩu phần: {nutrition_reference.calories_per_serving:g} kcal
+- Protein/carbs/fat trên 100g: {nutrition_reference.protein_g:g}g / {nutrition_reference.carbs_g:g}g / {nutrition_reference.fat_g:g}g
+Yêu cầu dùng dữ liệu này làm baseline kcal. Field kcal trong JSON phải là kcal cho 1 người ăn/1 khẩu phần tiêu chuẩn, ưu tiên gần calories tham chiếu; không trả tổng kcal của cả nồi/cả mâm.
+"""
     prompt = f"""Bạn là đầu bếp chuyên nghiệp với kiến thức ẩm thực sâu rộng.
 Tổng hợp công thức chuẩn cho món: {dish_name} ({english_name}).
 Quan trọng: chỉ tạo công thức đúng với tên món này.
 Không tự đổi tên món, không thêm biến thể không có trong tên.
 Không tự thêm nguyên liệu chính/biến thể không phổ biến. Ví dụ: "thịt kho" không được tự thành "thịt kho tàu" hoặc thêm trứng nếu tên món không nêu.
 Tham khảo: công thức truyền thống, các trang nấu ăn uy tín, kinh nghiệm đầu bếp nhà hàng và nội trợ phổ biến.
+{nutrition_context}
 
 Trả về JSON duy nhất:
 {{
@@ -1064,6 +1167,11 @@ Viết hoàn toàn bằng tiếng Việt."""
         temperature=0.2,
     )
     generated = normalize_generated_recipe(data, IMAGE_RECIPE_ERROR, "high")
+    reference_kcal = (
+        nutrition_reference.calories_per_serving
+        if nutrition_reference and recipe_reference_matches_dish(dish_name, nutrition_reference)
+        else generated.kcal
+    )
     return generated.model_copy(
         update={
             "label": generated.label or dish_name,
@@ -1075,6 +1183,7 @@ Viết hoàn toàn bằng tiếng Việt."""
             "alternatives": alternatives or [],
             "source_reliability": "high",
             "image_url": None,
+            "kcal": reference_kcal,
         }
     )
 
@@ -1239,11 +1348,37 @@ Nếu CONTEXT không liên quan món ăn/công thức, trả {{ "error": "Không
 
 @router.post("/identify-dish", response_model=IdentifyDishResponse)
 async def identify_dish_from_image(
+    request: Request,
     file: UploadFile = File(...),
     current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ):
-    image_url = await read_recipe_image(file)
+    image_bytes, image_url = await read_recipe_image(file)
     try:
+        local_identification = await try_identify_recipe_with_local_model(request, db, image_bytes)
+        if local_identification:
+            food_vn, confidence, alternatives, inference_time_ms = local_identification
+            logger.info(
+                "recipe_identify_dish_local_pth",
+                extra={
+                    "dish_name": food_vn.name_vi,
+                    "confidence": confidence,
+                    "inference_time_ms": inference_time_ms,
+                    "user_id": current_user.id,
+                },
+            )
+            return IdentifyDishResponse(
+                dish_name=food_vn.name_vi,
+                dish_name_en=food_vn.name_en or food_vn.name_vi,
+                cuisine="vietnamese",
+                category="meal",
+                confidence=confidence,
+                recognition_source="local_pth",
+                alternatives=alternatives,
+                image_data_url=image_url,
+                nutrition_reference=build_recipe_nutrition_reference(food_vn),
+            )
+
         category, category_confidence = await classify_recipe_image(image_url)
         if category == "not_food" or category_confidence < 0.5:
             raise HTTPException(
@@ -1280,6 +1415,7 @@ async def identify_dish_from_image(
             cuisine=identified["cuisine"],
             category=category,
             confidence=identified["confidence"],
+            recognition_source="gpt4o",
             alternatives=identified["alternatives"],
             image_data_url=image_url,
         )
@@ -1294,11 +1430,36 @@ async def identify_dish_from_image(
 
 @router.post("/generate-from-image", response_model=RecipeGeneratedResponse)
 async def generate_recipe_from_image(
+    request: Request,
     file: UploadFile = File(...),
     current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ):
-    image_url = await read_recipe_image(file)
+    image_bytes, image_url = await read_recipe_image(file)
     try:
+        local_identification = await try_identify_recipe_with_local_model(request, db, image_bytes)
+        if local_identification:
+            food_vn, confidence, alternatives, inference_time_ms = local_identification
+            generated = await lookup_recipe_from_name(
+                food_vn.name_vi,
+                dish_name_en=food_vn.name_en,
+                cuisine="vietnamese",
+                category="meal",
+                low_confidence=confidence < 0.7,
+                alternatives=alternatives,
+                nutrition_reference=build_recipe_nutrition_reference(food_vn),
+            )
+            logger.info(
+                "recipe_image_lookup_pipeline_local_pth",
+                extra={
+                    "label": generated.label,
+                    "confidence": confidence,
+                    "inference_time_ms": inference_time_ms,
+                    "user_id": current_user.id,
+                },
+            )
+            return generated.model_copy(update={"image_url": image_url})
+
         category, category_confidence = await classify_recipe_image(image_url)
         if category == "not_food" or category_confidence < 0.5:
             raise HTTPException(
@@ -1354,12 +1515,17 @@ async def generate_recipe_from_name(
     current_user: User = Depends(get_current_user),
 ):
     try:
+        nutrition_reference = body.nutrition_reference
+        if nutrition_reference and not recipe_reference_matches_dish(body.dish_name, nutrition_reference):
+            nutrition_reference = None
+
         generated = await lookup_recipe_from_name(
             body.dish_name.strip(),
             cuisine=body.cuisine,
             category="meal",
             low_confidence=False,
             alternatives=[],
+            nutrition_reference=nutrition_reference,
         )
         logger.info(
             "recipe_name_lookup_pipeline",

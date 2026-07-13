@@ -45,6 +45,7 @@ import type {
   Recipe,
   RecipeCreatePayload,
   RecipeIngredient,
+  RecipeNutritionReference,
   RecipeSource,
   SourceReliability,
 } from "@/types/api";
@@ -75,9 +76,11 @@ type ReviewState = {
 
 type DishNameConfirmationState = {
   dishName: string;
+  originalDishName: string;
   cuisine: string | null;
   alternatives: string[];
   imageUrl: string | null;
+  nutritionReference: RecipeNutritionReference | null;
 };
 
 type IngredientSuggestionState = {
@@ -328,6 +331,20 @@ function normalizeOptimizedKcal(kcal: number, servings: number): number {
   return kcal;
 }
 
+function recipeReferenceMatchesDish(dishName: string, referenceDishName: string): boolean {
+  const cleanDishName = dishName.trim().toLowerCase();
+  const cleanReferenceDishName = referenceDishName.trim().toLowerCase();
+  return Boolean(
+    cleanDishName
+    && cleanReferenceDishName
+    && (
+      cleanDishName === cleanReferenceDishName
+      || cleanDishName.includes(cleanReferenceDishName)
+      || cleanReferenceDishName.includes(cleanDishName)
+    )
+  );
+}
+
 function getDefaultSourceReliability(source: RecipeSource): SourceReliability {
   return source === "image" ? "low" : "medium";
 }
@@ -575,9 +592,11 @@ export default function RecipesScreen() {
       const coverImageUrl = selectedImageDataUrl ?? identified.image_data_url ?? selectedImage.uri;
       setNameConfirmation({
         dishName: identified.dish_name,
+        originalDishName: identified.dish_name,
         cuisine: identified.cuisine,
         alternatives: identified.alternatives ?? [],
         imageUrl: coverImageUrl,
+        nutritionReference: identified.nutrition_reference ?? null,
       });
       setImageStatus("confirming");
     } catch (generateError) {
@@ -592,7 +611,12 @@ export default function RecipesScreen() {
     }
   }
 
-  async function handleGenerateFromName(dishName: string, coverImageUrl?: string | null, cuisine?: string | null) {
+  async function handleGenerateFromName(
+    dishName: string,
+    coverImageUrl?: string | null,
+    cuisine?: string | null,
+    nutritionReference?: RecipeNutritionReference | null
+  ) {
     const cleanDishName = dishName.trim();
     if (!cleanDishName) {
       return;
@@ -601,7 +625,7 @@ export default function RecipesScreen() {
     setImageStatus("generating");
     setImageError(null);
     try {
-      const generated = await generateRecipeFromName(cleanDishName, cuisine);
+      const generated = await generateRecipeFromName(cleanDishName, cuisine, nutritionReference);
       const imageRecipe = coverImageUrl ? { ...generated, image_url: coverImageUrl } : generated;
       setNameConfirmation(null);
       setIngredientSuggestion(null);
@@ -853,9 +877,18 @@ export default function RecipesScreen() {
               setImageStatus("idle");
             }
           }}
-          onConfirm={() =>
-            handleGenerateFromName(nameConfirmation.dishName, nameConfirmation.imageUrl, nameConfirmation.cuisine)
-          }
+          onConfirm={() => {
+            const nutritionReference = nameConfirmation.nutritionReference
+              && recipeReferenceMatchesDish(nameConfirmation.dishName, nameConfirmation.originalDishName)
+              ? nameConfirmation.nutritionReference
+              : null;
+            void handleGenerateFromName(
+              nameConfirmation.dishName,
+              nameConfirmation.imageUrl,
+              nameConfirmation.cuisine,
+              nutritionReference
+            );
+          }}
         />
       ) : null}
 
