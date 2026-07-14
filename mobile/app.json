@@ -6,7 +6,9 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    "assetBundlePatterns": ["**/*"],
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.ainutrition.app"
@@ -26,7 +28,8 @@
           "photosPermission": "Cho phep AI Nutrition truy cap anh bua an.",
           "cameraPermission": "Cho phep AI Nutrition chup anh bua an."
         }
-      ]
+      ],
+      "expo-font"
     ],
     "extra": {
       "router": {

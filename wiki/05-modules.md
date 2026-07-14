@@ -67,6 +67,13 @@
 | Profile | `mobile/app/(tabs)/profile.tsx` | Section mục tiêu cân nặng cho sửa tuổi, chiều cao/cân nặng hiện tại, cân nặng mục tiêu, `target_date`, tốc độ tuần, goal/activity; đổi tuổi gọi `PUT /profiles/me` rồi GET active, đổi mục tiêu gọi `PUT /profile/weight-goal` rồi GET active; hiển thị calorie/macro mới, BMR/TDEE, cảnh báo feasibility và lịch sử gần đây |
 | Settings | `mobile/app/(tabs)/settings.tsx` | Account/app/logout |
 
+## Recent onboarding update
+
+- Backend `backend/app/services/calorie_calculator.py` now exposes `validate_deadline()` and `POST /api/v1/profile/validate-deadline` for safe deadline validation.
+- Mobile Onboarding validates target date in realtime against current weight, target weight, and weekly rate; unsafe dates show an inline error, suggested minimum date, and disabled continue state.
+- Risky but allowed deadlines show a warning and require explicit risk acknowledgement before continuing.
+- Result step can show an inline diff panel for backend-suggested changes instead of navigating back to the deadline step.
+
 ## UI components
 
 | Component | Vai trò |

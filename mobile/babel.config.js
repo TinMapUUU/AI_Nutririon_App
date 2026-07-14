@@ -9,6 +9,5 @@ module.exports = function configureBabel(api) {
         },
       ],
     ],
-    plugins: ["react-native-reanimated/plugin"],
   };
 };

@@ -11,6 +11,8 @@ KCAL_PER_KG_FAT = 7700
 FEMALE_MIN_CALORIES = 1200
 MALE_OTHER_MIN_CALORIES = 1500
 FAT_CALORIE_RATIO = 0.25
+MAX_WEEKLY_LOSS = 1.0
+MAX_WEEKLY_GAIN = 0.5
 
 ACTIVITY_FACTORS = {
     ActivityLevel.SEDENTARY.value: 1.2,
@@ -48,8 +50,100 @@ class WeightGoalCalculation:
     suggested_target_date: date | None
 
 
+@dataclass(frozen=True)
+class DeadlineValidationResult:
+    is_valid: bool
+    min_weeks: int
+    actual_weeks: float
+    actual_weekly_rate: float
+    suggested_deadline: date
+    warning_level: str
+    warning_message: str | None
+
+
 def _enum_value(value: str | Gender | UserGoal | ActivityLevel) -> str:
     return value.value if hasattr(value, "value") else str(value)
+
+
+def validate_deadline(
+    current_weight: float,
+    target_weight: float,
+    weekly_rate: float,
+    deadline_date: date,
+    goal: str | UserGoal | None = None,
+    calculated_at: date | None = None,
+) -> DeadlineValidationResult:
+    today = calculated_at or date.today()
+    delta_kg = abs(target_weight - current_weight)
+    goal_value = _enum_value(goal) if goal is not None else None
+    max_weekly_rate = _get_deadline_max_weekly_rate(goal_value, current_weight, target_weight)
+
+    if delta_kg <= 0 or goal_value == UserGoal.MAINTAIN.value:
+        return DeadlineValidationResult(
+            is_valid=True,
+            min_weeks=0,
+            actual_weeks=0.0,
+            actual_weekly_rate=0.0,
+            suggested_deadline=today,
+            warning_level="safe",
+            warning_message=None,
+        )
+
+    safe_weekly_rate = weekly_rate if weekly_rate > 0 else max_weekly_rate
+    min_weeks = max(ceil(delta_kg / safe_weekly_rate), 1)
+    days_available = (deadline_date - today).days
+    actual_weeks = days_available / 7
+    actual_weekly_rate = delta_kg / actual_weeks if actual_weeks > 0 else delta_kg
+    suggested_deadline = today + timedelta(days=min_weeks * 7)
+
+    if deadline_date < suggested_deadline:
+        return DeadlineValidationResult(
+            is_valid=False,
+            min_weeks=min_weeks,
+            actual_weeks=round(max(actual_weeks, 0.0), 2),
+            actual_weekly_rate=round(actual_weekly_rate, 3) if actual_weekly_rate != float("inf") else actual_weekly_rate,
+            suggested_deadline=suggested_deadline,
+            warning_level="danger",
+            warning_message="Thời hạn quá gấp, nguy cơ hại sức khỏe nghiêm trọng",
+        )
+
+    if actual_weekly_rate <= max_weekly_rate:
+        return DeadlineValidationResult(
+            is_valid=True,
+            min_weeks=min_weeks,
+            actual_weeks=round(actual_weeks, 2),
+            actual_weekly_rate=round(actual_weekly_rate, 3),
+            suggested_deadline=suggested_deadline,
+            warning_level="safe",
+            warning_message=None,
+        )
+
+    warning_level = "warning" if actual_weekly_rate <= max_weekly_rate * 1.5 else "danger"
+    warning_message = (
+        "Tốc độ hơi nhanh, có thể ảnh hưởng sức khỏe"
+        if warning_level == "warning"
+        else "Thời hạn quá gấp, nguy cơ hại sức khỏe nghiêm trọng"
+    )
+
+    return DeadlineValidationResult(
+        is_valid=warning_level != "danger",
+        min_weeks=min_weeks,
+        actual_weeks=round(actual_weeks, 2),
+        actual_weekly_rate=round(actual_weekly_rate, 3),
+        suggested_deadline=suggested_deadline,
+        warning_level=warning_level,
+        warning_message=warning_message,
+    )
+
+
+def _get_deadline_max_weekly_rate(
+    goal_value: str | None,
+    current_weight: float,
+    target_weight: float,
+) -> float:
+    if goal_value == UserGoal.GAIN_MUSCLE.value or target_weight > current_weight:
+        return MAX_WEEKLY_GAIN
+    return MAX_WEEKLY_LOSS
 
 
 def calculate_bmr(gender: str | Gender, weight_kg: float, height_cm: float, age: int) -> float:

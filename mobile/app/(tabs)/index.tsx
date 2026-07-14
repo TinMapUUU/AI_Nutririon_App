@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator,
+  Animated,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -70,6 +70,8 @@ export default function DashboardScreen() {
     fetchDatesWithLogs,
     setSelectedDate,
     isLoading,
+    isRefreshing,
+    shouldRefetchDailySummary,
   } = useFoodStore();
   const selectedDateRef = useRef(selectedDate);
   const summaryFetchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -77,22 +79,26 @@ export default function DashboardScreen() {
   const [isProfileLoading, setIsProfileLoading] = useState(false);
   const isWide = width >= 980;
 
-  const load = useCallback(async () => {
-    try {
-      await fetchDailySummary(selectedDateRef.current);
-    } catch {
-      // Error state is stored in foodStore and rendered by Expo without crashing.
+  const load = useCallback(async (force = false) => {
+    if (force || shouldRefetchDailySummary(selectedDateRef.current)) {
+      try {
+        await fetchDailySummary(selectedDateRef.current);
+      } catch {
+        // Error state is stored in foodStore and rendered by Expo without crashing.
+      }
     }
 
-    setIsProfileLoading(true);
-    try {
-      setProfile(await getProfile());
-    } catch {
-      setProfile(backendUser?.profile ?? null);
-    } finally {
-      setIsProfileLoading(false);
+    if (force || !profile) {
+      setIsProfileLoading(true);
+      try {
+        setProfile(await getProfile());
+      } catch {
+        setProfile(backendUser?.profile ?? null);
+      } finally {
+        setIsProfileLoading(false);
+      }
     }
-  }, [backendUser?.profile, fetchDailySummary]);
+  }, [backendUser?.profile, fetchDailySummary, profile, shouldRefetchDailySummary]);
 
   const loadDatesWithLogs = useCallback(
     async (month: string) => {
@@ -151,7 +157,7 @@ export default function DashboardScreen() {
   const fatGoal = profile?.daily_fat_goal_g ?? 0;
   const weight = profile?.weight_kg ?? null;
   const targetWeight = profile?.target_weight_kg ?? null;
-  const dashboardLoading = isLoading || isProfileLoading;
+  const isInitialSummaryLoading = (isLoading || isProfileLoading) && !dailySummary;
 
   function openManualDiary() {
     router.push({
@@ -167,7 +173,12 @@ export default function DashboardScreen() {
   return (
     <ScrollView
       contentContainerStyle={styles.page}
-      refreshControl={<RefreshControl refreshing={isLoading} onRefresh={load} />}
+      refreshControl={
+        <RefreshControl
+          refreshing={isLoading || isRefreshing || isProfileLoading}
+          onRefresh={() => void load(true)}
+        />
+      }
     >
       <View style={styles.content}>
         <View style={[styles.header, isWide ? styles.headerWide : null]}>
@@ -244,11 +255,8 @@ export default function DashboardScreen() {
               onMonthChange={loadDatesWithLogs}
             />
 
-            {dashboardLoading && !dailySummary ? (
-              <View style={styles.loadingPanel}>
-                <ActivityIndicator color={colors.primary} />
-                <Text style={styles.loadingText}>Dang tai tong quan...</Text>
-              </View>
+            {isInitialSummaryLoading ? (
+              <HomeSkeleton />
             ) : hasCalorieGoal ? (
               <View style={[styles.calorieBody, isWide ? styles.calorieBodyWide : null]}>
                 <CalorieRing calories={calories} goal={displayCalorieGoal} remaining={remaining} size={isWide ? 220 : 188} />
@@ -480,6 +488,41 @@ function EmptyState({ title, description }: { title: string; description: string
   );
 }
 
+function HomeSkeleton() {
+  const opacity = useRef(new Animated.Value(0.4)).current;
+
+  useEffect(() => {
+    const animation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(opacity, {
+          toValue: 0.8,
+          duration: 650,
+          useNativeDriver: true,
+        }),
+        Animated.timing(opacity, {
+          toValue: 0.4,
+          duration: 650,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+
+    animation.start();
+    return () => animation.stop();
+  }, [opacity]);
+
+  return (
+    <Animated.View style={[styles.skeletonPanel, { opacity }]}>
+      <View style={styles.skeletonRing} />
+      <View style={styles.skeletonStack}>
+        <View style={styles.skeletonLineWide} />
+        <View style={styles.skeletonLine} />
+        <View style={styles.skeletonLineWide} />
+      </View>
+    </Animated.View>
+  );
+}
+
 function progressOf(value: number, goal: number): number {
   if (goal <= 0) {
     return 0;
@@ -644,6 +687,40 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: typography.body,
     fontWeight: "700",
+  },
+  skeletonPanel: {
+    minHeight: 260,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.xl,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceMuted,
+    padding: spacing.xl,
+  },
+  skeletonRing: {
+    width: 168,
+    height: 168,
+    borderRadius: 84,
+    backgroundColor: colors.border,
+  },
+  skeletonStack: {
+    flex: 1,
+    minWidth: 180,
+    gap: spacing.lg,
+  },
+  skeletonLine: {
+    height: 16,
+    width: "72%",
+    borderRadius: radius.pill,
+    backgroundColor: colors.border,
+  },
+  skeletonLineWide: {
+    height: 16,
+    width: "100%",
+    borderRadius: radius.pill,
+    backgroundColor: colors.border,
   },
   goalMissing: {
     minHeight: 240,

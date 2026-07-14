@@ -1,6 +1,6 @@
 from pydantic import BaseModel, EmailStr, Field
 from datetime import date, datetime
-from typing import Optional
+from typing import Literal, Optional
 from app.models.user import ActivityLevel, Gender, UserGoal
 
 
@@ -75,6 +75,24 @@ class WeightGoalRequest(BaseModel):
     weekly_goal_kg: Optional[float] = None
     goal: UserGoal
     activity_level: ActivityLevel
+
+
+class DeadlineValidationRequest(BaseModel):
+    current_weight_kg: float
+    target_weight_kg: float
+    weekly_goal_kg: float
+    deadline_date: date
+    goal: UserGoal
+
+
+class DeadlineValidationResponse(BaseModel):
+    is_valid: bool
+    min_weeks: int
+    actual_weeks: float
+    actual_weekly_rate: float
+    suggested_deadline: date
+    warning_level: Literal["safe", "warning", "danger"]
+    warning_message: Optional[str] = None
 
 
 class WeightGoalResponse(BaseModel):

@@ -6,7 +6,8 @@ from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.user import User, UserProfile
 from app.models.weight_goal import WeightGoal
-from app.schemas.user import WeightGoalRequest, WeightGoalResponse
+from app.schemas.user import DeadlineValidationRequest, DeadlineValidationResponse, WeightGoalRequest, WeightGoalResponse
+from app.services.calorie_calculator import validate_deadline
 from app.services.weight_goal_service import (
     create_weight_goal_snapshot,
     get_or_create_profile,
@@ -14,6 +15,21 @@ from app.services.weight_goal_service import (
 )
 
 router = APIRouter()
+
+
+@router.post("/validate-deadline", response_model=DeadlineValidationResponse)
+async def validate_weight_goal_deadline(
+    body: DeadlineValidationRequest,
+    current_user: User = Depends(get_current_user),
+):
+    result = validate_deadline(
+        current_weight=body.current_weight_kg,
+        target_weight=body.target_weight_kg,
+        weekly_rate=body.weekly_goal_kg,
+        deadline_date=body.deadline_date,
+        goal=body.goal,
+    )
+    return result
 
 
 @router.put("/weight-goal", response_model=WeightGoalResponse)
