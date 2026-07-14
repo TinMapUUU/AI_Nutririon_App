@@ -103,9 +103,11 @@ export default function DiaryScreen() {
     datesWithLogs,
     dailySummary,
     isLoading,
+    isRefreshing,
     fetchDailySummary,
     fetchDatesWithLogs,
     setSelectedDate,
+    shouldRefetchDailySummary,
     searchFoods,
     createFood,
     createFoodLog,
@@ -139,13 +141,15 @@ export default function DiaryScreen() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      await fetchDailySummary(selectedDateRef.current);
-    } catch {
-      // Error state is stored in foodStore and shown inline.
+  const load = useCallback(async (force = false) => {
+    if (force || shouldRefetchDailySummary(selectedDateRef.current)) {
+      try {
+        await fetchDailySummary(selectedDateRef.current);
+      } catch {
+        // Error state is stored in foodStore and shown inline.
+      }
     }
-  }, [fetchDailySummary]);
+  }, [fetchDailySummary, shouldRefetchDailySummary]);
 
   const loadDatesWithLogs = useCallback(
     async (month: string) => {
@@ -406,12 +410,18 @@ export default function DiaryScreen() {
       ? (manualCaloriesValue * manualQuantity) / 100
       : 0;
   const errorMessage = error ? getApiErrorMessage(error) : null;
+  const isInitialLoading = isLoading && !dailySummary;
 
   return (
     <>
       <ScrollView
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={isLoading} onRefresh={load} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={isLoading || isRefreshing}
+            onRefresh={() => void load(true)}
+          />
+        }
       >
         <View style={styles.header}>
           <View>
@@ -428,14 +438,14 @@ export default function DiaryScreen() {
 
         {errorMessage ? <Text style={styles.error}>{errorMessage}</Text> : null}
 
-        {isLoading && !dailySummary ? (
+        {isInitialLoading ? (
           <Card style={styles.loadingCard}>
             <ActivityIndicator color={colors.primary} />
             <Text style={styles.loadingText}>Đang tải nhật ký...</Text>
           </Card>
         ) : null}
 
-        {logs.length === 0 && !isLoading ? (
+        {logs.length === 0 && !isInitialLoading ? (
           <Card style={styles.emptyCard}>
             <Text style={styles.emptyTitle}>Chưa có bữa ăn nào</Text>
             <Text style={styles.emptyText}>Các món đã ghi trong ngày sẽ hiển thị theo từng bữa ở đây.</Text>

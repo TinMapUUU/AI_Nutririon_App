@@ -48,6 +48,7 @@ type AuthState = {
   loadActiveWeightGoal: () => Promise<WeightGoalResponse | null>;
   loadWeightGoalHistory: () => Promise<WeightGoalResponse[]>;
   updateProfileAge: (age: number) => Promise<WeightGoalResponse | null>;
+  updateProfileMeasurement: (payload: { height_cm?: number; weight_kg?: number }) => Promise<WeightGoalResponse | null>;
   updateWeightGoal: (payload: WeightGoalPayload) => Promise<WeightGoalResponse>;
   clearError: () => void;
 };
@@ -116,6 +117,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isOnboarded: false,
 
   initialize: async () => {
+    const state = get();
+    if (state.initialized || state.isLoading) {
+      return;
+    }
+
     if (!isSupabaseConfigured) {
       set({
         initialized: true,
@@ -419,6 +425,64 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             }
           : backendUser,
       });
+      return activeWeightGoal;
+    } catch (error) {
+      set({ error: getApiErrorMessage(error) });
+      throw error;
+    } finally {
+      set({ isLoading: false });
+    }
+  },
+
+  updateProfileMeasurement: async (payload) => {
+    set({ isLoading: true, error: null });
+    try {
+      const profile = await updateProfile(payload);
+      let activeWeightGoal: WeightGoalResponse | null = get().activeWeightGoal;
+      const nextGoal = profile.goal ?? activeWeightGoal?.goal;
+      const nextActivityLevel = profile.activity_level ?? activeWeightGoal?.activity_level;
+      const nextWeight = profile.weight_kg ?? activeWeightGoal?.current_weight_kg;
+
+      if (nextWeight && nextGoal && nextActivityLevel) {
+        activeWeightGoal = await updateWeightGoalRequest({
+          height_cm: profile.height_cm ?? undefined,
+          weight_kg: nextWeight,
+          target_weight_kg: profile.target_weight_kg ?? undefined,
+          target_date: profile.target_date ?? undefined,
+          weekly_goal_kg: profile.weekly_goal_kg ?? undefined,
+          goal: nextGoal,
+          activity_level: nextActivityLevel,
+        });
+      }
+
+      const backendUser = get().backendUser;
+      const nextProfile = activeWeightGoal
+        ? {
+            ...profile,
+            weight_kg: activeWeightGoal.current_weight_kg,
+            target_weight_kg: activeWeightGoal.target_weight_kg,
+            target_date: activeWeightGoal.target_date,
+            weekly_goal_kg: activeWeightGoal.weekly_rate_kg,
+            goal: activeWeightGoal.goal,
+            activity_level: activeWeightGoal.activity_level,
+            daily_calorie_goal: activeWeightGoal.daily_calorie_goal,
+            daily_protein_goal_g: activeWeightGoal.protein_g,
+            daily_carbs_goal_g: activeWeightGoal.carb_g,
+            daily_fat_goal_g: activeWeightGoal.fat_g,
+          }
+        : profile;
+
+      set({
+        activeWeightGoal,
+        backendUser: backendUser ? { ...backendUser, profile: nextProfile } : backendUser,
+        weightGoalHistory: activeWeightGoal
+          ? [
+              activeWeightGoal,
+              ...get().weightGoalHistory.filter((item) => item.id !== activeWeightGoal?.id),
+            ]
+          : get().weightGoalHistory,
+      });
+
       return activeWeightGoal;
     } catch (error) {
       set({ error: getApiErrorMessage(error) });

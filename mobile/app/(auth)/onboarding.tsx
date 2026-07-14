@@ -44,6 +44,24 @@ const genders: Array<{ label: string; value: Gender }> = [
 ];
 
 const weeklyRateOptions = [0.25, 0.5, 0.75, 1];
+const MAX_WEEKLY_LOSS = 1.0;
+const MAX_WEEKLY_GAIN = 0.5;
+type PersonalPickerKey = "age" | "height" | "weight";
+type DeadlineValidationState = {
+  status: "safe" | "warning" | "danger";
+  minWeeks: number;
+  minDate: string;
+  actualWeeks: number;
+  actualRate: number;
+  delta: number;
+  maxWeeklyRate: number;
+  requestedWeeklyRate: number;
+};
+type SubmittedGoalPlan = {
+  weeklyGoal: number;
+  targetDate: string;
+  goal: UserGoal;
+};
 
 export default function OnboardingScreen() {
   const router = useRouter();
@@ -53,10 +71,10 @@ export default function OnboardingScreen() {
   const [step, setStep] = useState(0);
   const [result, setResult] = useState<WeightGoalResponse | null>(null);
   const [name, setName] = useState(backendUser?.name ?? "");
-  const [age, setAge] = useState(backendUser?.age ?? 30);
+  const [age, setAge] = useState<number | null>(backendUser?.age ?? null);
   const [gender, setGender] = useState<Gender>(backendUser?.gender ?? "male");
-  const [height, setHeight] = useState(profile?.height_cm ? Math.round(profile.height_cm) : 170);
-  const [weight, setWeight] = useState(profile?.weight_kg ? Math.round(profile.weight_kg) : 60);
+  const [height, setHeight] = useState<number | null>(profile?.height_cm ? Math.round(profile.height_cm) : null);
+  const [weight, setWeight] = useState<number | null>(profile?.weight_kg ? Math.round(profile.weight_kg) : null);
   const [targetWeight, setTargetWeight] = useState(formatInitialNumber(profile?.target_weight_kg));
   const [targetDate, setTargetDate] = useState(profile?.target_date ?? getFutureDate(84));
   const [weeklyGoal, setWeeklyGoal] = useState(formatInitialNumber(profile?.weekly_goal_kg));
@@ -66,39 +84,59 @@ export default function OnboardingScreen() {
   const [activeSuggestionRate, setActiveSuggestionRate] = useState<number | null>(null);
   const [goal, setGoal] = useState<UserGoal>(profile?.goal ?? "lose_weight");
   const [activityLevel, setActivityLevel] = useState<ActivityLevel>(profile?.activity_level ?? "moderate");
+  const [activePersonalPicker, setActivePersonalPicker] = useState<PersonalPickerKey | null>(null);
+  const [riskAccepted, setRiskAccepted] = useState(false);
+  const [submittedPlan, setSubmittedPlan] = useState<SubmittedGoalPlan | null>(null);
+
+  const targetWeightValue = useMemo(() => parseOptionalNumber(targetWeight), [targetWeight]);
+
+  const defaultSuggestedWeeklyRate = useMemo(
+    () => getSuggestedWeeklyRate(targetWeightValue, weight ?? 60),
+    [targetWeightValue, weight]
+  );
+
+  const weeklyRateValue = useMemo(
+    () => parseOptionalNumber(weeklyGoal) ?? defaultSuggestedWeeklyRate,
+    [defaultSuggestedWeeklyRate, weeklyGoal]
+  );
+
+  const deadlineValidation = useMemo(
+    () => validateTargetDeadline({
+      currentWeight: weight,
+      targetWeight: targetWeightValue,
+      weeklyRate: weeklyRateValue,
+      targetDate,
+      goal,
+    }),
+    [goal, targetDate, targetWeightValue, weeklyRateValue, weight]
+  );
 
   const canContinue = useMemo(() => {
     if (step === 0) {
       return (
         name.trim().length >= 2 &&
-        age >= 10 &&
-        age <= 100 &&
-        height >= 100 &&
-        height <= 250 &&
-        weight >= 30 &&
-        weight <= 200
+        isInRange(age, 10, 100) &&
+        isInRange(height, 100, 250) &&
+        isInRange(weight, 30, 200)
       );
     }
     if (step === 1) {
-      return goal === "maintain" || parseOptionalNumber(targetWeight) !== undefined;
+      if (goal === "maintain") {
+        return true;
+      }
+      if (targetWeightValue === undefined || !deadlineValidation) {
+        return false;
+      }
+      if (deadlineValidation.status === "danger") {
+        return false;
+      }
+      if (deadlineValidation.status === "warning" && !riskAccepted) {
+        return false;
+      }
+      return true;
     }
     return true;
-  }, [age, goal, height, name, step, targetWeight, weight]);
-
-  const defaultSuggestedWeeklyRate = useMemo(
-    () => getSuggestedWeeklyRate(parseOptionalNumber(targetWeight), weight),
-    [targetWeight, weight]
-  );
-
-  const targetEstimate = useMemo(() => {
-    const delta = Math.abs((parseOptionalNumber(targetWeight) ?? weight) - weight);
-    const weeklyRate = parseOptionalNumber(weeklyGoal) ?? defaultSuggestedWeeklyRate;
-    if (goal === "maintain" || delta <= 0 || weeklyRate <= 0) {
-      return null;
-    }
-    const weeks = Math.ceil(delta / weeklyRate);
-    return `~${weeks} tuan | ${weeklyRate} kg/tuan de dat muc tieu`;
-  }, [defaultSuggestedWeeklyRate, goal, targetWeight, weeklyGoal, weight]);
+  }, [age, deadlineValidation, goal, height, name, riskAccepted, step, targetWeightValue, weight]);
 
   function handleNext() {
     if (!canContinue) {
@@ -108,6 +146,10 @@ export default function OnboardingScreen() {
   }
 
   async function handleSubmit() {
+    if (age === null || height === null || weight === null) {
+      return;
+    }
+
     try {
       const nextWeeklyGoal = parseOptionalNumber(weeklyGoal) ?? defaultSuggestedWeeklyRate;
       const nextResult = await completeOnboarding({
@@ -122,20 +164,16 @@ export default function OnboardingScreen() {
         goal,
         activity_level: activityLevel,
       });
+      setSubmittedPlan({
+        weeklyGoal: nextWeeklyGoal,
+        targetDate,
+        goal,
+      });
       setResult(nextResult);
       setStep(3);
     } catch {
       Alert.alert("Onboarding that bai", "Kiem tra thong tin va thu lai.");
     }
-  }
-
-  function handleUseSuggestedDate() {
-    if (!result?.suggested_target_date) {
-      return;
-    }
-    setTargetDate(result.suggested_target_date);
-    setResult(null);
-    setStep(1);
   }
 
   function handleDone() {
@@ -146,6 +184,7 @@ export default function OnboardingScreen() {
   function handleTargetWeightChange(value: string) {
     setTargetWeight(value);
     setActiveSuggestionRate(null);
+    setRiskAccepted(false);
     if (!selectedWeeklyRate) {
       setWeeklyGoal("");
     }
@@ -153,7 +192,7 @@ export default function OnboardingScreen() {
 
   function applyTargetSuggestion() {
     const nextTargetWeight = parseOptionalNumber(targetWeight);
-    if (!nextTargetWeight) {
+    if (!nextTargetWeight || weight === null) {
       return;
     }
 
@@ -170,12 +209,45 @@ export default function OnboardingScreen() {
     setWeeklyGoal(String(nextWeeklyRate));
     setSelectedWeeklyRate(null);
     setActiveSuggestionRate(nextWeeklyRate);
+    setRiskAccepted(false);
   }
 
   function handleWeeklyRateChange(value: string) {
     setWeeklyGoal(value);
     setSelectedWeeklyRate(value);
     setActiveSuggestionRate(null);
+    setRiskAccepted(false);
+  }
+
+  function handleGoalChange(value: UserGoal) {
+    setGoal(value);
+    setRiskAccepted(false);
+  }
+
+  function handleTargetDateSelect(value: string) {
+    setTargetDate(value);
+    setRiskAccepted(false);
+  }
+
+  function useSuggestedDeadline(value: string) {
+    setTargetDate(value);
+    setRiskAccepted(false);
+  }
+
+  function applyResultSuggestion() {
+    if (!result) {
+      return;
+    }
+    setWeeklyGoal(String(result.weekly_rate_kg));
+    setSelectedWeeklyRate(String(result.weekly_rate_kg));
+    if (result.suggested_target_date) {
+      setTargetDate(result.suggested_target_date);
+    }
+    setSubmittedPlan({
+      weeklyGoal: result.weekly_rate_kg,
+      targetDate: result.suggested_target_date ?? targetDate,
+      goal,
+    });
   }
 
   function renderStep() {
@@ -185,10 +257,52 @@ export default function OnboardingScreen() {
           <Input label="Ho ten" onChangeText={setName} value={name} />
           <Text style={styles.label}>Gioi tinh</Text>
           <SegmentedControl items={genders} value={gender} onChange={setGender} />
-          <View style={styles.pickerGrid}>
-            <ScrollPicker label="Tuoi" min={10} max={100} onChange={setAge} suffix="tuoi" value={age} />
-            <ScrollPicker label="Chieu cao" min={100} max={250} onChange={setHeight} suffix="cm" value={height} />
-            <ScrollPicker label="Can nang" min={30} max={200} onChange={setWeight} suffix="kg" value={weight} />
+          <View style={styles.personalRows}>
+            <InlineNumberPicker
+              activePicker={activePersonalPicker}
+              fallbackValue={30}
+              id="age"
+              label="Tuoi"
+              max={100}
+              min={10}
+              onConfirm={(value) => {
+                setAge(value);
+                setActivePersonalPicker(null);
+              }}
+              onOpen={setActivePersonalPicker}
+              suffix="tuoi"
+              value={age}
+            />
+            <InlineNumberPicker
+              activePicker={activePersonalPicker}
+              fallbackValue={170}
+              id="height"
+              label="Chieu cao"
+              max={250}
+              min={100}
+              onConfirm={(value) => {
+                setHeight(value);
+                setActivePersonalPicker(null);
+              }}
+              onOpen={setActivePersonalPicker}
+              suffix="cm"
+              value={height}
+            />
+            <InlineNumberPicker
+              activePicker={activePersonalPicker}
+              fallbackValue={60}
+              id="weight"
+              label="Can nang hien tai"
+              max={200}
+              min={30}
+              onConfirm={(value) => {
+                setWeight(value);
+                setActivePersonalPicker(null);
+              }}
+              onOpen={setActivePersonalPicker}
+              suffix="kg"
+              value={weight}
+            />
           </View>
         </>
       );
@@ -198,7 +312,7 @@ export default function OnboardingScreen() {
       return (
         <>
           <Text style={styles.label}>Muc tieu</Text>
-          <SegmentedControl items={goals} value={goal} onChange={setGoal} />
+          <SegmentedControl items={goals} value={goal} onChange={handleGoalChange} />
           {goal !== "maintain" ? (
             <>
               <View style={styles.targetWeightRow}>
@@ -232,12 +346,21 @@ export default function OnboardingScreen() {
                 </Text>
               ) : null}
               <Text style={styles.label}>Ngay muc tieu</Text>
-              <DatePicker
-                minDate={formatDateValue(startOfToday())}
-                onDateSelect={setTargetDate}
-                selectedDate={targetDate}
-              />
-              {targetEstimate ? <Text style={styles.hint}>{targetEstimate}</Text> : null}
+              <View style={deadlineValidation?.status === "danger" ? styles.deadlineCalendarDanger : null}>
+                <DatePicker
+                  minDate={formatDateValue(startOfToday())}
+                  onDateSelect={handleTargetDateSelect}
+                  selectedDate={targetDate}
+                />
+              </View>
+              {deadlineValidation ? (
+                <DeadlineValidationPanel
+                  accepted={riskAccepted}
+                  onAcceptChange={setRiskAccepted}
+                  onUseSuggestedDate={useSuggestedDeadline}
+                  validation={deadlineValidation}
+                />
+              ) : null}
             </>
           ) : (
             <Text style={styles.hint}>Giu dang se tinh calo duy tri, khong can toc do hoac ngay muc tieu.</Text>
@@ -261,9 +384,11 @@ export default function OnboardingScreen() {
 
     return (
       <ResultPanel
+        gender={gender}
+        onApplySuggestion={applyResultSuggestion}
         result={result}
+        submittedPlan={submittedPlan}
         onDone={handleDone}
-        onUseSuggestedDate={handleUseSuggestedDate}
       />
     );
   }
@@ -339,15 +464,20 @@ function ProgressIndicator({ currentStep }: { currentStep: number }) {
 }
 
 function ResultPanel({
+  gender,
+  onApplySuggestion,
   result,
+  submittedPlan,
   onDone,
-  onUseSuggestedDate,
 }: {
+  gender: Gender;
+  onApplySuggestion: () => void;
   result: WeightGoalResponse | null;
+  submittedPlan: SubmittedGoalPlan | null;
   onDone: () => void;
-  onUseSuggestedDate: () => void;
 }) {
   const [expandedInfo, setExpandedInfo] = useState<"bmr" | "tdee" | null>(null);
+  const [showDiffPanel, setShowDiffPanel] = useState(true);
 
   if (!result) {
     return (
@@ -359,10 +489,22 @@ function ResultPanel({
     );
   }
 
+  const diffItems = getSuggestionDiffItems(result, submittedPlan, gender);
+
   return (
     <>
       <Text style={styles.sectionTitle}>Muc tieu hang ngay</Text>
       <Text style={styles.calorieValue}>{result.daily_calorie_goal} kcal</Text>
+      {showDiffPanel && diffItems.length > 0 ? (
+        <SuggestionDiffPanel
+          items={diffItems}
+          onApply={() => {
+            onApplySuggestion();
+            setShowDiffPanel(false);
+          }}
+          onKeep={() => setShowDiffPanel(false)}
+        />
+      ) : null}
       <View style={styles.metricGrid}>
         <Metric label="Protein" value={`${result.protein_g}g`} />
         <Metric label="Carb" value={`${result.carb_g}g`} />
@@ -400,9 +542,6 @@ function ResultPanel({
           <Text style={styles.warningText}>
             He thong van luu muc tieu nay, nhung goi y ngay an toan hon de giu toc do hop ly.
           </Text>
-          {result.suggested_target_date ? (
-            <Button onPress={onUseSuggestedDate} title="Dung ngay de xuat" variant="secondary" />
-          ) : null}
         </View>
       ) : null}
       <Button onPress={onDone} title="Vao ung dung" />
@@ -415,6 +554,99 @@ function Metric({ label, value }: { label: string; value: string }) {
     <View style={styles.metric}>
       <Text style={styles.metricValue}>{value}</Text>
       <Text style={styles.metricLabel}>{label}</Text>
+    </View>
+  );
+}
+
+function DeadlineValidationPanel({
+  accepted,
+  onAcceptChange,
+  onUseSuggestedDate,
+  validation,
+}: {
+  accepted: boolean;
+  onAcceptChange: (value: boolean) => void;
+  onUseSuggestedDate: (date: string) => void;
+  validation: DeadlineValidationState;
+}) {
+  const minDateLabel = formatDisplayDate(validation.minDate);
+
+  if (validation.status === "danger") {
+    return (
+    <View style={[styles.deadlineBox, styles.deadlineBoxDanger]}>
+      <Text style={styles.deadlineTitle}>Thoi han qua gap</Text>
+      <Text style={styles.deadlineText}>
+        Can toi thieu {validation.minWeeks} tuan de thay doi {formatNumber(validation.delta)}kg an toan voi toc do{" "}
+          {formatNumber(validation.requestedWeeklyRate)}kg/tuan. Ngay toi thieu: {minDateLabel}.
+      </Text>
+        <Button
+          onPress={() => onUseSuggestedDate(validation.minDate)}
+          title={`Chon ngay de xuat (${minDateLabel})`}
+          variant="secondary"
+        />
+      </View>
+    );
+  }
+
+  if (validation.status === "warning") {
+    return (
+      <View style={[styles.deadlineBox, styles.deadlineBoxWarning]}>
+        <Text style={styles.deadlineTitle}>Toc do hoi nhanh</Text>
+        <Text style={styles.deadlineText}>
+          Voi thoi han nay, ban can thay doi {formatNumber(validation.actualRate)}kg/tuan, vuot muc an toan{" "}
+          {formatNumber(validation.maxWeeklyRate)}kg/tuan. Nen chon ngay muon hon de bao ve suc khoe.
+        </Text>
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: accepted }}
+          onPress={() => onAcceptChange(!accepted)}
+          style={styles.riskRow}
+        >
+          <View style={[styles.checkbox, accepted ? styles.checkboxChecked : null]}>
+            {accepted ? <Text style={styles.checkboxText}>✓</Text> : null}
+          </View>
+          <Text style={styles.riskText}>Toi hieu rui ro va van muon tiep tuc</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  return (
+    <View style={[styles.deadlineBox, styles.deadlineBoxSafe]}>
+      <Text style={styles.deadlineTitle}>Muc tieu kha thi</Text>
+      <Text style={styles.deadlineText}>
+        {formatNumber(validation.actualWeeks)} tuan - {formatNumber(validation.actualRate)}kg/tuan. Muc tieu kha thi va an toan.
+      </Text>
+      <Text style={styles.deadlineMeta}>Can toi thieu {validation.minWeeks} tuan, tu ngay {minDateLabel}.</Text>
+    </View>
+  );
+}
+
+function SuggestionDiffPanel({
+  items,
+  onApply,
+  onKeep,
+}: {
+  items: Array<{ label: string; oldValue: string; newValue: string; reason: string }>;
+  onApply: () => void;
+  onKeep: () => void;
+}) {
+  return (
+    <View style={styles.diffPanel}>
+      <Text style={styles.diffTitle}>De xuat dieu chinh</Text>
+      {items.map((item) => (
+        <View key={item.label} style={styles.diffItem}>
+          <Text style={styles.diffLabel}>{item.label}</Text>
+          <View style={styles.diffValueRow}>
+            <Text style={styles.diffOldValue}>{item.oldValue}</Text>
+            <Text style={styles.diffArrow}>→</Text>
+            <Text style={styles.diffNewValue}>{item.newValue}</Text>
+          </View>
+          <Text style={styles.diffReason}>{item.reason}</Text>
+        </View>
+      ))}
+      <Button onPress={onApply} title="Ap dung de xuat" />
+      <Button onPress={onKeep} title="Giu nguyen lua chon cua toi" variant="secondary" />
     </View>
   );
 }
@@ -470,9 +702,137 @@ function SegmentedControl<T extends string>({
   );
 }
 
+function InlineNumberPicker({
+  activePicker,
+  fallbackValue,
+  id,
+  label,
+  max,
+  min,
+  onConfirm,
+  onOpen,
+  suffix,
+  value,
+}: {
+  activePicker: PersonalPickerKey | null;
+  fallbackValue: number;
+  id: PersonalPickerKey;
+  label: string;
+  max: number;
+  min: number;
+  onConfirm: (value: number) => void;
+  onOpen: (id: PersonalPickerKey) => void;
+  suffix: string;
+  value: number | null;
+}) {
+  const isActive = activePicker === id;
+  const [draftValue, setDraftValue] = useState(value ?? fallbackValue);
+
+  return (
+    <View style={styles.personalField}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => onOpen(id)}
+        style={({ pressed }) => [
+          styles.pickerRow,
+          isActive ? styles.pickerRowActive : null,
+          pressed ? styles.pickerRowPressed : null,
+        ]}
+      >
+        <Text style={styles.pickerRowLabel}>{label}</Text>
+        <Text style={[styles.pickerRowValue, value === null ? styles.pickerRowPlaceholder : null]}>
+          {value === null ? `-- ${suffix}` : `${value} ${suffix}`}
+        </Text>
+      </Pressable>
+
+      {isActive ? (
+        <View style={styles.inlinePickerPanel}>
+          <ScrollPicker
+            label={`Chon ${label.toLowerCase()}`}
+            max={max}
+            min={min}
+            onChange={setDraftValue}
+            suffix={suffix}
+            value={draftValue}
+          />
+          <View style={styles.inlinePickerActions}>
+            <Button onPress={() => onConfirm(draftValue)} title="OK" />
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function isInRange(value: number | null, min: number, max: number): value is number {
+  return value !== null && value >= min && value <= max;
+}
+
 function parseOptionalNumber(value: string): number | undefined {
   const parsed = Number(value.replace(",", "."));
   return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+function validateTargetDeadline({
+  currentWeight,
+  targetWeight,
+  weeklyRate,
+  targetDate,
+  goal,
+}: {
+  currentWeight: number | null;
+  targetWeight: number | undefined;
+  weeklyRate: number;
+  targetDate: string;
+  goal: UserGoal;
+}): DeadlineValidationState | null {
+  if (goal === "maintain" || currentWeight === null || targetWeight === undefined || weeklyRate <= 0) {
+    return null;
+  }
+
+  const delta = Math.abs(targetWeight - currentWeight);
+  if (delta <= 0) {
+    return null;
+  }
+
+  const selectedDate = parseDateValue(targetDate);
+  if (!selectedDate) {
+    return null;
+  }
+
+  const today = startOfToday();
+  const minWeeks = Math.max(Math.ceil(delta / weeklyRate), 1);
+  const minDate = addDays(today, minWeeks * 7);
+  const daysAvailable = Math.max((selectedDate.getTime() - today.getTime()) / 86400000, 0);
+  const actualWeeks = daysAvailable / 7;
+  const actualRate = actualWeeks > 0 ? delta / actualWeeks : delta;
+  const maxWeeklyRate = getDeadlineMaxWeeklyRate(goal, currentWeight, targetWeight);
+  const base = {
+    minWeeks,
+    minDate: formatDateValue(minDate),
+    actualWeeks,
+    actualRate,
+    delta,
+    maxWeeklyRate,
+    requestedWeeklyRate: weeklyRate,
+  };
+
+  if (selectedDate < minDate) {
+    return { ...base, status: "danger" };
+  }
+
+  if (actualRate > maxWeeklyRate) {
+    return { ...base, status: actualRate <= maxWeeklyRate * 1.5 ? "warning" : "danger" };
+  }
+
+  return { ...base, status: "safe" };
+}
+
+function getDeadlineMaxWeeklyRate(goal: UserGoal, currentWeight: number, targetWeight: number): number {
+  if (goal === "gain_muscle" || targetWeight > currentWeight) {
+    return MAX_WEEKLY_GAIN;
+  }
+  return MAX_WEEKLY_LOSS;
 }
 
 function getSuggestedWeeklyRate(targetWeight: number | undefined, currentWeight: number): number {
@@ -503,6 +863,22 @@ function getFutureDate(daysFromToday: number): string {
   return formatDateValue(date);
 }
 
+function addDays(date: Date, days: number): Date {
+  const next = new Date(date);
+  next.setDate(next.getDate() + days);
+  return next;
+}
+
+function parseDateValue(value: string): Date | null {
+  const [year, month, day] = value.split("-").map((part) => Number(part));
+  if (!year || !month || !day) {
+    return null;
+  }
+  const date = new Date(year, month - 1, day);
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
+
 function formatDateValue(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -510,8 +886,72 @@ function formatDateValue(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+function formatDisplayDate(value: string): string {
+  const date = parseDateValue(value);
+  if (!date) {
+    return value;
+  }
+  return `${String(date.getDate()).padStart(2, "0")}/${String(date.getMonth() + 1).padStart(2, "0")}/${date.getFullYear()}`;
+}
+
 function formatInitialNumber(value: number | null | undefined): string {
   return value ? String(value) : "";
+}
+
+function formatNumber(value: number): string {
+  if (!Number.isFinite(value)) {
+    return "0";
+  }
+  return Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
+}
+
+function getSuggestionDiffItems(
+  result: WeightGoalResponse,
+  submittedPlan: SubmittedGoalPlan | null,
+  gender: Gender,
+): Array<{ label: string; oldValue: string; newValue: string; reason: string }> {
+  if (!submittedPlan || result.is_feasible) {
+    return [];
+  }
+
+  const items: Array<{ label: string; oldValue: string; newValue: string; reason: string }> = [];
+  if (Math.abs(submittedPlan.weeklyGoal - result.weekly_rate_kg) >= 0.001) {
+    items.push({
+      label: submittedPlan.goal === "gain_muscle" ? "Toc do tang can" : "Toc do giam can",
+      oldValue: `${formatNumber(submittedPlan.weeklyGoal)} kg/tuan`,
+      newValue: `${formatNumber(result.weekly_rate_kg)} kg/tuan`,
+      reason: "An toan hon, ben vung hon",
+    });
+  }
+
+  if (result.suggested_target_date && result.suggested_target_date !== submittedPlan.targetDate) {
+    items.push({
+      label: "Thoi han",
+      oldValue: formatDisplayDate(submittedPlan.targetDate),
+      newValue: formatDisplayDate(result.suggested_target_date),
+      reason: "Phu hop voi toc do de xuat",
+    });
+  }
+
+  const oldCalories = calculateDailyCalories(result.tdee, submittedPlan.goal, submittedPlan.weeklyGoal, gender);
+  if (oldCalories !== result.daily_calorie_goal) {
+    items.push({
+      label: "Calories/ngay",
+      oldValue: `${oldCalories.toLocaleString("en-US")} kcal`,
+      newValue: `${result.daily_calorie_goal.toLocaleString("en-US")} kcal`,
+      reason: "Du nang luong, tranh thieu hut",
+    });
+  }
+
+  return items;
+}
+
+function calculateDailyCalories(tdee: number, goal: UserGoal, weeklyRate: number, gender: Gender): number {
+  const dailyAdjustment = (weeklyRate * 7700) / 7;
+  const rawCalories =
+    goal === "lose_weight" ? tdee - dailyAdjustment : goal === "gain_muscle" ? tdee + dailyAdjustment : tdee;
+  const floor = gender === "female" ? 1200 : 1500;
+  return Math.round(Math.max(rawCalories, floor));
 }
 
 const styles = StyleSheet.create({
@@ -589,8 +1029,57 @@ const styles = StyleSheet.create({
   inlineInput: {
     flex: 1,
   },
-  pickerGrid: {
+  personalRows: {
     gap: spacing.md,
+  },
+  personalField: {
+    gap: spacing.sm,
+  },
+  pickerRow: {
+    minHeight: 58,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.md,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.md,
+  },
+  pickerRowActive: {
+    borderColor: colors.primary,
+    backgroundColor: colors.surfaceMuted,
+  },
+  pickerRowPressed: {
+    opacity: 0.82,
+  },
+  pickerRowLabel: {
+    flex: 1,
+    color: colors.text,
+    fontSize: typography.body,
+    fontWeight: "800",
+  },
+  pickerRowValue: {
+    color: colors.text,
+    fontSize: typography.body,
+    fontWeight: "900",
+  },
+  pickerRowPlaceholder: {
+    color: colors.textMuted,
+    fontWeight: "700",
+  },
+  inlinePickerPanel: {
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceMuted,
+    padding: spacing.md,
+    gap: spacing.md,
+  },
+  inlinePickerActions: {
+    alignSelf: "flex-end",
+    minWidth: 120,
   },
   targetWeightRow: {
     flexDirection: "row",
@@ -617,6 +1106,126 @@ const styles = StyleSheet.create({
   suggestionText: {
     fontSize: typography.caption,
     fontWeight: "800",
+    lineHeight: 18,
+  },
+  deadlineCalendarDanger: {
+    borderRadius: radius.md,
+    borderWidth: 2,
+    borderColor: colors.danger,
+    overflow: "hidden",
+  },
+  deadlineBox: {
+    borderRadius: radius.md,
+    borderWidth: 1,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  deadlineBoxDanger: {
+    borderColor: colors.danger,
+    backgroundColor: "#FEE2E2",
+  },
+  deadlineBoxWarning: {
+    borderColor: colors.accent,
+    backgroundColor: "#FFF7E6",
+  },
+  deadlineBoxSafe: {
+    borderColor: colors.primary,
+    backgroundColor: colors.surfaceMuted,
+  },
+  deadlineTitle: {
+    color: colors.text,
+    fontSize: typography.body,
+    fontWeight: "900",
+  },
+  deadlineText: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    fontWeight: "700",
+    lineHeight: 18,
+  },
+  deadlineMeta: {
+    color: colors.primary,
+    fontSize: typography.caption,
+    fontWeight: "800",
+  },
+  riskRow: {
+    minHeight: 40,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surface,
+  },
+  checkboxChecked: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primary,
+  },
+  checkboxText: {
+    color: colors.surface,
+    fontSize: typography.caption,
+    fontWeight: "900",
+  },
+  riskText: {
+    flex: 1,
+    color: colors.text,
+    fontSize: typography.caption,
+    fontWeight: "800",
+  },
+  diffPanel: {
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    backgroundColor: colors.surfaceMuted,
+    padding: spacing.md,
+    gap: spacing.md,
+  },
+  diffTitle: {
+    color: colors.text,
+    fontSize: typography.body,
+    fontWeight: "900",
+  },
+  diffItem: {
+    gap: spacing.xs,
+  },
+  diffLabel: {
+    color: colors.text,
+    fontSize: typography.caption,
+    fontWeight: "900",
+  },
+  diffValueRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  diffOldValue: {
+    color: colors.textMuted,
+    fontSize: typography.body,
+    fontWeight: "800",
+    textDecorationLine: "line-through",
+  },
+  diffArrow: {
+    color: colors.textMuted,
+    fontSize: typography.body,
+    fontWeight: "900",
+  },
+  diffNewValue: {
+    color: colors.primary,
+    fontSize: typography.body,
+    fontWeight: "900",
+  },
+  diffReason: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    fontStyle: "italic",
     lineHeight: 18,
   },
   segmented: {

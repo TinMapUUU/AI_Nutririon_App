@@ -1,10 +1,13 @@
 import axios from "axios";
+import Constants from "expo-constants";
 import type { ImagePickerAsset } from "expo-image-picker";
 import { Platform } from "react-native";
 
 import { getFreshSupabaseSession } from "@/lib/supabase";
 import type {
   DailySummary,
+  DeadlineValidationPayload,
+  DeadlineValidationResult,
   DateWithLogStats,
   DatesWithLogsResponse,
   EntitlementResponse,
@@ -26,8 +29,100 @@ import type {
   WeightGoalResponse,
 } from "@/types/api";
 
+const DEFAULT_API_PORT = "8000";
+const DEFAULT_API_PATH = "/api/v1";
+
+type ExpoConstantsWithDevHosts = {
+  expoConfig?: { hostUri?: string } | null;
+  expoGoConfig?: { debuggerHost?: string } | null;
+  manifest?: { debuggerHost?: string; hostUri?: string } | null;
+  manifest2?: { extra?: { expoClient?: { hostUri?: string } } } | null;
+};
+
+function getHostname(value: string | undefined): string | null {
+  if (!value) {
+    return null;
+  }
+
+  const normalized = value.includes("://") ? value : `http://${value}`;
+
+  try {
+    return new URL(normalized).hostname;
+  } catch {
+    return null;
+  }
+}
+
+function isLocalhost(host: string | null): boolean {
+  return host === "localhost" || host === "127.0.0.1" || host === "0.0.0.0";
+}
+
+function isPrivateIPv4(host: string | null): boolean {
+  if (!host) {
+    return false;
+  }
+
+  const parts = host.split(".").map((part) => Number(part));
+  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) {
+    return false;
+  }
+
+  const first = parts[0];
+  const second = parts[1];
+  if (first === undefined || second === undefined) {
+    return false;
+  }
+
+  return first === 10 || (first === 172 && second >= 16 && second <= 31) || (first === 192 && second === 168);
+}
+
+function getExpoDevHost(): string | null {
+  if (Platform.OS === "web" || !__DEV__) {
+    return null;
+  }
+
+  const constants = Constants as unknown as ExpoConstantsWithDevHosts;
+  const hostCandidates = [
+    constants.expoConfig?.hostUri,
+    constants.expoGoConfig?.debuggerHost,
+    constants.manifest?.debuggerHost,
+    constants.manifest?.hostUri,
+    constants.manifest2?.extra?.expoClient?.hostUri,
+  ];
+
+  for (const candidate of hostCandidates) {
+    const host = getHostname(candidate);
+    if (host && !isLocalhost(host)) {
+      return host;
+    }
+  }
+
+  return null;
+}
+
+function resolveApiBaseUrl(): string {
+  const envUrl = process.env.EXPO_PUBLIC_API_URL;
+  const envHost = getHostname(envUrl);
+  const expoDevHost = getExpoDevHost();
+
+  if (
+    expoDevHost &&
+    (!envUrl || isLocalhost(envHost) || (isPrivateIPv4(envHost) && envHost !== expoDevHost))
+  ) {
+    return `http://${expoDevHost}:${DEFAULT_API_PORT}${DEFAULT_API_PATH}`;
+  }
+
+  return envUrl ?? `http://localhost:${DEFAULT_API_PORT}${DEFAULT_API_PATH}`;
+}
+
+export const API_BASE_URL = resolveApiBaseUrl();
+
+if (__DEV__) {
+  console.log(`[api] baseURL: ${API_BASE_URL}`);
+}
+
 export const apiClient = axios.create({
-  baseURL: process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:8000/api/v1",
+  baseURL: API_BASE_URL,
   timeout: 30000,
 });
 
@@ -169,6 +264,11 @@ export async function submitOnboarding(payload: OnboardingPayload): Promise<User
 
 export async function updateWeightGoal(payload: WeightGoalPayload): Promise<WeightGoalResponse> {
   const { data } = await apiClient.put<WeightGoalResponse>("/profile/weight-goal", payload);
+  return data;
+}
+
+export async function validateDeadline(payload: DeadlineValidationPayload): Promise<DeadlineValidationResult> {
+  const { data } = await apiClient.post<DeadlineValidationResult>("/profile/validate-deadline", payload);
   return data;
 }
 

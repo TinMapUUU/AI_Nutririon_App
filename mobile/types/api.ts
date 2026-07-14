@@ -66,6 +66,24 @@ export type WeightGoalPayload = {
   activity_level: ActivityLevel;
 };
 
+export type DeadlineValidationPayload = {
+  current_weight_kg: number;
+  target_weight_kg: number;
+  weekly_goal_kg: number;
+  deadline_date: string;
+  goal: UserGoal;
+};
+
+export type DeadlineValidationResult = {
+  is_valid: boolean;
+  min_weeks: number;
+  actual_weeks: number;
+  actual_weekly_rate: number;
+  suggested_deadline: string;
+  warning_level: "safe" | "warning" | "danger";
+  warning_message: string | null;
+};
+
 export type WeightGoalResponse = {
   id: string;
   user_id: string;

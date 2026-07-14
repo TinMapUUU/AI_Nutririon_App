@@ -30,11 +30,15 @@ type FoodState = {
   selectedDate: string;
   datesWithLogs: DateWithLogStats[];
   dailySummary: DailySummary | null;
+  lastFetchTime: number | null;
+  lastFetchDate: string | null;
   recipes: Recipe[];
   scanResult: AIScanResponse | null;
   isLoading: boolean;
+  isRefreshing: boolean;
   error: string | null;
   setSelectedDate: (date: string) => void;
+  shouldRefetchDailySummary: (date?: string) => boolean;
   fetchDailySummary: (date?: string) => Promise<void>;
   fetchDatesWithLogs: (month?: string) => Promise<void>;
   searchFoods: (query: string) => Promise<FoodSearchResult[]>;
@@ -52,6 +56,7 @@ type FoodState = {
 let dailySummaryController: AbortController | null = null;
 let dailySummaryRequestId = 0;
 let datesWithLogsController: AbortController | null = null;
+const DAILY_SUMMARY_STALE_MS = 60_000;
 
 export function formatDateInput(date: Date): string {
   const year = date.getFullYear();
@@ -109,28 +114,48 @@ export const useFoodStore = create<FoodState>((set, get) => ({
   selectedDate: formatDateInput(new Date()),
   datesWithLogs: [],
   dailySummary: null,
+  lastFetchTime: null,
+  lastFetchDate: null,
   recipes: [],
   scanResult: null,
   isLoading: false,
+  isRefreshing: false,
   error: null,
 
   setSelectedDate: (date) => set({ selectedDate: date }),
 
+  shouldRefetchDailySummary: (date) => {
+    const state = get();
+    const logDate = date ?? state.selectedDate;
+    return (
+      !state.dailySummary ||
+      state.lastFetchDate !== logDate ||
+      !state.lastFetchTime ||
+      Date.now() - state.lastFetchTime > DAILY_SUMMARY_STALE_MS
+    );
+  },
+
   fetchDailySummary: async (date) => {
     const logDate = date ?? get().selectedDate;
+    const hasCachedSummary = Boolean(get().dailySummary);
     dailySummaryController?.abort();
     const controller = new AbortController();
     const requestId = dailySummaryRequestId + 1;
     dailySummaryController = controller;
     dailySummaryRequestId = requestId;
 
-    set({ isLoading: true, error: null });
+    set({ isLoading: !hasCachedSummary, isRefreshing: hasCachedSummary, error: null });
     try {
       const data = await getDailySummary(logDate, controller.signal);
       if (controller.signal.aborted || requestId !== dailySummaryRequestId) {
         return;
       }
-      set({ dailySummary: data, selectedDate: logDate });
+      set({
+        dailySummary: data,
+        selectedDate: logDate,
+        lastFetchDate: logDate,
+        lastFetchTime: Date.now(),
+      });
     } catch (error) {
       if (isRequestCanceled(error)) {
         return;
@@ -140,7 +165,7 @@ export const useFoodStore = create<FoodState>((set, get) => ({
     } finally {
       if (dailySummaryController === controller) {
         dailySummaryController = null;
-        set({ isLoading: false });
+        set({ isLoading: false, isRefreshing: false });
       }
     }
   },
