@@ -17,8 +17,11 @@ from app.models.food import CuisineType, Food, FoodDatabaseVN, FoodSource
 from app.models.food_log import FoodLog, MealType
 from app.models.ai_scan import AIScan, ScanModel
 from app.models.subscription import Subscription, SubscriptionPlan, SubscriptionStatus
+from app.models.payment import UsageActionType, UsagePoolType
 from app.schemas.ai_scan import AIScanResponse, AIScanResult, ConfirmScanRequest
 from app.services.ai_service import analyze_food_image, encode_image_to_base64
+from app.services.payment_service import get_subscription_by_user_id, is_entitled
+from app.services.usage_service import ensure_nutrition_scan_allowed, log_usage
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -318,29 +321,18 @@ async def _scan_food_impl(
     if len(image_bytes) > MAX_FILE_SIZE:
         raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Image too large (max 10MB)")
 
-    is_premium = await _is_premium(db, current_user.id)
-    daily_count = await _get_daily_scan_count(db, current_user.id)
-    daily_scan_limit = _get_scan_limit(is_premium)
-
-    if settings.AI_SCAN_FREE_LIMIT_ENABLED and not is_premium and daily_count >= settings.AI_SCAN_DAILY_FREE_LIMIT:
-        return JSONResponse(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            content={
-                "detail": (
-                    f"Đã đạt giới hạn {settings.AI_SCAN_DAILY_FREE_LIMIT} lần scan/ngày. "
-                    "Nâng cấp Premium để scan không giới hạn."
-                ),
-                "scans_used": min(daily_count, settings.AI_SCAN_DAILY_FREE_LIMIT),
-                "scans_limit": settings.AI_SCAN_DAILY_FREE_LIMIT,
-                "upgrade_url": "/subscription",
-            },
-        )
+    subscription = await get_subscription_by_user_id(db, current_user.id)
+    usage_limit = await ensure_nutrition_scan_allowed(db, user_id=current_user.id, subscription=subscription)
+    daily_count = int(usage_limit.used)
+    daily_scan_limit = int(usage_limit.limit)
 
     image_data_url = await encode_image_to_base64(image_bytes, file.content_type)
 
     local_scan = await _try_local_model_scan(request, db, image_bytes)
     if local_scan:
         result, model_used, inference_time_ms, vn_food_id = local_scan
+        matched_local_model = True
+        credit_cost = 0.0
     else:
         started_at = perf_counter()
         try:
@@ -351,6 +343,8 @@ async def _scan_food_impl(
         inference_time_ms = int((perf_counter() - started_at) * 1000)
         model_used = ScanModel.GPT4O
         vn_food_id = None
+        matched_local_model = False
+        credit_cost = 10.0
 
     scan = AIScan(
         id=str(uuid.uuid4()),
@@ -365,6 +359,14 @@ async def _scan_food_impl(
     )
     db.add(scan)
     await db.flush()
+    await log_usage(
+        db,
+        user_id=current_user.id,
+        action_type=UsageActionType.SCAN_CALORIE,
+        pool_type=UsagePoolType.NUTRITION_SCAN,
+        credit_cost=credit_cost,
+        matched_local_model=matched_local_model,
+    )
 
     return AIScanResponse(
         scan_id=scan.id,

@@ -6,7 +6,8 @@ from sqlalchemy.orm import selectinload
 from app.core.database import get_db
 from app.core.security import verify_supabase_token, extract_user_id
 from app.models.user import User
-from app.models.subscription import Subscription, SubscriptionPlan, SubscriptionStatus
+from app.models.subscription import Subscription
+from app.services.payment_service import is_entitled
 
 bearer_scheme = HTTPBearer()
 
@@ -36,16 +37,12 @@ async def get_premium_user(
     db: AsyncSession = Depends(get_db),
 ) -> User:
     result = await db.execute(
-        select(Subscription).where(
-            Subscription.user_id == current_user.id,
-            Subscription.status == SubscriptionStatus.ACTIVE,
-            Subscription.plan.in_([SubscriptionPlan.PREMIUM, SubscriptionPlan.FAMILY]),
-        )
+        select(Subscription).where(Subscription.user_id == current_user.id)
     )
     sub = result.scalar_one_or_none()
-    if not sub:
+    if not is_entitled(sub):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Premium subscription required",
+            detail={"error": "premium_required", "message": "Tinh nang nay can goi Premium"},
         )
     return current_user

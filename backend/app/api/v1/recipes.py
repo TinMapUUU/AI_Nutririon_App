@@ -20,6 +20,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.food import FoodDatabaseVN
+from app.models.payment import UsageActionType, UsagePoolType
 from app.models.recipe import Recipe
 from app.models.user import User, UserProfile
 from app.models.weight_goal import WeightGoal
@@ -37,7 +38,9 @@ from app.schemas.recipe import (
     RecipeResponse,
     RecipeUpdate,
 )
+from app.services.payment_service import get_subscription_by_user_id
 from app.services.ai_service import encode_image_to_base64
+from app.services.usage_service import ensure_recipe_ai_allowed, log_usage
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -1292,8 +1295,16 @@ def apply_recipe_body(recipe: Recipe, body: RecipeCreate | RecipeUpdate) -> None
 async def generate_recipe_from_url(
     body: RecipeGenerateFromUrlRequest,
     current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ):
     try:
+        subscription = await get_subscription_by_user_id(db, current_user.id)
+        await ensure_recipe_ai_allowed(
+            db,
+            user_id=current_user.id,
+            subscription=subscription,
+            estimated_credit_cost=2.0,
+        )
         url_content = await fetch_url_content(body.url)
         page_context = build_url_recipe_context(url_content)
         tiktok_instruction = ""
@@ -1336,6 +1347,14 @@ Nếu CONTEXT không liên quan món ăn/công thức, trả {{ "error": "Không
         generated = normalize_generated_recipe(data, error_detail, url_content.source_reliability)
         if not generated.image_url and url_content.image_url:
             generated.image_url = url_content.image_url
+        await log_usage(
+            db,
+            user_id=current_user.id,
+            action_type=UsageActionType.RECIPE_URL,
+            pool_type=UsagePoolType.RECIPE_AI,
+            credit_cost=2.0,
+            matched_local_model=False,
+        )
         return generated
     except HTTPException:
         raise
@@ -1358,6 +1377,14 @@ async def identify_dish_from_image(
         local_identification = await try_identify_recipe_with_local_model(request, db, image_bytes)
         if local_identification:
             food_vn, confidence, alternatives, inference_time_ms = local_identification
+            await log_usage(
+                db,
+                user_id=current_user.id,
+                action_type=UsageActionType.IDENTIFY_DISH,
+                pool_type=UsagePoolType.RECIPE_AI,
+                credit_cost=0.0,
+                matched_local_model=True,
+            )
             logger.info(
                 "recipe_identify_dish_local_pth",
                 extra={
@@ -1379,6 +1406,13 @@ async def identify_dish_from_image(
                 nutrition_reference=build_recipe_nutrition_reference(food_vn),
             )
 
+        subscription = await get_subscription_by_user_id(db, current_user.id)
+        await ensure_recipe_ai_allowed(
+            db,
+            user_id=current_user.id,
+            subscription=subscription,
+            estimated_credit_cost=10.0,
+        )
         category, category_confidence = await classify_recipe_image(image_url)
         if category == "not_food" or category_confidence < 0.5:
             raise HTTPException(
@@ -1408,6 +1442,14 @@ async def identify_dish_from_image(
                 "dish_confidence": identified["confidence"],
                 "user_id": current_user.id,
             },
+        )
+        await log_usage(
+            db,
+            user_id=current_user.id,
+            action_type=UsageActionType.IDENTIFY_DISH,
+            pool_type=UsagePoolType.RECIPE_AI,
+            credit_cost=10.0,
+            matched_local_model=False,
         )
         return IdentifyDishResponse(
             dish_name=dish_name,
@@ -1440,6 +1482,13 @@ async def generate_recipe_from_image(
         local_identification = await try_identify_recipe_with_local_model(request, db, image_bytes)
         if local_identification:
             food_vn, confidence, alternatives, inference_time_ms = local_identification
+            subscription = await get_subscription_by_user_id(db, current_user.id)
+            await ensure_recipe_ai_allowed(
+                db,
+                user_id=current_user.id,
+                subscription=subscription,
+                estimated_credit_cost=2.0,
+            )
             generated = await lookup_recipe_from_name(
                 food_vn.name_vi,
                 dish_name_en=food_vn.name_en,
@@ -1458,8 +1507,23 @@ async def generate_recipe_from_image(
                     "user_id": current_user.id,
                 },
             )
+            await log_usage(
+                db,
+                user_id=current_user.id,
+                action_type=UsageActionType.RECIPE_IMAGE,
+                pool_type=UsagePoolType.RECIPE_AI,
+                credit_cost=2.0,
+                matched_local_model=True,
+            )
             return generated.model_copy(update={"image_url": image_url})
 
+        subscription = await get_subscription_by_user_id(db, current_user.id)
+        await ensure_recipe_ai_allowed(
+            db,
+            user_id=current_user.id,
+            subscription=subscription,
+            estimated_credit_cost=12.0,
+        )
         category, category_confidence = await classify_recipe_image(image_url)
         if category == "not_food" or category_confidence < 0.5:
             raise HTTPException(
@@ -1499,6 +1563,14 @@ async def generate_recipe_from_image(
                 "user_id": current_user.id,
             },
         )
+        await log_usage(
+            db,
+            user_id=current_user.id,
+            action_type=UsageActionType.RECIPE_IMAGE,
+            pool_type=UsagePoolType.RECIPE_AI,
+            credit_cost=12.0,
+            matched_local_model=False,
+        )
         return generated
     except HTTPException:
         raise
@@ -1513,11 +1585,19 @@ async def generate_recipe_from_image(
 async def generate_recipe_from_name(
     body: RecipeGenerateFromNameRequest,
     current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ):
     try:
         nutrition_reference = body.nutrition_reference
         if nutrition_reference and not recipe_reference_matches_dish(body.dish_name, nutrition_reference):
             nutrition_reference = None
+        subscription = await get_subscription_by_user_id(db, current_user.id)
+        await ensure_recipe_ai_allowed(
+            db,
+            user_id=current_user.id,
+            subscription=subscription,
+            estimated_credit_cost=2.0,
+        )
 
         generated = await lookup_recipe_from_name(
             body.dish_name.strip(),
@@ -1530,6 +1610,14 @@ async def generate_recipe_from_name(
         logger.info(
             "recipe_name_lookup_pipeline",
             extra={"label": generated.label, "user_id": current_user.id},
+        )
+        await log_usage(
+            db,
+            user_id=current_user.id,
+            action_type=UsageActionType.RECIPE_IMAGE,
+            pool_type=UsagePoolType.RECIPE_AI,
+            credit_cost=2.0,
+            matched_local_model=nutrition_reference is not None,
         )
         return generated
     except HTTPException:
@@ -1547,6 +1635,13 @@ async def optimize_recipe(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    subscription = await get_subscription_by_user_id(db, current_user.id)
+    await ensure_recipe_ai_allowed(
+        db,
+        user_id=current_user.id,
+        subscription=subscription,
+        estimated_credit_cost=2.0,
+    )
     profile_context = await build_profile_context(current_user.id, db)
     ingredient_context = json.dumps(
         [ingredient_to_prompt_payload(ingredient) for ingredient in body.ingredients],
@@ -1596,7 +1691,16 @@ changes viết tiếng Việt, ngắn gọn, giải thích lý do."""
                 {"role": "user", "content": prompt},
             ]
         )
-        return normalize_optimize_response(data, body)
+        optimized = normalize_optimize_response(data, body)
+        await log_usage(
+            db,
+            user_id=current_user.id,
+            action_type=UsageActionType.OPTIMIZE,
+            pool_type=UsagePoolType.RECIPE_AI,
+            credit_cost=2.0,
+            matched_local_model=False,
+        )
+        return optimized
     except HTTPException:
         raise
     except Exception as exc:

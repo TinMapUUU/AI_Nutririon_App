@@ -3,7 +3,7 @@ export type UserGoal = "lose_weight" | "maintain" | "gain_muscle";
 export type ActivityLevel = "sedentary" | "light" | "moderate" | "active" | "very_active";
 export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
 export type SubscriptionPlan = "free" | "premium" | "family";
-export type SubscriptionStatus = "active" | "cancelled" | "expired" | "trial";
+export type SubscriptionStatus = "active" | "cancelled" | "expired" | "trial" | "grace_period" | "billing_issue";
 export type FoodSource = "usda" | "custom" | "ai_generated" | "user_created" | "vn_database";
 export type RecipeSource = "url" | "image";
 export type SourceReliability = "high" | "medium" | "low";
@@ -350,6 +350,19 @@ export type Subscription = {
   user_id: string;
   plan: SubscriptionPlan;
   status: SubscriptionStatus;
+  revenuecat_app_user_id?: string | null;
+  entitlement?: string | null;
+  product_id?: "premium_monthly" | "premium_annual" | "premium_lifetime" | string | null;
+  is_lifetime?: boolean;
+  current_period_end?: string | null;
+  will_renew?: boolean;
+  store?: "web" | "app_store" | "play_store" | null;
   expires_at: string | null;
   created_at: string;
+  updated_at?: string;
+};
+
+export type EntitlementResponse = {
+  entitled: boolean;
+  subscription: Subscription | null;
 };

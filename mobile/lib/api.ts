@@ -7,6 +7,7 @@ import type {
   DailySummary,
   DateWithLogStats,
   DatesWithLogsResponse,
+  EntitlementResponse,
   GeneratedRecipe,
   IdentifyDishResponse,
   OnboardingPayload,
@@ -183,6 +184,18 @@ export async function getActiveWeightGoal(): Promise<WeightGoalResponse> {
 
 export async function getSubscription(): Promise<Subscription> {
   const { data } = await apiClient.get<Subscription>("/subscriptions/me");
+  return data;
+}
+
+export async function getEntitlement(): Promise<EntitlementResponse> {
+  const { data } = await apiClient.get<EntitlementResponse>("/payments/entitlement");
+  return data;
+}
+
+export async function syncRevenueCatEntitlement(revenueCatAppUserId: string): Promise<EntitlementResponse> {
+  const { data } = await apiClient.post<EntitlementResponse>("/payments/sync", {
+    revenueCatAppUserId,
+  });
   return data;
 }
 

@@ -26,16 +26,16 @@ export function PaywallModal({
           <View style={styles.iconWrap}>
             <Zap color={colors.primary} size={32} />
           </View>
-          <Text style={styles.title}>Đã dùng hết lượt scan hôm nay</Text>
+          <Text style={styles.title}>Đã chạm giới hạn hôm nay</Text>
           <Text style={styles.description}>
-            Gói Free giới hạn 5 lần scan/ngày. Nâng cấp Premium để scan không giới hạn.
+            Bạn đang dùng khá tích cực. Nâng cấp Premium để có hạn mức cao hơn và dùng thoải mái hơn.
           </Text>
           <View style={styles.counterBox}>
             <Text style={styles.counterText}>
               Đã dùng: {scansUsed}/{scansLimit} lần hôm nay
             </Text>
           </View>
-          <Text style={styles.note}>Lượt scan sẽ được tính lại khi sang ngày mới.</Text>
+          <Text style={styles.note}>Hạn mức scan sẽ được tính lại khi sang ngày mới.</Text>
           <View style={styles.actions}>
             <Button onPress={onUpgrade} title="Nâng cấp Premium" />
             <Button onPress={onClose} title="Để sau" variant="secondary" />

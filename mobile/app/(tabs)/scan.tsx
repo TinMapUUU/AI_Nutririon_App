@@ -78,6 +78,10 @@ function getErrorMessage(error: unknown): string {
     if (record.msg) {
       return getErrorMessage(record.msg);
     }
+
+    if (record.error) {
+      return getErrorMessage(record.error);
+    }
   }
 
   const text = String(error);
@@ -112,6 +116,10 @@ function getScanLimitPayload(error: unknown): ScanLimitPayload | null {
   }
 
   const data = response.data as Record<string, unknown>;
+  const detail = typeof data.detail === "object" && data.detail !== null ? data.detail as Record<string, unknown> : data;
+  if (detail.error === "soft_limit_reached") {
+    return { scansUsed: 5, scansLimit: 5 };
+  }
   const scansUsed = Number(data.scans_used);
   const scansLimit = Number(data.scans_limit);
 

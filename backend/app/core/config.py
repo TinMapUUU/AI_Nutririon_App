@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     STRIPE_SECRET_KEY: str = ""
     STRIPE_WEBHOOK_SECRET: str = ""
     REVENUECAT_API_KEY: str = ""
+    REVENUECAT_WEBHOOK_SECRET: str = ""
     STRIPE_PREMIUM_PRICE_ID: str = ""
     STRIPE_FAMILY_PRICE_ID: str = ""
     ENVIRONMENT: str = "development"

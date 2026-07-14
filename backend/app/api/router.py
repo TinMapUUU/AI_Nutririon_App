@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api.v1 import auth, foods, food_logs, recipes, profile, profiles, subscriptions, ai_scan
+from app.api.v1 import auth, foods, food_logs, recipes, profile, profiles, subscriptions, ai_scan, payments
 
 api_router = APIRouter()
 
@@ -11,3 +11,4 @@ api_router.include_router(food_logs.router, prefix="/food-logs", tags=["food-log
 api_router.include_router(recipes.router, prefix="/recipes", tags=["recipes"])
 api_router.include_router(ai_scan.router, prefix="/ai-scan", tags=["ai-scan"])
 api_router.include_router(subscriptions.router, prefix="/subscriptions", tags=["subscriptions"])
+api_router.include_router(payments.router, prefix="/payments", tags=["payments"])

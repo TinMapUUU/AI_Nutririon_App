@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from sqlalchemy import String, DateTime, Enum as SAEnum, ForeignKey, Index
+from sqlalchemy import Boolean, String, DateTime, Enum as SAEnum, ForeignKey, Index
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import UUID
 from app.core.database import Base
@@ -18,6 +18,14 @@ class SubscriptionStatus(str, enum.Enum):
     CANCELLED = "cancelled"
     EXPIRED = "expired"
     TRIAL = "trial"
+    GRACE_PERIOD = "grace_period"
+    BILLING_ISSUE = "billing_issue"
+
+
+class SubscriptionStore(str, enum.Enum):
+    WEB = "web"
+    APP_STORE = "app_store"
+    PLAY_STORE = "play_store"
 
 
 class Subscription(Base):
@@ -45,6 +53,20 @@ class Subscription(Base):
         nullable=False,
     )
     revenuecat_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    revenuecat_app_user_id: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    entitlement: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    product_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    is_lifetime: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    will_renew: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    store: Mapped[SubscriptionStore | None] = mapped_column(
+        SAEnum(
+            SubscriptionStore,
+            name="subscription_store",
+            values_callable=lambda enum_cls: [item.value for item in enum_cls],
+        ),
+        nullable=True,
+    )
+    current_period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     stripe_customer_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     stripe_subscription_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     trial_ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

@@ -16,7 +16,8 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { ScrollPicker } from "@/components/ui/ScrollPicker";
-import { apiClient, getApiErrorMessage } from "@/lib/api";
+import { getApiErrorMessage, getEntitlement, syncRevenueCatEntitlement } from "@/lib/api";
+import { openRevenueCatCheckout, type PremiumProductId } from "@/lib/payments";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import { useAuthStore } from "@/stores/authStore";
 import type { Subscription, UserProfile, WeightGoalResponse } from "@/types/api";
@@ -66,11 +67,11 @@ export default function ProfileScreen() {
   const isWide = width >= 980;
 
   const loadSubscription = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const { data } = await apiClient.get<Subscription>("/subscriptions/me");
-      setSubscription(data);
+      setLoading(true);
+      setError(null);
+      try {
+      const entitlement = await getEntitlement();
+      setSubscription(entitlement.subscription);
     } catch (error) {
       const message = getApiErrorMessage(error);
       if (!message.toLowerCase().includes("not found")) {
@@ -156,11 +157,30 @@ export default function ProfileScreen() {
     void loadWeightGoalHistory();
   }
 
-  function handlePaymentUnavailable() {
-    Alert.alert(
-      "Thanh toan chua bat",
-      "Ban web nen dung nha cung cap thanh toan ho tro Viet Nam, ban mobile co the dung RevenueCat IAP.",
-    );
+  async function handleUpgrade(productId: PremiumProductId) {
+    if (!backendUser?.id) {
+      Alert.alert("Can dang nhap", "Dang nhap lai truoc khi nang cap.");
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+    try {
+      const opened = await openRevenueCatCheckout(productId, backendUser.id);
+      if (!opened) {
+        Alert.alert(
+          "Chua cau hinh checkout",
+          "Them RevenueCat Web Billing URL vao EXPO_PUBLIC_REVENUECAT_PLUS_URL/PRO_URL/LIFETIME_URL.",
+        );
+        return;
+      }
+      const entitlement = await syncRevenueCatEntitlement(backendUser.id);
+      setSubscription(entitlement.subscription);
+    } catch (error) {
+      setError(getApiErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
   }
 
   const profile = backendUser?.profile;
@@ -310,19 +330,26 @@ export default function ProfileScreen() {
               </View>
               <Text style={styles.plan}>{subscription?.plan ?? "free"}</Text>
               <InfoRow label="Status" value={subscription?.status ?? "active"} />
+              {subscription?.product_id ? <InfoRow label="Product" value={subscription.product_id} /> : null}
               <Text style={styles.meta}>
-                Upgrade se noi cong thanh toan o buoc sau.
+                Plus 69.000d/thang, Pro 499.000d/nam, Lifetime 899.000d.
               </Text>
               {error ? <Text style={styles.error}>{error}</Text> : null}
               <Button
                 loading={loading}
-                onPress={handlePaymentUnavailable}
-                title="Upgrade Premium"
+                onPress={() => void handleUpgrade("premium_monthly")}
+                title="Plus - 69.000d/thang"
               />
               <Button
                 loading={loading}
-                onPress={handlePaymentUnavailable}
-                title="Upgrade Family"
+                onPress={() => void handleUpgrade("premium_annual")}
+                title="Pro - tiet kiem 40%"
+                variant="secondary"
+              />
+              <Button
+                loading={loading}
+                onPress={() => void handleUpgrade("premium_lifetime")}
+                title="Lifetime - mua 1 lan"
                 variant="secondary"
               />
             </Card>
