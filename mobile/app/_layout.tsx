@@ -9,9 +9,21 @@ import { useAuthStore } from "@/stores/authStore";
 
 export default function RootLayout() {
   const router = useRouter();
-  const segments = useSegments();
-  const { session, backendUser, initialized, isLoading, isOnboarded, initialize } =
-    useAuthStore();
+
+  // Chỉ gọi useSegments một lần ở cấp cao nhất của component.
+  const segments = useSegments() as readonly string[];
+
+  const group = segments[0] ?? "";
+  const route = segments[1] ?? "";
+
+  const {
+    session,
+    backendUser,
+    initialized,
+    isLoading,
+    isOnboarded,
+    initialize,
+  } = useAuthStore();
 
   useEffect(() => {
     void initialize();
@@ -22,32 +34,48 @@ export default function RootLayout() {
       return;
     }
 
-    const group = segments[0];
-    const route = segments[1];
     const isAuthRoute = group === "(auth)";
+    const isPublicAuthRoute =
+      isAuthRoute && (route === "login" || route === "register");
 
+    // Chưa đăng nhập: chỉ cho phép login/register.
+    // Onboarding yêu cầu phải có session.
     if (!session) {
-      if (!isAuthRoute) {
+      if (!isPublicAuthRoute) {
         router.replace("/(auth)/login");
       }
+
       return;
     }
 
+    // Đã có session nhưng backend chưa tải xong user.
     if (!backendUser) {
       return;
     }
 
+    // Đã đăng nhập nhưng chưa onboarding.
     if (!isOnboarded) {
-      if (route !== "onboarding") {
+      if (!isAuthRoute || route !== "onboarding") {
         router.replace("/(auth)/onboarding");
       }
+
       return;
     }
 
+    // Đã đăng nhập và onboarding xong nhưng vẫn đang ở auth.
     if (isAuthRoute) {
       router.replace("/(tabs)");
     }
-  }, [backendUser, initialized, isLoading, isOnboarded, router, segments, session]);
+  }, [
+    backendUser,
+    group,
+    initialized,
+    isLoading,
+    isOnboarded,
+    route,
+    router,
+    session,
+  ]);
 
   if (!initialized) {
     return (
@@ -62,6 +90,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
+
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="(tabs)" />
