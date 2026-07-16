@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.user import User, UserProfile
 from app.models.weight_goal import WeightGoal
 from app.schemas.user import OnboardingRequest, WeightGoalRequest
-from app.services.calorie_calculator import calculate_weight_goal
+from app.services.calorie_calculator import calculate_weight_goal, estimate_activity_level
 
 
 def calculate_age(dob: date, today: date | None = None) -> int:
@@ -53,6 +53,13 @@ async def create_weight_goal_snapshot(
     weight_kg = payload.weight_kg if payload.weight_kg is not None else profile.weight_kg
     goal = payload.goal if payload.goal is not None else profile.goal
     activity_level = payload.activity_level if payload.activity_level is not None else profile.activity_level
+    activity_type = getattr(payload, "activity_type", None) or profile.activity_type
+    sessions_per_week = getattr(payload, "sessions_per_week", None) or profile.sessions_per_week
+    minutes_per_session = getattr(payload, "minutes_per_session", None) or profile.minutes_per_session
+    workout_style = getattr(payload, "workout_style", None) or profile.workout_style
+
+    if sessions_per_week is not None and minutes_per_session is not None:
+        activity_level = estimate_activity_level(sessions_per_week, minutes_per_session)
 
     age = get_user_age(user)
 
@@ -76,6 +83,10 @@ async def create_weight_goal_snapshot(
         age=age,
         goal=goal,
         activity_level=activity_level,
+        activity_type=activity_type,
+        sessions_per_week=sessions_per_week,
+        minutes_per_session=minutes_per_session,
+        workout_style=workout_style,
         target_weight_kg=payload.target_weight_kg,
         target_date=payload.target_date,
         weekly_rate_kg=payload.weekly_goal_kg,
@@ -111,6 +122,10 @@ async def create_weight_goal_snapshot(
     profile.weekly_goal_kg = calculation.weekly_rate_kg
     profile.goal = goal
     profile.activity_level = activity_level
+    profile.activity_type = activity_type
+    profile.sessions_per_week = sessions_per_week
+    profile.minutes_per_session = minutes_per_session
+    profile.workout_style = workout_style
     profile.daily_calorie_goal = calculation.daily_calorie_goal
     profile.daily_protein_goal_g = calculation.protein_g
     profile.daily_carbs_goal_g = calculation.carb_g

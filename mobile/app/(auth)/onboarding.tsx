@@ -16,10 +16,16 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { Input } from "@/components/ui/Input";
+import {
+  ActivityHabitPicker,
+  calculatePreviewBmr,
+  getActivityLevelFromInfo,
+  normalizeActivityInfo,
+} from "@/components/ui/ActivityHabitPicker";
 import { ScrollPicker } from "@/components/ui/ScrollPicker";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import { useAuthStore } from "@/stores/authStore";
-import type { ActivityLevel, Gender, UserGoal, WeightGoalResponse } from "@/types/api";
+import type { Gender, UserGoal, WeightGoalResponse } from "@/types/api";
 
 const steps = ["Thong tin", "Muc tieu", "Van dong", "Ket qua"];
 
@@ -27,14 +33,6 @@ const goals: Array<{ label: string; value: UserGoal }> = [
   { label: "Giam can", value: "lose_weight" },
   { label: "Duy tri", value: "maintain" },
   { label: "Tang co", value: "gain_muscle" },
-];
-
-const activityLevels: Array<{ label: string; value: ActivityLevel }> = [
-  { label: "It van dong", value: "sedentary" },
-  { label: "Nhe", value: "light" },
-  { label: "Vua", value: "moderate" },
-  { label: "Nhieu", value: "active" },
-  { label: "Rat nhieu", value: "very_active" },
 ];
 
 const genders: Array<{ label: string; value: Gender }> = [
@@ -83,7 +81,7 @@ export default function OnboardingScreen() {
   );
   const [activeSuggestionRate, setActiveSuggestionRate] = useState<number | null>(null);
   const [goal, setGoal] = useState<UserGoal>(profile?.goal ?? "lose_weight");
-  const [activityLevel, setActivityLevel] = useState<ActivityLevel>(profile?.activity_level ?? "moderate");
+  const [activityInfo, setActivityInfo] = useState(() => normalizeActivityInfo(profile));
   const [activePersonalPicker, setActivePersonalPicker] = useState<PersonalPickerKey | null>(null);
   const [riskAccepted, setRiskAccepted] = useState(false);
   const [submittedPlan, setSubmittedPlan] = useState<SubmittedGoalPlan | null>(null);
@@ -98,6 +96,13 @@ export default function OnboardingScreen() {
   const weeklyRateValue = useMemo(
     () => parseOptionalNumber(weeklyGoal) ?? defaultSuggestedWeeklyRate,
     [defaultSuggestedWeeklyRate, weeklyGoal]
+  );
+
+  const activityLevel = useMemo(() => getActivityLevelFromInfo(activityInfo), [activityInfo]);
+
+  const activityPreviewBmr = useMemo(
+    () => calculatePreviewBmr(gender, weight, height, age),
+    [age, gender, height, weight]
   );
 
   const deadlineValidation = useMemo(
@@ -163,6 +168,10 @@ export default function OnboardingScreen() {
         weekly_goal_kg: goal === "maintain" ? undefined : nextWeeklyGoal,
         goal,
         activity_level: activityLevel,
+        activity_type: activityInfo.activity_type,
+        sessions_per_week: activityInfo.sessions_per_week,
+        minutes_per_session: activityInfo.minutes_per_session,
+        workout_style: activityInfo.workout_style,
       });
       setSubmittedPlan({
         weeklyGoal: nextWeeklyGoal,
@@ -372,12 +381,11 @@ export default function OnboardingScreen() {
     if (step === 2) {
       return (
         <>
-          <Text style={styles.label}>Muc van dong</Text>
-          <SegmentedControl items={activityLevels} value={activityLevel} onChange={setActivityLevel} />
-          <Text style={styles.hint}>
-            BMR va TDEE se duoc tinh bang cong thuc Mifflin-St Jeor, sau do chia macro theo muc
-            tieu cua ban.
-          </Text>
+          <ActivityHabitPicker
+            bmr={activityPreviewBmr}
+            onChange={(nextValue) => setActivityInfo(nextValue)}
+            value={activityInfo}
+          />
         </>
       );
     }

@@ -16,11 +16,20 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { Input } from "@/components/ui/Input";
+import {
+  ActivityHabitPicker,
+  activityInfoEquals,
+  calculatePreviewBmr,
+  estimateTdeeChange,
+  getActivityLevelFromInfo,
+  normalizeActivityInfo,
+  type ActivityField,
+} from "@/components/ui/ActivityHabitPicker";
 import { getApiErrorMessage, getEntitlement, syncRevenueCatEntitlement } from "@/lib/api";
 import { openRevenueCatCheckout, type PremiumProductId } from "@/lib/payments";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import { useAuthStore } from "@/stores/authStore";
-import type { Subscription, UserProfile, WeightGoalResponse } from "@/types/api";
+import type { ActivityInfo, Subscription, TDEEChangeEstimate, UserProfile, WeightGoalResponse } from "@/types/api";
 
 const goals = [
   { label: "Giam can", value: "lose_weight" },
@@ -80,7 +89,12 @@ export default function ProfileScreen() {
   const [weeklyGoal, setWeeklyGoal] = useState("");
   const [goal, setGoal] = useState<GoalValue>("maintain");
   const [activityLevel, setActivityLevel] = useState<ActivityValue>("moderate");
+  const [activityInfo, setActivityInfo] = useState<ActivityInfo>(() => normalizeActivityInfo(null));
+  const [savedActivityInfo, setSavedActivityInfo] = useState<ActivityInfo>(() => normalizeActivityInfo(null));
+  const [activityChangedField, setActivityChangedField] = useState<ActivityField | null>(null);
+  const [activityChangeEstimate, setActivityChangeEstimate] = useState<TDEEChangeEstimate | null>(null);
   const isWide = width >= 980;
+  const profile = backendUser?.profile;
 
   const loadSubscription = useCallback(async () => {
       setLoading(true);
@@ -106,9 +120,9 @@ export default function ProfileScreen() {
   }, [loadActiveWeightGoal, loadSubscription, loadWeightGoalHistory]);
 
   useEffect(() => {
-    const profile = backendUser?.profile;
+    const nextActivityInfo = normalizeActivityInfo(profile);
     const nextGoal = activeWeightGoal?.goal ?? profile?.goal;
-    const nextActivityLevel = activeWeightGoal?.activity_level ?? profile?.activity_level;
+    const nextActivityLevel = activeWeightGoal?.activity_level ?? profile?.activity_level ?? getActivityLevelFromInfo(nextActivityInfo);
     const nextTargetDate = activeWeightGoal?.target_date ?? profile?.target_date ?? "";
     setHeight(formatInitialInteger(profile?.height_cm, 170));
     setWeight(formatInitialInteger(activeWeightGoal?.current_weight_kg ?? profile?.weight_kg, 60));
@@ -120,6 +134,10 @@ export default function ProfileScreen() {
     setWeeklyGoal(formatInitialNumber(activeWeightGoal?.weekly_rate_kg ?? profile?.weekly_goal_kg));
     setGoal(isGoalValue(nextGoal) ? nextGoal : "maintain");
     setActivityLevel(isActivityValue(nextActivityLevel) ? nextActivityLevel : "moderate");
+    setActivityInfo(nextActivityInfo);
+    setSavedActivityInfo(nextActivityInfo);
+    setActivityChangedField(null);
+    setActivityChangeEstimate(null);
   }, [activeWeightGoal, backendUser, isEditingTargetDate]);
 
   const canSave = useMemo(() => {
@@ -127,6 +145,15 @@ export default function ProfileScreen() {
   }, [height, weight]);
 
   const targetWeightValue = useMemo(() => parseOptionalNumber(targetWeight), [targetWeight]);
+  const displayAge = getDisplayAge(backendUser?.dob, backendUser?.age);
+  const activityPreviewBmr = useMemo(
+    () => activeWeightGoal?.bmr ?? calculatePreviewBmr(backendUser?.gender, weight, height, displayAge),
+    [activeWeightGoal?.bmr, backendUser?.gender, displayAge, height, weight],
+  );
+  const isActivityDirty = useMemo(
+    () => !activityInfoEquals(activityInfo, savedActivityInfo),
+    [activityInfo, savedActivityInfo],
+  );
 
   const deadlineValidation = useMemo(
     () =>
@@ -139,29 +166,64 @@ export default function ProfileScreen() {
     [draftTargetDate, goal, targetWeightValue, weight],
   );
 
-  async function handleSaveProfile() {
-    setSaveMessage(null);
-    try {
-      let nextGoal: WeightGoalResponse | null = null;
-      const goalChanged = hasWeightGoalChanged({
+  const hasWeightGoalChanges = useMemo(
+    () =>
+      hasWeightGoalChanged({
         activeWeightGoal,
-        activityLevel,
+        activityLevel: getActivityLevelFromInfo(activityInfo),
         goal,
         height,
         profile,
         targetDate,
         targetWeight,
         weight,
-      });
+      }),
+    [activeWeightGoal, activityInfo, goal, height, profile, targetDate, targetWeight, weight],
+  );
 
-      if (goalChanged) {
+  const hasProfileChanges = hasWeightGoalChanges || isActivityDirty;
+
+  function resetProfileDrafts() {
+    const nextActivityInfo = normalizeActivityInfo(profile);
+    const nextGoal = activeWeightGoal?.goal ?? profile?.goal;
+    const nextActivityLevel = activeWeightGoal?.activity_level ?? profile?.activity_level ?? getActivityLevelFromInfo(nextActivityInfo);
+    const nextTargetDate = activeWeightGoal?.target_date ?? profile?.target_date ?? "";
+
+    setHeight(formatInitialInteger(profile?.height_cm, 170));
+    setWeight(formatInitialInteger(activeWeightGoal?.current_weight_kg ?? profile?.weight_kg, 60));
+    setTargetWeight(formatInitialNumber(activeWeightGoal?.target_weight_kg ?? profile?.target_weight_kg));
+    setTargetDate(nextTargetDate);
+    setDraftTargetDate(nextTargetDate || getFutureDate(84));
+    setIsEditingTargetDate(false);
+    setWeeklyGoal(formatInitialNumber(activeWeightGoal?.weekly_rate_kg ?? profile?.weekly_goal_kg));
+    setGoal(isGoalValue(nextGoal) ? nextGoal : "maintain");
+    setActivityLevel(isActivityValue(nextActivityLevel) ? nextActivityLevel : "moderate");
+    setActivityInfo(nextActivityInfo);
+    setSavedActivityInfo(nextActivityInfo);
+    setActivityChangedField(null);
+    setActivityChangeEstimate(null);
+    setEditingMeasurement(null);
+    setMeasurementDraft("");
+    setSaveMessage(null);
+  }
+
+  async function handleSaveProfile() {
+    setSaveMessage(null);
+    try {
+      let nextGoal: WeightGoalResponse | null = null;
+
+      if (hasProfileChanges) {
         nextGoal = await updateWeightGoal({
           height_cm: height,
           weight_kg: weight,
           target_weight_kg: targetWeightValue,
           target_date: targetDate.trim() || undefined,
           goal,
-          activity_level: activityLevel,
+          activity_level: getActivityLevelFromInfo(activityInfo),
+          activity_type: activityInfo.activity_type,
+          sessions_per_week: activityInfo.sessions_per_week,
+          minutes_per_session: activityInfo.minutes_per_session,
+          workout_style: activityInfo.workout_style,
         });
       }
 
@@ -171,9 +233,21 @@ export default function ProfileScreen() {
       setSaveMessage(
         nextGoal ? `Da cap nhat muc tieu: ${nextGoal.daily_calorie_goal} kcal/ngay.` : "Da cap nhat profile.",
       );
+      setActivityLevel(getActivityLevelFromInfo(activityInfo));
+      setSavedActivityInfo(activityInfo);
+      setActivityChangedField(null);
+      setActivityChangeEstimate(null);
     } catch {
       Alert.alert("Cap nhat that bai", "Kiem tra thong tin va thu lai.");
     }
+  }
+
+  function handleActivityInfoChange(nextValue: ActivityInfo, changedField: ActivityField) {
+    setActivityInfo(nextValue);
+    setActivityLevel(getActivityLevelFromInfo(nextValue));
+    setActivityChangedField(changedField);
+    setActivityChangeEstimate(estimateTdeeChange(savedActivityInfo, nextValue, activityPreviewBmr));
+    setSaveMessage(null);
   }
 
   function startMeasurementEdit(field: MeasurementField) {
@@ -262,7 +336,11 @@ export default function ProfileScreen() {
         target_weight_kg: targetWeightValue,
         target_date: draftTargetDate,
         goal,
-        activity_level: activityLevel,
+        activity_level: getActivityLevelFromInfo(activityInfo),
+        activity_type: activityInfo.activity_type,
+        sessions_per_week: activityInfo.sessions_per_week,
+        minutes_per_session: activityInfo.minutes_per_session,
+        workout_style: activityInfo.workout_style,
       });
       setTargetDate(draftTargetDate);
       setIsEditingTargetDate(false);
@@ -304,10 +382,8 @@ export default function ProfileScreen() {
     }
   }
 
-  const profile = backendUser?.profile;
   const dailyTarget = activeWeightGoal?.daily_calorie_goal ?? profile?.daily_calorie_goal ?? 0;
   const displayWeight = activeWeightGoal?.current_weight_kg ?? profile?.weight_kg;
-  const displayAge = getDisplayAge(backendUser?.dob, backendUser?.age);
   const displayWeeklyGoal = parseOptionalNumber(weeklyGoal);
   const canConfirmTargetDate = Boolean(targetWeightValue) && deadlineValidation?.status !== "danger";
 
@@ -454,8 +530,16 @@ export default function ProfileScreen() {
             <Text style={styles.label}>Muc tieu</Text>
             <SegmentedControl items={goals} value={goal} onChange={setGoal} />
 
-            <Text style={styles.label}>Muc van dong</Text>
-            <SegmentedControl items={activityLevels} value={activityLevel} onChange={setActivityLevel} />
+            <View style={styles.activitySection}>
+              <Text style={styles.sectionTitle}>Thoi quen van dong</Text>
+              <ActivityHabitPicker
+                bmr={activityPreviewBmr}
+                changedField={activityChangedField}
+                changeEstimate={activityChangeEstimate}
+                onChange={handleActivityInfoChange}
+                value={activityInfo}
+              />
+            </View>
 
             {activeWeightGoal && !activeWeightGoal.is_feasible ? (
               <View style={styles.warningBox}>
@@ -474,13 +558,23 @@ export default function ProfileScreen() {
             ) : null}
 
             {saveMessage ? <Text style={styles.success}>{saveMessage}</Text> : null}
-            <Button
-              disabled={!canSave}
-              icon={<Save color={colors.surface} size={18} />}
-              loading={authLoading}
-              onPress={handleSaveProfile}
-              title="Luu thay doi"
-            />
+            <View style={styles.profileActions}>
+              <Button
+                disabled={!hasProfileChanges || authLoading}
+                onPress={resetProfileDrafts}
+                title="Huy thay doi"
+                variant="secondary"
+                style={styles.profileActionButton}
+              />
+              <Button
+                disabled={!canSave || !hasProfileChanges}
+                icon={<Save color={colors.surface} size={18} />}
+                loading={authLoading}
+                onPress={handleSaveProfile}
+                title="Luu thay doi"
+                style={styles.profileActionButton}
+              />
+            </View>
           </Card>
 
           <View style={[styles.sideColumn, isWide ? styles.sideColumnWide : null]}>
@@ -1055,6 +1149,21 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     padding: spacing.md,
     gap: spacing.md,
+  },
+  activitySection: {
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    padding: spacing.md,
+    gap: spacing.md,
+  },
+  profileActions: {
+    flexDirection: "row",
+    gap: spacing.md,
+  },
+  profileActionButton: {
+    flex: 1,
   },
   measurementActions: {
     flexDirection: "row",

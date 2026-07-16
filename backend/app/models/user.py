@@ -2,7 +2,7 @@ import enum
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, Enum as SAEnum, Float, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import Boolean, Date, DateTime, Enum as SAEnum, Float, ForeignKey, Index, Integer, JSON, String, Text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -27,6 +27,12 @@ class ActivityLevel(str, enum.Enum):
     MODERATE = "moderate"
     ACTIVE = "active"
     VERY_ACTIVE = "very_active"
+
+
+class WorkoutStyle(str, enum.Enum):
+    INTERVAL = "interval"
+    CONTINUOUS = "continuous"
+    MIXED = "mixed"
 
 
 class User(Base):
@@ -115,6 +121,10 @@ class UserProfile(Base):
         ),
         nullable=True,
     )
+    activity_type: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    sessions_per_week: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    minutes_per_session: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    workout_style: Mapped[str | None] = mapped_column(String(32), nullable=True)
     daily_calorie_goal: Mapped[int | None] = mapped_column(Integer, nullable=True)
     daily_protein_goal_g: Mapped[int | None] = mapped_column(Integer, nullable=True)
     daily_carbs_goal_g: Mapped[int | None] = mapped_column(Integer, nullable=True)

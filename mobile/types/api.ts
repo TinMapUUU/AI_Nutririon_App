@@ -1,6 +1,8 @@
 export type Gender = "male" | "female" | "other";
 export type UserGoal = "lose_weight" | "maintain" | "gain_muscle";
 export type ActivityLevel = "sedentary" | "light" | "moderate" | "active" | "very_active";
+export type ActivityType = "gym" | "running" | "swimming" | "sports" | "walking" | "other";
+export type WorkoutStyle = "interval" | "continuous" | "mixed";
 export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
 export type SubscriptionPlan = "free" | "premium" | "family";
 export type SubscriptionStatus = "active" | "cancelled" | "expired" | "trial" | "grace_period" | "billing_issue";
@@ -19,11 +21,30 @@ export type UserProfile = {
   weekly_goal_kg: number | null;
   goal: UserGoal | null;
   activity_level: ActivityLevel | null;
+  activity_type: ActivityType[] | null;
+  sessions_per_week: number | null;
+  minutes_per_session: number | null;
+  workout_style: WorkoutStyle | null;
   daily_calorie_goal: number | null;
   daily_protein_goal_g: number | null;
   daily_carbs_goal_g: number | null;
   daily_fat_goal_g: number | null;
   updated_at: string;
+};
+
+export type ActivityInfo = {
+  activity_type: ActivityType[];
+  sessions_per_week: number;
+  minutes_per_session: number;
+  workout_style: WorkoutStyle;
+};
+
+export type TDEEChangeEstimate = {
+  old_tdee: number;
+  new_tdee: number;
+  difference: number;
+  percent_change: number;
+  message: string;
 };
 
 export type UserResponse = {
@@ -50,6 +71,10 @@ export type OnboardingPayload = {
   weekly_goal_kg?: number;
   goal?: UserGoal;
   activity_level?: ActivityLevel;
+  activity_type?: ActivityType[];
+  sessions_per_week?: number;
+  minutes_per_session?: number;
+  workout_style?: WorkoutStyle;
 };
 
 export type UserProfileUpdatePayload = Partial<UserProfile> & {
@@ -64,6 +89,10 @@ export type WeightGoalPayload = {
   weekly_goal_kg?: number;
   goal: UserGoal;
   activity_level: ActivityLevel;
+  activity_type?: ActivityType[];
+  sessions_per_week?: number;
+  minutes_per_session?: number;
+  workout_style?: WorkoutStyle;
 };
 
 export type DeadlineValidationPayload = {

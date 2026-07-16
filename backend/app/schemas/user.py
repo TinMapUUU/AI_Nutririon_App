@@ -3,6 +3,10 @@ from datetime import date, datetime
 from typing import Literal, Optional
 from app.models.user import ActivityLevel, Gender, UserGoal
 
+ActivityType = Literal["gym", "running", "swimming", "sports", "walking", "other"]
+WorkoutStyle = Literal["interval", "continuous", "mixed"]
+WorkoutMinutes = Literal[30, 60, 90, 120, 150]
+
 
 class UserProfileCreate(BaseModel):
     height_cm: Optional[float] = None
@@ -12,6 +16,10 @@ class UserProfileCreate(BaseModel):
     weekly_goal_kg: Optional[float] = None
     goal: Optional[UserGoal] = None
     activity_level: Optional[ActivityLevel] = None
+    activity_type: Optional[list[ActivityType]] = None
+    sessions_per_week: Optional[int] = Field(default=None, ge=1, le=7)
+    minutes_per_session: Optional[WorkoutMinutes] = None
+    workout_style: Optional[WorkoutStyle] = None
     daily_calorie_goal: Optional[int] = None
     daily_protein_goal_g: Optional[int] = None
     daily_carbs_goal_g: Optional[int] = None
@@ -61,6 +69,10 @@ class OnboardingRequest(BaseModel):
     weekly_goal_kg: Optional[float] = None
     goal: Optional[UserGoal] = None
     activity_level: Optional[ActivityLevel] = None
+    activity_type: Optional[list[ActivityType]] = None
+    sessions_per_week: Optional[int] = Field(default=None, ge=1, le=7)
+    minutes_per_session: Optional[WorkoutMinutes] = None
+    workout_style: Optional[WorkoutStyle] = None
 
 
 class UserProfileUpdate(UserProfileCreate):
@@ -75,6 +87,10 @@ class WeightGoalRequest(BaseModel):
     weekly_goal_kg: Optional[float] = None
     goal: UserGoal
     activity_level: ActivityLevel
+    activity_type: Optional[list[ActivityType]] = None
+    sessions_per_week: Optional[int] = Field(default=None, ge=1, le=7)
+    minutes_per_session: Optional[WorkoutMinutes] = None
+    workout_style: Optional[WorkoutStyle] = None
 
 
 class DeadlineValidationRequest(BaseModel):

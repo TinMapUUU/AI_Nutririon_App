@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from datetime import date, timedelta
 from math import ceil
+from typing import Any, Mapping
 
 from app.models.user import ActivityLevel, Gender, UserGoal
 
@@ -20,6 +21,12 @@ ACTIVITY_FACTORS = {
     ActivityLevel.MODERATE.value: 1.55,
     ActivityLevel.ACTIVE.value: 1.725,
     ActivityLevel.VERY_ACTIVE.value: 1.9,
+}
+
+WORKOUT_STYLE_FACTORS = {
+    "interval": 0.9,
+    "continuous": 1.1,
+    "mixed": 1.0,
 }
 
 
@@ -59,6 +66,15 @@ class DeadlineValidationResult:
     suggested_deadline: date
     warning_level: str
     warning_message: str | None
+
+
+@dataclass(frozen=True)
+class TDEEChangeEstimate:
+    old_tdee: int
+    new_tdee: int
+    difference: int
+    percent_change: float
+    message: str
 
 
 def _enum_value(value: str | Gender | UserGoal | ActivityLevel) -> str:
@@ -153,8 +169,109 @@ def calculate_bmr(gender: str | Gender, weight_kg: float, height_cm: float, age:
     return base + 5
 
 
-def calculate_tdee(bmr: float, activity_level: str | ActivityLevel) -> float:
-    return bmr * ACTIVITY_FACTORS.get(_enum_value(activity_level), ACTIVITY_FACTORS[ActivityLevel.MODERATE.value])
+def estimate_activity_level(sessions_per_week: int | None, minutes_per_session: int | None) -> ActivityLevel:
+    weekly_minutes = (sessions_per_week or 0) * (minutes_per_session or 0)
+    if weekly_minutes < 60:
+        return ActivityLevel.SEDENTARY
+    if weekly_minutes < 150:
+        return ActivityLevel.LIGHT
+    if weekly_minutes < 300:
+        return ActivityLevel.MODERATE
+    if weekly_minutes <= 420:
+        return ActivityLevel.ACTIVE
+    return ActivityLevel.VERY_ACTIVE
+
+
+def calculate_activity_multiplier(
+    activity_level: str | ActivityLevel | None = None,
+    activity_type: list[str] | None = None,
+    sessions_per_week: int | None = None,
+    minutes_per_session: int | None = None,
+    workout_style: str | None = None,
+) -> float:
+    if sessions_per_week is None or minutes_per_session is None:
+        resolved_level = _enum_value(activity_level or ActivityLevel.MODERATE)
+        return ACTIVITY_FACTORS.get(resolved_level, ACTIVITY_FACTORS[ActivityLevel.MODERATE.value])
+
+    weekly_minutes = sessions_per_week * minutes_per_session
+    if weekly_minutes < 60:
+        multiplier = ACTIVITY_FACTORS[ActivityLevel.SEDENTARY.value]
+    elif weekly_minutes < 150:
+        multiplier = ACTIVITY_FACTORS[ActivityLevel.LIGHT.value]
+    elif weekly_minutes < 300:
+        multiplier = ACTIVITY_FACTORS[ActivityLevel.MODERATE.value]
+    elif weekly_minutes <= 420:
+        multiplier = ACTIVITY_FACTORS[ActivityLevel.ACTIVE.value]
+    else:
+        multiplier = ACTIVITY_FACTORS[ActivityLevel.VERY_ACTIVE.value]
+
+    multiplier *= WORKOUT_STYLE_FACTORS.get(str(workout_style or "mixed"), 1.0)
+
+    # Multiple selected activity types help context, but duration/frequency remain the source of truth.
+    _ = activity_type
+    return min(max(multiplier, ACTIVITY_FACTORS[ActivityLevel.SEDENTARY.value]), ACTIVITY_FACTORS[ActivityLevel.VERY_ACTIVE.value])
+
+
+def calculate_tdee(
+    bmr: float,
+    activity_level: str | ActivityLevel | None = None,
+    activity_type: list[str] | None = None,
+    sessions_per_week: int | None = None,
+    minutes_per_session: int | None = None,
+    workout_style: str | None = None,
+) -> float:
+    return bmr * calculate_activity_multiplier(
+        activity_level=activity_level,
+        activity_type=activity_type,
+        sessions_per_week=sessions_per_week,
+        minutes_per_session=minutes_per_session,
+        workout_style=workout_style,
+    )
+
+
+def estimate_tdee_change(old_params: Mapping[str, Any], new_params: Mapping[str, Any]) -> TDEEChangeEstimate:
+    bmr = float(new_params.get("bmr") or old_params.get("bmr") or 0)
+    old_tdee = int(
+        round(
+            old_params.get("tdee")
+            or calculate_tdee(
+                bmr,
+                old_params.get("activity_level"),
+                old_params.get("activity_type"),
+                old_params.get("sessions_per_week"),
+                old_params.get("minutes_per_session"),
+                old_params.get("workout_style"),
+            )
+        )
+    )
+    new_tdee = int(
+        round(
+            new_params.get("tdee")
+            or calculate_tdee(
+                bmr,
+                new_params.get("activity_level"),
+                new_params.get("activity_type"),
+                new_params.get("sessions_per_week"),
+                new_params.get("minutes_per_session"),
+                new_params.get("workout_style"),
+            )
+        )
+    )
+    difference = new_tdee - old_tdee
+    percent_change = round((difference / old_tdee) * 100, 1) if old_tdee else 0.0
+    if difference > 0:
+        message = f"TDEE tang khoang +{difference} kcal/ngay ({percent_change:+.1f}%)."
+    elif difference < 0:
+        message = f"TDEE giam khoang {difference} kcal/ngay ({percent_change:.1f}%)."
+    else:
+        message = "TDEE gan nhu khong doi."
+    return TDEEChangeEstimate(
+        old_tdee=old_tdee,
+        new_tdee=new_tdee,
+        difference=difference,
+        percent_change=percent_change,
+        message=message,
+    )
 
 
 def get_max_safe_weekly_rate_kg(goal: str | UserGoal, current_weight_kg: float) -> float:
@@ -240,13 +357,24 @@ def calculate_weight_goal(
     age: int,
     goal: str | UserGoal,
     activity_level: str | ActivityLevel,
+    activity_type: list[str] | None = None,
+    sessions_per_week: int | None = None,
+    minutes_per_session: int | None = None,
+    workout_style: str | None = None,
     target_weight_kg: float | None = None,
     target_date: date | None = None,
     weekly_rate_kg: float | None = None,
     calculated_at: date | None = None,
 ) -> WeightGoalCalculation:
     bmr = calculate_bmr(gender, weight_kg, height_cm, age)
-    tdee = calculate_tdee(bmr, activity_level)
+    tdee = calculate_tdee(
+        bmr,
+        activity_level=activity_level,
+        activity_type=activity_type,
+        sessions_per_week=sessions_per_week,
+        minutes_per_session=minutes_per_session,
+        workout_style=workout_style,
+    )
     rate = resolve_weekly_rate(
         goal=goal,
         current_weight_kg=weight_kg,

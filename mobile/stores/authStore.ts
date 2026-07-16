@@ -21,7 +21,7 @@ import {
   refreshSupabaseSession,
   supabase,
 } from "@/lib/supabase";
-import type { OnboardingPayload, UserResponse, WeightGoalPayload, WeightGoalResponse } from "@/types/api";
+import type { OnboardingPayload, UserProfileUpdatePayload, UserResponse, WeightGoalPayload, WeightGoalResponse } from "@/types/api";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -48,7 +48,7 @@ type AuthState = {
   loadActiveWeightGoal: () => Promise<WeightGoalResponse | null>;
   loadWeightGoalHistory: () => Promise<WeightGoalResponse[]>;
   updateProfileAge: (age: number) => Promise<WeightGoalResponse | null>;
-  updateProfileMeasurement: (payload: { height_cm?: number; weight_kg?: number }) => Promise<WeightGoalResponse | null>;
+  updateProfileMeasurement: (payload: UserProfileUpdatePayload) => Promise<WeightGoalResponse | null>;
   updateWeightGoal: (payload: WeightGoalPayload) => Promise<WeightGoalResponse>;
   clearError: () => void;
 };
@@ -438,21 +438,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const profile = await updateProfile(payload);
-      let activeWeightGoal: WeightGoalResponse | null = get().activeWeightGoal;
-      const nextGoal = profile.goal ?? activeWeightGoal?.goal;
-      const nextActivityLevel = profile.activity_level ?? activeWeightGoal?.activity_level;
-      const nextWeight = profile.weight_kg ?? activeWeightGoal?.current_weight_kg;
-
-      if (nextWeight && nextGoal && nextActivityLevel) {
-        activeWeightGoal = await updateWeightGoalRequest({
-          height_cm: profile.height_cm ?? undefined,
-          weight_kg: nextWeight,
-          target_weight_kg: profile.target_weight_kg ?? undefined,
-          target_date: profile.target_date ?? undefined,
-          weekly_goal_kg: profile.weekly_goal_kg ?? undefined,
-          goal: nextGoal,
-          activity_level: nextActivityLevel,
-        });
+      let activeWeightGoal: WeightGoalResponse | null = null;
+      try {
+        activeWeightGoal = await getActiveWeightGoal();
+      } catch {
+        activeWeightGoal = get().activeWeightGoal;
       }
 
       const backendUser = get().backendUser;
@@ -465,6 +455,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             weekly_goal_kg: activeWeightGoal.weekly_rate_kg,
             goal: activeWeightGoal.goal,
             activity_level: activeWeightGoal.activity_level,
+            activity_type: profile.activity_type,
+            sessions_per_week: profile.sessions_per_week,
+            minutes_per_session: profile.minutes_per_session,
+            workout_style: profile.workout_style,
             daily_calorie_goal: activeWeightGoal.daily_calorie_goal,
             daily_protein_goal_g: activeWeightGoal.protein_g,
             daily_carbs_goal_g: activeWeightGoal.carb_g,
@@ -508,6 +502,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             weekly_goal_kg: activeWeightGoal.weekly_rate_kg,
             goal: activeWeightGoal.goal,
             activity_level: activeWeightGoal.activity_level,
+            activity_type: payload.activity_type ?? backendUser.profile.activity_type,
+            sessions_per_week: payload.sessions_per_week ?? backendUser.profile.sessions_per_week,
+            minutes_per_session: payload.minutes_per_session ?? backendUser.profile.minutes_per_session,
+            workout_style: payload.workout_style ?? backendUser.profile.workout_style,
             daily_calorie_goal: activeWeightGoal.daily_calorie_goal,
             daily_protein_goal_g: activeWeightGoal.protein_g,
             daily_carbs_goal_g: activeWeightGoal.carb_g,

@@ -16,6 +16,7 @@ Migration hiện tại:
 | `006` | `backend/alembic/versions/006_add_user_age.py` | Thêm `users.age`, backfill từ `dob` nếu có, để BMR/TDEE dùng tuổi trực tiếp |
 | `007` | `backend/alembic/versions/007_recipes_diary_integration.py` | Chuẩn hóa recipe có ingredient riêng, thêm `food_logs.recipe_id`/`servings_logged` để log recipe vào Diary |
 | `008` | `backend/alembic/versions/008_recipes_redo_profile_optimization.py` | Redo Recipes: dùng `label`, `recipe_text`, `kcal`, `source`, `pinned`; bỏ cột macro/ingredient cũ và bảng `recipe_ingredients` |
+| `010` | `backend/alembic/versions/010_activity_habit_details.py` | Thêm chi tiết thói quen vận động trên `user_profiles` để tính TDEE theo buổi/tuần, phút/buổi và kiểu tập |
 
 Lệnh:
 
@@ -45,7 +46,7 @@ alembic check
 | Table | Cột quan trọng |
 |---|---|
 | `users` | `id`, `email`, `name`, `avatar_url`, `dob`, `age`, `gender`, `onboarding_completed`, timestamps |
-| `user_profiles` | `height_cm`, `weight_kg`, `target_weight_kg`, `target_date`, `weekly_goal_kg`, `goal`, `activity_level`, `daily_*_goal` |
+| `user_profiles` | `height_cm`, `weight_kg`, `target_weight_kg`, `target_date`, `weekly_goal_kg`, `goal`, `activity_level`, `activity_type`, `sessions_per_week`, `minutes_per_session`, `workout_style`, `daily_*_goal` |
 | `weight_goals` | `current_weight_kg`, `target_weight_kg`, `target_date`, `goal`, `activity_level`, `weekly_rate_kg`, `bmr`, `tdee`, `daily_calorie_goal`, `protein_g`, `fat_g`, `carb_g`, `is_feasible`, `suggested_target_date`, `is_active`, `calculated_at` |
 | `subscriptions` | `plan`, `status`, `trial_ends_at`, `expires_at`, Stripe/RevenueCat ids |
 | `food_database_vn` | `name_vi`, `name_en`, `pth_class_index`, `pth_class_name`, nutrition, `image_vector` |

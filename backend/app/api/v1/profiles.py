@@ -5,6 +5,7 @@ from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.user import User, UserProfile
 from app.schemas.user import UserProfileResponse, UserProfileUpdate, WeightGoalRequest
+from app.services.calorie_calculator import estimate_activity_level
 from app.services.weight_goal_service import create_weight_goal_snapshot
 import uuid
 
@@ -43,7 +44,27 @@ async def update_my_profile(
     for field, value in payload.items():
         setattr(profile, field, value)
 
-    if age_changed and _can_recalculate_weight_goal(current_user, profile):
+    activity_fields = {"activity_type", "sessions_per_week", "minutes_per_session", "workout_style"}
+    weight_goal_fields = {
+        "height_cm",
+        "weight_kg",
+        "target_weight_kg",
+        "target_date",
+        "weekly_goal_kg",
+        "goal",
+        "activity_level",
+        *activity_fields,
+    }
+    should_recalculate = age_changed or any(field in payload for field in weight_goal_fields)
+
+    if (
+        any(field in payload for field in activity_fields)
+        and profile.sessions_per_week is not None
+        and profile.minutes_per_session is not None
+    ):
+        profile.activity_level = estimate_activity_level(profile.sessions_per_week, profile.minutes_per_session)
+
+    if should_recalculate and _can_recalculate_weight_goal(current_user, profile):
         weight_goal_payload = WeightGoalRequest(
             height_cm=profile.height_cm,
             weight_kg=profile.weight_kg,
@@ -52,6 +73,10 @@ async def update_my_profile(
             weekly_goal_kg=profile.weekly_goal_kg,
             goal=profile.goal,
             activity_level=profile.activity_level,
+            activity_type=profile.activity_type,
+            sessions_per_week=profile.sessions_per_week,
+            minutes_per_session=profile.minutes_per_session,
+            workout_style=profile.workout_style,
         )
         try:
             await create_weight_goal_snapshot(db, current_user, profile, weight_goal_payload)
