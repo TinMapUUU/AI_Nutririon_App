@@ -300,6 +300,7 @@ export type RecipeIngredient = {
 export type RecipeNutritionReference = {
   source: string;
   dish_name: string;
+  dish_name_en?: string | null;
   vn_food_id?: number | null;
   pth_class_index?: number | null;
   serving_size_g: number;
@@ -383,6 +384,7 @@ export type RecipeOptimizePayload = {
   kcal: number;
   servings?: number;
   ingredients?: RecipeIngredient[];
+  locale?: "vi" | "en";
 };
 
 export type RecipeOptimizeResponse = {

@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime, date, timezone
 from time import perf_counter
 
-from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, status
+from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, Form, status
 from fastapi.responses import JSONResponse
 from PIL import UnidentifiedImageError
 from pydantic import ValidationError
@@ -28,6 +28,10 @@ logger = logging.getLogger(__name__)
 
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic"}
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
+
+
+def _normalize_locale(value: str | None) -> str:
+    return "en" if (value or "").lower().startswith("en") else "vi"
 
 
 def _validation_error_message(exc: ValidationError) -> str:
@@ -69,6 +73,7 @@ def _get_scan_limit(is_premium: bool) -> int:
 async def _build_local_scan_result(
     db: AsyncSession,
     prediction: dict,
+    locale: str = "vi",
 ) -> tuple[AIScanResult, int] | None:
     class_index = int(prediction["class_index"])
     result = await db.execute(
@@ -82,9 +87,10 @@ async def _build_local_scan_result(
         logger.warning("Local model predicted class_index=%s but food_database_vn row was not found", class_index)
         return None
 
+    display_name = food_vn.name_en if _normalize_locale(locale) == "en" and food_vn.name_en else food_vn.name_vi
     return (
         AIScanResult(
-            food_name=food_vn.name_vi,
+            food_name=display_name,
             food_name_vi=food_vn.name_vi,
             confidence=float(prediction["confidence"]),
             estimated_quantity_g=float(food_vn.serving_size_g or 100.0),
@@ -103,6 +109,7 @@ async def _try_local_model_scan(
     request: Request,
     db: AsyncSession,
     image_bytes: bytes,
+    locale: str = "vi",
 ) -> tuple[AIScanResult, ScanModel, int, int | None] | None:
     local_model = getattr(request.app.state, "local_model", None)
     if local_model is None or not local_model.is_available:
@@ -123,7 +130,7 @@ async def _try_local_model_scan(
         )
         return None
 
-    local_result = await _build_local_scan_result(db, prediction)
+    local_result = await _build_local_scan_result(db, prediction, locale)
     if local_result is None:
         return None
 
@@ -284,6 +291,7 @@ async def test_local_scan(request: Request, file: UploadFile = File(...)):
 async def scan_food(
     request: Request,
     file: UploadFile = File(...),
+    locale: str = Form("vi"),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -291,6 +299,7 @@ async def scan_food(
         return await _scan_food_impl(
             request=request,
             file=file,
+            locale=locale,
             current_user=current_user,
             db=db,
         )
@@ -311,6 +320,7 @@ async def scan_food(
 async def _scan_food_impl(
     request: Request,
     file: UploadFile,
+    locale: str,
     current_user: User,
     db: AsyncSession,
 ) -> AIScanResponse | JSONResponse:
@@ -328,7 +338,8 @@ async def _scan_food_impl(
 
     image_data_url = await encode_image_to_base64(image_bytes, file.content_type)
 
-    local_scan = await _try_local_model_scan(request, db, image_bytes)
+    response_locale = _normalize_locale(locale)
+    local_scan = await _try_local_model_scan(request, db, image_bytes, response_locale)
     if local_scan:
         result, model_used, inference_time_ms, vn_food_id = local_scan
         matched_local_model = True
@@ -336,7 +347,7 @@ async def _scan_food_impl(
     else:
         started_at = perf_counter()
         try:
-            result = await analyze_food_image(image_data_url)
+            result = await analyze_food_image(image_data_url, locale=response_locale)
         except Exception as e:
             raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"AI analysis failed: {str(e)}")
         result.serving_size_g = result.estimated_quantity_g

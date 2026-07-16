@@ -11,6 +11,7 @@ import {
   getRecipes,
   isRequestCanceled,
 } from "@/lib/api";
+import { getCurrentAppLanguage } from "@/lib/i18n";
 import type {
   AIScanResponse,
   ConfirmScanPayload,
@@ -265,6 +266,7 @@ export const useFoodStore = create<FoodState>((set, get) => ({
     try {
       const formData = new FormData();
       await appendScanImage(formData, asset);
+      formData.append("locale", getCurrentAppLanguage());
 
       const { data } = await apiClient.post<AIScanResponse>("/ai-scan/", formData, {
         headers: Platform.OS === "web" ? undefined : { "Content-Type": "multipart/form-data" },

@@ -1,5 +1,6 @@
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { Zap } from "lucide-react-native";
+import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/Button";
 import { colors, radius, spacing, typography } from "@/constants/theme";
@@ -19,6 +20,8 @@ export function PaywallModal({
   onClose,
   onUpgrade,
 }: PaywallModalProps) {
+  const { t } = useTranslation(["common", "payments"]);
+
   return (
     <Modal animationType="fade" transparent visible={visible} onRequestClose={onClose}>
       <Pressable accessibilityRole="button" style={styles.backdrop} onPress={onClose}>
@@ -26,19 +29,17 @@ export function PaywallModal({
           <View style={styles.iconWrap}>
             <Zap color={colors.primary} size={32} />
           </View>
-          <Text style={styles.title}>Đã chạm giới hạn hôm nay</Text>
-          <Text style={styles.description}>
-            Bạn đang dùng khá tích cực. Nâng cấp Premium để có hạn mức cao hơn và dùng thoải mái hơn.
-          </Text>
+          <Text style={styles.title}>{t("payments:paywall.title")}</Text>
+          <Text style={styles.description}>{t("payments:paywall.description")}</Text>
           <View style={styles.counterBox}>
             <Text style={styles.counterText}>
-              Đã dùng: {scansUsed}/{scansLimit} lần hôm nay
+              {t("payments:paywall.usedToday", { used: scansUsed, limit: scansLimit })}
             </Text>
           </View>
-          <Text style={styles.note}>Hạn mức scan sẽ được tính lại khi sang ngày mới.</Text>
+          <Text style={styles.note}>{t("payments:paywall.resetNote")}</Text>
           <View style={styles.actions}>
-            <Button onPress={onUpgrade} title="Nâng cấp Premium" />
-            <Button onPress={onClose} title="Để sau" variant="secondary" />
+            <Button onPress={onUpgrade} title={t("payments:paywall.upgrade")} />
+            <Button onPress={onClose} title={t("common:actions.later")} variant="secondary" />
           </View>
         </Pressable>
       </Pressable>

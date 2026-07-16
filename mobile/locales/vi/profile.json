@@ -1,0 +1,150 @@
+{
+  "actions": {
+    "change": "Thay đổi",
+    "confirmDate": "Xác nhận ngày",
+    "settings": "Cài đặt",
+    "update": "Cập nhật",
+    "useSuggestedDate": "Dùng ngày đề xuất"
+  },
+  "activity": {
+    "title": "Thói quen vận động"
+  },
+  "activityLevels": {
+    "active": "Nhiều",
+    "light": "Nhẹ",
+    "moderate": "Vừa phải",
+    "sedentary": "Ít vận động",
+    "very_active": "Rất nhiều"
+  },
+  "activityPicker": {
+    "activities": {
+      "gym": "🏋 Gym",
+      "other": "🧘 Khác",
+      "running": "🏃 Chạy bộ",
+      "sports": "⚽ Thể thao",
+      "swimming": "🏊 Bơi",
+      "walking": "🚶 Đi bộ"
+    },
+    "activityType": "Loại hoạt động chính",
+    "minutesLabel": "Tổng thời gian mỗi buổi?",
+    "minutesNote": "Tính cả thời gian nghỉ giữa hiệp, không cần chính xác tuyệt đối.",
+    "notice": {
+      "averageHint": "Lấy trung bình 4 tuần gần nhất để chính xác hơn nhé.",
+      "change": "Thay đổi này sẽ {{direction}} TDEE khoảng {{difference}} kcal/ngày (~{{percent}}%).",
+      "decreaseTitle": "💡 Nhịp tập của bạn đang nhẹ hơn.",
+      "decreaseVerb": "giảm",
+      "increaseTitle": "💡 Ồ, bạn chăm chỉ hơn rồi đó!",
+      "increaseVerb": "tăng",
+      "saveHint": "Nhớ bấm \"Lưu thay đổi\" khi xong nhé! 💾"
+    },
+    "preview": {
+      "level": "Mức độ: {{level}}",
+      "tdee": "TDEE: ~{{kcal}} kcal/ngày",
+      "tdeeEmpty": "TDEE: --",
+      "title": "Ước tính của bạn",
+      "weeklyActivity": "Vận động: ~{{hours}} giờ/tuần"
+    },
+    "sessionsLabel": "Mỗi tuần bạn thường tập mấy buổi?",
+    "sessionsNote": "Chọn số buổi trung bình, không tính tuần đặc biệt như ốm, du lịch, quá bận.",
+    "styleLabel": "Buổi tập của bạn thường như thế nào?",
+    "styles": {
+      "continuous": {
+        "description": "Chạy bộ, bơi, đá bóng, đạp xe",
+        "title": "Vận động liên tục, ít nghỉ"
+      },
+      "interval": {
+        "description": "Gym tạ, nâng tạ nặng, tập theo set",
+        "title": "Tập ngắt quãng, nghỉ giữa hiệp"
+      },
+      "mixed": {
+        "description": "Vừa tạ vừa cardio, thể thao có nghỉ",
+        "title": "Kết hợp cả hai"
+      }
+    }
+  },
+  "alerts": {
+    "changeHeightTitle": "Bạn muốn thay đổi chiều cao không?",
+    "checkoutMissingMessage": "Thêm RevenueCat Web Billing URL vào EXPO_PUBLIC_REVENUECAT_PLUS_URL/PRO_URL/LIFETIME_URL.",
+    "checkoutMissingTitle": "Chưa cấu hình checkout",
+    "currentHeight": "Chiều cao hiện tại: {{value}}cm",
+    "currentWeight": "Cân nặng hiện tại: {{value}}kg",
+    "deadlineTooSoonMessage": "Chọn ngày muộn hơn để giữ tốc độ thay đổi cân nặng an toàn.",
+    "deadlineTooSoonTitle": "Hạn mục tiêu quá gấp",
+    "invalidHeight": "Nhập chiều cao từ 100 đến 250cm.",
+    "invalidValueTitle": "Giá trị không hợp lệ",
+    "invalidWeight": "Nhập cân nặng từ 30 đến 200kg.",
+    "loginRequiredMessage": "Đăng nhập lại trước khi nâng cấp.",
+    "loginRequiredTitle": "Cần đăng nhập",
+    "missingTargetWeightMessage": "Nhập cân nặng mục tiêu trước khi chọn hạn.",
+    "missingTargetWeightTitle": "Thiếu cân nặng mục tiêu",
+    "updateFailedMessage": "Kiểm tra thông tin và thử lại.",
+    "updateFailedTitle": "Cập nhật thất bại",
+    "updateWeightTitle": "Bạn muốn cập nhật cân nặng không?"
+  },
+  "eyebrow": "Tài khoản",
+  "fields": {
+    "age": "Tuổi",
+    "currentWeight": "Cân nặng hiện tại",
+    "goal": "Mục tiêu",
+    "height": "Chiều cao",
+    "newHeight": "Chiều cao mới",
+    "newWeight": "Cân nặng mới",
+    "targetDate": "Ngày mục tiêu",
+    "targetWeight": "Cân nặng mục tiêu",
+    "weeklySpeed": "Tốc độ mỗi tuần"
+  },
+  "goals": {
+    "gainMuscle": "Tăng cơ",
+    "loseWeight": "Giảm cân",
+    "maintain": "Duy trì"
+  },
+  "history": {
+    "empty": "Chưa có lịch sử mục tiêu.",
+    "recent": "Lịch sử gần đây"
+  },
+  "languageSaved": "Đã cập nhật ngôn ngữ.",
+  "messages": {
+    "deadlineUpdated": "Đã cập nhật hạn mục tiêu: {{kcal}} kcal/ngày.",
+    "goalUpdated": "Đã cập nhật mục tiêu: {{kcal}} kcal/ngày.",
+    "heightUpdated": "Đã cập nhật chiều cao.",
+    "profileUpdated": "Đã cập nhật profile.",
+    "weightUpdated": "Đã cập nhật cân nặng."
+  },
+  "metrics": {
+    "age": "Tuổi",
+    "currentPlan": "Gói hiện tại",
+    "dailyGoal": "Mục tiêu ngày",
+    "height": "Chiều cao",
+    "weight": "Cân nặng"
+  },
+  "notes": {
+    "ageAutoUpdate": "Tự động cập nhật theo năm",
+    "autoByTargetDate": "Tự động tính theo ngày mục tiêu",
+    "heightStable": "Chiều cao thường không thay đổi",
+    "maintainNoDeadline": "Duy trì không cần hạn mục tiêu",
+    "tapCalendarRecalculate": "Bấm để chọn lịch và tính lại calories",
+    "weightReminder": "Sắp có: nhắc cập nhật 3 ngày/lần"
+  },
+  "personalGoal": {
+    "title": "Mục tiêu cá nhân"
+  },
+  "subscription": {
+    "lifetime": "Lifetime - mua 1 lần",
+    "plus": "Plus - 69.000đ/tháng",
+    "pro": "Pro - tiết kiệm 40%",
+    "summary": "Plus 69.000đ/tháng, Pro 499.000đ/năm, Lifetime 899.000đ.",
+    "title": "Gói đăng ký"
+  },
+  "title": "Hồ sơ",
+  "values": {
+    "age": "{{value}} tuổi",
+    "weeklyKg": "{{value}}kg/tuần"
+  },
+  "warnings": {
+    "goalTooFastMessage": "Hệ thống đã giới hạn tốc độ về mức an toàn và gợi ý ngày phù hợp hơn.",
+    "goalTooFastTitle": "Mục tiêu hiện tại hơi gấp."
+  },
+  "weightGoal": {
+    "title": "Mục tiêu cân nặng"
+  }
+}

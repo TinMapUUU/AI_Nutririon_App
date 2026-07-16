@@ -1,0 +1,98 @@
+{
+  "accessibility": {
+    "openRecipe": "Open recipe {{name}}",
+    "pin": "Pin recipe",
+    "unpin": "Unpin recipe"
+  },
+  "actions": {
+    "create": "Create",
+    "search": "Search"
+  },
+  "confirmDish": {
+    "alternatives": "Other suggestions:",
+    "placeholder": "Enter dish name",
+    "prompt": "Is this the dish?",
+    "title": "Confirm dish name"
+  },
+  "create": {
+    "changeImage": "Change image",
+    "generate": "Create recipe",
+    "generating": "Generating...",
+    "generatingFromDb": "Generating recipe from chef database...",
+    "identifying": "Identifying dish...",
+    "imageLabel": "Identify a food photo or handwritten recipe",
+    "scanNow": "Scan now",
+    "tabs": {
+      "image": "Scan image",
+      "url": "Paste URL"
+    },
+    "takePhoto": "Take photo",
+    "uploadHint": "Take or upload a photo",
+    "uploadImage": "Upload image",
+    "urlLabel": "Paste a YouTube link or recipe webpage"
+  },
+  "errors": {
+    "cameraPermission": "Camera permission is required to take a photo.",
+    "missingUrl": "Paste a recipe link before generating."
+  },
+  "ingredientSuggestion": {
+    "findRecipe": "Find recipe",
+    "title": "Unprocessed ingredients"
+  },
+  "meta": {
+    "minutesPeopleKcal": "{{minutes}} min - {{servings}} servings - {{kcal}} kcal"
+  },
+  "review": {
+    "aiChanged": "AI adjusted:",
+    "errors": {
+      "emptyRecipe": "Recipe cannot be empty.",
+      "invalidCookTime": "Cook time is invalid.",
+      "invalidKcal": "Kcal is invalid.",
+      "invalidServings": "Servings must be greater than 0.",
+      "missingName": "Enter a dish name before saving.",
+      "optimizeFailed": "Cannot optimize right now. Try again later."
+    },
+    "ingredientFallback": "Ingredient",
+    "minutes": "Minutes",
+    "namePlaceholder": "Dish name",
+    "note": "Note",
+    "notePlaceholder": "Private note",
+    "optionalIngredients": "Optional ingredients",
+    "optimize": "Optimize for my profile",
+    "optimizing": "Optimizing...",
+    "recipe": "Recipe",
+    "recipePlaceholder": "Ingredients and cooking steps",
+    "requiredIngredients": "Main ingredients",
+    "saveRecipe": "Save recipe",
+    "servings": "Servings",
+    "title": "Review recipe"
+  },
+  "saved": {
+    "emptyText": "Tap Create to extract a recipe from a link or food photo.",
+    "emptyTitle": "No recipes yet",
+    "title": "Saved recipes"
+  },
+  "searchPlaceholder": "Chicken breast, salad...",
+  "sourceBadge": {
+    "imageHigh": {
+      "label": "✓ Recipe from chef database",
+      "message": "The image is only used to identify the dish name. The recipe is composed from a structured culinary knowledge base, so it is more reliable than direct image guessing."
+    },
+    "imageLow": {
+      "label": "Recipe suggested from image — review before saving",
+      "message": "AI estimated this recipe from the image. Seasonings and amounts may not be fully accurate. Review it before cooking."
+    },
+    "sourceHigh": {
+      "label": "✓ From original source",
+      "message": "The recipe was extracted directly from the original source."
+    },
+    "sourceMedium": {
+      "label": "↗ From webpage",
+      "message": "The recipe was extracted from webpage content."
+    },
+    "videoLow": {
+      "label": "⚠ From video caption — review recommended",
+      "message": "This recipe was generated from a TikTok video caption. AI cannot read the visuals, narration, or actions in the video, so ingredients and steps may be incomplete. Check the original video to confirm."
+    }
+  }
+}

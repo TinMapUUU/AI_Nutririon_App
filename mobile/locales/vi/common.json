@@ -1,0 +1,29 @@
+{
+  "appName": "AI Nutrition",
+  "actions": {
+    "add": "Thêm",
+    "back": "Quay lại",
+    "cancel": "Hủy",
+    "close": "Đóng",
+    "continue": "Tiếp tục",
+    "later": "Để sau",
+    "retry": "Thử lại",
+    "save": "Lưu",
+    "cancelChanges": "Hủy thay đổi",
+    "saveChanges": "Lưu thay đổi",
+    "signOut": "Đăng xuất"
+  },
+  "pronouns": {
+    "you": "bạn"
+  },
+  "tabs": {
+    "home": "Trang chủ",
+    "scan": "Scan",
+    "diary": "Nhật ký",
+    "recipes": "Công thức",
+    "profile": "Hồ sơ"
+  },
+  "units": {
+    "metric": "Hệ mét"
+  }
+}

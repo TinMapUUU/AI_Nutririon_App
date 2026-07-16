@@ -3,6 +3,7 @@ import Constants from "expo-constants";
 import type { ImagePickerAsset } from "expo-image-picker";
 import { Platform } from "react-native";
 
+import { getCurrentAppLanguage } from "@/lib/i18n";
 import { getFreshSupabaseSession } from "@/lib/supabase";
 import type {
   DailySummary,
@@ -338,13 +339,17 @@ export async function updateRecipe(id: string, payload: RecipeCreatePayload): Pr
 }
 
 export async function generateRecipeFromUrl(url: string): Promise<GeneratedRecipe> {
-  const { data } = await apiClient.post<GeneratedRecipe>("/recipes/generate-from-url", { url });
+  const { data } = await apiClient.post<GeneratedRecipe>("/recipes/generate-from-url", {
+    url,
+    locale: getCurrentAppLanguage(),
+  });
   return data;
 }
 
 export async function generateRecipeFromImage(asset: ImagePickerAsset): Promise<GeneratedRecipe> {
   const formData = new FormData();
   await appendImageFile(formData, asset);
+  formData.append("locale", getCurrentAppLanguage());
   const { data } = await apiClient.post<GeneratedRecipe>("/recipes/generate-from-image", formData, {
     headers: Platform.OS === "web" ? undefined : { "Content-Type": "multipart/form-data" },
   });
@@ -354,6 +359,7 @@ export async function generateRecipeFromImage(asset: ImagePickerAsset): Promise<
 export async function identifyDishFromImage(asset: ImagePickerAsset): Promise<IdentifyDishResponse> {
   const formData = new FormData();
   await appendImageFile(formData, asset);
+  formData.append("locale", getCurrentAppLanguage());
   const { data } = await apiClient.post<IdentifyDishResponse>("/recipes/identify-dish", formData, {
     headers: Platform.OS === "web" ? undefined : { "Content-Type": "multipart/form-data" },
   });
@@ -369,12 +375,16 @@ export async function generateRecipeFromName(
     dish_name: dishName,
     cuisine: cuisine || undefined,
     nutrition_reference: nutritionReference || undefined,
+    locale: getCurrentAppLanguage(),
   });
   return data;
 }
 
 export async function optimizeRecipe(payload: RecipeOptimizePayload): Promise<RecipeOptimizeResponse> {
-  const { data } = await apiClient.post<RecipeOptimizeResponse>("/recipes/optimize", payload);
+  const { data } = await apiClient.post<RecipeOptimizeResponse>("/recipes/optimize", {
+    ...payload,
+    locale: getCurrentAppLanguage(),
+  });
   return data;
 }
 

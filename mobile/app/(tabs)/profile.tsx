@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { Crown, Save, Settings, Target } from "lucide-react-native";
+import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -63,6 +64,7 @@ const MAX_WEEKLY_GAIN = 0.5;
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const { t } = useTranslation(["common", "profile"]);
   const { width } = useWindowDimensions();
   const {
     backendUser,
@@ -95,6 +97,11 @@ export default function ProfileScreen() {
   const [activityChangeEstimate, setActivityChangeEstimate] = useState<TDEEChangeEstimate | null>(null);
   const isWide = width >= 980;
   const profile = backendUser?.profile;
+  const localizedGoals = [
+    { label: t("profile:goals.loseWeight"), value: "lose_weight" as const },
+    { label: t("profile:goals.maintain"), value: "maintain" as const },
+    { label: t("profile:goals.gainMuscle"), value: "gain_muscle" as const },
+  ];
 
   const loadSubscription = useCallback(async () => {
       setLoading(true);
@@ -231,14 +238,16 @@ export default function ProfileScreen() {
         nextGoal = activeWeightGoal;
       }
       setSaveMessage(
-        nextGoal ? `Da cap nhat muc tieu: ${nextGoal.daily_calorie_goal} kcal/ngay.` : "Da cap nhat profile.",
+        nextGoal
+          ? t("profile:messages.goalUpdated", { kcal: nextGoal.daily_calorie_goal })
+          : t("profile:messages.profileUpdated"),
       );
       setActivityLevel(getActivityLevelFromInfo(activityInfo));
       setSavedActivityInfo(activityInfo);
       setActivityChangedField(null);
       setActivityChangeEstimate(null);
     } catch {
-      Alert.alert("Cap nhat that bai", "Kiem tra thong tin va thu lai.");
+      Alert.alert(t("profile:alerts.updateFailedTitle"), t("profile:alerts.updateFailedMessage"));
     }
   }
 
@@ -254,12 +263,14 @@ export default function ProfileScreen() {
     const isHeight = field === "height";
     const currentValue = isHeight ? height : weight;
     Alert.alert(
-      isHeight ? "Ban muon thay doi chieu cao khong?" : "Ban muon cap nhat can nang khong?",
-      isHeight ? `Chieu cao hien tai: ${currentValue}cm` : `Can nang hien tai: ${currentValue}kg`,
+      isHeight ? t("profile:alerts.changeHeightTitle") : t("profile:alerts.updateWeightTitle"),
+      isHeight
+        ? t("profile:alerts.currentHeight", { value: currentValue })
+        : t("profile:alerts.currentWeight", { value: currentValue }),
       [
-        { text: "Huy", style: "cancel" },
+        { text: t("common:actions.cancel"), style: "cancel" },
         {
-          text: isHeight ? "Thay doi" : "Cap nhat",
+          text: isHeight ? t("profile:actions.change") : t("profile:actions.update"),
           onPress: () => {
             setEditingMeasurement(field);
             setMeasurementDraft(String(currentValue));
@@ -282,8 +293,8 @@ export default function ProfileScreen() {
 
     if (!Number.isFinite(nextValue) || nextValue < min || nextValue > max) {
       Alert.alert(
-        "Gia tri khong hop le",
-        isHeight ? "Nhap chieu cao tu 100 den 250cm." : "Nhap can nang tu 30 den 200kg.",
+        t("profile:alerts.invalidValueTitle"),
+        isHeight ? t("profile:alerts.invalidHeight") : t("profile:alerts.invalidWeight"),
       );
       return;
     }
@@ -297,9 +308,9 @@ export default function ProfileScreen() {
         setWeight(roundedValue);
       }
       setEditingMeasurement(null);
-      setSaveMessage(isHeight ? "Da cap nhat chieu cao." : "Da cap nhat can nang.");
+      setSaveMessage(isHeight ? t("profile:messages.heightUpdated") : t("profile:messages.weightUpdated"));
     } catch {
-      Alert.alert("Cap nhat that bai", "Kiem tra thong tin va thu lai.");
+      Alert.alert(t("profile:alerts.updateFailedTitle"), t("profile:alerts.updateFailedMessage"));
     }
   }
 
@@ -320,12 +331,12 @@ export default function ProfileScreen() {
 
   async function saveTargetDateEdit() {
     if (!targetWeightValue) {
-      Alert.alert("Thieu can nang muc tieu", "Nhap can nang muc tieu truoc khi chon han.");
+      Alert.alert(t("profile:alerts.missingTargetWeightTitle"), t("profile:alerts.missingTargetWeightMessage"));
       return;
     }
 
     if (deadlineValidation?.status === "danger") {
-      Alert.alert("Han muc tieu qua gap", "Chon ngay muon hon de giu toc do thay doi can nang an toan.");
+      Alert.alert(t("profile:alerts.deadlineTooSoonTitle"), t("profile:alerts.deadlineTooSoonMessage"));
       return;
     }
 
@@ -344,9 +355,9 @@ export default function ProfileScreen() {
       });
       setTargetDate(draftTargetDate);
       setIsEditingTargetDate(false);
-      setSaveMessage(`Da cap nhat han muc tieu: ${nextGoal.daily_calorie_goal} kcal/ngay.`);
+      setSaveMessage(t("profile:messages.deadlineUpdated", { kcal: nextGoal.daily_calorie_goal }));
     } catch {
-      Alert.alert("Cap nhat that bai", "Kiem tra thong tin va thu lai.");
+      Alert.alert(t("profile:alerts.updateFailedTitle"), t("profile:alerts.updateFailedMessage"));
     }
   }
 
@@ -358,7 +369,7 @@ export default function ProfileScreen() {
 
   async function handleUpgrade(productId: PremiumProductId) {
     if (!backendUser?.id) {
-      Alert.alert("Can dang nhap", "Dang nhap lai truoc khi nang cap.");
+      Alert.alert(t("profile:alerts.loginRequiredTitle"), t("profile:alerts.loginRequiredMessage"));
       return;
     }
 
@@ -368,8 +379,8 @@ export default function ProfileScreen() {
       const opened = await openRevenueCatCheckout(productId, backendUser.id);
       if (!opened) {
         Alert.alert(
-          "Chua cau hinh checkout",
-          "Them RevenueCat Web Billing URL vao EXPO_PUBLIC_REVENUECAT_PLUS_URL/PRO_URL/LIFETIME_URL.",
+          t("profile:alerts.checkoutMissingTitle"),
+          t("profile:alerts.checkoutMissingMessage"),
         );
         return;
       }
@@ -395,49 +406,49 @@ export default function ProfileScreen() {
       <View style={styles.content}>
         <View style={[styles.header, isWide ? styles.headerWide : null]}>
           <View style={styles.headerText}>
-            <Text style={styles.eyebrow}>Account</Text>
-            <Text style={styles.title}>Profile</Text>
+            <Text style={styles.eyebrow}>{t("profile:eyebrow")}</Text>
+            <Text style={styles.title}>{t("profile:title")}</Text>
             <Text style={styles.subtitle}>{backendUser?.email}</Text>
           </View>
           <Button
             icon={<Settings color={colors.text} size={18} />}
             onPress={() => router.push("/(tabs)/settings")}
-            title="Settings"
+            title={t("profile:actions.settings")}
             variant="secondary"
             style={isWide ? styles.settingsButton : null}
           />
         </View>
 
         <View style={styles.metricGrid}>
-          <ProfileMetric label="Tuoi" value={displayAge ? `${displayAge}` : "--"} />
-          <ProfileMetric label="Chieu cao" value={height ? `${height}cm` : "--"} />
-          <ProfileMetric label="Can nang" value={displayWeight ? `${displayWeight}kg` : "--"} />
-          <ProfileMetric label="Muc tieu ngay" value={dailyTarget ? `${dailyTarget} kcal` : "--"} />
-          <ProfileMetric label="Goi hien tai" value={subscription?.plan ?? "free"} />
+          <ProfileMetric label={t("profile:metrics.age")} value={displayAge ? `${displayAge}` : "--"} />
+          <ProfileMetric label={t("profile:metrics.height")} value={height ? `${height}cm` : "--"} />
+          <ProfileMetric label={t("profile:metrics.weight")} value={displayWeight ? `${displayWeight}kg` : "--"} />
+          <ProfileMetric label={t("profile:metrics.dailyGoal")} value={dailyTarget ? `${dailyTarget} kcal` : "--"} />
+          <ProfileMetric label={t("profile:metrics.currentPlan")} value={subscription?.plan ?? "free"} />
         </View>
 
         <View style={[styles.mainGrid, isWide ? styles.mainGridWide : null]}>
           <Card style={[styles.formPanel, isWide ? styles.formPanelWide : null]}>
             <View style={styles.iconTitleRow}>
               <Target color={colors.primary} size={20} />
-              <Text style={styles.sectionTitle}>Muc tieu can nang</Text>
+              <Text style={styles.sectionTitle}>{t("profile:weightGoal.title")}</Text>
             </View>
 
             <View style={styles.staticInfoList}>
               <StaticProfileRow
-                label="Tuoi"
-                note="Tu dong cap nhat theo nam"
-                value={displayAge ? `${displayAge} tuoi` : "--"}
+                label={t("profile:fields.age")}
+                note={t("profile:notes.ageAutoUpdate")}
+                value={displayAge ? t("profile:values.age", { value: displayAge }) : "--"}
               />
               <StaticProfileRow
-                label="Chieu cao"
-                note="Chieu cao thuong khong thay doi"
+                label={t("profile:fields.height")}
+                note={t("profile:notes.heightStable")}
                 onPress={() => startMeasurementEdit("height")}
                 value={`${height}cm`}
               />
               <StaticProfileRow
-                label="Can nang hien tai"
-                note="Sap co: nhac cap nhat 3 ngay/lan"
+                label={t("profile:fields.currentWeight")}
+                note={t("profile:notes.weightReminder")}
                 noteVariant="success"
                 onPress={() => startMeasurementEdit("weight")}
                 value={`${weight}kg`}
@@ -448,7 +459,7 @@ export default function ProfileScreen() {
               <View style={styles.measurementEditor}>
                 <Input
                   keyboardType="numeric"
-                  label={editingMeasurement === "height" ? "Chieu cao moi" : "Can nang moi"}
+                  label={editingMeasurement === "height" ? t("profile:fields.newHeight") : t("profile:fields.newWeight")}
                   onChangeText={setMeasurementDraft}
                   placeholder={editingMeasurement === "height" ? "cm" : "kg"}
                   value={measurementDraft}
@@ -457,14 +468,14 @@ export default function ProfileScreen() {
                   <Button
                     disabled={authLoading}
                     onPress={() => setEditingMeasurement(null)}
-                    title="Huy"
+                    title={t("common:actions.cancel")}
                     variant="secondary"
                     style={styles.measurementButton}
                   />
                   <Button
                     loading={authLoading}
                     onPress={saveMeasurementEdit}
-                    title="Luu"
+                    title={t("common:actions.save")}
                     style={styles.measurementButton}
                   />
                 </View>
@@ -474,7 +485,7 @@ export default function ProfileScreen() {
             <View style={styles.inputGrid}>
               <Input
                 keyboardType="decimal-pad"
-                label="Can nang muc tieu"
+                label={t("profile:fields.targetWeight")}
                 onChangeText={setTargetWeight}
                 placeholder="kg"
                 value={targetWeight}
@@ -483,13 +494,13 @@ export default function ProfileScreen() {
 
             <View style={styles.staticInfoList}>
               <StaticProfileRow
-                label="Toc do moi tuan"
-                note="Tu dong tinh theo ngay muc tieu"
-                value={displayWeeklyGoal ? `${formatNumber(displayWeeklyGoal)}kg/tuan` : "--"}
+                label={t("profile:fields.weeklySpeed")}
+                note={t("profile:notes.autoByTargetDate")}
+                value={displayWeeklyGoal ? t("profile:values.weeklyKg", { value: formatNumber(displayWeeklyGoal) }) : "--"}
               />
               <StaticProfileRow
-                label="Ngay muc tieu"
-                note={goal === "maintain" ? "Duy tri khong can han muc tieu" : "Bam de chon lich va tinh lai calories"}
+                label={t("profile:fields.targetDate")}
+                note={goal === "maintain" ? t("profile:notes.maintainNoDeadline") : t("profile:notes.tapCalendarRecalculate")}
                 onPress={goal === "maintain" ? undefined : startTargetDateEdit}
                 value={goal === "maintain" ? "--" : targetDate ? formatDisplayDate(targetDate) : "--"}
               />
@@ -512,7 +523,7 @@ export default function ProfileScreen() {
                   <Button
                     disabled={authLoading}
                     onPress={cancelTargetDateEdit}
-                    title="Huy"
+                    title={t("common:actions.cancel")}
                     variant="secondary"
                     style={styles.measurementButton}
                   />
@@ -520,18 +531,18 @@ export default function ProfileScreen() {
                     disabled={!canConfirmTargetDate}
                     loading={authLoading}
                     onPress={saveTargetDateEdit}
-                    title="Xac nhan ngay"
+                    title={t("profile:actions.confirmDate")}
                     style={styles.measurementButton}
                   />
                 </View>
               </View>
             ) : null}
 
-            <Text style={styles.label}>Muc tieu</Text>
-            <SegmentedControl items={goals} value={goal} onChange={setGoal} />
+            <Text style={styles.label}>{t("profile:fields.goal")}</Text>
+            <SegmentedControl items={localizedGoals} value={goal} onChange={setGoal} />
 
             <View style={styles.activitySection}>
-              <Text style={styles.sectionTitle}>Thoi quen van dong</Text>
+              <Text style={styles.sectionTitle}>{t("profile:activity.title")}</Text>
               <ActivityHabitPicker
                 bmr={activityPreviewBmr}
                 changedField={activityChangedField}
@@ -543,14 +554,14 @@ export default function ProfileScreen() {
 
             {activeWeightGoal && !activeWeightGoal.is_feasible ? (
               <View style={styles.warningBox}>
-                <Text style={styles.warningTitle}>Muc tieu hien tai hoi gap.</Text>
+                <Text style={styles.warningTitle}>{t("profile:warnings.goalTooFastTitle")}</Text>
                 <Text style={styles.warningText}>
-                  He thong da clamp toc do ve muc an toan va goi y ngay phu hop hon.
+                  {t("profile:warnings.goalTooFastMessage")}
                 </Text>
                 {activeWeightGoal.suggested_target_date ? (
                   <Button
                     onPress={() => setTargetDate(activeWeightGoal.suggested_target_date ?? "")}
-                    title="Dung ngay de xuat"
+                    title={t("profile:actions.useSuggestedDate")}
                     variant="secondary"
                   />
                 ) : null}
@@ -562,7 +573,7 @@ export default function ProfileScreen() {
               <Button
                 disabled={!hasProfileChanges || authLoading}
                 onPress={resetProfileDrafts}
-                title="Huy thay doi"
+                title={t("common:actions.cancelChanges")}
                 variant="secondary"
                 style={styles.profileActionButton}
               />
@@ -571,7 +582,7 @@ export default function ProfileScreen() {
                 icon={<Save color={colors.surface} size={18} />}
                 loading={authLoading}
                 onPress={handleSaveProfile}
-                title="Luu thay doi"
+                title={t("common:actions.saveChanges")}
                 style={styles.profileActionButton}
               />
             </View>
@@ -581,7 +592,7 @@ export default function ProfileScreen() {
             <Card style={styles.sidePanel}>
               <View style={styles.iconTitleRow}>
                 <Target color={colors.primary} size={20} />
-                <Text style={styles.sectionTitle}>Muc tieu ca nhan</Text>
+                <Text style={styles.sectionTitle}>{t("profile:personalGoal.title")}</Text>
               </View>
               <InfoRow label="Goal" value={formatEnum(activeWeightGoal?.goal ?? profile?.goal)} />
               <InfoRow label="Activity" value={formatEnum(activeWeightGoal?.activity_level ?? profile?.activity_level)} />
@@ -600,7 +611,7 @@ export default function ProfileScreen() {
                 value={formatMacro(activeWeightGoal?.fat_g ?? profile?.daily_fat_goal_g)}
               />
               <View style={styles.historyBox}>
-                <Text style={styles.historyTitle}>Lich su gan day</Text>
+                <Text style={styles.historyTitle}>{t("profile:history.recent")}</Text>
                 {weightGoalHistory.slice(0, 3).map((item) => (
                   <InfoRow
                     key={item.id}
@@ -609,7 +620,7 @@ export default function ProfileScreen() {
                   />
                 ))}
                 {weightGoalHistory.length === 0 ? (
-                  <Text style={styles.meta}>Chua co lich su muc tieu.</Text>
+                  <Text style={styles.meta}>{t("profile:history.empty")}</Text>
                 ) : null}
               </View>
             </Card>
@@ -617,30 +628,30 @@ export default function ProfileScreen() {
             <Card style={styles.sidePanel}>
               <View style={styles.iconTitleRow}>
                 <Crown color={colors.accent} size={20} />
-                <Text style={styles.sectionTitle}>Subscription</Text>
+                <Text style={styles.sectionTitle}>{t("profile:subscription.title")}</Text>
               </View>
               <Text style={styles.plan}>{subscription?.plan ?? "free"}</Text>
               <InfoRow label="Status" value={subscription?.status ?? "active"} />
               {subscription?.product_id ? <InfoRow label="Product" value={subscription.product_id} /> : null}
               <Text style={styles.meta}>
-                Plus 69.000d/thang, Pro 499.000d/nam, Lifetime 899.000d.
+                {t("profile:subscription.summary")}
               </Text>
               {error ? <Text style={styles.error}>{error}</Text> : null}
               <Button
                 loading={loading}
                 onPress={() => void handleUpgrade("premium_monthly")}
-                title="Plus - 69.000d/thang"
+                title={t("profile:subscription.plus")}
               />
               <Button
                 loading={loading}
                 onPress={() => void handleUpgrade("premium_annual")}
-                title="Pro - tiet kiem 40%"
+                title={t("profile:subscription.pro")}
                 variant="secondary"
               />
               <Button
                 loading={loading}
                 onPress={() => void handleUpgrade("premium_lifetime")}
-                title="Lifetime - mua 1 lan"
+                title={t("profile:subscription.lifetime")}
                 variant="secondary"
               />
             </Card>

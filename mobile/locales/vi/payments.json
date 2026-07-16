@@ -1,0 +1,9 @@
+{
+  "paywall": {
+    "title": "Đã chạm giới hạn hôm nay",
+    "description": "Bạn đang dùng khá tích cực. Nâng cấp Premium để có hạn mức cao hơn và dùng thoải mái hơn.",
+    "usedToday": "Đã dùng: {{used}}/{{limit}} lần hôm nay",
+    "resetNote": "Hạn mức scan sẽ được tính lại khi sang ngày mới.",
+    "upgrade": "Nâng cấp Premium"
+  }
+}

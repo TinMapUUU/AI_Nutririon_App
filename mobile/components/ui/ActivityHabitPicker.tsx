@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useTranslation } from "react-i18next";
 
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import type {
@@ -22,13 +23,13 @@ type ActivityHabitPickerProps = {
   showPreview?: boolean;
 };
 
-const ACTIVITY_OPTIONS: Array<{ label: string; value: ActivityType }> = [
-  { label: "🏋 Gym", value: "gym" },
-  { label: "🏃 Chay bo", value: "running" },
-  { label: "🏊 Boi", value: "swimming" },
-  { label: "⚽ The thao", value: "sports" },
-  { label: "🚶 Di bo", value: "walking" },
-  { label: "🧘 Khac", value: "other" },
+const ACTIVITY_OPTIONS: Array<{ labelKey: string; value: ActivityType }> = [
+  { labelKey: "profile:activityPicker.activities.gym", value: "gym" },
+  { labelKey: "profile:activityPicker.activities.running", value: "running" },
+  { labelKey: "profile:activityPicker.activities.swimming", value: "swimming" },
+  { labelKey: "profile:activityPicker.activities.sports", value: "sports" },
+  { labelKey: "profile:activityPicker.activities.walking", value: "walking" },
+  { labelKey: "profile:activityPicker.activities.other", value: "other" },
 ];
 
 const SESSION_OPTIONS = [1, 2, 3, 4, 5, 6, 7];
@@ -39,20 +40,20 @@ const MINUTE_OPTIONS: Array<{ label: string; value: number }> = [
   { label: "2h", value: 120 },
   { label: "2h+", value: 150 },
 ];
-const STYLE_OPTIONS: Array<{ title: string; description: string; value: WorkoutStyle }> = [
+const STYLE_OPTIONS: Array<{ titleKey: string; descriptionKey: string; value: WorkoutStyle }> = [
   {
-    title: "Tap ngat quang, nghi giua hiep",
-    description: "Gym ta, nang ta nang, tap theo set",
+    titleKey: "profile:activityPicker.styles.interval.title",
+    descriptionKey: "profile:activityPicker.styles.interval.description",
     value: "interval",
   },
   {
-    title: "Van dong lien tuc, it nghi",
-    description: "Chay bo, boi, da bong, dap xe",
+    titleKey: "profile:activityPicker.styles.continuous.title",
+    descriptionKey: "profile:activityPicker.styles.continuous.description",
     value: "continuous",
   },
   {
-    title: "Ket hop ca hai",
-    description: "Vua ta vua cardio, the thao co nghi",
+    titleKey: "profile:activityPicker.styles.mixed.title",
+    descriptionKey: "profile:activityPicker.styles.mixed.description",
     value: "mixed",
   },
 ];
@@ -72,6 +73,7 @@ export function ActivityHabitPicker({
   changeEstimate,
   showPreview = true,
 }: ActivityHabitPickerProps) {
+  const { t } = useTranslation(["profile"]);
   const summary = getActivitySummary(value);
   const previewTdee = bmr ? estimateActivityTdee(bmr, value) : null;
 
@@ -89,7 +91,7 @@ export function ActivityHabitPicker({
   return (
     <View style={styles.container}>
       <View style={styles.section}>
-        <Text style={styles.label}>Loai hoat dong chinh</Text>
+        <Text style={styles.label}>{t("profile:activityPicker.activityType")}</Text>
         <View style={styles.activityGrid}>
           {ACTIVITY_OPTIONS.map((item) => {
             const selected = value.activity_type.includes(item.value);
@@ -100,7 +102,7 @@ export function ActivityHabitPicker({
                 onPress={() => toggleActivity(item.value)}
                 style={[styles.activityCell, selected ? styles.optionActive : null]}
               >
-                <Text style={[styles.activityText, selected ? styles.optionTextActive : null]}>{item.label}</Text>
+                <Text style={[styles.activityText, selected ? styles.optionTextActive : null]}>{t(item.labelKey)}</Text>
               </Pressable>
             );
           })}
@@ -109,8 +111,8 @@ export function ActivityHabitPicker({
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.label}>Moi tuan ban thuong tap may buoi?</Text>
-        <Text style={styles.note}>Chon so buoi trung binh, khong tinh tuan dac biet nhu om, du lich, qua ban.</Text>
+        <Text style={styles.label}>{t("profile:activityPicker.sessionsLabel")}</Text>
+        <Text style={styles.note}>{t("profile:activityPicker.sessionsNote")}</Text>
         <View style={styles.optionRow}>
           {SESSION_OPTIONS.map((item) => {
             const selected = value.sessions_per_week === item;
@@ -130,8 +132,8 @@ export function ActivityHabitPicker({
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.label}>Tong thoi gian moi buoi?</Text>
-        <Text style={styles.note}>Tinh ca thoi gian nghi giua hiep, khong can chinh xac tuyet doi.</Text>
+        <Text style={styles.label}>{t("profile:activityPicker.minutesLabel")}</Text>
+        <Text style={styles.note}>{t("profile:activityPicker.minutesNote")}</Text>
         <View style={styles.optionRow}>
           {MINUTE_OPTIONS.map((item) => {
             const selected = value.minutes_per_session === item.value;
@@ -151,7 +153,7 @@ export function ActivityHabitPicker({
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.label}>Buoi tap cua ban thuong nhu the nao?</Text>
+        <Text style={styles.label}>{t("profile:activityPicker.styleLabel")}</Text>
         <View style={styles.styleList}>
           {STYLE_OPTIONS.map((item) => {
             const selected = value.workout_style === item.value;
@@ -162,9 +164,9 @@ export function ActivityHabitPicker({
                 onPress={() => update("workout_style", { workout_style: item.value })}
                 style={[styles.styleCard, selected ? styles.styleCardActive : null]}
               >
-                <Text style={[styles.styleTitle, selected ? styles.optionTextActive : null]}>{item.title}</Text>
+                <Text style={[styles.styleTitle, selected ? styles.optionTextActive : null]}>{t(item.titleKey)}</Text>
                 <Text style={[styles.styleDescription, selected ? styles.styleDescriptionActive : null]}>
-                  {item.description}
+                  {t(item.descriptionKey)}
                 </Text>
               </Pressable>
             );
@@ -175,11 +177,17 @@ export function ActivityHabitPicker({
 
       {showPreview ? (
         <View style={styles.previewCard}>
-          <Text style={styles.previewTitle}>Uoc tinh cua ban</Text>
-          <Text style={styles.previewLine}>Van dong: ~{formatHours(summary.weeklyMinutes)} gio/tuan</Text>
-          <Text style={styles.previewLine}>Muc do: {summary.levelLabel}</Text>
+          <Text style={styles.previewTitle}>{t("profile:activityPicker.preview.title")}</Text>
+          <Text style={styles.previewLine}>
+            {t("profile:activityPicker.preview.weeklyActivity", { hours: formatHours(summary.weeklyMinutes) })}
+          </Text>
+          <Text style={styles.previewLine}>
+            {t("profile:activityPicker.preview.level", { level: t(`profile:activityLevels.${summary.level}`) })}
+          </Text>
           <Text style={styles.previewValue}>
-            TDEE: {previewTdee ? `~${Math.round(previewTdee).toLocaleString("en-US")} kcal/ngay` : "--"}
+            {previewTdee
+              ? t("profile:activityPicker.preview.tdee", { kcal: Math.round(previewTdee).toLocaleString("en-US") })
+              : t("profile:activityPicker.preview.tdeeEmpty")}
           </Text>
         </View>
       ) : null}
@@ -225,13 +233,12 @@ export function estimateTdeeChange(oldInfo: ActivityInfo, newInfo: ActivityInfo,
   const newTdee = Math.round(estimateActivityTdee(bmr, newInfo));
   const difference = newTdee - oldTdee;
   const percentChange = oldTdee ? Number(((difference / oldTdee) * 100).toFixed(1)) : 0;
-  const direction = difference >= 0 ? "tang" : "giam";
   return {
     old_tdee: oldTdee,
     new_tdee: newTdee,
     difference,
     percent_change: percentChange,
-    message: `TDEE ${direction} khoang ${formatSignedNumber(difference)} kcal/ngay (~${formatSignedNumber(percentChange)}%).`,
+    message: "",
   };
 }
 
@@ -259,28 +266,37 @@ export function activityInfoEquals(left: ActivityInfo, right: ActivityInfo): boo
 }
 
 function ActivityChangeNotice({ estimate }: { estimate?: TDEEChangeEstimate | null }) {
+  const { t } = useTranslation(["profile"]);
+
   if (!estimate) {
     return null;
   }
   const increase = estimate.difference >= 0;
   return (
     <View style={[styles.noticeCard, increase ? styles.noticeIncrease : styles.noticeDecrease]}>
-      <Text style={styles.noticeTitle}>{increase ? "💡 Oi, ban cham chi hon roi do!" : "💡 Nhip tap cua ban dang nhe hon."}</Text>
-      <Text style={styles.noticeText}>
-        Thay doi nay se {increase ? "tang" : "giam"} TDEE khoang {formatSignedNumber(estimate.difference)} kcal/ngay
-        (~{formatSignedNumber(estimate.percent_change)}%).
+      <Text style={styles.noticeTitle}>
+        {increase ? t("profile:activityPicker.notice.increaseTitle") : t("profile:activityPicker.notice.decreaseTitle")}
       </Text>
-      <Text style={styles.noticeText}>Lay trung binh 4 tuan gan nhat de chinh xac hon nhe.</Text>
-      <Text style={styles.noticeText}>Nho bam "Luu thay doi" khi xong nha! 💾</Text>
+      <Text style={styles.noticeText}>
+        {t("profile:activityPicker.notice.change", {
+          direction: increase
+            ? t("profile:activityPicker.notice.increaseVerb")
+            : t("profile:activityPicker.notice.decreaseVerb"),
+          difference: formatSignedNumber(estimate.difference),
+          percent: formatSignedNumber(estimate.percent_change),
+        })}
+      </Text>
+      <Text style={styles.noticeText}>{t("profile:activityPicker.notice.averageHint")}</Text>
+      <Text style={styles.noticeText}>{t("profile:activityPicker.notice.saveHint")}</Text>
     </View>
   );
 }
 
-function getActivitySummary(info: ActivityInfo): { weeklyMinutes: number; levelLabel: string } {
+function getActivitySummary(info: ActivityInfo): { weeklyMinutes: number; level: ActivityLevel } {
   const weeklyMinutes = info.sessions_per_week * info.minutes_per_session;
   return {
     weeklyMinutes,
-    levelLabel: getActivityLevelLabel(getActivityLevelFromInfo(info)),
+    level: getActivityLevelFromInfo(info),
   };
 }
 
@@ -299,17 +315,6 @@ function getActivityMultiplier(info: ActivityInfo): number {
     mixed: 1.0,
   }[info.workout_style];
   return Math.min(Math.max(base * styleFactor, 1.2), 1.9);
-}
-
-function getActivityLevelLabel(level: ActivityLevel): string {
-  const labels: Record<ActivityLevel, string> = {
-    sedentary: "It van dong",
-    light: "Nhe",
-    moderate: "Vua phai",
-    active: "Nhieu",
-    very_active: "Rat nhieu",
-  };
-  return labels[level];
 }
 
 function sanitizeActivityTypes(value: ActivityType[] | null | undefined): ActivityType[] {

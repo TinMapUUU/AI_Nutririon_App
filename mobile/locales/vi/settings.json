@@ -1,0 +1,25 @@
+{
+  "eyebrow": "Tài khoản",
+  "title": "Cài đặt",
+  "appOptions": "Tùy chọn ứng dụng",
+  "security": "Bảo mật tài khoản",
+  "dangerZone": "Vùng nguy hiểm",
+  "language": {
+    "label": "Ngôn ngữ",
+    "current": "Giao diện tiếng Việt",
+    "vi": "Tiếng Việt",
+    "en": "English"
+  },
+  "rows": {
+    "units": "Đơn vị",
+    "webDemo": "Web demo",
+    "authProvider": "Nhà cung cấp đăng nhập",
+    "userId": "User ID"
+  },
+  "securityNote": "Mật khẩu và email được quản lý trong Supabase Auth.",
+  "signOutNote": "Đăng xuất sẽ xóa phiên đăng nhập trên thiết bị hiện tại.",
+  "alerts": {
+    "signOutFailedTitle": "Đăng xuất thất bại",
+    "signOutFailedMessage": "Thử lại sau vài giây."
+  }
+}

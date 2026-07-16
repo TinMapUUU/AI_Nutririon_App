@@ -1,0 +1,159 @@
+{
+  "placeholder": "Diary",
+  "mealTypes": {
+    "breakfast": "Breakfast",
+    "lunch": "Lunch",
+    "dinner": "Dinner",
+    "snack": "Snack"
+  },
+  "accessibility": {
+    "addFoodToMeal": "Add food to {{meal}}",
+    "longPressDelete": "Long press to delete food"
+  },
+  "delete": {
+    "confirm": "Delete",
+    "message": "This item will be removed from your diary and nutrition totals will update.",
+    "thisItem": "this item",
+    "title": "Delete {{name}}?"
+  },
+  "errors": {
+    "addFoodFailed": "Could not add this food to the meal. Check the selected food or backend.",
+    "createManualFailed": "Could not create the manual food. Check the backend and entered data.",
+    "deleteFailed": "Could not delete this item. Check the backend connection.",
+    "invalidCalories": "Enter valid calories/100g.",
+    "invalidGram": "Enter grams greater than 0.",
+    "invalidMacros": "Macros/100g cannot be negative.",
+    "missingFoodName": "Enter a food name.",
+    "searchFailed": "Could not search foods. Check the backend connection."
+  },
+  "meals": {
+    "breakfast": "Breakfast",
+    "lunch": "Lunch",
+    "dinner": "Dinner",
+    "snack": "Snack"
+  },
+  "screen": {
+    "addFood": "Add food",
+    "addToMeal": "Add to meal",
+    "changeFood": "Change food",
+    "createAndAdd": "Create food and add to meal",
+    "dailySummary": "Daily summary",
+    "deletedRecipe": "Deleted recipe",
+    "emptyMeal": "No items yet.",
+    "emptyText": "Foods logged for this day will appear here by meal.",
+    "emptyTitle": "No meals yet",
+    "eyebrow": "Diary",
+    "foodName": "Food name",
+    "gramsEaten": "Grams eaten",
+    "loading": "Loading diary...",
+    "longPressDelete": "Long press to delete",
+    "manualEntry": "Manual entry",
+    "manualFood": "Enter manual food",
+    "manualFoodFallback": "Manual food",
+    "manualNamePlaceholder": "Example: custom chicken rice",
+    "noSearchResults": "No matching food found.",
+    "pick": "Choose",
+    "preview": "Preview",
+    "remainingKcal": "{{kcal}} kcal remaining",
+    "searchDb": "Search DB",
+    "searchHint": "Enter a food name to search the food database or switch to manual entry.",
+    "searching": "Searching foods...",
+    "searchPlaceholder": "Search foods...",
+    "title": "Meal diary"
+  },
+  "scan": {
+    "advanced": "Advanced",
+    "aiModel": "AI recognition",
+    "alerts": {
+      "invalidQuantityMessage": "Choose a serving or enter grams greater than 0.",
+      "invalidQuantityTitle": "Invalid quantity",
+      "permissionMessage": "Grant camera or photo library permission.",
+      "permissionTitle": "Permission required"
+    },
+    "alternativeFallback": "Alternative",
+    "alternatives": "Other suggestions",
+    "clearResult": "Clear result",
+    "confidence": "Confidence",
+    "confirmAndSave": "Confirm and save",
+    "errors": {
+      "fallback": "Something went wrong, please try again",
+      "freeLimit": "You have used all 5 scans today. Upgrade to Premium for unlimited scans."
+    },
+    "identifying": "Identifying...",
+    "library": "Library",
+    "localModel": "Local recognition",
+    "manualGram": "Or enter grams manually",
+    "meal": "Meal",
+    "noImage": "No meal image yet",
+    "nutritionByServing": "Nutrition by serving",
+    "nutritionPer100g": "Nutrition / 100g",
+    "remainingScans": "{{count}} scans left today",
+    "saved": "Saved to diary ✅",
+    "serving": "Serving",
+    "servingConversion": "= {{quantity}}g ({{serving}}g / serving)",
+    "servingSize": "{{grams}}g / serving",
+    "servings": {
+      "half": "0.5 serving",
+      "one": "1 serving",
+      "oneHalf": "1.5 servings",
+      "two": "2 servings"
+    },
+    "subtitle": "Take a food photo to estimate calories and macros."
+  },
+  "source": {
+    "food": "Food",
+    "recipe": "Recipe"
+  },
+  "units": {
+    "serving": "serving"
+  },
+  "home": {
+    "addManual": "Add manually",
+    "coach": {
+      "manyCaloriesLeft": "You still have a fair amount of calories left. Prioritize a meal with protein and moderate carbs.",
+      "noMeals": "You have not logged any meals yet. Start with your most recent meal so AI has data to help.",
+      "onTrack": "You are on track. Keep your current portions and add water with the remaining meals.",
+      "overGoal": "You are over today's goal. Make the next meal lighter with more vegetables."
+    },
+    "completeProfile": "Complete your profile to see your goal.",
+    "completeProfileDescription": "Update height, weight, goal, and activity level in Profile.",
+    "completeProfileTitle": "Complete your profile to see your goal",
+    "dailyOverview": "Daily overview",
+    "deletedRecipe": "Deleted recipe",
+    "emptyDescription": "Nutrition data will appear here after you log a meal.",
+    "emptyTitle": "No meals logged for this day. Scan a dish to get started!",
+    "foodSuggestions": "Food suggestions",
+    "greeting": "Hello, {{name}}",
+    "loggedCount": "{{count}} items logged",
+    "mealsToday": "Today's meals",
+    "metrics": {
+      "consumed": "Consumed",
+      "dailyGoal": "Daily goal",
+      "mealsToday": "Today's meals",
+      "remainingCalories": "Calories left"
+    },
+    "recommendations": {
+      "beefNoodle": {
+        "meta": "Add vegetables to stay full longer",
+        "title": "Beef noodle bowl with extra vegetables"
+      },
+      "panChicken": {
+        "meta": "High protein, easy to portion",
+        "title": "Pan-seared chicken rice"
+      },
+      "shrimpRolls": {
+        "meta": "Light and good as a snack",
+        "title": "Shrimp spring rolls"
+      }
+    },
+    "remaining": "Left",
+    "remainingGoal": "{{kcal}} left today to reach your goal.",
+    "scanMeal": "Scan meal",
+    "to": "to",
+    "today": "Today",
+    "updateProfileProgress": "Update Profile to track progress.",
+    "viewSuggestions": "View suggestions",
+    "weeklyGoal": "{{value}}kg per week",
+    "weightProgress": "Weight progress"
+  }
+}

@@ -13,6 +13,7 @@ import * as ImagePicker from "expo-image-picker";
 import type { ImagePickerAsset } from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { Camera, ChevronDown, ChevronUp, ImagePlus } from "lucide-react-native";
+import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -23,22 +24,6 @@ import { getSubscription } from "@/lib/api";
 import { formatDateInput, useFoodStore } from "@/stores/foodStore";
 import type { AIScanAlternative, AIScanModelUsed, AIScanResult, MealType, Subscription } from "@/types/api";
 
-const mealOptions: Array<{ label: string; value: MealType }> = [
-  { label: "Sáng", value: "breakfast" },
-  { label: "Trưa", value: "lunch" },
-  { label: "Tối", value: "dinner" },
-  { label: "Phụ", value: "snack" },
-];
-
-const servingOptions: Array<{ label: string; value: number }> = [
-  { label: "0.5 phần", value: 0.5 },
-  { label: "1 phần", value: 1 },
-  { label: "1.5 phần", value: 1.5 },
-  { label: "2 phần", value: 2 },
-];
-
-const FALLBACK_ERROR_MESSAGE = "Đã xảy ra lỗi, vui lòng thử lại";
-const FREE_LIMIT_ERROR_MESSAGE = "Đã dùng hết 5 lần scan hôm nay. Nâng cấp Premium để scan không giới hạn.";
 const CONFIDENCE_WARNING_COLOR = "#F59E0B";
 
 type ScanLimitPayload = {
@@ -46,17 +31,17 @@ type ScanLimitPayload = {
   scansLimit: number;
 };
 
-function getErrorMessage(error: unknown): string {
+function getErrorMessage(error: unknown, fallbackMessage: string): string {
   if (!error) {
-    return FALLBACK_ERROR_MESSAGE;
+    return fallbackMessage;
   }
 
   if (typeof error === "string") {
-    return error || FALLBACK_ERROR_MESSAGE;
+    return error || fallbackMessage;
   }
 
   if (Array.isArray(error)) {
-    return getErrorMessage(error[0]);
+    return getErrorMessage(error[0], fallbackMessage);
   }
 
   if (typeof error === "object") {
@@ -64,32 +49,32 @@ function getErrorMessage(error: unknown): string {
     const response = record.response as { data?: unknown } | undefined;
 
     if (response?.data) {
-      return getErrorMessage(response.data);
+      return getErrorMessage(response.data, fallbackMessage);
     }
 
     if (record.detail) {
-      return getErrorMessage(record.detail);
+      return getErrorMessage(record.detail, fallbackMessage);
     }
 
     if (record.message) {
-      return getErrorMessage(record.message);
+      return getErrorMessage(record.message, fallbackMessage);
     }
 
     if (record.msg) {
-      return getErrorMessage(record.msg);
+      return getErrorMessage(record.msg, fallbackMessage);
     }
 
     if (record.error) {
-      return getErrorMessage(record.error);
+      return getErrorMessage(record.error, fallbackMessage);
     }
   }
 
   const text = String(error);
-  return text && text !== "[object Object]" ? text : FALLBACK_ERROR_MESSAGE;
+  return text && text !== "[object Object]" ? text : fallbackMessage;
 }
 
-function formatScanErrorMessage(error: unknown): string {
-  const message = getErrorMessage(error);
+function formatScanErrorMessage(error: unknown, fallbackMessage: string, freeLimitMessage: string): string {
+  const message = getErrorMessage(error, fallbackMessage);
   const normalized = message.toLowerCase();
 
   if (
@@ -99,7 +84,7 @@ function formatScanErrorMessage(error: unknown): string {
     normalized.includes("giới hạn") ||
     normalized.includes("gioi han")
   ) {
-    return FREE_LIMIT_ERROR_MESSAGE;
+    return freeLimitMessage;
   }
 
   return message;
@@ -140,8 +125,8 @@ function clampRatio(value: number): number {
   return Math.min(Math.max(value, 0), 1);
 }
 
-function getFoodDisplayName(result: AIScanResult): string {
-  return result.food_name_vi || result.food_name;
+function getFoodDisplayName(result: AIScanResult, locale: string): string {
+  return locale === "en" ? result.food_name || result.food_name_vi || "" : result.food_name_vi || result.food_name;
 }
 
 function getConfidenceColor(confidence: number): string {
@@ -156,8 +141,11 @@ function getConfidenceColor(confidence: number): string {
   return colors.danger;
 }
 
-function getAlternativeName(alternative: AIScanAlternative): string {
-  return alternative.food_name_vi || alternative.food_name || alternative.class_name || "Gợi ý khác";
+function getAlternativeName(alternative: AIScanAlternative, locale: string, fallbackLabel: string): string {
+  if (locale === "en") {
+    return alternative.food_name || alternative.class_name || alternative.food_name_vi || fallbackLabel;
+  }
+  return alternative.food_name_vi || alternative.food_name || alternative.class_name || fallbackLabel;
 }
 
 function getAlternativeConfidence(alternative: AIScanAlternative): number {
@@ -209,6 +197,7 @@ function getScaledNutrition(result: AIScanResult, quantityG: number) {
 
 export default function ScanScreen() {
   const router = useRouter();
+  const { i18n, t } = useTranslation(["common", "diary"]);
   const { scanImage, scanResult, confirmScan, resetScan, clearError, isLoading, error } = useFoodStore();
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [selectedAsset, setSelectedAsset] = useState<ImagePickerAsset | null>(null);
@@ -221,7 +210,9 @@ export default function ScanScreen() {
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [scanCounter, setScanCounter] = useState<ScanLimitPayload | null>(null);
   const [paywall, setPaywall] = useState<ScanLimitPayload | null>(null);
-  const errorMessage = error ? formatScanErrorMessage(error) : null;
+  const errorMessage = error
+    ? formatScanErrorMessage(error, t("diary:scan.errors.fallback"), t("diary:scan.errors.freeLimit"))
+    : null;
   const showScanLoading = isLoading && imageUri !== null && !scanResult;
   const isPremium =
     subscription?.status === "active" &&
@@ -246,6 +237,19 @@ export default function ScanScreen() {
       ? getScaledNutrition(selectedResult, quantityValue)
       : null;
   const alternatives = scanResult?.result?.alternatives?.slice(0, 2) ?? [];
+  const activeLanguage = (i18n.resolvedLanguage ?? i18n.language).slice(0, 2);
+  const mealOptions: Array<{ label: string; value: MealType }> = [
+    { label: t("diary:mealTypes.breakfast"), value: "breakfast" },
+    { label: t("diary:mealTypes.lunch"), value: "lunch" },
+    { label: t("diary:mealTypes.dinner"), value: "dinner" },
+    { label: t("diary:mealTypes.snack"), value: "snack" },
+  ];
+  const servingOptions: Array<{ label: string; value: number }> = [
+    { label: t("diary:scan.servings.half"), value: 0.5 },
+    { label: t("diary:scan.servings.one"), value: 1 },
+    { label: t("diary:scan.servings.oneHalf"), value: 1.5 },
+    { label: t("diary:scan.servings.two"), value: 2 },
+  ];
 
   useEffect(() => {
     let isMounted = true;
@@ -302,7 +306,7 @@ export default function ScanScreen() {
           : await ImagePicker.requestMediaLibraryPermissionsAsync();
 
       if (!permission.granted) {
-        Alert.alert("Cần quyền truy cập", "Hãy cấp quyền camera hoặc thư viện ảnh.");
+        Alert.alert(t("diary:scan.alerts.permissionTitle"), t("diary:scan.alerts.permissionMessage"));
         return;
       }
 
@@ -375,7 +379,7 @@ export default function ScanScreen() {
     }
 
     if (!quantityIsValid) {
-      Alert.alert("Số lượng không hợp lệ", "Chọn khẩu phần hoặc nhập gram lớn hơn 0.");
+      Alert.alert(t("diary:scan.alerts.invalidQuantityTitle"), t("diary:scan.alerts.invalidQuantityMessage"));
       return;
     }
 
@@ -387,7 +391,7 @@ export default function ScanScreen() {
         logged_at: getTodayLoggedAt(),
       });
       handleReset();
-      setSuccessMessage("Đã lưu vào nhật ký ✅");
+      setSuccessMessage(t("diary:scan.saved"));
       setTimeout(() => setSuccessMessage(null), 2000);
     } catch {
       // foodStore exposes confirm errors for inline rendering.
@@ -398,9 +402,9 @@ export default function ScanScreen() {
     <ScrollView contentContainerStyle={styles.content}>
       <View>
         <Text style={styles.title}>AI Scan</Text>
-        <Text style={styles.subtitle}>Chụp ảnh món ăn để ước tính calories và macro.</Text>
+        <Text style={styles.subtitle}>{t("diary:scan.subtitle")}</Text>
         {showScanCounter ? (
-          <Text style={styles.scanCounter}>Còn {remainingScans} lần scan hôm nay</Text>
+          <Text style={styles.scanCounter}>{t("diary:scan.remainingScans", { count: remainingScans })}</Text>
         ) : null}
       </View>
 
@@ -416,14 +420,14 @@ export default function ScanScreen() {
         ) : (
           <View style={styles.placeholder}>
             <Camera color={colors.primary} size={42} />
-            <Text style={styles.placeholderText}>Chưa có ảnh bữa ăn</Text>
+            <Text style={styles.placeholderText}>{t("diary:scan.noImage")}</Text>
           </View>
         )}
 
         {showScanLoading ? (
           <View style={styles.scanLoading}>
             <ActivityIndicator color={colors.primary} />
-            <Text style={styles.scanLoadingText}>Đang nhận diện...</Text>
+            <Text style={styles.scanLoadingText}>{t("diary:scan.identifying")}</Text>
           </View>
         ) : null}
 
@@ -439,7 +443,7 @@ export default function ScanScreen() {
             icon={<ImagePlus color={colors.text} size={18} />}
             loading={isLoading}
             onPress={() => pickImage("library")}
-            title="Thư viện"
+            title={t("diary:scan.library")}
             variant="secondary"
             style={styles.rowButton}
           />
@@ -449,7 +453,7 @@ export default function ScanScreen() {
       {errorMessage && !scanResult ? (
         <Card style={styles.errorCard}>
           <Text style={styles.error}>{errorMessage}</Text>
-          <Button loading={isLoading} onPress={handleRetry} title="Thử lại" variant="secondary" />
+          <Button loading={isLoading} onPress={handleRetry} title={t("common:actions.retry")} variant="secondary" />
         </Card>
       ) : null}
 
@@ -457,8 +461,10 @@ export default function ScanScreen() {
         <Card style={styles.resultCard}>
           <View style={styles.resultHeader}>
             <View style={styles.resultTitleGroup}>
-              <Text style={styles.resultTitle}>{getFoodDisplayName(selectedResult)}</Text>
-              <Text style={styles.resultSubtitle}>{formatGramValue(servingSizeG)}g / khẩu phần</Text>
+              <Text style={styles.resultTitle}>{getFoodDisplayName(selectedResult, activeLanguage)}</Text>
+              <Text style={styles.resultSubtitle}>
+                {t("diary:scan.servingSize", { grams: formatGramValue(servingSizeG) })}
+              </Text>
             </View>
             <View
               style={[
@@ -472,14 +478,14 @@ export default function ScanScreen() {
                   scanResult.model_used === "local_pth" ? styles.modelBadgeTextLocal : styles.modelBadgeTextAi,
                 ]}
               >
-                {scanResult.model_used === "local_pth" ? "Nhận diện nội bộ" : "AI nhận diện"}
+                {scanResult.model_used === "local_pth" ? t("diary:scan.localModel") : t("diary:scan.aiModel")}
               </Text>
             </View>
           </View>
 
           <View style={styles.confidenceBlock}>
             <View style={styles.confidenceHeader}>
-              <Text style={styles.confidenceLabel}>Độ tin cậy</Text>
+              <Text style={styles.confidenceLabel}>{t("diary:scan.confidence")}</Text>
               <Text style={[styles.confidenceValue, { color: confidenceColor }]}>{confidencePercent}%</Text>
             </View>
             <View style={styles.confidenceTrack}>
@@ -494,7 +500,7 @@ export default function ScanScreen() {
 
           {nutritionPreview ? (
             <View style={styles.nutritionPreview}>
-              <Text style={styles.nutritionPreviewTitle}>Dinh dưỡng theo khẩu phần</Text>
+              <Text style={styles.nutritionPreviewTitle}>{t("diary:scan.nutritionByServing")}</Text>
               <Text style={styles.nutritionPreviewText}>
                 {Math.round(nutritionPreview.calories)} kcal | {nutritionPreview.protein.toFixed(1)}g protein |{" "}
                 {nutritionPreview.carbs.toFixed(1)}g carbs | {nutritionPreview.fat.toFixed(1)}g fat
@@ -504,16 +510,18 @@ export default function ScanScreen() {
 
           {alternatives.length ? (
             <View style={styles.alternativesBlock}>
-              <Text style={styles.label}>Gợi ý khác</Text>
+              <Text style={styles.label}>{t("diary:scan.alternatives")}</Text>
               <View style={styles.alternativeList}>
                 {alternatives.map((alternative, index) => (
                   <Pressable
                     accessibilityRole="button"
-                    key={`${getAlternativeName(alternative)}-${index}`}
+                    key={`${getAlternativeName(alternative, activeLanguage, t("diary:scan.alternativeFallback"))}-${index}`}
                     onPress={() => setSelectedResult(mergeAlternativeResult(scanResult.result!, alternative))}
                     style={styles.alternativeChip}
                   >
-                    <Text style={styles.alternativeName}>{getAlternativeName(alternative)}</Text>
+                    <Text style={styles.alternativeName}>
+                      {getAlternativeName(alternative, activeLanguage, t("diary:scan.alternativeFallback"))}
+                    </Text>
                     <Text style={styles.alternativeConfidence}>
                       {Math.round(getAlternativeConfidence(alternative) * 100)}%
                     </Text>
@@ -524,7 +532,7 @@ export default function ScanScreen() {
           ) : null}
 
           <View style={styles.per100Block}>
-            <Text style={styles.label}>Dinh dưỡng / 100g</Text>
+            <Text style={styles.label}>{t("diary:scan.nutritionPer100g")}</Text>
             <View style={styles.macroRow}>
               <Macro label="Calories" value={`${selectedResult.calories_per_100g.toFixed(0)} kcal`} />
               <Macro label="Protein" value={`${selectedResult.protein_g.toFixed(1)}g`} />
@@ -534,7 +542,7 @@ export default function ScanScreen() {
           </View>
 
           <View style={styles.quantityBlock}>
-            <Text style={styles.label}>Khẩu phần</Text>
+            <Text style={styles.label}>{t("diary:scan.serving")}</Text>
             <View style={styles.servingSelector}>
               {servingOptions.map((option) => (
                 <Pressable
@@ -561,14 +569,17 @@ export default function ScanScreen() {
               ))}
             </View>
             <Text style={styles.servingConversion}>
-              = {formatGramValue(quantityValue)}g ({formatGramValue(servingSizeG)}g / khẩu phần)
+              {t("diary:scan.servingConversion", {
+                quantity: formatGramValue(quantityValue),
+                serving: formatGramValue(servingSizeG),
+              })}
             </Text>
             <Pressable
               accessibilityRole="button"
               onPress={() => setIsAdvancedOpen((current) => !current)}
               style={styles.advancedToggle}
             >
-              <Text style={styles.advancedToggleText}>Nâng cao</Text>
+              <Text style={styles.advancedToggleText}>{t("diary:scan.advanced")}</Text>
               {isAdvancedOpen ? (
                 <ChevronUp color={colors.textMuted} size={18} />
               ) : (
@@ -578,7 +589,7 @@ export default function ScanScreen() {
             {isAdvancedOpen ? (
               <Input
                 keyboardType="decimal-pad"
-                label="Hoặc nhập gram thủ công"
+                label={t("diary:scan.manualGram")}
                 onChangeText={(value) => {
                   setManualQuantity(value);
                   setServingMultiplier(null);
@@ -587,7 +598,7 @@ export default function ScanScreen() {
               />
             ) : null}
           </View>
-          <Text style={styles.label}>Bữa ăn</Text>
+          <Text style={styles.label}>{t("diary:scan.meal")}</Text>
           <View style={styles.segmented}>
             {mealOptions.map((item) => (
               <Pressable
@@ -603,8 +614,8 @@ export default function ScanScreen() {
             ))}
           </View>
           {errorMessage ? <Text style={styles.error}>{errorMessage}</Text> : null}
-          <Button disabled={!canConfirm} loading={isLoading} onPress={handleConfirm} title="Xác nhận và lưu" />
-          <Button onPress={handleReset} title="Bỏ kết quả" variant="ghost" />
+          <Button disabled={!canConfirm} loading={isLoading} onPress={handleConfirm} title={t("diary:scan.confirmAndSave")} />
+          <Button onPress={handleReset} title={t("diary:scan.clearResult")} variant="ghost" />
         </Card>
       ) : null}
       <PaywallModal

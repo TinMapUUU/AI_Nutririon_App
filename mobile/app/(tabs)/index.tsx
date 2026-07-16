@@ -20,6 +20,7 @@ import {
   Target,
   Utensils,
 } from "lucide-react-native";
+import { useTranslation } from "react-i18next";
 import Svg, { Circle } from "react-native-svg";
 
 import { Button } from "@/components/ui/Button";
@@ -31,35 +32,11 @@ import { useAuthStore } from "@/stores/authStore";
 import { useFoodStore } from "@/stores/foodStore";
 import type { FoodLogResponse, UserProfile } from "@/types/api";
 
-const mealLabels: Record<FoodLogResponse["meal_type"], string> = {
-  breakfast: "Sang",
-  lunch: "Trua",
-  dinner: "Toi",
-  snack: "Phu",
-};
-
-const recommendations = [
-  {
-    title: "Com ga ap chao",
-    meta: "Nhieu protein, de can khau phan",
-    kcal: 520,
-  },
-  {
-    title: "Goi cuon tom",
-    meta: "Nhe bung, hop bua phu",
-    kcal: 280,
-  },
-  {
-    title: "Bun bo rau nhieu",
-    meta: "Them rau de giu no lau hon",
-    kcal: 610,
-  },
-];
-
 const macroFatColor = "#EAB308";
 
 export default function DashboardScreen() {
   const router = useRouter();
+  const { i18n, t } = useTranslation(["common", "diary"]);
   const { width } = useWindowDimensions();
   const { backendUser } = useAuthStore();
   const {
@@ -78,6 +55,30 @@ export default function DashboardScreen() {
   const [profile, setProfile] = useState<UserProfile | null>(backendUser?.profile ?? null);
   const [isProfileLoading, setIsProfileLoading] = useState(false);
   const isWide = width >= 980;
+  const locale = (i18n.resolvedLanguage ?? i18n.language).startsWith("en") ? "en-US" : "vi-VN";
+  const localizedMealLabels: Record<FoodLogResponse["meal_type"], string> = {
+    breakfast: t("diary:mealTypes.breakfast"),
+    lunch: t("diary:mealTypes.lunch"),
+    dinner: t("diary:mealTypes.dinner"),
+    snack: t("diary:mealTypes.snack"),
+  };
+  const localizedRecommendations = [
+    {
+      title: t("diary:home.recommendations.panChicken.title"),
+      meta: t("diary:home.recommendations.panChicken.meta"),
+      kcal: 520,
+    },
+    {
+      title: t("diary:home.recommendations.shrimpRolls.title"),
+      meta: t("diary:home.recommendations.shrimpRolls.meta"),
+      kcal: 280,
+    },
+    {
+      title: t("diary:home.recommendations.beefNoodle.title"),
+      meta: t("diary:home.recommendations.beefNoodle.meta"),
+      kcal: 610,
+    },
+  ];
 
   const load = useCallback(async (force = false) => {
     if (force || shouldRefetchDailySummary(selectedDateRef.current)) {
@@ -184,24 +185,26 @@ export default function DashboardScreen() {
         <View style={[styles.header, isWide ? styles.headerWide : null]}>
           <View style={styles.headerText}>
             <Text style={styles.eyebrow}>AI Nutrition</Text>
-            <Text style={styles.greeting}>Xin chao, {backendUser?.name ?? "ban"}</Text>
+            <Text style={styles.greeting}>
+              {t("diary:home.greeting", { name: backendUser?.name ?? t("common:pronouns.you") })}
+            </Text>
             <Text style={styles.subtitle}>
               {hasCalorieGoal
-                ? `Hom nay con ${formatKcal(remaining)} de dat muc tieu.`
-                : "Hoan tat ho so de xem muc tieu."}
+                ? t("diary:home.remainingGoal", { kcal: formatKcal(remaining, locale) })
+                : t("diary:home.completeProfile")}
             </Text>
           </View>
           <View style={[styles.headerActions, isWide ? styles.headerActionsWide : null]}>
             <Button
               icon={<Camera color={colors.surface} size={18} />}
               onPress={() => router.push("/(tabs)/scan")}
-              title="Scan bua an"
+              title={t("diary:home.scanMeal")}
               style={isWide ? styles.actionButtonWide : null}
             />
             <Button
               icon={<Plus color={colors.text} size={18} />}
               onPress={openManualDiary}
-              title="Them thu cong"
+              title={t("diary:home.addManual")}
               variant="secondary"
               style={isWide ? styles.actionButtonWide : null}
             />
@@ -211,26 +214,26 @@ export default function DashboardScreen() {
         <View style={styles.metricGrid}>
           <MetricCard
             icon={<Target color={colors.primary} size={20} />}
-            label="Calories con lai"
-            value={hasCalorieGoal ? formatKcal(remaining) : "--"}
+            label={t("diary:home.metrics.remainingCalories")}
+            value={hasCalorieGoal ? formatKcal(remaining, locale) : "--"}
             width={isWide ? "23.5%" : "48%"}
           />
           <MetricCard
             icon={<Flame color={colors.accent} size={20} />}
-            label="Da nap"
-            value={formatKcal(calories)}
+            label={t("diary:home.metrics.consumed")}
+            value={formatKcal(calories, locale)}
             width={isWide ? "23.5%" : "48%"}
           />
           <MetricCard
             icon={<Utensils color={colors.protein} size={20} />}
-            label="Bua an hom nay"
+            label={t("diary:home.metrics.mealsToday")}
             value={`${mealCount}`}
             width={isWide ? "23.5%" : "48%"}
           />
           <MetricCard
             icon={<Scale color={colors.fat} size={20} />}
-            label="Muc tieu ngay"
-            value={hasCalorieGoal ? formatKcal(displayCalorieGoal) : "--"}
+            label={t("diary:home.metrics.dailyGoal")}
+            value={hasCalorieGoal ? formatKcal(displayCalorieGoal, locale) : "--"}
             width={isWide ? "23.5%" : "48%"}
           />
         </View>
@@ -239,8 +242,8 @@ export default function DashboardScreen() {
           <Card style={[styles.caloriePanel, isWide ? styles.mainPanel : null]}>
             <View style={styles.panelHeader}>
               <View>
-                <Text style={styles.sectionTitle}>Tong quan ngay</Text>
-                <Text style={styles.sectionSubtitle}>{dailySummary?.date ?? "Hom nay"}</Text>
+                <Text style={styles.sectionTitle}>{t("diary:home.dailyOverview")}</Text>
+                <Text style={styles.sectionSubtitle}>{dailySummary?.date ?? t("diary:home.today")}</Text>
               </View>
               {hasCalorieGoal ? (
                 <View style={styles.statusPill}>
@@ -259,7 +262,14 @@ export default function DashboardScreen() {
               <HomeSkeleton />
             ) : hasCalorieGoal ? (
               <View style={[styles.calorieBody, isWide ? styles.calorieBodyWide : null]}>
-                <CalorieRing calories={calories} goal={displayCalorieGoal} remaining={remaining} size={isWide ? 220 : 188} />
+                <CalorieRing
+                  calories={calories}
+                  goal={displayCalorieGoal}
+                  locale={locale}
+                  remaining={remaining}
+                  remainingLabel={t("diary:home.remaining")}
+                  size={isWide ? 220 : 188}
+                />
                 <View style={styles.macroStack}>
                   <MacroBar label="Protein" value={protein} goal={proteinGoal} color={colors.protein} />
                   <MacroBar label="Carbs" value={carbs} goal={carbsGoal} color={colors.carbs} />
@@ -268,8 +278,8 @@ export default function DashboardScreen() {
               </View>
             ) : (
               <View style={styles.goalMissing}>
-                <Text style={styles.goalMissingTitle}>Hoan tat ho so de xem muc tieu</Text>
-                <Text style={styles.goalMissingText}>Cap nhat chieu cao, can nang, muc tieu va muc do van dong trong Profile.</Text>
+                <Text style={styles.goalMissingTitle}>{t("diary:home.completeProfileTitle")}</Text>
+                <Text style={styles.goalMissingText}>{t("diary:home.completeProfileDescription")}</Text>
               </View>
             )}
           </Card>
@@ -280,11 +290,13 @@ export default function DashboardScreen() {
                 <Bot color={colors.primary} size={20} />
                 <Text style={styles.sectionTitle}>AI coach</Text>
               </View>
-              <Text style={styles.coachText}>{getCoachSummary(calories, displayCalorieGoal, mealCount)}</Text>
+              <Text style={styles.coachText}>
+                {t(`diary:home.coach.${getCoachSummaryKey(calories, displayCalorieGoal, mealCount)}`)}
+              </Text>
               <Button
                 icon={<Sparkles color={colors.text} size={18} />}
                 onPress={() => router.push("/(tabs)/recipes")}
-                title="Xem goi y"
+                title={t("diary:home.viewSuggestions")}
                 variant="secondary"
               />
             </Card>
@@ -292,17 +304,17 @@ export default function DashboardScreen() {
             <Card style={styles.sidePanel}>
               <View style={styles.iconTitleRow}>
                 <Scale color={colors.primary} size={20} />
-                <Text style={styles.sectionTitle}>Tien do can nang</Text>
+                <Text style={styles.sectionTitle}>{t("diary:home.weightProgress")}</Text>
               </View>
               <View style={styles.weightRow}>
                 <Text style={styles.weightValue}>{weight ? `${weight}kg` : "--"}</Text>
-                <Text style={styles.weightArrow}>to</Text>
+                <Text style={styles.weightArrow}>{t("diary:home.to")}</Text>
                 <Text style={styles.weightValue}>{targetWeight ? `${targetWeight}kg` : "--"}</Text>
               </View>
               <Text style={styles.sectionSubtitle}>
                 {profile?.weekly_goal_kg
-                  ? `${profile.weekly_goal_kg}kg moi tuan`
-                  : "Cap nhat trong Profile de theo doi tien do."}
+                  ? t("diary:home.weeklyGoal", { value: profile.weekly_goal_kg })
+                  : t("diary:home.updateProfileProgress")}
               </Text>
             </Card>
           </View>
@@ -312,24 +324,32 @@ export default function DashboardScreen() {
           <Card style={[styles.lowerPanel, isWide ? styles.lowerPanelWide : null]}>
             <View style={styles.panelHeader}>
               <View>
-                <Text style={styles.sectionTitle}>Bua an hom nay</Text>
-                <Text style={styles.sectionSubtitle}>{mealCount} muc da ghi nhan</Text>
+                <Text style={styles.sectionTitle}>{t("diary:home.mealsToday")}</Text>
+                <Text style={styles.sectionSubtitle}>{t("diary:home.loggedCount", { count: mealCount })}</Text>
               </View>
               <Button
                 icon={<Plus color={colors.text} size={18} />}
                 onPress={openManualDiary}
-                title="Them"
+                title={t("common:actions.add")}
                 variant="ghost"
               />
             </View>
 
             <View style={styles.list}>
               {dailySummary?.logs.length ? (
-                dailySummary.logs.slice(0, 5).map((log) => <MealRow key={log.id} log={log} />)
+                dailySummary.logs.slice(0, 5).map((log) => (
+                  <MealRow
+                    deletedRecipeLabel={t("diary:home.deletedRecipe")}
+                    key={log.id}
+                    locale={locale}
+                    log={log}
+                    mealLabel={localizedMealLabels[log.meal_type]}
+                  />
+                ))
               ) : (
                 <EmptyState
-                  title="Chưa có bữa ăn ngày này. Scan món ăn để bắt đầu!"
-                  description="Dữ liệu dinh dưỡng sẽ hiện ở đây sau khi bạn ghi bữa ăn."
+                  title={t("diary:home.emptyTitle")}
+                  description={t("diary:home.emptyDescription")}
                 />
               )}
             </View>
@@ -338,16 +358,16 @@ export default function DashboardScreen() {
           <Card style={[styles.lowerPanel, isWide ? styles.lowerPanelWide : null]}>
             <View style={styles.iconTitleRow}>
               <ChefHat color={colors.primary} size={20} />
-              <Text style={styles.sectionTitle}>Goi y mon an</Text>
+              <Text style={styles.sectionTitle}>{t("diary:home.foodSuggestions")}</Text>
             </View>
             <View style={styles.list}>
-              {recommendations.map((item) => (
+              {localizedRecommendations.map((item) => (
                 <View key={item.title} style={styles.recommendationRow}>
                   <View style={styles.recommendationText}>
                     <Text style={styles.rowTitle}>{item.title}</Text>
                     <Text style={styles.rowMeta}>{item.meta}</Text>
                   </View>
-                  <Text style={styles.rowKcal}>{item.kcal} kcal</Text>
+                  <Text style={styles.rowKcal}>{formatKcal(item.kcal, locale)}</Text>
                 </View>
               ))}
             </View>
@@ -381,12 +401,16 @@ function MetricCard({
 function CalorieRing({
   calories,
   goal,
+  locale,
   remaining,
+  remainingLabel,
   size,
 }: {
   calories: number;
   goal: number;
+  locale: string;
   remaining: number;
+  remainingLabel: string;
   size: number;
 }) {
   const strokeWidth = 16;
@@ -424,11 +448,11 @@ function CalorieRing({
           />
         </Svg>
         <View style={styles.ringCenter}>
-          <Text style={styles.ringCalories}>{Math.round(calories).toLocaleString("en-US")}</Text>
-          <Text style={styles.ringGoal}>/ {Math.round(goal).toLocaleString("en-US")} kcal</Text>
+          <Text style={styles.ringCalories}>{formatNumber(calories, locale)}</Text>
+          <Text style={styles.ringGoal}>/ {formatKcal(goal, locale)}</Text>
         </View>
       </View>
-      <Text style={styles.remainingText}>Con lai {Math.round(remaining).toLocaleString("en-US")} kcal</Text>
+      <Text style={styles.remainingText}>{remainingLabel} {formatKcal(remaining, locale)}</Text>
     </View>
   );
 }
@@ -459,8 +483,19 @@ function MacroBar({
   );
 }
 
-function MealRow({ log }: { log: FoodLogResponse }) {
-  const name = log.recipe?.label ?? log.recipe?.name ?? log.food?.name_vi ?? log.food?.name ?? "Recipe da xoa";
+function MealRow({
+  deletedRecipeLabel,
+  locale,
+  log,
+  mealLabel,
+}: {
+  deletedRecipeLabel: string;
+  locale: string;
+  log: FoodLogResponse;
+  mealLabel: string;
+}) {
+  const foodName = locale.startsWith("en") ? log.food?.name ?? log.food?.name_vi : log.food?.name_vi ?? log.food?.name;
+  const name = log.recipe?.label ?? log.recipe?.name ?? foodName ?? deletedRecipeLabel;
   const quantityLabel = log.recipe || log.servings_logged
     ? `${log.servings_logged ?? 1} serving`
     : `${Math.round(log.quantity_g)}g`;
@@ -468,7 +503,7 @@ function MealRow({ log }: { log: FoodLogResponse }) {
   return (
     <View style={styles.mealRow}>
       <View style={styles.mealBadge}>
-        <Text style={styles.mealBadgeText}>{mealLabels[log.meal_type]}</Text>
+        <Text style={styles.mealBadgeText}>{mealLabel}</Text>
       </View>
       <View style={styles.mealContent}>
         <Text style={styles.rowTitle}>{name}</Text>
@@ -530,23 +565,27 @@ function progressOf(value: number, goal: number): number {
   return Math.max(0, Math.min(value / goal, 1));
 }
 
-function formatKcal(value: number): string {
-  return `${Math.round(value).toLocaleString("en-US")} kcal`;
+function formatNumber(value: number, locale: string): string {
+  return Math.round(value).toLocaleString(locale);
 }
 
-function getCoachSummary(calories: number, goal: number, mealCount: number): string {
+function formatKcal(value: number, locale: string): string {
+  return `${formatNumber(value, locale)} kcal`;
+}
+
+function getCoachSummaryKey(calories: number, goal: number, mealCount: number): string {
   if (mealCount === 0) {
-    return "Ban chua ghi nhan bua nao. Nen bat dau bang bua gan nhat de AI co du lieu goi y.";
+    return "noMeals";
   }
 
   const remaining = goal - calories;
   if (remaining > 600) {
-    return "Luong calo con kha nhieu. Uu tien mot bua co protein va tinh bot vua phai.";
+    return "manyCaloriesLeft";
   }
   if (remaining < 0) {
-    return "Hom nay da vuot muc tieu. Bua tiep theo nen nhe hon va nhieu rau.";
+    return "overGoal";
   }
-  return "Tien do on. Giu khau phan hien tai va them nuoc trong cac bua con lai.";
+  return "onTrack";
 }
 
 const styles = StyleSheet.create({

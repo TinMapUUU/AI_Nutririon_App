@@ -1,0 +1,9 @@
+{
+  "paywall": {
+    "title": "Today's limit reached",
+    "description": "You're using the app actively. Upgrade to Premium for a higher limit and more breathing room.",
+    "usedToday": "Used: {{used}}/{{limit}} scans today",
+    "resetNote": "Your scan limit resets when a new day starts.",
+    "upgrade": "Upgrade to Premium"
+  }
+}

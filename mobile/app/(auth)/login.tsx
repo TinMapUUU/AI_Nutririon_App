@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { Link } from "expo-router";
+import { useTranslation } from "react-i18next";
 import { Chrome } from "lucide-react-native";
 
 import { Button } from "@/components/ui/Button";
@@ -18,6 +19,7 @@ import { colors, spacing, typography } from "@/constants/theme";
 import { useAuthStore } from "@/stores/authStore";
 
 export default function LoginScreen() {
+  const { t } = useTranslation(["auth", "common"]);
   const { signIn, signInWithGoogle, isLoading, error } = useAuthStore();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -28,7 +30,7 @@ export default function LoginScreen() {
     try {
       await signIn(email, password);
     } catch {
-      Alert.alert("Dang nhap that bai", "Kiem tra email, mat khau va cau hinh backend.");
+      Alert.alert(t("auth:login.alerts.emailFailedTitle"), t("auth:login.alerts.emailFailedMessage"));
     }
   }
 
@@ -36,7 +38,7 @@ export default function LoginScreen() {
     try {
       await signInWithGoogle();
     } catch {
-      Alert.alert("Google sign-in that bai", "Kiem tra Supabase OAuth redirect URL.");
+      Alert.alert(t("auth:login.alerts.googleFailedTitle"), t("auth:login.alerts.googleFailedMessage"));
     }
   }
 
@@ -47,9 +49,9 @@ export default function LoginScreen() {
     >
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
-          <Text style={styles.eyebrow}>AI Nutrition</Text>
-          <Text style={styles.title}>Theo doi bua an thong minh</Text>
-          <Text style={styles.subtitle}>Dang nhap de scan mon an va quan ly macro moi ngay.</Text>
+          <Text style={styles.eyebrow}>{t("common:appName")}</Text>
+          <Text style={styles.title}>{t("auth:login.heroTitle")}</Text>
+          <Text style={styles.subtitle}>{t("auth:login.heroSubtitle")}</Text>
         </View>
 
         <Card style={styles.form}>
@@ -57,34 +59,34 @@ export default function LoginScreen() {
             autoCapitalize="none"
             autoComplete="email"
             keyboardType="email-address"
-            label="Email"
+            label={t("auth:login.email")}
             onChangeText={setEmail}
             placeholder="you@example.com"
             value={email}
           />
           <Input
             autoCapitalize="none"
-            label="Mat khau"
+            label={t("auth:login.password")}
             onChangeText={setPassword}
-            placeholder="Toi thieu 6 ky tu"
+            placeholder={t("auth:login.passwordPlaceholder")}
             secureTextEntry
             value={password}
           />
           {error ? <Text style={styles.error}>{error}</Text> : null}
-          <Button disabled={!canSubmit} loading={isLoading} onPress={handleEmailLogin} title="Dang nhap" />
+          <Button disabled={!canSubmit} loading={isLoading} onPress={handleEmailLogin} title={t("auth:login.submit")} />
           <Button
             icon={<Chrome color={colors.text} size={18} />}
             loading={isLoading}
             onPress={handleGoogleLogin}
-            title="Tiep tuc voi Google"
+            title={t("auth:login.google")}
             variant="secondary"
           />
         </Card>
 
         <Text style={styles.footer}>
-          Chua co tai khoan?{" "}
+          {t("auth:login.noAccount")}{" "}
           <Link href="/(auth)/register" style={styles.link}>
-            Dang ky
+            {t("auth:login.registerLink")}
           </Link>
         </Text>
       </ScrollView>

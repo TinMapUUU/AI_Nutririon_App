@@ -10,7 +10,9 @@ import {
   View,
 } from "react-native";
 import { useRouter } from "expo-router";
+import type { TFunction } from "i18next";
 import { Info } from "lucide-react-native";
+import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -26,20 +28,6 @@ import { ScrollPicker } from "@/components/ui/ScrollPicker";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import { useAuthStore } from "@/stores/authStore";
 import type { Gender, UserGoal, WeightGoalResponse } from "@/types/api";
-
-const steps = ["Thong tin", "Muc tieu", "Van dong", "Ket qua"];
-
-const goals: Array<{ label: string; value: UserGoal }> = [
-  { label: "Giam can", value: "lose_weight" },
-  { label: "Duy tri", value: "maintain" },
-  { label: "Tang co", value: "gain_muscle" },
-];
-
-const genders: Array<{ label: string; value: Gender }> = [
-  { label: "Nam", value: "male" },
-  { label: "Nu", value: "female" },
-  { label: "Khac", value: "other" },
-];
 
 const weeklyRateOptions = [0.25, 0.5, 0.75, 1];
 const MAX_WEEKLY_LOSS = 1.0;
@@ -63,6 +51,7 @@ type SubmittedGoalPlan = {
 
 export default function OnboardingScreen() {
   const router = useRouter();
+  const { t } = useTranslation(["auth", "common"]);
   const { backendUser, completeOnboarding, error, finishOnboarding, isLoading } = useAuthStore();
   const profile = backendUser?.profile;
 
@@ -104,6 +93,22 @@ export default function OnboardingScreen() {
     () => calculatePreviewBmr(gender, weight, height, age),
     [age, gender, height, weight]
   );
+  const localizedSteps = [
+    t("auth:onboarding.steps.info"),
+    t("auth:onboarding.steps.goal"),
+    t("auth:onboarding.steps.activity"),
+    t("auth:onboarding.steps.result"),
+  ];
+  const localizedGoals: Array<{ label: string; value: UserGoal }> = [
+    { label: t("auth:onboarding.goals.loseWeight"), value: "lose_weight" },
+    { label: t("auth:onboarding.goals.maintain"), value: "maintain" },
+    { label: t("auth:onboarding.goals.gainMuscle"), value: "gain_muscle" },
+  ];
+  const localizedGenders: Array<{ label: string; value: Gender }> = [
+    { label: t("auth:onboarding.genders.male"), value: "male" },
+    { label: t("auth:onboarding.genders.female"), value: "female" },
+    { label: t("auth:onboarding.genders.other"), value: "other" },
+  ];
 
   const deadlineValidation = useMemo(
     () => validateTargetDeadline({
@@ -181,7 +186,7 @@ export default function OnboardingScreen() {
       setResult(nextResult);
       setStep(3);
     } catch {
-      Alert.alert("Onboarding that bai", "Kiem tra thong tin va thu lai.");
+      Alert.alert(t("auth:onboarding.alerts.failedTitle"), t("auth:onboarding.alerts.failedMessage"));
     }
   }
 
@@ -263,15 +268,15 @@ export default function OnboardingScreen() {
     if (step === 0) {
       return (
         <>
-          <Input label="Ho ten" onChangeText={setName} value={name} />
-          <Text style={styles.label}>Gioi tinh</Text>
-          <SegmentedControl items={genders} value={gender} onChange={setGender} />
+          <Input label={t("auth:onboarding.fields.name")} onChangeText={setName} value={name} />
+          <Text style={styles.label}>{t("auth:onboarding.fields.gender")}</Text>
+          <SegmentedControl items={localizedGenders} value={gender} onChange={setGender} />
           <View style={styles.personalRows}>
             <InlineNumberPicker
               activePicker={activePersonalPicker}
               fallbackValue={30}
               id="age"
-              label="Tuoi"
+              label={t("auth:onboarding.fields.age")}
               max={100}
               min={10}
               onConfirm={(value) => {
@@ -279,14 +284,14 @@ export default function OnboardingScreen() {
                 setActivePersonalPicker(null);
               }}
               onOpen={setActivePersonalPicker}
-              suffix="tuoi"
+              suffix={t("auth:onboarding.units.age")}
               value={age}
             />
             <InlineNumberPicker
               activePicker={activePersonalPicker}
               fallbackValue={170}
               id="height"
-              label="Chieu cao"
+              label={t("auth:onboarding.fields.height")}
               max={250}
               min={100}
               onConfirm={(value) => {
@@ -301,7 +306,7 @@ export default function OnboardingScreen() {
               activePicker={activePersonalPicker}
               fallbackValue={60}
               id="weight"
-              label="Can nang hien tai"
+              label={t("auth:onboarding.fields.currentWeight")}
               max={200}
               min={30}
               onConfirm={(value) => {
@@ -320,15 +325,15 @@ export default function OnboardingScreen() {
     if (step === 1) {
       return (
         <>
-          <Text style={styles.label}>Muc tieu</Text>
-          <SegmentedControl items={goals} value={goal} onChange={handleGoalChange} />
+          <Text style={styles.label}>{t("auth:onboarding.fields.goal")}</Text>
+          <SegmentedControl items={localizedGoals} value={goal} onChange={handleGoalChange} />
           {goal !== "maintain" ? (
             <>
               <View style={styles.targetWeightRow}>
                 <View style={styles.targetWeightInput}>
                   <Input
                     keyboardType="decimal-pad"
-                    label="Can nang muc tieu"
+                    label={t("auth:onboarding.fields.targetWeight")}
                     onChangeText={handleTargetWeightChange}
                     placeholder="kg"
                     value={targetWeight}
@@ -337,13 +342,13 @@ export default function OnboardingScreen() {
                 {parseOptionalNumber(targetWeight) ? (
                   <Button
                     onPress={applyTargetSuggestion}
-                    title="De xuat"
+                    title={t("auth:onboarding.actions.suggest")}
                     variant="secondary"
                     style={styles.suggestionButton}
                   />
                 ) : null}
               </View>
-              <Text style={styles.label}>Toc do moi tuan</Text>
+              <Text style={styles.label}>{t("auth:onboarding.fields.weeklySpeed")}</Text>
               <SegmentedControl
                 items={weeklyRateOptions.map((item) => ({ label: `${item} kg`, value: String(item) }))}
                 value={selectedWeeklyRate}
@@ -351,10 +356,10 @@ export default function OnboardingScreen() {
               />
               {activeSuggestionRate ? (
                 <Text style={[styles.suggestionText, { color: getSuggestionColor(activeSuggestionRate) }]}>
-                  De xuat: {activeSuggestionRate}kg/tuan de dat muc tieu an toan
+                  {t("auth:onboarding.suggestion.safeRate", { value: activeSuggestionRate })}
                 </Text>
               ) : null}
-              <Text style={styles.label}>Ngay muc tieu</Text>
+              <Text style={styles.label}>{t("auth:onboarding.fields.targetDate")}</Text>
               <View style={deadlineValidation?.status === "danger" ? styles.deadlineCalendarDanger : null}>
                 <DatePicker
                   minDate={formatDateValue(startOfToday())}
@@ -372,7 +377,7 @@ export default function OnboardingScreen() {
               ) : null}
             </>
           ) : (
-            <Text style={styles.hint}>Giu dang se tinh calo duy tri, khong can toc do hoac ngay muc tieu.</Text>
+            <Text style={styles.hint}>{t("auth:onboarding.maintainHint")}</Text>
           )}
         </>
       );
@@ -408,11 +413,11 @@ export default function OnboardingScreen() {
     >
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View>
-          <Text style={styles.title}>Thiet lap muc tieu</Text>
-          <Text style={styles.subtitle}>AI Nutrition se tinh calo va macro ngay dua tren muc tieu cua ban.</Text>
+          <Text style={styles.title}>{t("auth:onboarding.title")}</Text>
+          <Text style={styles.subtitle}>{t("auth:onboarding.subtitle")}</Text>
         </View>
 
-        <ProgressIndicator currentStep={step} />
+        <ProgressIndicator currentStep={step} steps={localizedSteps} />
 
         <Card style={styles.form}>
           {renderStep()}
@@ -423,7 +428,7 @@ export default function OnboardingScreen() {
                 <Button
                   disabled={isLoading}
                   onPress={() => setStep((current) => Math.max(current - 1, 0))}
-                  title="Quay lai"
+                  title={t("common:actions.back")}
                   variant="secondary"
                   style={styles.buttonFlex}
                 />
@@ -432,7 +437,7 @@ export default function OnboardingScreen() {
                 <Button
                   disabled={!canContinue}
                   onPress={handleNext}
-                  title="Tiep tuc"
+                  title={t("common:actions.continue")}
                   style={styles.buttonFlex}
                 />
               ) : (
@@ -440,7 +445,7 @@ export default function OnboardingScreen() {
                   disabled={!canContinue}
                   loading={isLoading}
                   onPress={handleSubmit}
-                  title="Tinh muc tieu"
+                  title={t("auth:onboarding.actions.calculateGoal")}
                   style={styles.buttonFlex}
                 />
               )}
@@ -452,7 +457,7 @@ export default function OnboardingScreen() {
   );
 }
 
-function ProgressIndicator({ currentStep }: { currentStep: number }) {
+function ProgressIndicator({ currentStep, steps }: { currentStep: number; steps: string[] }) {
   return (
     <View style={styles.progress}>
       {steps.map((label, index) => (
@@ -484,24 +489,25 @@ function ResultPanel({
   submittedPlan: SubmittedGoalPlan | null;
   onDone: () => void;
 }) {
+  const { t } = useTranslation(["auth"]);
   const [expandedInfo, setExpandedInfo] = useState<"bmr" | "tdee" | null>(null);
   const [showDiffPanel, setShowDiffPanel] = useState(true);
 
   if (!result) {
     return (
       <>
-        <Text style={styles.sectionTitle}>Dang cho ket qua</Text>
-        <Text style={styles.hint}>Neu ket qua chua hien thi, thu lai sau khi ket noi backend on dinh.</Text>
-        <Button onPress={onDone} title="Vao ung dung" />
+        <Text style={styles.sectionTitle}>{t("onboarding.result.waitingTitle")}</Text>
+        <Text style={styles.hint}>{t("onboarding.result.waitingHint")}</Text>
+        <Button onPress={onDone} title={t("onboarding.actions.enterApp")} />
       </>
     );
   }
 
-  const diffItems = getSuggestionDiffItems(result, submittedPlan, gender);
+  const diffItems = getSuggestionDiffItems(result, submittedPlan, gender, t);
 
   return (
     <>
-      <Text style={styles.sectionTitle}>Muc tieu hang ngay</Text>
+      <Text style={styles.sectionTitle}>{t("onboarding.result.dailyGoal")}</Text>
       <Text style={styles.calorieValue}>{result.daily_calorie_goal} kcal</Text>
       {showDiffPanel && diffItems.length > 0 ? (
         <SuggestionDiffPanel
@@ -526,9 +532,7 @@ function ResultPanel({
         />
         {expandedInfo === "bmr" ? (
           <Text style={styles.infoText}>
-            BMR (Basal Metabolic Rate) la luong calo co the dot khi nghi ngoi hoan toan. Mifflin-St
-            Jeor: nam = 10 x can nang + 6.25 x chieu cao - 5 x tuoi + 5; nu = 10 x can nang +
-            6.25 x chieu cao - 5 x tuoi - 161.
+            {t("onboarding.result.bmrDescription")}
           </Text>
         ) : null}
         <InfoRow
@@ -538,21 +542,20 @@ function ResultPanel({
         />
         {expandedInfo === "tdee" ? (
           <Text style={styles.infoText}>
-            TDEE (Total Daily Energy Expenditure) la tong calo tieu thu moi ngay. TDEE = BMR x he
-            so van dong: 1.2, 1.375, 1.55, 1.725 hoac 1.9.
+            {t("onboarding.result.tdeeDescription")}
           </Text>
         ) : null}
-        <InfoRow label="Toc do" value={`${result.weekly_rate_kg} kg/tuan`} />
+        <InfoRow label={t("onboarding.fields.weeklySpeed")} value={t("onboarding.values.kgPerWeek", { value: result.weekly_rate_kg })} />
       </View>
       {!result.is_feasible ? (
         <View style={styles.warningBox}>
-          <Text style={styles.warningTitle}>Muc tieu hien tai hoi gap.</Text>
+          <Text style={styles.warningTitle}>{t("onboarding.result.fastGoalTitle")}</Text>
           <Text style={styles.warningText}>
-            He thong van luu muc tieu nay, nhung goi y ngay an toan hon de giu toc do hop ly.
+            {t("onboarding.result.fastGoalMessage")}
           </Text>
         </View>
       ) : null}
-      <Button onPress={onDone} title="Vao ung dung" />
+      <Button onPress={onDone} title={t("onboarding.actions.enterApp")} />
     </>
   );
 }
@@ -577,19 +580,24 @@ function DeadlineValidationPanel({
   onUseSuggestedDate: (date: string) => void;
   validation: DeadlineValidationState;
 }) {
+  const { t } = useTranslation(["auth"]);
   const minDateLabel = formatDisplayDate(validation.minDate);
 
   if (validation.status === "danger") {
     return (
     <View style={[styles.deadlineBox, styles.deadlineBoxDanger]}>
-      <Text style={styles.deadlineTitle}>Thoi han qua gap</Text>
+      <Text style={styles.deadlineTitle}>{t("onboarding.deadline.dangerTitle")}</Text>
       <Text style={styles.deadlineText}>
-        Can toi thieu {validation.minWeeks} tuan de thay doi {formatNumber(validation.delta)}kg an toan voi toc do{" "}
-          {formatNumber(validation.requestedWeeklyRate)}kg/tuan. Ngay toi thieu: {minDateLabel}.
+        {t("onboarding.deadline.dangerMessage", {
+          delta: formatNumber(validation.delta),
+          minDate: minDateLabel,
+          minWeeks: validation.minWeeks,
+          rate: formatNumber(validation.requestedWeeklyRate),
+        })}
       </Text>
         <Button
           onPress={() => onUseSuggestedDate(validation.minDate)}
-          title={`Chon ngay de xuat (${minDateLabel})`}
+          title={t("onboarding.deadline.chooseSuggestedDate", { date: minDateLabel })}
           variant="secondary"
         />
       </View>
@@ -599,10 +607,12 @@ function DeadlineValidationPanel({
   if (validation.status === "warning") {
     return (
       <View style={[styles.deadlineBox, styles.deadlineBoxWarning]}>
-        <Text style={styles.deadlineTitle}>Toc do hoi nhanh</Text>
+        <Text style={styles.deadlineTitle}>{t("onboarding.deadline.warningTitle")}</Text>
         <Text style={styles.deadlineText}>
-          Voi thoi han nay, ban can thay doi {formatNumber(validation.actualRate)}kg/tuan, vuot muc an toan{" "}
-          {formatNumber(validation.maxWeeklyRate)}kg/tuan. Nen chon ngay muon hon de bao ve suc khoe.
+          {t("onboarding.deadline.warningMessage", {
+            actualRate: formatNumber(validation.actualRate),
+            maxRate: formatNumber(validation.maxWeeklyRate),
+          })}
         </Text>
         <Pressable
           accessibilityRole="checkbox"
@@ -613,7 +623,7 @@ function DeadlineValidationPanel({
           <View style={[styles.checkbox, accepted ? styles.checkboxChecked : null]}>
             {accepted ? <Text style={styles.checkboxText}>✓</Text> : null}
           </View>
-          <Text style={styles.riskText}>Toi hieu rui ro va van muon tiep tuc</Text>
+          <Text style={styles.riskText}>{t("onboarding.deadline.acceptRisk")}</Text>
         </Pressable>
       </View>
     );
@@ -621,11 +631,16 @@ function DeadlineValidationPanel({
 
   return (
     <View style={[styles.deadlineBox, styles.deadlineBoxSafe]}>
-      <Text style={styles.deadlineTitle}>Muc tieu kha thi</Text>
+      <Text style={styles.deadlineTitle}>{t("onboarding.deadline.safeTitle")}</Text>
       <Text style={styles.deadlineText}>
-        {formatNumber(validation.actualWeeks)} tuan - {formatNumber(validation.actualRate)}kg/tuan. Muc tieu kha thi va an toan.
+        {t("onboarding.deadline.safeMessage", {
+          rate: formatNumber(validation.actualRate),
+          weeks: formatNumber(validation.actualWeeks),
+        })}
       </Text>
-      <Text style={styles.deadlineMeta}>Can toi thieu {validation.minWeeks} tuan, tu ngay {minDateLabel}.</Text>
+      <Text style={styles.deadlineMeta}>
+        {t("onboarding.deadline.safeMeta", { minDate: minDateLabel, minWeeks: validation.minWeeks })}
+      </Text>
     </View>
   );
 }
@@ -639,9 +654,11 @@ function SuggestionDiffPanel({
   onApply: () => void;
   onKeep: () => void;
 }) {
+  const { t } = useTranslation(["auth"]);
+
   return (
     <View style={styles.diffPanel}>
-      <Text style={styles.diffTitle}>De xuat dieu chinh</Text>
+      <Text style={styles.diffTitle}>{t("onboarding.diff.title")}</Text>
       {items.map((item) => (
         <View key={item.label} style={styles.diffItem}>
           <Text style={styles.diffLabel}>{item.label}</Text>
@@ -653,8 +670,8 @@ function SuggestionDiffPanel({
           <Text style={styles.diffReason}>{item.reason}</Text>
         </View>
       ))}
-      <Button onPress={onApply} title="Ap dung de xuat" />
-      <Button onPress={onKeep} title="Giu nguyen lua chon cua toi" variant="secondary" />
+      <Button onPress={onApply} title={t("onboarding.diff.apply")} />
+      <Button onPress={onKeep} title={t("onboarding.diff.keep")} variant="secondary" />
     </View>
   );
 }
@@ -733,6 +750,7 @@ function InlineNumberPicker({
   suffix: string;
   value: number | null;
 }) {
+  const { t } = useTranslation(["auth"]);
   const isActive = activePicker === id;
   const [draftValue, setDraftValue] = useState(value ?? fallbackValue);
 
@@ -756,7 +774,7 @@ function InlineNumberPicker({
       {isActive ? (
         <View style={styles.inlinePickerPanel}>
           <ScrollPicker
-            label={`Chon ${label.toLowerCase()}`}
+            label={t("onboarding.picker.select", { label: label.toLowerCase() })}
             max={max}
             min={min}
             onChange={setDraftValue}
@@ -917,6 +935,7 @@ function getSuggestionDiffItems(
   result: WeightGoalResponse,
   submittedPlan: SubmittedGoalPlan | null,
   gender: Gender,
+  t: TFunction,
 ): Array<{ label: string; oldValue: string; newValue: string; reason: string }> {
   if (!submittedPlan || result.is_feasible) {
     return [];
@@ -925,29 +944,32 @@ function getSuggestionDiffItems(
   const items: Array<{ label: string; oldValue: string; newValue: string; reason: string }> = [];
   if (Math.abs(submittedPlan.weeklyGoal - result.weekly_rate_kg) >= 0.001) {
     items.push({
-      label: submittedPlan.goal === "gain_muscle" ? "Toc do tang can" : "Toc do giam can",
-      oldValue: `${formatNumber(submittedPlan.weeklyGoal)} kg/tuan`,
-      newValue: `${formatNumber(result.weekly_rate_kg)} kg/tuan`,
-      reason: "An toan hon, ben vung hon",
+      label:
+        submittedPlan.goal === "gain_muscle"
+          ? t("auth:onboarding.diff.gainRate")
+          : t("auth:onboarding.diff.lossRate"),
+      oldValue: t("auth:onboarding.values.kgPerWeek", { value: formatNumber(submittedPlan.weeklyGoal) }),
+      newValue: t("auth:onboarding.values.kgPerWeek", { value: formatNumber(result.weekly_rate_kg) }),
+      reason: t("auth:onboarding.diff.saferReason"),
     });
   }
 
   if (result.suggested_target_date && result.suggested_target_date !== submittedPlan.targetDate) {
     items.push({
-      label: "Thoi han",
+      label: t("auth:onboarding.diff.deadline"),
       oldValue: formatDisplayDate(submittedPlan.targetDate),
       newValue: formatDisplayDate(result.suggested_target_date),
-      reason: "Phu hop voi toc do de xuat",
+      reason: t("auth:onboarding.diff.deadlineReason"),
     });
   }
 
   const oldCalories = calculateDailyCalories(result.tdee, submittedPlan.goal, submittedPlan.weeklyGoal, gender);
   if (oldCalories !== result.daily_calorie_goal) {
     items.push({
-      label: "Calories/ngay",
-      oldValue: `${oldCalories.toLocaleString("en-US")} kcal`,
-      newValue: `${result.daily_calorie_goal.toLocaleString("en-US")} kcal`,
-      reason: "Du nang luong, tranh thieu hut",
+      label: t("auth:onboarding.diff.dailyCalories"),
+      oldValue: t("auth:onboarding.values.kcal", { value: oldCalories.toLocaleString("en-US") }),
+      newValue: t("auth:onboarding.values.kcal", { value: result.daily_calorie_goal.toLocaleString("en-US") }),
+      reason: t("auth:onboarding.diff.calorieReason"),
     });
   }
 

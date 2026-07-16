@@ -1,0 +1,98 @@
+{
+  "accessibility": {
+    "openRecipe": "Mở công thức {{name}}",
+    "pin": "Ghim công thức",
+    "unpin": "Bỏ ghim công thức"
+  },
+  "actions": {
+    "create": "Tạo",
+    "search": "Tìm"
+  },
+  "confirmDish": {
+    "alternatives": "Gợi ý khác:",
+    "placeholder": "Nhập tên món",
+    "prompt": "Đây có phải món này không?",
+    "title": "Xác nhận tên món"
+  },
+  "create": {
+    "changeImage": "Đổi ảnh",
+    "generate": "Tạo công thức",
+    "generating": "Đang tạo...",
+    "generatingFromDb": "Đang tạo công thức từ database đầu bếp...",
+    "identifying": "Đang nhận diện món ăn...",
+    "imageLabel": "Nhận diện ảnh món ăn hoặc chữ viết công thức",
+    "scanNow": "Quét ngay",
+    "tabs": {
+      "image": "Quét ảnh",
+      "url": "Dán URL"
+    },
+    "takePhoto": "Chụp",
+    "uploadHint": "Chụp ảnh hoặc tải ảnh lên",
+    "uploadImage": "Tải ảnh",
+    "urlLabel": "Dán link YouTube hoặc trang web món ăn"
+  },
+  "errors": {
+    "cameraPermission": "Cần quyền camera để chụp ảnh.",
+    "missingUrl": "Dán link món ăn trước khi tạo."
+  },
+  "ingredientSuggestion": {
+    "findRecipe": "Tìm công thức",
+    "title": "Nguyên liệu chưa chế biến"
+  },
+  "meta": {
+    "minutesPeopleKcal": "{{minutes}} phút - {{servings}} người - {{kcal}} kcal"
+  },
+  "review": {
+    "aiChanged": "AI đã điều chỉnh:",
+    "errors": {
+      "emptyRecipe": "Công thức không được để trống.",
+      "invalidCookTime": "Thời gian nấu không hợp lệ.",
+      "invalidKcal": "Kcal không hợp lệ.",
+      "invalidServings": "Số người ăn phải lớn hơn 0.",
+      "missingName": "Nhập tên món trước khi lưu.",
+      "optimizeFailed": "Không thể tối ưu lúc này. Thử lại sau."
+    },
+    "ingredientFallback": "Nguyên liệu",
+    "minutes": "Phút",
+    "namePlaceholder": "Tên món",
+    "note": "Lưu ý",
+    "notePlaceholder": "Ghi chú riêng",
+    "optionalIngredients": "Nguyên liệu tùy chọn",
+    "optimize": "Tối ưu theo hồ sơ của tôi",
+    "optimizing": "Đang tối ưu...",
+    "recipe": "Công thức",
+    "recipePlaceholder": "Nguyên liệu và các bước nấu",
+    "requiredIngredients": "Nguyên liệu chính",
+    "saveRecipe": "Lưu recipe",
+    "servings": "Người",
+    "title": "Xem lại công thức"
+  },
+  "saved": {
+    "emptyText": "Bấm Tạo để trích công thức từ link hoặc ảnh món ăn.",
+    "emptyTitle": "Chưa có công thức nào",
+    "title": "Công thức đã lưu"
+  },
+  "searchPlaceholder": "Ức gà, salad...",
+  "sourceBadge": {
+    "imageHigh": {
+      "label": "✓ Công thức từ database đầu bếp",
+      "message": "Ảnh chỉ dùng để nhận diện tên món. Công thức được tổng hợp từ knowledge base ẩm thực chuẩn nên đáng tin cậy hơn suy luận trực tiếp từ ảnh."
+    },
+    "imageLow": {
+      "label": "Công thức gợi ý từ ảnh — kiểm tra kỹ trước khi lưu",
+      "message": "AI ước tính công thức từ ảnh. Gia vị và định lượng có thể không chính xác hoàn toàn. Hãy kiểm tra lại trước khi nấu."
+    },
+    "sourceHigh": {
+      "label": "✓ Từ nguồn gốc",
+      "message": "Công thức được trích xuất trực tiếp từ nguồn gốc."
+    },
+    "sourceMedium": {
+      "label": "↗ Từ trang web",
+      "message": "Công thức được trích xuất từ nội dung trang web."
+    },
+    "videoLow": {
+      "label": "⚠ Từ caption video — nên kiểm tra lại",
+      "message": "Công thức được tạo từ caption video TikTok. AI không đọc được hình ảnh, thuyết minh hoặc thao tác trong video, nên nguyên liệu và bước nấu có thể thiếu. Hãy xem video gốc để xác nhận."
+    }
+  }
+}

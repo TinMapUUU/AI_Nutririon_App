@@ -1,0 +1,6 @@
+{
+  "default": "Something went wrong. Please try again.",
+  "active_weight_goal_not_found": "No active weight goal was found.",
+  "premium_required": "This feature requires Premium.",
+  "soft_limit_reached": "You have used today's quota. Please try again later."
+}

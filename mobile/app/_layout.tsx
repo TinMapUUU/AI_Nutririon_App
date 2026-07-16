@@ -1,14 +1,16 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { waitForI18nReady } from "@/lib/i18n";
 import { colors } from "@/constants/theme";
 import { useAuthStore } from "@/stores/authStore";
 
 export default function RootLayout() {
   const router = useRouter();
+  const [i18nReady, setI18nReady] = useState(false);
 
   // Chỉ gọi useSegments một lần ở cấp cao nhất của component.
   const segments = useSegments() as readonly string[];
@@ -24,6 +26,19 @@ export default function RootLayout() {
     isOnboarded,
     initialize,
   } = useAuthStore();
+
+  useEffect(() => {
+    let mounted = true;
+    void waitForI18nReady().finally(() => {
+      if (mounted) {
+        setI18nReady(true);
+      }
+    });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     void initialize();
@@ -77,7 +92,7 @@ export default function RootLayout() {
     session,
   ]);
 
-  if (!initialized) {
+  if (!initialized || !i18nReady) {
     return (
       <SafeAreaProvider>
         <View style={styles.loading}>

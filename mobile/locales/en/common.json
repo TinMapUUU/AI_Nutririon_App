@@ -1,0 +1,29 @@
+{
+  "appName": "AI Nutrition",
+  "actions": {
+    "add": "Add",
+    "back": "Back",
+    "cancel": "Cancel",
+    "close": "Close",
+    "continue": "Continue",
+    "later": "Later",
+    "retry": "Try again",
+    "save": "Save",
+    "cancelChanges": "Cancel changes",
+    "saveChanges": "Save changes",
+    "signOut": "Sign out"
+  },
+  "pronouns": {
+    "you": "you"
+  },
+  "tabs": {
+    "home": "Home",
+    "scan": "Scan",
+    "diary": "Diary",
+    "recipes": "Recipes",
+    "profile": "Profile"
+  },
+  "units": {
+    "metric": "Metric"
+  }
+}

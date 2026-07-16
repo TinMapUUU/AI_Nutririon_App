@@ -4,6 +4,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 
+AppLocale = Literal["vi", "en"]
 RecipeSource = Literal["url", "image"]
 SourceReliability = Literal["high", "medium", "low"]
 RecipeImageCategory = Literal["meal", "drink", "snack", "ingredient", "not_food"]
@@ -11,11 +12,13 @@ RecipeImageCategory = Literal["meal", "drink", "snack", "ingredient", "not_food"
 
 class RecipeGenerateFromUrlRequest(BaseModel):
     url: str = Field(min_length=8, max_length=2048)
+    locale: AppLocale = "vi"
 
 
 class RecipeNutritionReference(BaseModel):
     source: str
     dish_name: str
+    dish_name_en: Optional[str] = None
     vn_food_id: Optional[int] = None
     pth_class_index: Optional[int] = None
     serving_size_g: float = Field(gt=0)
@@ -30,6 +33,7 @@ class RecipeGenerateFromNameRequest(BaseModel):
     dish_name: str = Field(min_length=1, max_length=255)
     cuisine: Optional[str] = Field(default=None, max_length=64)
     nutrition_reference: Optional[RecipeNutritionReference] = None
+    locale: AppLocale = "vi"
 
 
 class IdentifyDishResponse(BaseModel):
@@ -73,6 +77,7 @@ class RecipeOptimizeRequest(BaseModel):
     kcal: float = Field(ge=0)
     servings: int = Field(default=1, gt=0)
     ingredients: list[RecipeGeneratedIngredient] = Field(default_factory=list)
+    locale: AppLocale = "vi"
 
 
 class RecipeOptimizeResponse(BaseModel):

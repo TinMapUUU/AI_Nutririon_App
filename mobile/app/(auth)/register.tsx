@@ -8,6 +8,7 @@ import {
   Text,
 } from "react-native";
 import { Link, useRouter } from "expo-router";
+import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -17,6 +18,7 @@ import { useAuthStore } from "@/stores/authStore";
 
 export default function RegisterScreen() {
   const router = useRouter();
+  const { t } = useTranslation("auth");
   const { signUp, isLoading, error } = useAuthStore();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -31,9 +33,9 @@ export default function RegisterScreen() {
         router.replace("/(auth)/onboarding");
         return;
       }
-      Alert.alert("Kiem tra email", "Mo email xac nhan Supabase roi dang nhap lai.");
+      Alert.alert(t("register.alerts.checkEmailTitle"), t("register.alerts.checkEmailMessage"));
     } catch {
-      Alert.alert("Dang ky that bai", "Kiem tra thong tin va cau hinh Supabase.");
+      Alert.alert(t("register.alerts.registerFailedTitle"), t("register.alerts.registerFailedMessage"));
     }
   }
 
@@ -43,36 +45,36 @@ export default function RegisterScreen() {
       style={styles.container}
     >
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={styles.title}>Tao tai khoan</Text>
-        <Text style={styles.subtitle}>Bat dau voi muc tieu calo va scan bua an bang AI.</Text>
+        <Text style={styles.title}>{t("register.title")}</Text>
+        <Text style={styles.subtitle}>{t("register.subtitle")}</Text>
 
         <Card style={styles.form}>
-          <Input label="Ho ten" onChangeText={setName} placeholder="Nguyen Van A" value={name} />
+          <Input label={t("register.name")} onChangeText={setName} placeholder={t("register.namePlaceholder")} value={name} />
           <Input
             autoCapitalize="none"
             autoComplete="email"
             keyboardType="email-address"
-            label="Email"
+            label={t("register.email")}
             onChangeText={setEmail}
             placeholder="you@example.com"
             value={email}
           />
           <Input
             autoCapitalize="none"
-            label="Mat khau"
+            label={t("register.password")}
             onChangeText={setPassword}
-            placeholder="Toi thieu 6 ky tu"
+            placeholder={t("register.passwordPlaceholder")}
             secureTextEntry
             value={password}
           />
           {error ? <Text style={styles.error}>{error}</Text> : null}
-          <Button disabled={!canSubmit} loading={isLoading} onPress={handleRegister} title="Dang ky" />
+          <Button disabled={!canSubmit} loading={isLoading} onPress={handleRegister} title={t("register.submit")} />
         </Card>
 
         <Text style={styles.footer}>
-          Da co tai khoan?{" "}
+          {t("register.hasAccount")}{" "}
           <Link href="/(auth)/login" style={styles.link}>
-            Dang nhap
+            {t("register.loginLink")}
           </Link>
         </Text>
       </ScrollView>

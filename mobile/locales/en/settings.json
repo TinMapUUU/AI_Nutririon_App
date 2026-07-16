@@ -1,0 +1,25 @@
+{
+  "eyebrow": "Account",
+  "title": "Settings",
+  "appOptions": "App options",
+  "security": "Account security",
+  "dangerZone": "Danger zone",
+  "language": {
+    "label": "Language",
+    "current": "English UI",
+    "vi": "Tiếng Việt",
+    "en": "English"
+  },
+  "rows": {
+    "units": "Units",
+    "webDemo": "Web demo",
+    "authProvider": "Auth provider",
+    "userId": "User ID"
+  },
+  "securityNote": "Your password and email are managed in Supabase Auth.",
+  "signOutNote": "Signing out removes the session from this device.",
+  "alerts": {
+    "signOutFailedTitle": "Sign-out failed",
+    "signOutFailedMessage": "Try again in a few seconds."
+  }
+}

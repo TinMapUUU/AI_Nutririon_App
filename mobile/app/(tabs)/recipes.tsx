@@ -26,6 +26,7 @@ import {
   Upload,
   X,
 } from "lucide-react-native";
+import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/Button";
 import { colors, radius, spacing, typography } from "@/constants/theme";
@@ -102,9 +103,16 @@ function recipeLabel(recipe: Recipe): string {
   return recipe.label || recipe.name || "Recipe";
 }
 
-function formatMeta(recipe: Pick<RecipeDraft, "cook_time_minutes" | "servings" | "kcal">): string {
+function formatMeta(
+  recipe: Pick<RecipeDraft, "cook_time_minutes" | "servings" | "kcal">,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): string {
   const minutes = recipe.cook_time_minutes ?? 0;
-  return `${minutes} phút - ${recipe.servings} người - ${Math.round(recipe.kcal)} kcal`;
+  return t("recipes:meta.minutesPeopleKcal", {
+    kcal: Math.round(recipe.kcal),
+    minutes,
+    servings: recipe.servings,
+  });
 }
 
 function parseNumber(value: string): number {
@@ -150,8 +158,8 @@ function formatScaledNumber(value: number): string {
   return String(Number(value.toFixed(2))).replace(".", ",");
 }
 
-function ingredientName(ingredient: RecipeIngredient): string {
-  return ingredient.name?.trim() || ingredient.ingredient_text?.trim() || "Nguyên liệu";
+function ingredientName(ingredient: RecipeIngredient, fallbackLabel = "Nguyên liệu"): string {
+  return ingredient.name?.trim() || ingredient.ingredient_text?.trim() || fallbackLabel;
 }
 
 function normalizeRecipeTextHeading(value: string): string {
@@ -349,45 +357,45 @@ function getDefaultSourceReliability(source: RecipeSource): SourceReliability {
   return source === "image" ? "low" : "medium";
 }
 
-function getSourceBadge(recipe: Pick<RecipeDraft, "source" | "source_reliability">) {
+function getSourceBadge(
+  recipe: Pick<RecipeDraft, "source" | "source_reliability">,
+  t: (key: string) => string,
+) {
   if (recipe.source === "image") {
     if (recipe.source_reliability === "high") {
       return {
-        label: "✓ Công thức từ database đầu bếp",
-        message:
-          "Ảnh chỉ dùng để nhận diện tên món. Công thức được tổng hợp từ knowledge base ẩm thực chuẩn nên đáng tin cậy hơn suy luận trực tiếp từ ảnh.",
+        label: t("recipes:sourceBadge.imageHigh.label"),
+        message: t("recipes:sourceBadge.imageHigh.message"),
         style: styles.sourceBadgeHigh,
       };
     }
 
     return {
-      label: "Công thức gợi ý từ ảnh — kiểm tra kỹ trước khi lưu",
-      message:
-        "AI ước tính công thức từ ảnh. Gia vị và định lượng có thể không chính xác hoàn toàn. Hãy kiểm tra lại trước khi nấu.",
+      label: t("recipes:sourceBadge.imageLow.label"),
+      message: t("recipes:sourceBadge.imageLow.message"),
       style: styles.sourceBadgeWarning,
     };
   }
 
   if (recipe.source_reliability === "high") {
     return {
-      label: "✓ Từ nguồn gốc",
-      message: "Công thức được trích xuất trực tiếp từ nguồn gốc.",
+      label: t("recipes:sourceBadge.sourceHigh.label"),
+      message: t("recipes:sourceBadge.sourceHigh.message"),
       style: styles.sourceBadgeHigh,
     };
   }
 
   if (recipe.source_reliability === "medium") {
     return {
-      label: "↗ Từ trang web",
-      message: "Công thức được trích xuất từ nội dung trang web.",
+      label: t("recipes:sourceBadge.sourceMedium.label"),
+      message: t("recipes:sourceBadge.sourceMedium.message"),
       style: styles.sourceBadgeMedium,
     };
   }
 
   return {
-    label: "⚠ Từ caption video — nên kiểm tra lại",
-    message:
-      "Công thức được tạo từ caption video TikTok. AI không đọc được hình ảnh, thuyết minh hoặc thao tác trong video, nên nguyên liệu và bước nấu có thể thiếu. Hãy xem video gốc để xác nhận.",
+    label: t("recipes:sourceBadge.videoLow.label"),
+    message: t("recipes:sourceBadge.videoLow.message"),
     style: styles.sourceBadgeWarning,
   };
 }
@@ -474,6 +482,7 @@ function toDraftFromRecipe(recipe: Recipe): RecipeDraft {
 }
 
 export default function RecipesScreen() {
+  const { t } = useTranslation(["common", "recipes"]);
   const { width } = useWindowDimensions();
   const { recipes: storeRecipes, fetchRecipes, isLoading, error: storeError } = useFoodStore();
   const [recipes, setRecipes] = useState<Recipe[]>([]);
@@ -524,7 +533,7 @@ export default function RecipesScreen() {
   async function handleGenerateFromUrl() {
     const nextUrl = url.trim();
     if (!nextUrl) {
-      setUrlError("Dán link món ăn trước khi tạo.");
+      setUrlError(t("recipes:errors.missingUrl"));
       return;
     }
 
@@ -565,7 +574,7 @@ export default function RecipesScreen() {
     setImageError(null);
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
-      setImageError("Cần quyền camera để chụp ảnh.");
+      setImageError(t("recipes:errors.cameraPermission"));
       return;
     }
 
@@ -693,14 +702,14 @@ export default function RecipesScreen() {
               autoCapitalize="none"
               onChangeText={setQuery}
               onSubmitEditing={load}
-              placeholder="Ức gà, salad..."
+              placeholder={t("recipes:searchPlaceholder")}
               placeholderTextColor={colors.textMuted}
               style={styles.searchInput}
               value={query}
             />
           </View>
-          <Button onPress={load} title="Tìm" variant="secondary" />
-          <Button onPress={() => setIsCreateOpen((current) => !current)} title="Tạo" />
+          <Button onPress={load} title={t("recipes:actions.search")} variant="secondary" />
+          <Button onPress={() => setIsCreateOpen((current) => !current)} title={t("recipes:actions.create")} />
         </View>
 
         {isCreateOpen ? (
@@ -712,7 +721,9 @@ export default function RecipesScreen() {
                 style={[styles.tab, activeTab === "url" ? styles.tabActive : null]}
               >
                 <Link color={activeTab === "url" ? colors.surface : colors.text} size={16} />
-                <Text style={[styles.tabText, activeTab === "url" ? styles.tabTextActive : null]}>Dán URL</Text>
+                <Text style={[styles.tabText, activeTab === "url" ? styles.tabTextActive : null]}>
+                  {t("recipes:create.tabs.url")}
+                </Text>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
@@ -720,13 +731,15 @@ export default function RecipesScreen() {
                 style={[styles.tab, activeTab === "image" ? styles.tabActive : null]}
               >
                 <ImagePlus color={activeTab === "image" ? colors.surface : colors.text} size={16} />
-                <Text style={[styles.tabText, activeTab === "image" ? styles.tabTextActive : null]}>Quét ảnh</Text>
+                <Text style={[styles.tabText, activeTab === "image" ? styles.tabTextActive : null]}>
+                  {t("recipes:create.tabs.image")}
+                </Text>
               </Pressable>
             </View>
 
             {activeTab === "url" ? (
               <View style={styles.panelBody}>
-                <Text style={styles.inputLabel}>Dán link YouTube hoặc trang web món ăn</Text>
+                <Text style={styles.inputLabel}>{t("recipes:create.urlLabel")}</Text>
                 <TextInput
                   autoCapitalize="none"
                   keyboardType="url"
@@ -746,16 +759,16 @@ export default function RecipesScreen() {
                   {isGeneratingUrl ? (
                     <>
                       <ActivityIndicator color={colors.surface} />
-                      <Text style={styles.fullActionText}>Đang tạo...</Text>
+                      <Text style={styles.fullActionText}>{t("recipes:create.generating")}</Text>
                     </>
                   ) : (
-                    <Text style={styles.fullActionText}>✨ Tạo công thức</Text>
+                    <Text style={styles.fullActionText}>✨ {t("recipes:create.generate")}</Text>
                   )}
                 </Pressable>
               </View>
             ) : (
               <View style={styles.panelBody}>
-                <Text style={styles.inputLabel}>Nhận diện ảnh món ăn hoặc chữ viết công thức</Text>
+                <Text style={styles.inputLabel}>{t("recipes:create.imageLabel")}</Text>
                 <Pressable
                   accessibilityRole="button"
                   onPress={pickImage}
@@ -765,19 +778,19 @@ export default function RecipesScreen() {
                     <>
                       <Image source={{ uri: selectedImage.uri }} style={styles.uploadPreview} />
                       <View style={styles.uploadOverlay}>
-                        <Text style={styles.uploadOverlayText}>Đổi ảnh</Text>
+                        <Text style={styles.uploadOverlayText}>{t("recipes:create.changeImage")}</Text>
                       </View>
                     </>
                   ) : (
                     <>
                       <Upload color={colors.primary} size={24} />
-                      <Text style={styles.uploadText}>Chụp ảnh hoặc tải ảnh lên</Text>
+                      <Text style={styles.uploadText}>{t("recipes:create.uploadHint")}</Text>
                     </>
                   )}
                 </Pressable>
                 <View style={styles.imageActions}>
-                  <Button icon={<Camera color={colors.text} size={16} />} onPress={takePhoto} title="Chụp" variant="secondary" />
-                  <Button icon={<Upload color={colors.text} size={16} />} onPress={pickImage} title="Tải ảnh" variant="secondary" />
+                  <Button icon={<Camera color={colors.text} size={16} />} onPress={takePhoto} title={t("recipes:create.takePhoto")} variant="secondary" />
+                  <Button icon={<Upload color={colors.text} size={16} />} onPress={pickImage} title={t("recipes:create.uploadImage")} variant="secondary" />
                 </View>
                 {imageError ? <Text style={styles.error}>{imageError}</Text> : null}
                 <Pressable
@@ -794,12 +807,12 @@ export default function RecipesScreen() {
                       <ActivityIndicator color={colors.surface} />
                       <Text style={styles.fullActionText}>
                         {imageStatus === "generating"
-                          ? "Đang tạo công thức từ database đầu bếp..."
-                          : "Đang nhận diện món ăn..."}
+                          ? t("recipes:create.generatingFromDb")
+                          : t("recipes:create.identifying")}
                       </Text>
                     </>
                   ) : (
-                    <Text style={styles.fullActionText}>Quét ngay</Text>
+                    <Text style={styles.fullActionText}>{t("recipes:create.scanNow")}</Text>
                   )}
                 </Pressable>
               </View>
@@ -810,7 +823,7 @@ export default function RecipesScreen() {
         {screenError || storeError ? <Text style={styles.error}>{screenError || storeError}</Text> : null}
 
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Công thức đã lưu</Text>
+          <Text style={styles.sectionTitle}>{t("recipes:saved.title")}</Text>
           {isLoading ? <ActivityIndicator color={colors.primary} /> : null}
         </View>
 
@@ -823,7 +836,7 @@ export default function RecipesScreen() {
               >
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`Mở công thức ${recipeLabel(recipe)}`}
+                  accessibilityLabel={t("recipes:accessibility.openRecipe", { name: recipeLabel(recipe) })}
                   onPress={() => handleOpenEdit(recipe)}
                   style={styles.cardTapTarget}
                 >
@@ -836,13 +849,13 @@ export default function RecipesScreen() {
                   <View style={styles.cardText}>
                     <Text numberOfLines={2} style={styles.cardTitle}>{recipeLabel(recipe)}</Text>
                     <Text numberOfLines={1} style={styles.cardMeta}>
-                      {formatMeta(toDraftFromRecipe(recipe))}
+                      {formatMeta(toDraftFromRecipe(recipe), t)}
                     </Text>
                   </View>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={recipe.pinned ? "Bỏ ghim công thức" : "Ghim công thức"}
+                  accessibilityLabel={recipe.pinned ? t("recipes:accessibility.unpin") : t("recipes:accessibility.pin")}
                   onPress={() => handleTogglePin(recipe)}
                   style={styles.pinButton}
                 >
@@ -857,8 +870,8 @@ export default function RecipesScreen() {
           ) : (
             !isLoading && (
               <View style={styles.emptyState}>
-                <Text style={styles.emptyTitle}>Chưa có công thức nào</Text>
-                <Text style={styles.emptyText}>Bấm Tạo để trích công thức từ link hoặc ảnh món ăn.</Text>
+                <Text style={styles.emptyTitle}>{t("recipes:saved.emptyTitle")}</Text>
+                <Text style={styles.emptyText}>{t("recipes:saved.emptyText")}</Text>
               </View>
             )
           )}
@@ -938,13 +951,15 @@ function DishNameConfirmModal({
   onClose: () => void;
   onConfirm: () => void;
 }) {
+  const { t } = useTranslation(["common", "recipes"]);
+
   return (
     <Modal animationType="fade" onRequestClose={onClose} transparent visible>
       <View style={styles.modalRoot}>
         <Pressable disabled={isLoading} onPress={onClose} style={StyleSheet.absoluteFillObject} />
         <View style={styles.modalSheet}>
           <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Xác nhận tên món</Text>
+            <Text style={styles.modalTitle}>{t("recipes:confirmDish.title")}</Text>
             <Pressable accessibilityRole="button" disabled={isLoading} onPress={onClose} style={styles.closeButton}>
               <X color={colors.text} size={18} />
             </Pressable>
@@ -955,13 +970,13 @@ function DishNameConfirmModal({
               {data.imageUrl ? (
                 <Image source={{ uri: data.imageUrl }} style={styles.confirmImage} />
               ) : null}
-              <Text style={styles.confirmPrompt}>Đây có phải món này không?</Text>
+              <Text style={styles.confirmPrompt}>{t("recipes:confirmDish.prompt")}</Text>
               <View style={styles.confirmInputWrap}>
                 <TextInput
                   autoFocus
                   onChangeText={onChangeDishName}
                   onSubmitEditing={onConfirm}
-                  placeholder="Nhập tên món"
+                  placeholder={t("recipes:confirmDish.placeholder")}
                   placeholderTextColor={colors.textMuted}
                   style={[styles.textInput, styles.confirmNameInput]}
                   value={data.dishName}
@@ -972,7 +987,7 @@ function DishNameConfirmModal({
 
             {data.alternatives.length ? (
               <View style={styles.alternativeBlock}>
-                <Text style={styles.alternativeLabel}>Gợi ý khác:</Text>
+                <Text style={styles.alternativeLabel}>{t("recipes:confirmDish.alternatives")}</Text>
                 <View style={styles.alternativeList}>
                   {data.alternatives.map((alternative) => (
                     <Pressable
@@ -992,7 +1007,7 @@ function DishNameConfirmModal({
             <Button
               loading={isLoading}
               onPress={onConfirm}
-              title="✨ Tạo công thức"
+              title={`✨ ${t("recipes:create.generate")}`}
             />
 
             {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -1014,13 +1029,15 @@ function IngredientSuggestionModal({
   onClose: () => void;
   onConfirm: () => void;
 }) {
+  const { t } = useTranslation(["common", "recipes"]);
+
   return (
     <Modal animationType="fade" onRequestClose={onClose} transparent visible>
       <View style={styles.modalRoot}>
         <Pressable disabled={isLoading} onPress={onClose} style={StyleSheet.absoluteFillObject} />
         <View style={styles.modalSheet}>
           <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Nguyên liệu chưa chế biến</Text>
+            <Text style={styles.modalTitle}>{t("recipes:ingredientSuggestion.title")}</Text>
             <Pressable accessibilityRole="button" disabled={isLoading} onPress={onClose} style={styles.closeButton}>
               <X color={colors.text} size={18} />
             </Pressable>
@@ -1035,9 +1052,9 @@ function IngredientSuggestionModal({
               icon={<Check color={colors.surface} size={18} />}
               loading={isLoading}
               onPress={onConfirm}
-              title="Tìm công thức"
+              title={t("recipes:ingredientSuggestion.findRecipe")}
             />
-            <Button disabled={isLoading} onPress={onClose} title="Hủy" variant="secondary" />
+            <Button disabled={isLoading} onPress={onClose} title={t("common:actions.cancel")} variant="secondary" />
           </View>
         </View>
       </View>
@@ -1058,6 +1075,7 @@ function RecipeReviewModal({
   onClose: () => void;
   onSaved: (recipe: Recipe, mode: ReviewMode) => void;
 }) {
+  const { t } = useTranslation(["common", "recipes"]);
   const [label, setLabel] = useState(data.label);
   const [imageUrl, setImageUrl] = useState(data.image_url ?? "");
   const [cookTime, setCookTime] = useState(data.cook_time_minutes ? String(data.cook_time_minutes) : "");
@@ -1074,14 +1092,17 @@ function RecipeReviewModal({
   const [isOptimizing, setIsOptimizing] = useState(false);
   const isOptimizingRef = useRef(false);
   const [sourceInfo, setSourceInfo] = useState<string | null>(null);
-  const sourceBadge = getSourceBadge(data);
+  const sourceBadge = getSourceBadge(data, t);
   const currentServingsValue = parseServingsValue(servings, data.servings);
 
-  const currentMeta = formatMeta({
-    cook_time_minutes: Number.isFinite(parseNumber(cookTime)) ? Math.max(0, Math.round(parseNumber(cookTime))) : 0,
-    servings: Math.max(1, Math.round(currentServingsValue)),
-    kcal: Number.isFinite(parseNumber(kcal)) ? Math.max(0, parseNumber(kcal)) : 0,
-  });
+  const currentMeta = formatMeta(
+    {
+      cook_time_minutes: Number.isFinite(parseNumber(cookTime)) ? Math.max(0, Math.round(parseNumber(cookTime))) : 0,
+      servings: Math.max(1, Math.round(currentServingsValue)),
+      kcal: Number.isFinite(parseNumber(kcal)) ? Math.max(0, parseNumber(kcal)) : 0,
+    },
+    t,
+  );
   const groupedIngredients = useMemo(() => groupRecipeIngredients(reviewIngredients), [reviewIngredients]);
   const hasStructuredIngredients = groupedIngredients.required.length > 0 || groupedIngredients.optional.length > 0;
 
@@ -1093,23 +1114,23 @@ function RecipeReviewModal({
     const kcalValue = parseNumber(kcal);
 
     if (!cleanLabel) {
-      setError("Nhập tên món trước khi lưu.");
+      setError(t("recipes:review.errors.missingName"));
       return null;
     }
     if (!cleanRecipeText) {
-      setError("Công thức không được để trống.");
+      setError(t("recipes:review.errors.emptyRecipe"));
       return null;
     }
     if (!Number.isFinite(servingsValue) || servingsValue <= 0) {
-      setError("Số người ăn phải lớn hơn 0.");
+      setError(t("recipes:review.errors.invalidServings"));
       return null;
     }
     if (!Number.isFinite(kcalValue) || kcalValue < 0) {
-      setError("Kcal không hợp lệ.");
+      setError(t("recipes:review.errors.invalidKcal"));
       return null;
     }
     if (cookTimeValue !== null && (!Number.isFinite(cookTimeValue) || cookTimeValue < 0)) {
-      setError("Thời gian nấu không hợp lệ.");
+      setError(t("recipes:review.errors.invalidCookTime"));
       return null;
     }
 
@@ -1134,7 +1155,7 @@ function RecipeReviewModal({
 
     const kcalValue = parseNumber(kcal);
     if (!recipeText.trim() || !Number.isFinite(kcalValue)) {
-      setOptimizeError("Không thể tối ưu lúc này. Thử lại sau.");
+      setOptimizeError(t("recipes:review.errors.optimizeFailed"));
       return;
     }
 
@@ -1166,7 +1187,7 @@ function RecipeReviewModal({
       setKcal(String(Math.round(normalizeOptimizedKcal(optimized.kcal, currentServings))));
       setChanges(optimized.changes);
     } catch {
-      setOptimizeError("Không thể tối ưu lúc này. Thử lại sau.");
+      setOptimizeError(t("recipes:review.errors.optimizeFailed"));
     } finally {
       isOptimizingRef.current = false;
       setIsOptimizing(false);
@@ -1206,7 +1227,7 @@ function RecipeReviewModal({
       <View style={[styles.ingredientSection, isOptional ? styles.ingredientSectionOptional : null]}>
         <Text style={styles.ingredientSectionTitle}>{title}</Text>
         {ingredients.map((ingredient, index) => {
-          const name = ingredientName(ingredient);
+          const name = ingredientName(ingredient, t("recipes:review.ingredientFallback"));
           const amount = formatIngredientAmount(ingredient, ingredientBaseServings, currentServingsValue);
           return (
             <View
@@ -1229,7 +1250,7 @@ function RecipeReviewModal({
         <Pressable disabled={isSaving} onPress={onClose} style={StyleSheet.absoluteFillObject} />
         <View style={styles.modalSheet}>
           <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Xem lại công thức</Text>
+            <Text style={styles.modalTitle}>{t("recipes:review.title")}</Text>
             <Pressable accessibilityRole="button" onPress={onClose} style={styles.closeButton}>
               <X color={colors.text} size={18} />
             </Pressable>
@@ -1246,7 +1267,7 @@ function RecipeReviewModal({
                 <Pencil color={colors.surface} size={16} />
                 <TextInput
                   onChangeText={setLabel}
-                  placeholder="Tên món"
+                  placeholder={t("recipes:review.namePlaceholder")}
                   placeholderTextColor="rgba(255,255,255,0.78)"
                   style={styles.titleInput}
                   value={label}
@@ -1266,7 +1287,7 @@ function RecipeReviewModal({
 
             <View style={styles.inlineInputs}>
               <View style={styles.compactInput}>
-                <Text style={styles.inputLabel}>Phút</Text>
+                <Text style={styles.inputLabel}>{t("recipes:review.minutes")}</Text>
                 <TextInput
                   keyboardType="number-pad"
                   onChangeText={setCookTime}
@@ -1277,7 +1298,7 @@ function RecipeReviewModal({
                 />
               </View>
               <View style={styles.compactInput}>
-                <Text style={styles.inputLabel}>Người</Text>
+                <Text style={styles.inputLabel}>{t("recipes:review.servings")}</Text>
                 <TextInput
                   keyboardType="number-pad"
                   onChangeText={setServings}
@@ -1302,17 +1323,17 @@ function RecipeReviewModal({
 
             {hasStructuredIngredients ? (
               <View style={styles.ingredientPanel}>
-                {renderIngredientSection("Nguyên liệu chính", groupedIngredients.required)}
-                {renderIngredientSection("Nguyên liệu tùy chọn", groupedIngredients.optional, true)}
+                {renderIngredientSection(t("recipes:review.requiredIngredients"), groupedIngredients.required)}
+                {renderIngredientSection(t("recipes:review.optionalIngredients"), groupedIngredients.optional, true)}
               </View>
             ) : null}
 
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Công thức</Text>
+              <Text style={styles.inputLabel}>{t("recipes:review.recipe")}</Text>
               <TextInput
                 multiline
                 onChangeText={handleRecipeTextChange}
-                placeholder="Nguyên liệu và các bước nấu"
+                placeholder={t("recipes:review.recipePlaceholder")}
                 placeholderTextColor={colors.textMuted}
                 style={[styles.textInput, styles.recipeTextArea]}
                 textAlignVertical="top"
@@ -1329,16 +1350,16 @@ function RecipeReviewModal({
               {isOptimizing ? (
                 <>
                   <ActivityIndicator color={colors.primary} />
-                  <Text style={styles.optimizeText}>Đang tối ưu...</Text>
+                  <Text style={styles.optimizeText}>{t("recipes:review.optimizing")}</Text>
                 </>
               ) : (
-                <Text style={styles.optimizeText}>✨ Tối ưu theo hồ sơ của tôi</Text>
+                <Text style={styles.optimizeText}>✨ {t("recipes:review.optimize")}</Text>
               )}
             </Pressable>
             {optimizeError ? <Text style={styles.error}>{optimizeError}</Text> : null}
             {changes.length ? (
               <View style={styles.changesBox}>
-                <Text style={styles.changesTitle}>AI đã điều chỉnh:</Text>
+                <Text style={styles.changesTitle}>{t("recipes:review.aiChanged")}</Text>
                 {changes.map((change, index) => (
                   <Text key={`${index}-${change}`} style={styles.changeItem}>
                     <Text style={styles.ingredientBullet}>•</Text> {change}
@@ -1348,11 +1369,11 @@ function RecipeReviewModal({
             ) : null}
 
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Lưu ý</Text>
+              <Text style={styles.inputLabel}>{t("recipes:review.note")}</Text>
               <TextInput
                 multiline
                 onChangeText={setNote}
-                placeholder="Ghi chú riêng"
+                placeholder={t("recipes:review.notePlaceholder")}
                 placeholderTextColor={colors.textMuted}
                 style={[styles.textInput, styles.noteInput]}
                 textAlignVertical="top"
@@ -1364,7 +1385,7 @@ function RecipeReviewModal({
             <Button
               loading={isSaving}
               onPress={handleSave}
-              title="✓ Lưu recipe"
+              title={`✓ ${t("recipes:review.saveRecipe")}`}
             />
           </ScrollView>
         </View>

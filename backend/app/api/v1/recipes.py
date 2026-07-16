@@ -10,7 +10,7 @@ from html.parser import HTMLParser
 from typing import Any, Optional
 from urllib.parse import quote, urljoin, urlparse
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
 import httpx
 from openai import AsyncOpenAI
 from sqlalchemy import select
@@ -67,6 +67,22 @@ URL_FETCH_HEADERS = {
     "Accept": "text/html,application/xhtml+xml,application/json,text/plain;q=0.9,*/*;q=0.8",
     "Accept-Language": "vi-VN,vi;q=0.9,en;q=0.8",
 }
+
+
+def normalize_locale(value: str | None) -> str:
+    return "en" if (value or "").lower().startswith("en") else "vi"
+
+
+def language_instruction(locale: str) -> str:
+    if normalize_locale(locale) == "en":
+        return (
+            "Respond in English for every user-visible generated field: label, ingredient names, "
+            "recipeText, changes, suggestions, and alternatives. Keep JSON keys unchanged."
+        )
+    return (
+        "Trả lời bằng tiếng Việt có dấu đầy đủ cho mọi nội dung hiển thị với người dùng: "
+        "label, tên nguyên liệu, recipeText, changes, gợi ý và alternatives. Giữ nguyên JSON keys."
+    )
 
 
 @dataclass
@@ -929,6 +945,7 @@ def build_recipe_nutrition_reference(food_vn: FoodDatabaseVN) -> RecipeNutrition
     return RecipeNutritionReference(
         source="local_pth",
         dish_name=food_vn.name_vi,
+        dish_name_en=food_vn.name_en,
         vn_food_id=food_vn.id,
         pth_class_index=food_vn.pth_class_index,
         serving_size_g=serving_size_g,
@@ -944,14 +961,20 @@ def recipe_reference_matches_dish(dish_name: str, reference: RecipeNutritionRefe
     if not reference:
         return False
     clean_dish_name = dish_name.strip().lower()
-    clean_reference_name = reference.dish_name.strip().lower()
+    reference_names = [
+        reference.dish_name.strip().lower(),
+        reference.dish_name_en.strip().lower() if reference.dish_name_en else "",
+    ]
     return bool(
         clean_dish_name
-        and clean_reference_name
-        and (
-            clean_dish_name == clean_reference_name
-            or clean_dish_name in clean_reference_name
-            or clean_reference_name in clean_dish_name
+        and any(
+            reference_name
+            and (
+                clean_dish_name == reference_name
+                or clean_dish_name in reference_name
+                or reference_name in clean_dish_name
+            )
+            for reference_name in reference_names
         )
     )
 
@@ -1065,7 +1088,8 @@ Trả về JSON duy nhất:
     return normalize_image_category(data.get("category")), clamp_confidence(data.get("confidence"))
 
 
-async def identify_recipe_image_dish(image_url: str) -> dict[str, Any]:
+async def identify_recipe_image_dish(image_url: str, locale: str = "vi") -> dict[str, Any]:
+    output_language = language_instruction(locale)
     prompt = """Nhìn vào ảnh này, tên món ăn/đồ uống là gì?
 Đưa ra TÊN CỤ THỂ nhất có thể.
 Ví dụ: không ghi "thịt kho" chung chung nếu thấy rõ là "thịt kho tiêu" hay "thịt kho gừng".
@@ -1082,7 +1106,13 @@ Trả về JSON duy nhất:
 Chỉ trả tên món, không mô tả thêm."""
     data = await request_openai_json(
         [
-            {"role": "system", "content": "Bạn nhận diện tên món từ ảnh. Chỉ trả JSON hợp lệ."},
+            {
+                "role": "system",
+                "content": (
+                    "You identify dish names from images. "
+                    f"{output_language} Return valid JSON only."
+                ),
+            },
             {
                 "role": "user",
                 "content": [
@@ -1116,8 +1146,10 @@ async def lookup_recipe_from_name(
     low_confidence: bool = False,
     alternatives: list[str] | None = None,
     nutrition_reference: RecipeNutritionReference | None = None,
+    locale: str = "vi",
 ) -> RecipeGeneratedResponse:
     english_name = dish_name_en or dish_name
+    output_language = language_instruction(locale)
     nutrition_context = ""
     if nutrition_reference and recipe_reference_matches_dish(dish_name, nutrition_reference):
         nutrition_context = f"""
@@ -1135,6 +1167,9 @@ Không tự đổi tên món, không thêm biến thể không có trong tên.
 Không tự thêm nguyên liệu chính/biến thể không phổ biến. Ví dụ: "thịt kho" không được tự thành "thịt kho tàu" hoặc thêm trứng nếu tên món không nêu.
 Tham khảo: công thức truyền thống, các trang nấu ăn uy tín, kinh nghiệm đầu bếp nhà hàng và nội trợ phổ biến.
 {nutrition_context}
+
+Ngôn ngữ output:
+{output_language}
 
 Trả về JSON duy nhất:
 {{
@@ -1160,10 +1195,16 @@ amount chỉ chứa số hoặc cụm lượng ngắn; unit chứa đơn vị n�
 recipeText phải gồm:
 - Phần NGUYÊN LIỆU: liệt kê đầy đủ với định lượng cụ thể
 - Phần CÁCH NẤU: các bước chi tiết theo thứ tự
-Viết hoàn toàn bằng tiếng Việt."""
+Viết recipeText đúng theo Ngôn ngữ output."""
     data = await request_openai_json(
         [
-            {"role": "system", "content": "Bạn là đầu bếp chuyên nghiệp tạo công thức chuẩn từ tên món. Chỉ trả JSON hợp lệ."},
+            {
+                "role": "system",
+                "content": (
+                    "You are a professional chef generating a recipe from a dish name. "
+                    f"{output_language} Return valid JSON only."
+                ),
+            },
             {"role": "user", "content": prompt},
         ],
         max_tokens=2200,
@@ -1307,12 +1348,13 @@ async def generate_recipe_from_url(
         )
         url_content = await fetch_url_content(body.url)
         page_context = build_url_recipe_context(url_content)
+        output_language = language_instruction(body.locale)
         tiktok_instruction = ""
         if url_content.tiktok_caption:
             tiktok_instruction = f"""
 Đây là nội dung từ video TikTok nấu ăn.
 Caption/mô tả: {url_content.tiktok_caption}
-Dựa vào caption này, tạo công thức nấu ăn tiếng Việt theo hướng bảo thủ.
+Dựa vào caption này, tạo công thức nấu ăn theo Ngôn ngữ output và theo hướng bảo thủ.
 Caption TikTok thường gộp nguyên liệu và thao tác thành một tiến trình; hãy tách nguyên liệu và cách làm theo đúng thứ tự xuất hiện trong caption.
 Không tự thêm nguyên liệu chính ngoài caption. Chỉ được thêm phụ liệu rất phổ biến như nước/dầu/muối/đường ở dạng "nếu cần".
 Nếu caption không có cả nguyên liệu lẫn thao tác nấu, trả về {{ "error": "Không đủ thông tin để tạo công thức" }}.
@@ -1324,12 +1366,15 @@ CONTEXT:
 {page_context}
 {tiktok_instruction}
 
+Ngôn ngữ output:
+{output_language}
+
 Nhiệm vụ:
 - Nếu CONTEXT chứa JSON-LD Recipe, ưu tiên trích xuất chính xác từ đó.
 - Nếu là YouTube/YouTube Shorts, dùng tiêu đề, mô tả, thumbnail và text trang để nhận diện món; nếu rõ là món ăn nhưng thiếu đủ bước nấu, hãy suy luận một công thức hợp lý theo món đó.
 - Nếu là TikTok, chỉ dựa vào Caption TikTok và metadata có trong CONTEXT; giữ nguyên các nguyên liệu/thao tác xuất hiện trong caption, không bịa thêm nguyên liệu chính hay kỹ thuật nấu không được nêu.
 - Nếu là web thuần, dùng nội dung trang, meta description và text đã rút gọn.
-- recipeText phải viết tiếng Việt, gồm phần "Nguyên liệu" và "Cách làm".
+- recipeText phải viết đúng theo Ngôn ngữ output, gồm phần nguyên liệu và cách làm.
 - imageUrl ưu tiên ảnh đại diện/thumbnail trong CONTEXT.
 - cookTimeMinutes, servings, kcal có thể ước lượng hợp lý nếu trang không nêu rõ.
 
@@ -1338,7 +1383,13 @@ Trả về JSON duy nhất:
 Nếu CONTEXT không liên quan món ăn/công thức, trả {{ "error": "Không nhận diện được" }}."""
         data = await request_openai_json(
             [
-                {"role": "system", "content": "Bạn là AI trích xuất công thức nấu ăn. Chỉ trả JSON hợp lệ."},
+                {
+                    "role": "system",
+                    "content": (
+                        "You extract cooking recipes from URL context. "
+                        f"{output_language} Return valid JSON only."
+                    ),
+                },
                 {"role": "user", "content": prompt},
             ],
             max_tokens=1600,
@@ -1369,10 +1420,12 @@ Nếu CONTEXT không liên quan món ăn/công thức, trả {{ "error": "Không
 async def identify_dish_from_image(
     request: Request,
     file: UploadFile = File(...),
+    locale: str = Form("vi"),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     image_bytes, image_url = await read_recipe_image(file)
+    response_locale = normalize_locale(locale)
     try:
         local_identification = await try_identify_recipe_with_local_model(request, db, image_bytes)
         if local_identification:
@@ -1394,8 +1447,9 @@ async def identify_dish_from_image(
                     "user_id": current_user.id,
                 },
             )
+            display_name = food_vn.name_en if response_locale == "en" and food_vn.name_en else food_vn.name_vi
             return IdentifyDishResponse(
-                dish_name=food_vn.name_vi,
+                dish_name=display_name,
                 dish_name_en=food_vn.name_en or food_vn.name_vi,
                 cuisine="vietnamese",
                 category="meal",
@@ -1420,8 +1474,8 @@ async def identify_dish_from_image(
                 detail="Không nhận diện được món ăn trong ảnh. Thử ảnh khác.",
             )
 
-        identified = await identify_recipe_image_dish(image_url)
-        dish_name = identified["dish_name_vi"]
+        identified = await identify_recipe_image_dish(image_url, response_locale)
+        dish_name = identified["dish_name_en"] if response_locale == "en" else identified["dish_name_vi"]
 
         if category == "ingredient":
             raise HTTPException(
@@ -1474,10 +1528,12 @@ async def identify_dish_from_image(
 async def generate_recipe_from_image(
     request: Request,
     file: UploadFile = File(...),
+    locale: str = Form("vi"),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     image_bytes, image_url = await read_recipe_image(file)
+    response_locale = normalize_locale(locale)
     try:
         local_identification = await try_identify_recipe_with_local_model(request, db, image_bytes)
         if local_identification:
@@ -1497,6 +1553,7 @@ async def generate_recipe_from_image(
                 low_confidence=confidence < 0.7,
                 alternatives=alternatives,
                 nutrition_reference=build_recipe_nutrition_reference(food_vn),
+                locale=response_locale,
             )
             logger.info(
                 "recipe_image_lookup_pipeline_local_pth",
@@ -1531,7 +1588,7 @@ async def generate_recipe_from_image(
                 detail="Không nhận diện được món ăn trong ảnh. Thử ảnh khác.",
             )
 
-        identified = await identify_recipe_image_dish(image_url)
+        identified = await identify_recipe_image_dish(image_url, response_locale)
         dish_name = identified["dish_name_vi"]
 
         if category == "ingredient":
@@ -1551,6 +1608,7 @@ async def generate_recipe_from_image(
             category=category,
             low_confidence=identified["confidence"] < 0.7,
             alternatives=identified["alternatives"],
+            locale=response_locale,
         )
         generated = generated.model_copy(update={"image_url": image_url})
         logger.info(
@@ -1606,6 +1664,7 @@ async def generate_recipe_from_name(
             low_confidence=False,
             alternatives=[],
             nutrition_reference=nutrition_reference,
+            locale=body.locale,
         )
         logger.info(
             "recipe_name_lookup_pipeline",
@@ -1643,6 +1702,7 @@ async def optimize_recipe(
         estimated_credit_cost=2.0,
     )
     profile_context = await build_profile_context(current_user.id, db)
+    output_language = language_instruction(body.locale)
     ingredient_context = json.dumps(
         [ingredient_to_prompt_payload(ingredient) for ingredient in body.ingredients],
         ensure_ascii=False,
@@ -1658,6 +1718,9 @@ Số người ăn hiện tại: {body.servings}
 Kcal hiện tại: {body.kcal} kcal / 1 người ăn
 Nguyên liệu có cấu trúc hiện tại, đã đúng theo {body.servings} người ăn:
 {ingredient_context}
+
+Ngôn ngữ output:
+{output_language}
 
 Yêu cầu:
 - Điều chỉnh nguyên liệu/khẩu phần phù hợp mục tiêu, nhưng lượng thực phẩm phải hợp lý cho đúng {body.servings} người ăn.
@@ -1683,11 +1746,17 @@ Yêu cầu:
   ],
   "changes": ["mô tả thay đổi 1", "mô tả thay đổi 2"]
 }}
-changes viết tiếng Việt, ngắn gọn, giải thích lý do."""
+changes phải viết đúng theo Ngôn ngữ output, ngắn gọn, giải thích lý do."""
     try:
         data = await request_openai_json(
             [
-                {"role": "system", "content": "Bạn là chuyên gia dinh dưỡng. Chỉ trả JSON hợp lệ."},
+                {
+                    "role": "system",
+                    "content": (
+                        "You are a nutrition expert optimizing recipes. "
+                        f"{output_language} Return valid JSON only."
+                    ),
+                },
                 {"role": "user", "content": prompt},
             ]
         )

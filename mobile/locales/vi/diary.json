@@ -1,0 +1,159 @@
+{
+  "placeholder": "Nhật ký",
+  "mealTypes": {
+    "breakfast": "Sáng",
+    "lunch": "Trưa",
+    "dinner": "Tối",
+    "snack": "Phụ"
+  },
+  "accessibility": {
+    "addFoodToMeal": "Thêm món vào {{meal}}",
+    "longPressDelete": "Nhấn giữ để xóa món"
+  },
+  "delete": {
+    "confirm": "Xóa",
+    "message": "Món này sẽ được xóa khỏi nhật ký bữa ăn và tổng dinh dưỡng sẽ cập nhật lại.",
+    "thisItem": "món này",
+    "title": "Xóa {{name}}?"
+  },
+  "errors": {
+    "addFoodFailed": "Không thể thêm món vào bữa. Kiểm tra món đã chọn hoặc backend.",
+    "createManualFailed": "Không thể tạo món thủ công. Kiểm tra backend và dữ liệu nhập.",
+    "deleteFailed": "Không thể xóa món này. Kiểm tra kết nối backend.",
+    "invalidCalories": "Nhập calories/100g hợp lệ.",
+    "invalidGram": "Nhập gram lớn hơn 0.",
+    "invalidMacros": "Macro/100g không được âm.",
+    "missingFoodName": "Nhập tên món.",
+    "searchFailed": "Không thể tìm món. Kiểm tra kết nối backend."
+  },
+  "meals": {
+    "breakfast": "Bữa sáng",
+    "lunch": "Bữa trưa",
+    "dinner": "Bữa tối",
+    "snack": "Bữa phụ"
+  },
+  "screen": {
+    "addFood": "Thêm món",
+    "addToMeal": "Thêm vào bữa",
+    "changeFood": "Đổi món",
+    "createAndAdd": "Tạo món và thêm vào bữa",
+    "dailySummary": "Tổng kết ngày",
+    "deletedRecipe": "Recipe đã xóa",
+    "emptyMeal": "Chưa có món nào.",
+    "emptyText": "Các món đã ghi trong ngày sẽ hiển thị theo từng bữa ở đây.",
+    "emptyTitle": "Chưa có bữa ăn nào",
+    "eyebrow": "Diary",
+    "foodName": "Tên món",
+    "gramsEaten": "Gram đã ăn",
+    "loading": "Đang tải nhật ký...",
+    "longPressDelete": "Nhấn giữ để xóa",
+    "manualEntry": "Nhập thủ công",
+    "manualFood": "Nhập món thủ công",
+    "manualFoodFallback": "Món thủ công",
+    "manualNamePlaceholder": "Ví dụ: Cơm gà tự nhập",
+    "noSearchResults": "Không tìm thấy món phù hợp.",
+    "pick": "Chọn",
+    "preview": "Preview",
+    "remainingKcal": "{{kcal}} kcal còn lại",
+    "searchDb": "Tìm DB",
+    "searchHint": "Nhập tên món để tìm trong food database hoặc chuyển sang nhập thủ công.",
+    "searching": "Đang tìm món...",
+    "searchPlaceholder": "Tìm món ăn...",
+    "title": "Nhật ký bữa ăn"
+  },
+  "scan": {
+    "advanced": "Nâng cao",
+    "aiModel": "AI nhận diện",
+    "alerts": {
+      "invalidQuantityMessage": "Chọn khẩu phần hoặc nhập gram lớn hơn 0.",
+      "invalidQuantityTitle": "Số lượng không hợp lệ",
+      "permissionMessage": "Hãy cấp quyền camera hoặc thư viện ảnh.",
+      "permissionTitle": "Cần quyền truy cập"
+    },
+    "alternativeFallback": "Gợi ý khác",
+    "alternatives": "Gợi ý khác",
+    "clearResult": "Bỏ kết quả",
+    "confidence": "Độ tin cậy",
+    "confirmAndSave": "Xác nhận và lưu",
+    "errors": {
+      "fallback": "Đã xảy ra lỗi, vui lòng thử lại",
+      "freeLimit": "Đã dùng hết 5 lần scan hôm nay. Nâng cấp Premium để scan không giới hạn."
+    },
+    "identifying": "Đang nhận diện...",
+    "library": "Thư viện",
+    "localModel": "Nhận diện nội bộ",
+    "manualGram": "Hoặc nhập gram thủ công",
+    "meal": "Bữa ăn",
+    "noImage": "Chưa có ảnh bữa ăn",
+    "nutritionByServing": "Dinh dưỡng theo khẩu phần",
+    "nutritionPer100g": "Dinh dưỡng / 100g",
+    "remainingScans": "Còn {{count}} lần scan hôm nay",
+    "saved": "Đã lưu vào nhật ký ✅",
+    "serving": "Khẩu phần",
+    "servingConversion": "= {{quantity}}g ({{serving}}g / khẩu phần)",
+    "servingSize": "{{grams}}g / khẩu phần",
+    "servings": {
+      "half": "0.5 phần",
+      "one": "1 phần",
+      "oneHalf": "1.5 phần",
+      "two": "2 phần"
+    },
+    "subtitle": "Chụp ảnh món ăn để ước tính calories và macro."
+  },
+  "source": {
+    "food": "Food",
+    "recipe": "Recipe"
+  },
+  "units": {
+    "serving": "serving"
+  },
+  "home": {
+    "addManual": "Thêm thủ công",
+    "coach": {
+      "manyCaloriesLeft": "Lượng calo còn khá nhiều. Ưu tiên một bữa có protein và tinh bột vừa phải.",
+      "noMeals": "Bạn chưa ghi nhận bữa nào. Nên bắt đầu bằng bữa gần nhất để AI có dữ liệu gợi ý.",
+      "onTrack": "Tiến độ ổn. Giữ khẩu phần hiện tại và thêm nước trong các bữa còn lại.",
+      "overGoal": "Hôm nay đã vượt mục tiêu. Bữa tiếp theo nên nhẹ hơn và nhiều rau."
+    },
+    "completeProfile": "Hoàn tất hồ sơ để xem mục tiêu.",
+    "completeProfileDescription": "Cập nhật chiều cao, cân nặng, mục tiêu và mức độ vận động trong Profile.",
+    "completeProfileTitle": "Hoàn tất hồ sơ để xem mục tiêu",
+    "dailyOverview": "Tổng quan ngày",
+    "deletedRecipe": "Recipe đã xóa",
+    "emptyDescription": "Dữ liệu dinh dưỡng sẽ hiện ở đây sau khi bạn ghi bữa ăn.",
+    "emptyTitle": "Chưa có bữa ăn ngày này. Scan món ăn để bắt đầu!",
+    "foodSuggestions": "Gợi ý món ăn",
+    "greeting": "Xin chào, {{name}}",
+    "loggedCount": "{{count}} mục đã ghi nhận",
+    "mealsToday": "Bữa ăn hôm nay",
+    "metrics": {
+      "consumed": "Đã nạp",
+      "dailyGoal": "Mục tiêu ngày",
+      "mealsToday": "Bữa ăn hôm nay",
+      "remainingCalories": "Calories còn lại"
+    },
+    "recommendations": {
+      "beefNoodle": {
+        "meta": "Thêm rau để giữ no lâu hơn",
+        "title": "Bún bò rau nhiều"
+      },
+      "panChicken": {
+        "meta": "Nhiều protein, dễ cân khẩu phần",
+        "title": "Cơm gà áp chảo"
+      },
+      "shrimpRolls": {
+        "meta": "Nhẹ bụng, hợp bữa phụ",
+        "title": "Gỏi cuốn tôm"
+      }
+    },
+    "remaining": "Còn lại",
+    "remainingGoal": "Hôm nay còn {{kcal}} để đạt mục tiêu.",
+    "scanMeal": "Scan bữa ăn",
+    "to": "đến",
+    "today": "Hôm nay",
+    "updateProfileProgress": "Cập nhật trong Profile để theo dõi tiến độ.",
+    "viewSuggestions": "Xem gợi ý",
+    "weeklyGoal": "{{value}}kg mỗi tuần",
+    "weightProgress": "Tiến độ cân nặng"
+  }
+}

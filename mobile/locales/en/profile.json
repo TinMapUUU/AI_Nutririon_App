@@ -1,0 +1,150 @@
+{
+  "actions": {
+    "change": "Change",
+    "confirmDate": "Confirm date",
+    "settings": "Settings",
+    "update": "Update",
+    "useSuggestedDate": "Use suggested date"
+  },
+  "activity": {
+    "title": "Activity habits"
+  },
+  "activityLevels": {
+    "active": "Active",
+    "light": "Light",
+    "moderate": "Moderate",
+    "sedentary": "Sedentary",
+    "very_active": "Very active"
+  },
+  "activityPicker": {
+    "activities": {
+      "gym": "🏋 Gym",
+      "other": "🧘 Other",
+      "running": "🏃 Running",
+      "sports": "⚽ Sports",
+      "swimming": "🏊 Swimming",
+      "walking": "🚶 Walking"
+    },
+    "activityType": "Main activity type",
+    "minutesLabel": "How long is each session?",
+    "minutesNote": "Include rest time between sets. It does not need to be exact.",
+    "notice": {
+      "averageHint": "Use the average of the last 4 weeks for better accuracy.",
+      "change": "This change will {{direction}} TDEE by about {{difference}} kcal/day (~{{percent}}%).",
+      "decreaseTitle": "💡 Your training rhythm is lighter.",
+      "decreaseVerb": "decrease",
+      "increaseTitle": "💡 Nice, you are more active now!",
+      "increaseVerb": "increase",
+      "saveHint": "Remember to tap \"Save changes\" when done! 💾"
+    },
+    "preview": {
+      "level": "Level: {{level}}",
+      "tdee": "TDEE: ~{{kcal}} kcal/day",
+      "tdeeEmpty": "TDEE: --",
+      "title": "Your estimate",
+      "weeklyActivity": "Activity: ~{{hours}} hours/week"
+    },
+    "sessionsLabel": "How many sessions do you usually train each week?",
+    "sessionsNote": "Choose an average week, excluding unusual weeks like illness, travel, or being too busy.",
+    "styleLabel": "What are your sessions usually like?",
+    "styles": {
+      "continuous": {
+        "description": "Running, swimming, football, cycling",
+        "title": "Continuous movement, little rest"
+      },
+      "interval": {
+        "description": "Weight training, heavy lifting, set-based workouts",
+        "title": "Interval training with rests between sets"
+      },
+      "mixed": {
+        "description": "Weights plus cardio, sports with breaks",
+        "title": "Mix of both"
+      }
+    }
+  },
+  "alerts": {
+    "changeHeightTitle": "Do you want to change your height?",
+    "checkoutMissingMessage": "Add the RevenueCat Web Billing URL to EXPO_PUBLIC_REVENUECAT_PLUS_URL/PRO_URL/LIFETIME_URL.",
+    "checkoutMissingTitle": "Checkout is not configured",
+    "currentHeight": "Current height: {{value}}cm",
+    "currentWeight": "Current weight: {{value}}kg",
+    "deadlineTooSoonMessage": "Choose a later date to keep weight change at a safe pace.",
+    "deadlineTooSoonTitle": "Target deadline is too soon",
+    "invalidHeight": "Enter height from 100 to 250cm.",
+    "invalidValueTitle": "Invalid value",
+    "invalidWeight": "Enter weight from 30 to 200kg.",
+    "loginRequiredMessage": "Sign in again before upgrading.",
+    "loginRequiredTitle": "Sign-in required",
+    "missingTargetWeightMessage": "Enter your target weight before choosing a deadline.",
+    "missingTargetWeightTitle": "Target weight is missing",
+    "updateFailedMessage": "Check your information and try again.",
+    "updateFailedTitle": "Update failed",
+    "updateWeightTitle": "Do you want to update your weight?"
+  },
+  "eyebrow": "Account",
+  "fields": {
+    "age": "Age",
+    "currentWeight": "Current weight",
+    "goal": "Goal",
+    "height": "Height",
+    "newHeight": "New height",
+    "newWeight": "New weight",
+    "targetDate": "Target date",
+    "targetWeight": "Target weight",
+    "weeklySpeed": "Weekly speed"
+  },
+  "goals": {
+    "gainMuscle": "Gain muscle",
+    "loseWeight": "Lose weight",
+    "maintain": "Maintain"
+  },
+  "history": {
+    "empty": "No goal history yet.",
+    "recent": "Recent history"
+  },
+  "languageSaved": "Language updated.",
+  "messages": {
+    "deadlineUpdated": "Updated target deadline: {{kcal}} kcal/day.",
+    "goalUpdated": "Updated goal: {{kcal}} kcal/day.",
+    "heightUpdated": "Height updated.",
+    "profileUpdated": "Profile updated.",
+    "weightUpdated": "Weight updated."
+  },
+  "metrics": {
+    "age": "Age",
+    "currentPlan": "Current plan",
+    "dailyGoal": "Daily goal",
+    "height": "Height",
+    "weight": "Weight"
+  },
+  "notes": {
+    "ageAutoUpdate": "Automatically updates by year",
+    "autoByTargetDate": "Automatically calculated from target date",
+    "heightStable": "Height rarely changes",
+    "maintainNoDeadline": "Maintain mode does not need a deadline",
+    "tapCalendarRecalculate": "Tap to choose a date and recalculate calories",
+    "weightReminder": "Coming soon: update reminder every 3 days"
+  },
+  "personalGoal": {
+    "title": "Personal goal"
+  },
+  "subscription": {
+    "lifetime": "Lifetime - one-time purchase",
+    "plus": "Plus - 69,000đ/month",
+    "pro": "Pro - save 40%",
+    "summary": "Plus 69,000đ/month, Pro 499,000đ/year, Lifetime 899,000đ.",
+    "title": "Subscription"
+  },
+  "title": "Profile",
+  "values": {
+    "age": "{{value}} years old",
+    "weeklyKg": "{{value}}kg/week"
+  },
+  "warnings": {
+    "goalTooFastMessage": "The system has limited the pace to a safe level and suggested a better date.",
+    "goalTooFastTitle": "This goal is a bit aggressive."
+  },
+  "weightGoal": {
+    "title": "Weight goal"
+  }
+}

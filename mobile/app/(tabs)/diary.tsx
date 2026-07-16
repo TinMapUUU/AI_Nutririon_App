@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { BookOpen, Plus, Search, X } from "lucide-react-native";
+import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/Button";
 import { CalendarPicker } from "@/components/ui/CalendarPicker";
@@ -25,39 +26,32 @@ import type { FoodLogResponse, FoodSearchResult, MealType } from "@/types/api";
 
 type SheetMode = "search" | "manual";
 
-const mealSections: Array<{ label: string; value: MealType }> = [
-  { label: "Bữa sáng", value: "breakfast" },
-  { label: "Bữa trưa", value: "lunch" },
-  { label: "Bữa tối", value: "dinner" },
-  { label: "Bữa phụ", value: "snack" },
-];
-
-function getFoodName(log: FoodLogResponse): string {
+function getFoodName(log: FoodLogResponse, locale: string, deletedRecipeLabel: string): string {
   if (log.recipe) {
     return log.recipe.label ?? log.recipe.name ?? "Recipe";
   }
   if (log.food) {
-    return log.food.name_vi || log.food.name;
+    return (locale.startsWith("en") ? log.food.name || log.food.name_vi : log.food.name_vi || log.food.name) ?? deletedRecipeLabel;
   }
-  return "Recipe da xoa";
+  return deletedRecipeLabel;
 }
 
-function getLogSourceLabel(log: FoodLogResponse): string {
+function getLogSourceLabel(log: FoodLogResponse, recipeLabel: string, foodLabel: string): string {
   if (log.recipe || (!log.food && log.calories_total > 0)) {
-    return "Recipe";
+    return recipeLabel;
   }
-  return "Food";
+  return foodLabel;
 }
 
-function getLogQuantityLabel(log: FoodLogResponse): string {
+function getLogQuantityLabel(log: FoodLogResponse, servingLabel: string): string {
   if (log.recipe || log.servings_logged) {
-    return `${formatNumber(log.servings_logged ?? 1)} serving`;
+    return `${formatNumber(log.servings_logged ?? 1)} ${servingLabel}`;
   }
   return `${Math.round(log.quantity_g)} g`;
 }
 
-function getSearchFoodName(food: FoodSearchResult): string {
-  return food.name_vi || food.name;
+function getSearchFoodName(food: FoodSearchResult, locale: string): string {
+  return (locale.startsWith("en") ? food.name || food.name_vi : food.name_vi || food.name) ?? "";
 }
 
 function getLogCalories(log: FoodLogResponse): number {
@@ -68,7 +62,7 @@ function getMealTotal(logs: FoodLogResponse[]): number {
   return logs.reduce((total, log) => total + getLogCalories(log), 0);
 }
 
-function getMealLabel(mealType: MealType | null): string {
+function getMealLabel(mealType: MealType | null, mealSections: Array<{ label: string; value: MealType }>): string {
   return mealSections.find((section) => section.value === mealType)?.label ?? "";
 }
 
@@ -98,6 +92,7 @@ function formatNumber(value: number): string {
 }
 
 export default function DiaryScreen() {
+  const { i18n, t } = useTranslation(["common", "diary"]);
   const {
     selectedDate,
     datesWithLogs,
@@ -140,6 +135,14 @@ export default function DiaryScreen() {
   const [deleteTarget, setDeleteTarget] = useState<FoodLogResponse | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const locale = (i18n.resolvedLanguage ?? i18n.language).startsWith("en") ? "en-US" : "vi-VN";
+  const mealSections: Array<{ label: string; value: MealType }> = [
+    { label: t("diary:meals.breakfast"), value: "breakfast" },
+    { label: t("diary:meals.lunch"), value: "lunch" },
+    { label: t("diary:meals.dinner"), value: "dinner" },
+    { label: t("diary:meals.snack"), value: "snack" },
+  ];
+  const deletedRecipeLabel = t("diary:screen.deletedRecipe");
 
   const load = useCallback(async (force = false) => {
     if (force || shouldRefetchDailySummary(selectedDateRef.current)) {
@@ -232,7 +235,7 @@ export default function DiaryScreen() {
       } catch {
         if (isActive) {
           setSearchResults([]);
-          setSheetError("Không thể tìm món. Kiểm tra kết nối backend.");
+          setSheetError(t("diary:errors.searchFailed"));
         }
       } finally {
         if (isActive) {
@@ -245,7 +248,7 @@ export default function DiaryScreen() {
       isActive = false;
       clearTimeout(timeoutId);
     };
-  }, [activeMealType, searchFoods, searchQuery]);
+  }, [activeMealType, searchFoods, searchQuery, t]);
 
   function resetSheetState() {
     setSheetMode("search");
@@ -286,7 +289,7 @@ export default function DiaryScreen() {
 
     const quantityValue = Number(quantity.replace(",", "."));
     if (!Number.isFinite(quantityValue) || quantityValue <= 0) {
-      setSheetError("Nhập gram lớn hơn 0.");
+      setSheetError(t("diary:errors.invalidGram"));
       return;
     }
 
@@ -301,7 +304,7 @@ export default function DiaryScreen() {
       });
       closeAddSheet();
     } catch {
-      setSheetError("Không thể thêm món vào bữa. Kiểm tra món đã chọn hoặc backend.");
+      setSheetError(t("diary:errors.addFoodFailed"));
     } finally {
       setIsSubmitting(false);
     }
@@ -320,17 +323,17 @@ export default function DiaryScreen() {
     const fatValue = parsePositiveNumber(manualFat);
 
     if (!name) {
-      setSheetError("Nhập tên món.");
+      setSheetError(t("diary:errors.missingFoodName"));
       return;
     }
 
     if (!Number.isFinite(quantityValue) || quantityValue <= 0) {
-      setSheetError("Nhập gram lớn hơn 0.");
+      setSheetError(t("diary:errors.invalidGram"));
       return;
     }
 
     if (!Number.isFinite(caloriesValue) || caloriesValue < 0) {
-      setSheetError("Nhập calories/100g hợp lệ.");
+      setSheetError(t("diary:errors.invalidCalories"));
       return;
     }
 
@@ -342,7 +345,7 @@ export default function DiaryScreen() {
       carbsValue < 0 ||
       fatValue < 0
     ) {
-      setSheetError("Macro/100g không được âm.");
+      setSheetError(t("diary:errors.invalidMacros"));
       return;
     }
 
@@ -368,7 +371,7 @@ export default function DiaryScreen() {
       });
       closeAddSheet();
     } catch {
-      setSheetError("Không thể tạo món thủ công. Kiểm tra backend và dữ liệu nhập.");
+      setSheetError(t("diary:errors.createManualFailed"));
     } finally {
       setIsSubmitting(false);
     }
@@ -381,7 +384,7 @@ export default function DiaryScreen() {
       await deleteFoodLog(log.id);
       setDeleteTarget(null);
     } catch {
-      setDeleteError("Không thể xóa món này. Kiểm tra kết nối backend.");
+      setDeleteError(t("diary:errors.deleteFailed"));
     } finally {
       setIsDeleting(false);
     }
@@ -425,8 +428,8 @@ export default function DiaryScreen() {
       >
         <View style={styles.header}>
           <View>
-            <Text style={styles.eyebrow}>Diary</Text>
-            <Text style={styles.title}>Nhật ký bữa ăn</Text>
+            <Text style={styles.eyebrow}>{t("diary:screen.eyebrow")}</Text>
+            <Text style={styles.title}>{t("diary:screen.title")}</Text>
           </View>
           <CalendarPicker
             selectedDate={selectedDate}
@@ -441,14 +444,14 @@ export default function DiaryScreen() {
         {isInitialLoading ? (
           <Card style={styles.loadingCard}>
             <ActivityIndicator color={colors.primary} />
-            <Text style={styles.loadingText}>Đang tải nhật ký...</Text>
+            <Text style={styles.loadingText}>{t("diary:screen.loading")}</Text>
           </Card>
         ) : null}
 
         {logs.length === 0 && !isInitialLoading ? (
           <Card style={styles.emptyCard}>
-            <Text style={styles.emptyTitle}>Chưa có bữa ăn nào</Text>
-            <Text style={styles.emptyText}>Các món đã ghi trong ngày sẽ hiển thị theo từng bữa ở đây.</Text>
+            <Text style={styles.emptyTitle}>{t("diary:screen.emptyTitle")}</Text>
+            <Text style={styles.emptyText}>{t("diary:screen.emptyText")}</Text>
           </Card>
         ) : null}
 
@@ -464,7 +467,12 @@ export default function DiaryScreen() {
                     <Text style={styles.mealTitle}>{section.label}</Text>
                     <Text style={styles.mealMeta}>{Math.round(sectionCalories)} kcal</Text>
                   </View>
-                  <Pressable accessibilityLabel={`Thêm món ${section.label}`} accessibilityRole="button" onPress={() => openAddSheet(section.value)} style={styles.addButton}>
+                  <Pressable
+                    accessibilityLabel={t("diary:accessibility.addFoodToMeal", { meal: section.label })}
+                    accessibilityRole="button"
+                    onPress={() => openAddSheet(section.value)}
+                    style={styles.addButton}
+                  >
                     <Plus color={colors.primary} size={18} />
                   </Pressable>
                 </View>
@@ -473,7 +481,7 @@ export default function DiaryScreen() {
                   <View style={styles.foodList}>
                     {sectionLogs.map((log) => (
                       <Pressable
-                        accessibilityHint="Nhấn giữ để xóa món"
+                        accessibilityHint={t("diary:accessibility.longPressDelete")}
                         accessibilityRole="button"
                         delayLongPress={450}
                         key={log.id}
@@ -486,9 +494,11 @@ export default function DiaryScreen() {
                           </View>
                         ) : null}
                         <View style={styles.foodText}>
-                          <Text style={styles.foodName}>{getFoodName(log)}</Text>
+                          <Text style={styles.foodName}>{getFoodName(log, locale, deletedRecipeLabel)}</Text>
                           <Text style={styles.foodMeta}>
-                            {getLogSourceLabel(log)} · {getLogQuantityLabel(log)} · Nhấn giữ để xóa
+                            {getLogSourceLabel(log, t("diary:source.recipe"), t("diary:source.food"))} ·{" "}
+                            {getLogQuantityLabel(log, t("diary:units.serving"))} ·{" "}
+                            {t("diary:screen.longPressDelete")}
                           </Text>
                         </View>
                         <Text style={styles.foodCalories}>{Math.round(getLogCalories(log))} kcal</Text>
@@ -496,7 +506,7 @@ export default function DiaryScreen() {
                     ))}
                   </View>
                 ) : (
-                  <Text style={styles.emptyMeal}>Chưa có món nào.</Text>
+                  <Text style={styles.emptyMeal}>{t("diary:screen.emptyMeal")}</Text>
                 )}
               </Card>
             );
@@ -505,7 +515,7 @@ export default function DiaryScreen() {
 
         <Card style={styles.summaryCard}>
           <View style={styles.summaryHeader}>
-            <Text style={styles.summaryTitle}>Tổng kết ngày</Text>
+            <Text style={styles.summaryTitle}>{t("diary:screen.dailySummary")}</Text>
             <Text style={styles.summaryValue}>
               {Math.round(totalCalories)} / {Math.round(calorieGoal)} kcal
             </Text>
@@ -514,7 +524,7 @@ export default function DiaryScreen() {
             <View style={[styles.progressFill, { width: progressWidth }]} />
           </View>
           <Text style={styles.summaryMeta}>
-            {Math.max(Math.round(calorieGoal - totalCalories), 0)} kcal còn lại
+            {t("diary:screen.remainingKcal", { kcal: Math.max(Math.round(calorieGoal - totalCalories), 0) })}
           </Text>
         </Card>
       </ScrollView>
@@ -534,10 +544,16 @@ export default function DiaryScreen() {
             <View style={styles.grabber} />
             <View style={styles.sheetHeader}>
               <View>
-                <Text style={styles.sheetEyebrow}>Thêm món</Text>
-                <Text style={styles.sheetTitle}>{getMealLabel(activeMealType)}</Text>
+                <Text style={styles.sheetEyebrow}>{t("diary:screen.addFood")}</Text>
+                <Text style={styles.sheetTitle}>{getMealLabel(activeMealType, mealSections)}</Text>
               </View>
-              <Pressable accessibilityLabel="Đóng" accessibilityRole="button" disabled={isSubmitting} onPress={closeAddSheet} style={styles.closeButton}>
+              <Pressable
+                accessibilityLabel={t("common:actions.close")}
+                accessibilityRole="button"
+                disabled={isSubmitting}
+                onPress={closeAddSheet}
+                style={styles.closeButton}
+              >
                 <X color={colors.text} size={18} />
               </Pressable>
             </View>
@@ -553,7 +569,9 @@ export default function DiaryScreen() {
                   }}
                   style={[styles.modeButton, sheetMode === "search" ? styles.modeButtonActive : null]}
                 >
-                  <Text style={[styles.modeText, sheetMode === "search" ? styles.modeTextActive : null]}>Tìm DB</Text>
+                  <Text style={[styles.modeText, sheetMode === "search" ? styles.modeTextActive : null]}>
+                    {t("diary:screen.searchDb")}
+                  </Text>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
@@ -565,7 +583,9 @@ export default function DiaryScreen() {
                   }}
                   style={[styles.modeButton, sheetMode === "manual" ? styles.modeButtonActive : null]}
                 >
-                  <Text style={[styles.modeText, sheetMode === "manual" ? styles.modeTextActive : null]}>Nhập thủ công</Text>
+                  <Text style={[styles.modeText, sheetMode === "manual" ? styles.modeTextActive : null]}>
+                    {t("diary:screen.manualEntry")}
+                  </Text>
                 </Pressable>
               </View>
 
@@ -582,7 +602,7 @@ export default function DiaryScreen() {
                         setSearchQuery(value);
                         setSelectedFood(null);
                       }}
-                      placeholder="Tìm món ăn..."
+                      placeholder={t("diary:screen.searchPlaceholder")}
                       placeholderTextColor={colors.textMuted}
                       ref={searchInputRef}
                       returnKeyType="search"
@@ -595,11 +615,11 @@ export default function DiaryScreen() {
                     <View style={styles.formCard}>
                       <View style={styles.selectedHeader}>
                         <View style={styles.selectedText}>
-                          <Text style={styles.selectedName}>{getSearchFoodName(selectedFood)}</Text>
+                          <Text style={styles.selectedName}>{getSearchFoodName(selectedFood, locale)}</Text>
                           <Text style={styles.selectedMeta}>{Math.round(selectedFood.calories_per_100g)} kcal/100g</Text>
                         </View>
                         <Pressable accessibilityRole="button" disabled={isSubmitting} onPress={() => setSelectedFood(null)} style={styles.changeButton}>
-                          <Text style={styles.changeText}>Đổi món</Text>
+                          <Text style={styles.changeText}>{t("diary:screen.changeFood")}</Text>
                         </Pressable>
                       </View>
 
@@ -617,14 +637,14 @@ export default function DiaryScreen() {
                       </View>
 
                       <View style={styles.previewCard}>
-                        <Text style={styles.previewTitle}>Preview</Text>
+                        <Text style={styles.previewTitle}>{t("diary:screen.preview")}</Text>
                         <Text style={styles.previewText}>
-                          {getSearchFoodName(selectedFood)} · {Number.isFinite(selectedQuantity) ? selectedQuantity : 0} g ·{" "}
+                          {getSearchFoodName(selectedFood, locale)} · {Number.isFinite(selectedQuantity) ? selectedQuantity : 0} g ·{" "}
                           {Math.round(previewCalories)} kcal
                         </Text>
                       </View>
 
-                      <Button loading={isSubmitting} onPress={handleAddFoodLog} title="Thêm vào bữa" />
+                      <Button loading={isSubmitting} onPress={handleAddFoodLog} title={t("diary:screen.addToMeal")} />
                     </View>
                   ) : null}
 
@@ -633,28 +653,28 @@ export default function DiaryScreen() {
                       {isSearchLoading ? (
                         <View style={styles.inlineLoading}>
                           <ActivityIndicator color={colors.primary} />
-                          <Text style={styles.loadingText}>Đang tìm món...</Text>
+                          <Text style={styles.loadingText}>{t("diary:screen.searching")}</Text>
                         </View>
                       ) : null}
 
                       {!isSearchLoading && searchQuery.trim().length > 0 && searchResults.length === 0 ? (
                         <View style={styles.emptySearchCard}>
-                          <Text style={styles.sheetEmpty}>Không tìm thấy món phù hợp.</Text>
-                          <Button onPress={() => setSheetMode("manual")} title="Nhập món thủ công" variant="secondary" />
+                          <Text style={styles.sheetEmpty}>{t("diary:screen.noSearchResults")}</Text>
+                          <Button onPress={() => setSheetMode("manual")} title={t("diary:screen.manualFood")} variant="secondary" />
                         </View>
                       ) : null}
 
                       {!isSearchLoading && searchQuery.trim().length === 0 ? (
-                        <Text style={styles.sheetEmpty}>Nhập tên món để tìm trong food database hoặc chuyển sang nhập thủ công.</Text>
+                        <Text style={styles.sheetEmpty}>{t("diary:screen.searchHint")}</Text>
                       ) : null}
 
                       {searchResults.map((food) => (
                         <Pressable accessibilityRole="button" key={food.id} onPress={() => handleSelectFood(food)} style={styles.resultRow}>
                           <View style={styles.resultText}>
-                            <Text style={styles.resultName}>{getSearchFoodName(food)}</Text>
+                            <Text style={styles.resultName}>{getSearchFoodName(food, locale)}</Text>
                             <Text style={styles.resultMeta}>{Math.round(food.calories_per_100g)} kcal/100g</Text>
                           </View>
-                          <Text style={styles.pickText}>Chọn</Text>
+                          <Text style={styles.pickText}>{t("diary:screen.pick")}</Text>
                         </Pressable>
                       ))}
                     </View>
@@ -663,11 +683,11 @@ export default function DiaryScreen() {
               ) : (
                 <View style={styles.formCard}>
                   <View style={styles.quantityGroup}>
-                    <Text style={styles.inputLabel}>Tên món</Text>
+                    <Text style={styles.inputLabel}>{t("diary:screen.foodName")}</Text>
                     <TextInput
                       editable={!isSubmitting}
                       onChangeText={setManualName}
-                      placeholder="Ví dụ: Cơm gà tự nhập"
+                      placeholder={t("diary:screen.manualNamePlaceholder")}
                       placeholderTextColor={colors.textMuted}
                       style={styles.quantityInput}
                       value={manualName}
@@ -676,7 +696,7 @@ export default function DiaryScreen() {
 
                   <View style={styles.inlineInputs}>
                     <View style={styles.inlineInput}>
-                      <Text style={styles.inputLabel}>Gram đã ăn</Text>
+                      <Text style={styles.inputLabel}>{t("diary:screen.gramsEaten")}</Text>
                       <TextInput
                         editable={!isSubmitting}
                         keyboardType="decimal-pad"
@@ -741,14 +761,14 @@ export default function DiaryScreen() {
                   </View>
 
                   <View style={styles.previewCard}>
-                    <Text style={styles.previewTitle}>Preview</Text>
+                    <Text style={styles.previewTitle}>{t("diary:screen.preview")}</Text>
                     <Text style={styles.previewText}>
-                      {manualName.trim() || "Món thủ công"} · {Number.isFinite(manualQuantity) ? manualQuantity : 0} g ·{" "}
+                      {manualName.trim() || t("diary:screen.manualFoodFallback")} · {Number.isFinite(manualQuantity) ? manualQuantity : 0} g ·{" "}
                       {Math.round(manualPreviewCalories)} kcal
                     </Text>
                   </View>
 
-                  <Button loading={isSubmitting} onPress={handleAddManualFoodLog} title="Tạo món và thêm vào bữa" />
+                  <Button loading={isSubmitting} onPress={handleAddManualFoodLog} title={t("diary:screen.createAndAdd")} />
                 </View>
               )}
             </ScrollView>
@@ -776,15 +796,19 @@ export default function DiaryScreen() {
             <View style={styles.confirmIcon}>
               <X color={colors.danger} size={22} />
             </View>
-            <Text style={styles.confirmTitle}>Xóa {deleteTarget ? getFoodName(deleteTarget) : "món này"}?</Text>
-            <Text style={styles.confirmText}>Món này sẽ được xóa khỏi nhật ký bữa ăn và tổng dinh dưỡng sẽ cập nhật lại.</Text>
+            <Text style={styles.confirmTitle}>
+              {t("diary:delete.title", {
+                name: deleteTarget ? getFoodName(deleteTarget, locale, deletedRecipeLabel) : t("diary:delete.thisItem"),
+              })}
+            </Text>
+            <Text style={styles.confirmText}>{t("diary:delete.message")}</Text>
             {deleteError ? <Text style={styles.confirmError}>{deleteError}</Text> : null}
             <View style={styles.confirmActions}>
               <Button
                 disabled={isDeleting}
                 onPress={() => setDeleteTarget(null)}
                 style={styles.confirmButton}
-                title="Hủy"
+                title={t("common:actions.cancel")}
                 variant="secondary"
               />
               <Button
@@ -795,7 +819,7 @@ export default function DiaryScreen() {
                   }
                 }}
                 style={styles.confirmButton}
-                title="Xóa"
+                title={t("diary:delete.confirm")}
                 variant="danger"
               />
             </View>

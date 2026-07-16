@@ -11,12 +11,12 @@ OPENAI_AUTH_ERROR_MESSAGE = "OPENAI_API_KEY is invalid or expired. Create a new 
 
 SYSTEM_PROMPT = """You are a professional nutritionist AI. Analyze food images and return accurate nutritional data.
 Always respond with valid JSON only, no markdown, no explanation.
-Always return food_name in English and food_name_vi in Vietnamese. food_name_vi must never be null."""
+Return food_name in the requested output language. Always include food_name_vi in Vietnamese. food_name_vi must never be null."""
 
 USER_PROMPT = """Analyze this food image and identify ALL visible food items.
 Return a JSON object with this exact structure:
 {
-  "food_name": "English name of primary food",
+  "food_name": "Localized display name of primary food",
   "food_name_vi": "Vietnamese translation of primary food name",
   "confidence": 0.0-1.0,
   "estimated_quantity_g": estimated grams visible,
@@ -25,14 +25,26 @@ Return a JSON object with this exact structure:
   "carbs_g": number,
   "fat_g": number,
   "alternatives": [
-    {"food_name": "English alternative name", "food_name_vi": "Vietnamese alternative name", "confidence": 0.0-1.0}
+    {"food_name": "Localized display name", "food_name_vi": "Vietnamese alternative name", "confidence": 0.0-1.0}
   ]
 }
 Use Vietnamese for food_name_vi even when the dish is not Vietnamese.
 Be precise. Use standard nutritional databases as reference."""
 
 
-async def analyze_food_image(image_url: str) -> AIScanResult:
+def _language_instruction(locale: str) -> str:
+    if (locale or "").lower().startswith("en"):
+        return (
+            "Use English for food_name and alternative food_name. "
+            "Still include food_name_vi as a Vietnamese translation."
+        )
+    return (
+        "Use Vietnamese with full diacritics for food_name and alternative food_name. "
+        "Also set food_name_vi to the same Vietnamese food name."
+    )
+
+
+async def analyze_food_image(image_url: str, locale: str = "vi") -> AIScanResult:
     if not settings.AI_SCAN_OPENAI_FALLBACK_ENABLED:
         logger.info("DEV MODE: GPT-4o mock response — không gọi API thật")
         return AIScanResult(
@@ -55,6 +67,7 @@ async def analyze_food_image(image_url: str) -> AIScanResult:
         raise ValueError("OPENAI_API_KEY is invalid: remove the duplicate 'sk-' prefix or create a new key.")
 
     client = AsyncOpenAI(api_key=api_key)
+    language_prompt = _language_instruction(locale)
 
     if image_url.startswith("data:"):
         image_content = {"type": "image_url", "image_url": {"url": image_url}}
@@ -69,7 +82,10 @@ async def analyze_food_image(image_url: str) -> AIScanResult:
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {
                     "role": "user",
-                    "content": [image_content, {"type": "text", "text": USER_PROMPT}],
+                    "content": [
+                        image_content,
+                        {"type": "text", "text": f"{USER_PROMPT}\n\nOutput language:\n{language_prompt}"},
+                    ],
                 },
             ],
             response_format={"type": "json_object"},
