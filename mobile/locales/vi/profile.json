@@ -105,6 +105,14 @@
     }
   },
   "alerts": {
+    "manageUnavailableMessage": "Mở trang tài khoản App Store hoặc Google Play để quản lý gói này.",
+    "manageUnavailableTitle": "Chưa có liên kết quản lý",
+    "purchaseSuccessMessage": "Premium đã được kích hoạt cho tài khoản này.",
+    "purchaseSuccessTitle": "Mua gói thành công",
+    "restoreEmptyMessage": "Không tìm thấy quyền Premium đang hoạt động trên tài khoản store này.",
+    "restoreEmptyTitle": "Không có gói để khôi phục",
+    "restoreSuccessMessage": "Quyền Premium đã được khôi phục.",
+    "restoreSuccessTitle": "Đã khôi phục giao dịch",
     "changeHeightTitle": "Bạn muốn thay đổi chiều cao không?",
     "checkoutMissingMessage": "Thêm RevenueCat Web Billing URL vào EXPO_PUBLIC_REVENUECAT_PLUS_URL/PRO_URL/LIFETIME_URL.",
     "checkoutMissingTitle": "Chưa cấu hình checkout",
@@ -173,8 +181,10 @@
   },
   "subscription": {
     "lifetime": "Lifetime - mua 1 lần",
+    "manage": "Quản lý gói",
     "plus": "Plus - 69.000đ/tháng",
     "pro": "Pro - tiết kiệm 40%",
+    "restore": "Khôi phục giao dịch",
     "summary": "Plus 69.000đ/tháng, Pro 499.000đ/năm, Lifetime 899.000đ.",
     "title": "Gói đăng ký"
   },

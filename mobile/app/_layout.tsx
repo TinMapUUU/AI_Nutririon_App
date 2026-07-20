@@ -7,6 +7,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { waitForI18nReady } from "@/lib/i18n";
 import { colors } from "@/constants/theme";
 import { useAuthStore } from "@/stores/authStore";
+import { useSubscriptionStore } from "@/stores/subscriptionStore";
 
 export default function RootLayout() {
   const router = useRouter();
@@ -26,6 +27,8 @@ export default function RootLayout() {
     isOnboarded,
     initialize,
   } = useAuthStore();
+  const initializeSubscription = useSubscriptionStore((state) => state.initializeSubscription);
+  const resetSubscription = useSubscriptionStore((state) => state.resetSubscription);
 
   useEffect(() => {
     let mounted = true;
@@ -43,6 +46,21 @@ export default function RootLayout() {
   useEffect(() => {
     void initialize();
   }, [initialize]);
+
+  useEffect(() => {
+    if (!initialized) {
+      return;
+    }
+
+    if (session && backendUser?.id) {
+      void initializeSubscription(backendUser.id);
+      return;
+    }
+
+    if (!session) {
+      void resetSubscription();
+    }
+  }, [backendUser?.id, initializeSubscription, initialized, resetSubscription, session]);
 
   useEffect(() => {
     if (!initialized || isLoading) {

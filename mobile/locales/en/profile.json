@@ -117,8 +117,16 @@
     "invalidWeight": "Enter weight from 30 to 200kg.",
     "loginRequiredMessage": "Sign in again before upgrading.",
     "loginRequiredTitle": "Sign-in required",
+    "manageUnavailableMessage": "Open the App Store or Google Play account page to manage this subscription.",
+    "manageUnavailableTitle": "Management link unavailable",
     "missingTargetWeightMessage": "Enter your target weight before choosing a deadline.",
     "missingTargetWeightTitle": "Target weight is missing",
+    "purchaseSuccessMessage": "Premium is active on this account.",
+    "purchaseSuccessTitle": "Purchase complete",
+    "restoreEmptyMessage": "No active Premium entitlement was found for this store account.",
+    "restoreEmptyTitle": "Nothing to restore",
+    "restoreSuccessMessage": "Premium access has been restored.",
+    "restoreSuccessTitle": "Purchases restored",
     "updateFailedMessage": "Check your information and try again.",
     "updateFailedTitle": "Update failed",
     "updateWeightTitle": "Do you want to update your weight?"
@@ -173,8 +181,10 @@
   },
   "subscription": {
     "lifetime": "Lifetime - one-time purchase",
+    "manage": "Manage subscription",
     "plus": "Plus - 69,000đ/month",
     "pro": "Pro - save 40%",
+    "restore": "Restore purchases",
     "summary": "Plus 69,000đ/month, Pro 499,000đ/year, Lifetime 899,000đ.",
     "title": "Subscription"
   },

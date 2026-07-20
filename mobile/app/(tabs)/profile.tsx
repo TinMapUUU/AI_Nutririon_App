@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Alert,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -30,6 +31,7 @@ import { getApiErrorMessage, getEntitlement, syncRevenueCatEntitlement } from "@
 import { openRevenueCatCheckout, type PremiumProductId } from "@/lib/payments";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import { useAuthStore } from "@/stores/authStore";
+import { useSubscriptionStore } from "@/stores/subscriptionStore";
 import type { ActivityInfo, Subscription, TDEEChangeEstimate, UserProfile, WeightGoalResponse } from "@/types/api";
 
 const goals = [
@@ -76,6 +78,17 @@ export default function ProfileScreen() {
     weightGoalHistory,
     isLoading: authLoading,
   } = useAuthStore();
+  const {
+    backendSubscription,
+    error: subscriptionStoreError,
+    initializeSubscription,
+    isLoading: subscriptionStoreLoading,
+    isNativeAvailable,
+    openManageSubscription,
+    purchaseProduct,
+    refreshCustomerInfo,
+    restorePurchases,
+  } = useSubscriptionStore();
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -97,6 +110,10 @@ export default function ProfileScreen() {
   const [activityChangeEstimate, setActivityChangeEstimate] = useState<TDEEChangeEstimate | null>(null);
   const isWide = width >= 980;
   const profile = backendUser?.profile;
+  const displayedSubscription = backendSubscription ?? subscription;
+  const subscriptionLoading = loading || subscriptionStoreLoading;
+  const subscriptionError = error ?? subscriptionStoreError;
+  const showNativeSubscriptionActions = Platform.OS !== "web" && isNativeAvailable;
   const localizedGoals = [
     { label: t("profile:goals.loseWeight"), value: "lose_weight" as const },
     { label: t("profile:goals.maintain"), value: "maintain" as const },
@@ -125,6 +142,12 @@ export default function ProfileScreen() {
     void loadActiveWeightGoal();
     void loadWeightGoalHistory();
   }, [loadActiveWeightGoal, loadSubscription, loadWeightGoalHistory]);
+
+  useEffect(() => {
+    if (backendSubscription) {
+      setSubscription(backendSubscription);
+    }
+  }, [backendSubscription]);
 
   useEffect(() => {
     const nextActivityInfo = normalizeActivityInfo(profile);
@@ -365,6 +388,7 @@ export default function ProfileScreen() {
 
   function handleRefresh() {
     void loadSubscription();
+    void refreshCustomerInfo();
     void loadActiveWeightGoal();
     void loadWeightGoalHistory();
   }
@@ -378,20 +402,62 @@ export default function ProfileScreen() {
     setLoading(true);
     setError(null);
     try {
-      const opened = await openRevenueCatCheckout(productId, backendUser.id);
-      if (!opened) {
-        Alert.alert(
-          t("profile:alerts.checkoutMissingTitle"),
-          t("profile:alerts.checkoutMissingMessage"),
-        );
+      if (Platform.OS === "web" || !isNativeAvailable) {
+        const opened = await openRevenueCatCheckout(productId, backendUser.id);
+        if (!opened) {
+          Alert.alert(
+            t("profile:alerts.checkoutMissingTitle"),
+            t("profile:alerts.checkoutMissingMessage"),
+          );
+          return;
+        }
+        const entitlement = await syncRevenueCatEntitlement(backendUser.id);
+        setSubscription(entitlement.subscription);
         return;
       }
-      const entitlement = await syncRevenueCatEntitlement(backendUser.id);
-      setSubscription(entitlement.subscription);
+
+      await initializeSubscription(backendUser.id);
+      const purchased = await purchaseProduct(productId);
+      if (purchased) {
+        const entitlement = await getEntitlement();
+        setSubscription(entitlement.subscription);
+        Alert.alert(t("profile:alerts.purchaseSuccessTitle"), t("profile:alerts.purchaseSuccessMessage"));
+      }
     } catch (error) {
       setError(getApiErrorMessage(error));
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleRestorePurchases() {
+    if (!backendUser?.id) {
+      Alert.alert(t("profile:alerts.loginRequiredTitle"), t("profile:alerts.loginRequiredMessage"));
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+    try {
+      await initializeSubscription(backendUser.id);
+      const restored = await restorePurchases();
+      const entitlement = await getEntitlement();
+      setSubscription(entitlement.subscription);
+      Alert.alert(
+        restored ? t("profile:alerts.restoreSuccessTitle") : t("profile:alerts.restoreEmptyTitle"),
+        restored ? t("profile:alerts.restoreSuccessMessage") : t("profile:alerts.restoreEmptyMessage"),
+      );
+    } catch (error) {
+      setError(getApiErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleManageSubscription() {
+    const opened = await openManageSubscription();
+    if (!opened) {
+      Alert.alert(t("profile:alerts.manageUnavailableTitle"), t("profile:alerts.manageUnavailableMessage"));
     }
   }
 
@@ -403,7 +469,7 @@ export default function ProfileScreen() {
   return (
     <ScrollView
       contentContainerStyle={styles.page}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={handleRefresh} />}
+      refreshControl={<RefreshControl refreshing={subscriptionLoading} onRefresh={handleRefresh} />}
     >
       <View style={styles.content}>
         <View style={[styles.header, isWide ? styles.headerWide : null]}>
@@ -426,7 +492,7 @@ export default function ProfileScreen() {
           <ProfileMetric label={t("profile:metrics.height")} value={height ? `${height}cm` : "--"} />
           <ProfileMetric label={t("profile:metrics.weight")} value={displayWeight ? `${displayWeight}kg` : "--"} />
           <ProfileMetric label={t("profile:metrics.dailyGoal")} value={dailyTarget ? `${dailyTarget} kcal` : "--"} />
-          <ProfileMetric label={t("profile:metrics.currentPlan")} value={subscription?.plan ?? "free"} />
+          <ProfileMetric label={t("profile:metrics.currentPlan")} value={displayedSubscription?.plan ?? "free"} />
         </View>
 
         <View style={[styles.mainGrid, isWide ? styles.mainGridWide : null]}>
@@ -632,30 +698,47 @@ export default function ProfileScreen() {
                 <Crown color={colors.accent} size={20} />
                 <Text style={styles.sectionTitle}>{t("profile:subscription.title")}</Text>
               </View>
-              <Text style={styles.plan}>{subscription?.plan ?? "free"}</Text>
-              <InfoRow label="Status" value={subscription?.status ?? "active"} />
-              {subscription?.product_id ? <InfoRow label="Product" value={subscription.product_id} /> : null}
+              <Text style={styles.plan}>{displayedSubscription?.plan ?? "free"}</Text>
+              <InfoRow label="Status" value={displayedSubscription?.status ?? "active"} />
+              {displayedSubscription?.product_id ? <InfoRow label="Product" value={displayedSubscription.product_id} /> : null}
               <Text style={styles.meta}>
                 {t("profile:subscription.summary")}
               </Text>
-              {error ? <Text style={styles.error}>{error}</Text> : null}
+              {subscriptionError ? <Text style={styles.error}>{subscriptionError}</Text> : null}
               <Button
-                loading={loading}
+                loading={subscriptionLoading}
                 onPress={() => void handleUpgrade("premium_monthly")}
                 title={t("profile:subscription.plus")}
               />
               <Button
-                loading={loading}
+                loading={subscriptionLoading}
                 onPress={() => void handleUpgrade("premium_annual")}
                 title={t("profile:subscription.pro")}
                 variant="secondary"
               />
               <Button
-                loading={loading}
+                loading={subscriptionLoading}
                 onPress={() => void handleUpgrade("premium_lifetime")}
                 title={t("profile:subscription.lifetime")}
                 variant="secondary"
               />
+              {showNativeSubscriptionActions ? (
+                <>
+                  <Button
+                    loading={subscriptionLoading}
+                    onPress={() => void handleRestorePurchases()}
+                    title={t("profile:subscription.restore")}
+                    variant="secondary"
+                  />
+                  {displayedSubscription?.plan === "premium" ? (
+                    <Button
+                      onPress={() => void handleManageSubscription()}
+                      title={t("profile:subscription.manage")}
+                      variant="ghost"
+                    />
+                  ) : null}
+                </>
+              ) : null}
             </Card>
           </View>
         </View>
