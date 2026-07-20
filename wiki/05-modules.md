@@ -12,12 +12,20 @@
 
 ## Backend API/service
 
+### i18n, Settings, Account Security
+
+- `backend/app/api/v1/languages.py` cung cấp `GET /languages` và `GET /languages/{locale}/translations` để mobile load language pack ngoài bundle.
+- `mobile/lib/i18n.ts` giữ bundle `vi/en`, lưu locale bằng storage hiện có và cho phép nạp remote translations theo namespace.
+- `mobile/lib/api.ts` tự gắn `Accept-Language` vào mọi request; các endpoint GPT trong Recipes và AI Scan dùng header này để trả output đúng ngôn ngữ.
+- `mobile/app/(auth)/register.tsx` bắt buộc nhập SĐT, validate `0...` hoặc `+84...`, rồi gửi qua Supabase metadata để `/auth/sync` lưu vào `users.phone`.
+- `mobile/app/(tabs)/settings.tsx` dùng dropdown + modal chọn ngôn ngữ, ẩn UID/auth provider, chỉ hiển thị email/SĐT đã mask và badge xác thực/coming soon.
+
 | Module | Interface chính | Trách nhiệm |
 |---|---|---|
 | `backend/app/api/v1/auth.py` | `/auth/sync`, `/auth/onboarding`, `/auth/me` | Sync user, onboarding tạo profile và snapshot calorie/macro |
 | `backend/app/api/v1/profile.py` | `/profile/weight-goal`, `/profile/weight-goal/active`, `/profile/weight-goal/history` | Tính lại mục tiêu cân nặng, lấy active snapshot và lịch sử |
 | `backend/app/services/auth_service.py` | `get_or_create_user`, `complete_onboarding` | Tạo user/profile/subscription, gọi weight goal service khi onboarding |
-| `backend/app/services/calorie_calculator.py` | Pure functions BMR/TDEE/rate/macro | Mifflin-St Jeor, legacy `activity_level`, detailed activity habit multiplier from sessions/minutes/style, safe weekly rate, calorie floor, macro split |
+| `backend/app/services/calorie_calculator.py` | Pure functions BMR/TDEE/rate/macro | Mifflin-St Jeor, legacy `activity_level`, detailed activity habit multiplier from sessions/minutes/intensity, sedentary override, safe weekly rate, calorie floor, macro split |
 | `backend/app/services/weight_goal_service.py` | `create_weight_goal_snapshot`, `get_or_create_profile` | Deactivate snapshot cũ, tạo `WeightGoal`, sync kết quả về `user_profiles` |
 | `backend/app/api/v1/profiles.py` | `/profiles/me` GET/PUT | Profile CRUD; `PUT` nhận `age`, lưu vào `users`, và tính lại active weight goal nếu đủ dữ liệu |
 | `backend/app/api/v1/foods.py` | `/foods/search`, `/foods/{id}`, `/foods/` | Food catalog |
@@ -59,13 +67,13 @@
 | Root guard | `mobile/app/_layout.tsx` | Điều hướng auth/onboarding/tabs |
 | Tabs guard | `mobile/app/(tabs)/_layout.tsx` | Chặn vào tab nếu chưa auth/onboarding; ẩn Settings khỏi tab |
 | Login/Register | `mobile/app/(auth)/login.tsx`, `register.tsx` | Supabase email/password |
-| Onboarding | `mobile/app/(auth)/onboarding.tsx` | Wizard nhiều bước: thông tin cơ bản dùng `age`/ScrollPicker; mục tiêu cân nặng có Đề xuất, nút tốc độ và DatePicker có hard limit; bước vận động dùng `ActivityHabitPicker` với loại hoạt động, số buổi/tuần, thời gian/buổi, kiểu tập và TDEE preview realtime; kết quả calorie/macro, cảnh báo `is_feasible=false` và info BMR/TDEE |
+| Onboarding | `mobile/app/(auth)/onboarding.tsx` | Wizard nhiều bước: thông tin cơ bản dùng `age`/ScrollPicker; mục tiêu cân nặng có Đề xuất, nút tốc độ và DatePicker có hard limit; bước vận động dùng `ActivityHabitPicker` + `ActivityPicker` với 11 loại hoạt động, sub-activity inline cho thể thao đội/võ thuật, số buổi/tuần, thời gian/buổi, cường độ `light/moderate/hard/intense`, sedentary hide details và TDEE preview realtime; kết quả calorie/macro, cảnh báo `is_feasible=false` và info BMR/TDEE |
 | Home | `mobile/app/(tabs)/index.tsx` | Daily dashboard with CalendarPicker trên `react-native-calendars`, dot ngày có log màu vàng/xanh/đỏ theo `ratio`, calorie SVG ring và macro bars theo profile; selected date sync qua `foodStore`, refetch summary khi tab focus; recent meal rows hỗ trợ food log, recipe log và fallback recipe đã xóa |
 | Diary | `mobile/app/(tabs)/diary.tsx` | CalendarPicker trên `react-native-calendars` thay nút ngày trước/sau, dot màu theo calories/goal, daily food log fetch theo selected date dùng chung với Home, grouped meal sections, bottom sheet search/add flow, recipe row có icon/serving label, fallback "Recipe da xoa" khi recipe null, long-press delete confirm, footer calorie progress; refetch khi tab focus |
 | Scan | `mobile/app/(tabs)/scan.tsx` | Camera/gallery upload, preview ảnh, loading nhận diện, badge model scan, confidence bar, nutrition preview realtime theo khẩu phần, serving selector 0.5/1/1.5/2 phần, advanced gram input, backend trả `serving_size_g` từ `local_pth`/`food_database_vn` hoặc `gpt4o.estimated_quantity_g` rồi UI fallback 100g, alternatives, retry lỗi, paywall modal khi API trả 429, scan counter cho Free, confirm lưu log và reset màn |
 | Recipes | `mobile/app/(tabs)/recipes.tsx` | Search + nút Tạo; panel URL/ảnh; URL giữ flow review cũ; ảnh dùng state `idle/identifying/confirming/generating`, gọi `/identify-dish` trước rồi luôn dừng ở modal xác nhận tên món có ảnh bìa, input sửa trực tiếp và alternative chip chỉ điền lại tên; bấm "Tạo công thức" mới gọi `/generate-from-name`; nếu ảnh là nguyên liệu thô hiện nút "Tìm công thức"; popup review dùng badge xanh "Công thức từ database đầu bếp", tách generated ingredients thành "Nguyên liệu chính" (`is_required=true`) và "Nguyên liệu tùy chọn" (`is_required=false`) với amount scale theo servings đang nhập, optimize theo hồ sơ, lưu note; grid cards ảnh nền 2-3 cột, pin optimistic và card ghim đứng đầu |
-| Profile | `mobile/app/(tabs)/profile.tsx` | Section mục tiêu cân nặng giữ tốc độ/tuần read-only theo deadline; target date dùng DatePicker và backend tự tính lại calories; section thói quen vận động dùng `ActivityHabitPicker`, hiện TDEE change notice khi đổi field, nút "Lưu thay đổi" riêng gọi `PUT /profiles/me` và refresh active snapshot |
-| Settings | `mobile/app/(tabs)/settings.tsx` | Account/app/logout |
+| Profile | `mobile/app/(tabs)/profile.tsx` | Section mục tiêu cân nặng giữ tốc độ/tuần read-only theo deadline; target date dùng DatePicker và backend tự tính lại calories; section thói quen vận động dùng `ActivityHabitPicker` + `ActivityPicker`, giữ lựa chọn đã lưu qua JSON `activity_type`, hiện TDEE change notice khi đổi bất kỳ field, nút "Lưu thay đổi" riêng gọi `PUT /profiles/me` và refresh active snapshot |
+| Settings | `mobile/app/(tabs)/settings.tsx` | Dropdown ngôn ngữ có remote language packs, account security mask email/SĐT, ẩn UID/auth provider, logout |
 
 ## Recent onboarding update
 
@@ -82,7 +90,8 @@
 | `CalendarPicker` | Wrapper `react-native-calendars` cho Home/Diary, highlight ngày chọn, khóa ngày tương lai, dot nhỏ màu vàng/xanh/đỏ theo `datesWithLogs[].ratio` và legend thiếu/vừa đủ/quá lượng |
 | `Card` | Panel/card surface |
 | `Input` | Labeled text input |
-| `ActivityHabitPicker` | UI dùng chung cho Onboarding/Profile: chọn nhiều loại hoạt động, buổi/tuần, phút/buổi, workout style, preview TDEE và notice thay đổi TDEE |
+| `ActivityPicker` | Grid 2 cột cho loại hoạt động, tick selected, ô sedentary full width, dropdown sub-activity inline cho thể thao đội/võ thuật |
+| `ActivityHabitPicker` | UI dùng chung cho Onboarding/Profile: bọc `ActivityPicker`, chọn buổi/tuần, phút/buổi, cường độ sau tập, preview TDEE và notice thay đổi TDEE |
 | `ScrollPicker` | Picker số dùng cho tuổi/chiều cao/cân nặng trên mobile, render input number trên web |
 | `MacroRing` | Calorie progress ring |
 | `NutritionCard` | Macro tổng cũ, vẫn dùng được ở màn khác |

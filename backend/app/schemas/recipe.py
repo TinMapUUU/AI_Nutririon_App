@@ -4,7 +4,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 
-AppLocale = Literal["vi", "en"]
+AppLocale = str
 RecipeSource = Literal["url", "image"]
 SourceReliability = Literal["high", "medium", "low"]
 RecipeImageCategory = Literal["meal", "drink", "snack", "ingredient", "not_food"]

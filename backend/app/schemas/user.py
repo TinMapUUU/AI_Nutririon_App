@@ -1,11 +1,29 @@
-from pydantic import BaseModel, EmailStr, Field
+import re
+
+from pydantic import BaseModel, EmailStr, Field, field_serializer, field_validator
 from datetime import date, datetime
 from typing import Literal, Optional
 from app.models.user import ActivityLevel, Gender, UserGoal
 
-ActivityType = Literal["gym", "running", "swimming", "sports", "walking", "other"]
-WorkoutStyle = Literal["interval", "continuous", "mixed"]
+ActivityType = str
+WorkoutStyle = Literal["light", "moderate", "hard", "intense", "interval", "continuous", "mixed"]
 WorkoutMinutes = Literal[30, 60, 90, 120, 150]
+PHONE_PATTERN = re.compile(r"^(0\d{9,10}|\+84\d{9,10})$")
+
+
+def validate_phone_number(value: str) -> str:
+    normalized = value.strip().replace(" ", "").replace("-", "")
+    if not PHONE_PATTERN.fullmatch(normalized):
+        raise ValueError("Invalid phone number")
+    return normalized
+
+
+def mask_phone_number(value: str | None) -> str | None:
+    if not value:
+        return None
+    if len(value) <= 6:
+        return "***"
+    return f"{value[:3]}****{value[-3:]}"
 
 
 class UserProfileCreate(BaseModel):
@@ -38,8 +56,14 @@ class UserProfileResponse(UserProfileCreate):
 class UserCreate(BaseModel):
     email: EmailStr
     name: str
+    phone: str
     age: Optional[int] = Field(default=None, ge=10, le=100)
     gender: Optional[Gender] = None
+
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(cls, value: str) -> str:
+        return validate_phone_number(value)
 
 
 class UserResponse(BaseModel):
@@ -47,6 +71,10 @@ class UserResponse(BaseModel):
     email: str
     name: str
     avatar_url: Optional[str] = None
+    phone: Optional[str] = None
+    phone_verified: bool = False
+    email_verified: bool = False
+    locale: str = "vi"
     dob: Optional[date] = None
     age: Optional[int] = None
     gender: Optional[Gender] = None
@@ -54,12 +82,17 @@ class UserResponse(BaseModel):
     created_at: datetime
     profile: Optional[UserProfileResponse] = None
 
+    @field_serializer("phone")
+    def serialize_phone(self, value: Optional[str]) -> Optional[str]:
+        return mask_phone_number(value)
+
     class Config:
         from_attributes = True
 
 
 class OnboardingRequest(BaseModel):
     name: str
+    phone: Optional[str] = None
     age: Optional[int] = Field(default=None, ge=10, le=100)
     gender: Optional[Gender] = None
     height_cm: Optional[float] = None
@@ -74,9 +107,15 @@ class OnboardingRequest(BaseModel):
     minutes_per_session: Optional[WorkoutMinutes] = None
     workout_style: Optional[WorkoutStyle] = None
 
+    @field_validator("phone")
+    @classmethod
+    def validate_optional_phone(cls, value: Optional[str]) -> Optional[str]:
+        return validate_phone_number(value) if value else value
+
 
 class UserProfileUpdate(UserProfileCreate):
     age: Optional[int] = Field(default=None, ge=10, le=100)
+    locale: Optional[str] = Field(default=None, min_length=2, max_length=10)
 
 
 class WeightGoalRequest(BaseModel):

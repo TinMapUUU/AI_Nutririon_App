@@ -29,7 +29,8 @@
     "takePhoto": "Take photo",
     "uploadHint": "Take or upload a photo",
     "uploadImage": "Upload image",
-    "urlLabel": "Paste a YouTube link or recipe webpage"
+    "urlLabel": "Paste a YouTube link or recipe webpage",
+    "urlPlaceholder": "https://youtube.com/..."
   },
   "errors": {
     "cameraPermission": "Camera permission is required to take a photo.",
@@ -37,7 +38,8 @@
   },
   "ingredientSuggestion": {
     "findRecipe": "Find recipe",
-    "title": "Unprocessed ingredients"
+    "title": "Unprocessed ingredients",
+    "detailFallback": "This looks like an unprocessed ingredient."
   },
   "meta": {
     "minutesPeopleKcal": "{{minutes}} min - {{servings}} servings - {{kcal}} kcal"
@@ -65,7 +67,13 @@
     "requiredIngredients": "Main ingredients",
     "saveRecipe": "Save recipe",
     "servings": "Servings",
-    "title": "Review recipe"
+    "title": "Review recipe",
+    "kcal": "Kcal",
+    "placeholders": {
+      "minutes": "30",
+      "servings": "2",
+      "kcal": "450"
+    }
   },
   "saved": {
     "emptyText": "Tap Create to extract a recipe from a link or food photo.",

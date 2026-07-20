@@ -13,6 +13,7 @@ import {
   updateProfile,
   updateWeightGoal as updateWeightGoalRequest,
 } from "@/lib/api";
+import { getCurrentAppLanguage, setAppLanguage } from "@/lib/i18n";
 import {
   assertSupabaseConfigured,
   clearSupabaseSessionLocally,
@@ -37,9 +38,10 @@ type AuthState = {
   isLoading: boolean;
   error: string | null;
   isOnboarded: boolean;
+  locale: string;
   initialize: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string, name: string) => Promise<boolean>;
+  signUp: (email: string, password: string, name: string, phone: string) => Promise<boolean>;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   syncBackend: (session: Session) => Promise<UserResponse>;
@@ -50,6 +52,7 @@ type AuthState = {
   updateProfileAge: (age: number) => Promise<WeightGoalResponse | null>;
   updateProfileMeasurement: (payload: UserProfileUpdatePayload) => Promise<WeightGoalResponse | null>;
   updateWeightGoal: (payload: WeightGoalPayload) => Promise<WeightGoalResponse>;
+  setLocale: (locale: string) => Promise<void>;
   clearError: () => void;
 };
 
@@ -77,6 +80,10 @@ async function postSyncUser(session: Session): Promise<UserResponse> {
     supabase_uid: session.user.id,
     email: session.user.email ?? "",
     name: getDisplayName(session.user, session.user.email ?? "user@example.com"),
+    phone: typeof session.user.user_metadata?.phone === "string" ? session.user.user_metadata.phone : null,
+    phone_verified: Boolean(session.user.phone_confirmed_at),
+    email_verified: Boolean(session.user.email_confirmed_at),
+    locale: getCurrentAppLanguage(),
   };
 
   const { data } = await apiClient.post<UserResponse>("/auth/sync", payload);
@@ -115,6 +122,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isLoading: false,
   error: null,
   isOnboarded: false,
+  locale: getCurrentAppLanguage(),
 
   initialize: async () => {
     const state = get();
@@ -215,7 +223,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  signUp: async (email, password, name) => {
+  signUp: async (email, password, name, phone) => {
     set({ isLoading: true, error: null });
     try {
       assertSupabaseConfigured();
@@ -223,7 +231,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         email: email.trim(),
         password,
         options: {
-          data: { name: name.trim() },
+          data: { name: name.trim(), phone: phone.trim() },
         },
       });
       if (error) {
@@ -339,13 +347,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         activeWeightGoal = null;
       }
     }
-    set({
-      session: freshSession,
-      supabaseUser: freshSession.user,
-      backendUser: data,
-      activeWeightGoal,
-      isOnboarded: isUserOnboarded(data),
-    });
+      set({
+        session: freshSession,
+        supabaseUser: freshSession.user,
+        backendUser: data,
+        activeWeightGoal,
+        isOnboarded: isUserOnboarded(data),
+        locale: data.locale ?? getCurrentAppLanguage(),
+      });
     return data;
   },
 
@@ -528,6 +537,22 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       throw error;
     } finally {
       set({ isLoading: false });
+    }
+  },
+
+  setLocale: async (locale) => {
+    const normalizedLocale = locale.toLowerCase().slice(0, 10);
+    await setAppLanguage(normalizedLocale);
+    apiClient.defaults.headers.common["Accept-Language"] = normalizedLocale;
+
+    const backendUser = get().backendUser;
+    set({
+      locale: normalizedLocale,
+      backendUser: backendUser ? { ...backendUser, locale: normalizedLocale } : backendUser,
+    });
+
+    if (backendUser?.profile) {
+      await updateProfile({ locale: normalizedLocale });
     }
   },
 

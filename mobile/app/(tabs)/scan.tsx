@@ -401,7 +401,7 @@ export default function ScanScreen() {
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <View>
-        <Text style={styles.title}>AI Scan</Text>
+        <Text style={styles.title}>{t("diary:scan.title")}</Text>
         <Text style={styles.subtitle}>{t("diary:scan.subtitle")}</Text>
         {showScanCounter ? (
           <Text style={styles.scanCounter}>{t("diary:scan.remainingScans", { count: remainingScans })}</Text>
@@ -436,7 +436,7 @@ export default function ScanScreen() {
             icon={<Camera color={colors.surface} size={18} />}
             loading={isLoading}
             onPress={() => pickImage("camera")}
-            title="Camera"
+            title={t("diary:scan.camera")}
             style={styles.rowButton}
           />
           <Button
@@ -534,10 +534,10 @@ export default function ScanScreen() {
           <View style={styles.per100Block}>
             <Text style={styles.label}>{t("diary:scan.nutritionPer100g")}</Text>
             <View style={styles.macroRow}>
-              <Macro label="Calories" value={`${selectedResult.calories_per_100g.toFixed(0)} kcal`} />
-              <Macro label="Protein" value={`${selectedResult.protein_g.toFixed(1)}g`} />
-              <Macro label="Carbs" value={`${selectedResult.carbs_g.toFixed(1)}g`} />
-              <Macro label="Fat" value={`${selectedResult.fat_g.toFixed(1)}g`} />
+              <Macro label={t("common:nutrition.calories")} value={`${selectedResult.calories_per_100g.toFixed(0)} kcal`} />
+              <Macro label={t("common:nutrition.protein")} value={`${selectedResult.protein_g.toFixed(1)}g`} />
+              <Macro label={t("common:nutrition.carbs")} value={`${selectedResult.carbs_g.toFixed(1)}g`} />
+              <Macro label={t("common:nutrition.fat")} value={`${selectedResult.fat_g.toFixed(1)}g`} />
             </View>
           </View>
 

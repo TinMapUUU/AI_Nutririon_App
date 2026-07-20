@@ -20,14 +20,16 @@ import recipesVi from "@/locales/vi/recipes.json";
 import settingsVi from "@/locales/vi/settings.json";
 import { secureStorage } from "@/lib/storage";
 
-export type AppLanguage = "vi" | "en";
+export type AppLanguage = string;
 
 export const LANGUAGE_STORAGE_KEY = "ai_nutrition.language";
 
-export const supportedLanguages: Array<{ code: AppLanguage; flag: string; label: string }> = [
-  { code: "vi", flag: "🇻🇳", label: "Tiếng Việt" },
-  { code: "en", flag: "🇺🇸", label: "English" },
+export const supportedLanguages: Array<{ code: AppLanguage; flag: string; label: string; bundled: boolean }> = [
+  { code: "vi", flag: "\uD83C\uDDFB\uD83C\uDDF3", label: "Ti\u1ebfng Vi\u1ec7t", bundled: true },
+  { code: "en", flag: "\uD83C\uDDFA\uD83C\uDDF8", label: "English", bundled: true },
 ];
+
+const namespaces = ["auth", "common", "diary", "errors", "payments", "profile", "recipes", "settings"];
 
 const resources = {
   vi: {
@@ -56,8 +58,9 @@ export function normalizeLanguage(value: string | null | undefined): AppLanguage
   if (!value) {
     return null;
   }
-  const normalized = value.toLowerCase().slice(0, 2);
-  return normalized === "vi" || normalized === "en" ? normalized : null;
+
+  const normalized = value.toLowerCase().trim().split(",")[0]?.split(";")[0]?.split("-")[0];
+  return normalized && /^[a-z]{2}$/.test(normalized) ? normalized : null;
 }
 
 function getDeviceLanguageHint(): AppLanguage | null {
@@ -65,14 +68,27 @@ function getDeviceLanguageHint(): AppLanguage | null {
   return normalizeLanguage(locale);
 }
 
-export async function loadSavedLanguage(): Promise<AppLanguage> {
-  const savedLanguage = normalizeLanguage(await secureStorage.getItem(LANGUAGE_STORAGE_KEY));
-  return savedLanguage ?? "vi";
+export async function loadSavedLanguage(): Promise<AppLanguage | null> {
+  return normalizeLanguage(await secureStorage.getItem(LANGUAGE_STORAGE_KEY));
 }
 
 export async function setAppLanguage(language: AppLanguage): Promise<void> {
   await i18n.changeLanguage(language);
   await secureStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+}
+
+export function applyRemoteTranslations(locale: string, translations: Record<string, unknown>): void {
+  const normalized = normalizeLanguage(locale);
+  if (!normalized) {
+    return;
+  }
+
+  for (const namespace of namespaces) {
+    const bundle = translations[namespace];
+    if (bundle && typeof bundle === "object" && !Array.isArray(bundle)) {
+      i18n.addResourceBundle(normalized, namespace, bundle, true, true);
+    }
+  }
 }
 
 export function getCurrentAppLanguage(): AppLanguage {
@@ -91,26 +107,28 @@ if (!i18n.isInitialized) {
       escapeValue: false,
     },
     lng: "vi",
-    ns: ["auth", "common", "diary", "errors", "payments", "profile", "recipes", "settings"],
+    ns: namespaces,
     react: {
       useSuspense: false,
     },
     resources,
-    supportedLngs: ["vi", "en"],
+    supportedLngs: false,
   });
 
-  languageReadyPromise = loadSavedLanguage().then(async (language) => {
-    const nextLanguage = language ?? getDeviceLanguageHint() ?? "vi";
-    if (i18n.language !== nextLanguage) {
-      await i18n.changeLanguage(nextLanguage);
-    }
-    return nextLanguage;
-  }).catch(() => {
-    if (i18n.language !== "vi") {
-      void i18n.changeLanguage("vi");
-    }
-    return "vi";
-  });
+  languageReadyPromise = loadSavedLanguage()
+    .then(async (language) => {
+      const nextLanguage = language ?? getDeviceLanguageHint() ?? "vi";
+      if (i18n.language !== nextLanguage) {
+        await i18n.changeLanguage(nextLanguage);
+      }
+      return nextLanguage;
+    })
+    .catch(() => {
+      if (i18n.language !== "vi") {
+        void i18n.changeLanguage("vi");
+      }
+      return "vi";
+    });
 }
 
 export function waitForI18nReady(): Promise<AppLanguage> {

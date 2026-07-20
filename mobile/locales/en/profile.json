@@ -18,48 +18,90 @@
   },
   "activityPicker": {
     "activities": {
-      "gym": "🏋 Gym",
-      "other": "🧘 Other",
-      "running": "🏃 Running",
-      "sports": "⚽ Sports",
-      "swimming": "🏊 Swimming",
-      "walking": "🚶 Walking"
+      "walking": "Walking",
+      "gym": "Gym / Weight training",
+      "running": "Running",
+      "cycling": "Cycling",
+      "swimming": "Swimming",
+      "yoga": "Yoga / Pilates",
+      "sports": "Team sports",
+      "martial_arts": "Martial arts",
+      "home_workout": "Home workout",
+      "other": "Other",
+      "sedentary": "I do not exercise regularly yet"
     },
-    "activityType": "Main activity type",
+    "subActivities": {
+      "sports": {
+        "football": "Football",
+        "basketball": "Basketball",
+        "volleyball": "Volleyball",
+        "badminton": "Badminton",
+        "tableTennis": "Table tennis",
+        "other": "Other"
+      },
+      "martialArts": {
+        "boxing": "Boxing",
+        "muayThai": "Muay Thai",
+        "judo": "Judo",
+        "taekwondo": "Taekwondo",
+        "jiuJitsu": "Jiu-jitsu",
+        "other": "Other"
+      }
+    },
+    "activityType": "Activity type",
+    "sedentaryNote": "The app will use activity multiplier 1.2 while you are not exercising regularly.",
+    "sessionsLabel": "How many sessions do you usually train each week?",
+    "sessionsNote": "Choose an average week, excluding unusual weeks.",
     "minutesLabel": "How long is each session?",
-    "minutesNote": "Include rest time between sets. It does not need to be exact.",
-    "notice": {
-      "averageHint": "Use the average of the last 4 weeks for better accuracy.",
-      "change": "This change will {{direction}} TDEE by about {{difference}} kcal/day (~{{percent}}%).",
-      "decreaseTitle": "💡 Your training rhythm is lighter.",
-      "decreaseVerb": "decrease",
-      "increaseTitle": "💡 Nice, you are more active now!",
-      "increaseVerb": "increase",
-      "saveHint": "Remember to tap \"Save changes\" when done! 💾"
+    "minutesNote": "Include rest time between sets.",
+    "styleLabel": "How does your body usually feel after a session?",
+    "styleNote": "Think about how you feel after getting home, not during short rests.",
+    "intensity": {
+      "light": {
+        "title": "Fresh and comfortable",
+        "description": "Not very tired, ready to keep working",
+        "examples": "Walking, yoga, light casual sports..."
+      },
+      "moderate": {
+        "title": "A bit tired but fine",
+        "description": "Sweaty, recovered after a short rest",
+        "examples": "Moderate badminton, relaxed swimming, light gym..."
+      },
+      "hard": {
+        "title": "Quite tired, need recovery",
+        "description": "Heavy body, need food and rest",
+        "examples": "High-intensity badminton, hiking, heavy lifting..."
+      },
+      "intense": {
+        "title": "Very tired, exhausted",
+        "description": "Drained and only want to rest",
+        "examples": "Hard competition, HIIT, two sessions per day..."
+      }
+    },
+    "levels": {
+      "sedentary": "Sedentary",
+      "light": "Light",
+      "moderate": "Moderate",
+      "active": "Active",
+      "very_active": "Very active"
     },
     "preview": {
+      "title": "🎯 Your estimate",
+      "weeklyActivity": "Activity ~{{hours}} hours/week",
       "level": "Level: {{level}}",
       "tdee": "TDEE: ~{{kcal}} kcal/day",
-      "tdeeEmpty": "TDEE: --",
-      "title": "Your estimate",
-      "weeklyActivity": "Activity: ~{{hours}} hours/week"
+      "tdeeEmpty": "TDEE: --"
     },
-    "sessionsLabel": "How many sessions do you usually train each week?",
-    "sessionsNote": "Choose an average week, excluding unusual weeks like illness, travel, or being too busy.",
-    "styleLabel": "What are your sessions usually like?",
-    "styles": {
-      "continuous": {
-        "description": "Running, swimming, football, cycling",
-        "title": "Continuous movement, little rest"
-      },
-      "interval": {
-        "description": "Weight training, heavy lifting, set-based workouts",
-        "title": "Interval training with rests between sets"
-      },
-      "mixed": {
-        "description": "Weights plus cardio, sports with breaks",
-        "title": "Mix of both"
-      }
+    "notice": {
+      "neutralTitle": "No change here! 👍",
+      "neutralText": "TDEE is almost unchanged. Tap Save when ready.",
+      "increaseTitle": "💪 Nice, you are more active now!",
+      "decreaseTitle": "😌 Taking it a little easier?",
+      "increaseText": "This change will increase TDEE by ~{{difference}} kcal/day ({{percent}}%).",
+      "decreaseText": "TDEE will decrease by ~{{difference}} kcal/day ({{percent}}%).",
+      "increaseHint": "Use the average of the last 4 weeks, not one unusually motivated week.",
+      "decreaseHint": "The app will adjust your calorie goal to stay reasonable. Use a 4-week average.",
+      "saveReady": "Tap Save when ready."
     }
   },
   "alerts": {
@@ -108,7 +150,8 @@
     "goalUpdated": "Updated goal: {{kcal}} kcal/day.",
     "heightUpdated": "Height updated.",
     "profileUpdated": "Profile updated.",
-    "weightUpdated": "Weight updated."
+    "weightUpdated": "Weight updated.",
+    "activityUpdated": "✅ Activity habits updated!"
   },
   "metrics": {
     "age": "Age",
@@ -146,5 +189,17 @@
   },
   "weightGoal": {
     "title": "Weight goal"
+  },
+  "deadline": {
+    "maintainTitle": "A maintenance goal does not need a deadline.",
+    "maintainText": "Calories will be calculated from your maintenance target and current activity.",
+    "missingTargetTitle": "Enter a target weight first.",
+    "missingTargetText": "Then choose a date so the app can recalculate weekly pace and daily calories.",
+    "tooSoonTitle": "This deadline is too aggressive.",
+    "tooSoonMinimum": "You need at least {{minWeeks}} weeks to safely change {{delta}}kg. Earliest date: {{minDate}}.",
+    "tooSoonRate": "This date requires {{actualRate}}kg/week, above the hard limit of {{maxWeeklyRate}}kg/week.",
+    "useSuggestedDate": "Use suggested date",
+    "safeTitle": "This deadline looks reasonable.",
+    "safeText": "Estimated {{actualWeeks}} weeks - {{actualRate}}kg/week. After confirming, daily calories will be recalculated from this deadline."
   }
 }

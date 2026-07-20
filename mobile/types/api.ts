@@ -1,8 +1,21 @@
 export type Gender = "male" | "female" | "other";
 export type UserGoal = "lose_weight" | "maintain" | "gain_muscle";
 export type ActivityLevel = "sedentary" | "light" | "moderate" | "active" | "very_active";
-export type ActivityType = "gym" | "running" | "swimming" | "sports" | "walking" | "other";
-export type WorkoutStyle = "interval" | "continuous" | "mixed";
+export type ActivityType =
+  | "walking"
+  | "gym"
+  | "running"
+  | "cycling"
+  | "swimming"
+  | "yoga"
+  | "sports"
+  | "martial_arts"
+  | "home_workout"
+  | "other"
+  | "sedentary"
+  | `sub:${string}`;
+export type ActivityIntensity = "light" | "moderate" | "hard" | "intense";
+export type WorkoutStyle = ActivityIntensity | "interval" | "continuous" | "mixed";
 export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
 export type SubscriptionPlan = "free" | "premium" | "family";
 export type SubscriptionStatus = "active" | "cancelled" | "expired" | "trial" | "grace_period" | "billing_issue";
@@ -36,7 +49,8 @@ export type ActivityInfo = {
   activity_type: ActivityType[];
   sessions_per_week: number;
   minutes_per_session: number;
-  workout_style: WorkoutStyle;
+  workout_style: ActivityIntensity;
+  sub_activity: string | null;
 };
 
 export type TDEEChangeEstimate = {
@@ -52,6 +66,10 @@ export type UserResponse = {
   email: string;
   name: string;
   avatar_url: string | null;
+  phone: string | null;
+  phone_verified: boolean;
+  email_verified: boolean;
+  locale: string;
   dob: string | null;
   age: number | null;
   gender: Gender | null;
@@ -62,6 +80,7 @@ export type UserResponse = {
 
 export type OnboardingPayload = {
   name: string;
+  phone?: string;
   age?: number;
   gender?: Gender;
   height_cm?: number;
@@ -79,6 +98,7 @@ export type OnboardingPayload = {
 
 export type UserProfileUpdatePayload = Partial<UserProfile> & {
   age?: number;
+  locale?: string;
 };
 
 export type WeightGoalPayload = {
@@ -384,7 +404,7 @@ export type RecipeOptimizePayload = {
   kcal: number;
   servings?: number;
   ingredients?: RecipeIngredient[];
-  locale?: "vi" | "en";
+  locale?: string;
 };
 
 export type RecipeOptimizeResponse = {
@@ -414,4 +434,10 @@ export type Subscription = {
 export type EntitlementResponse = {
   entitled: boolean;
   subscription: Subscription | null;
+};
+
+export type LanguageOption = {
+  locale: string;
+  name: string;
+  bundled: boolean;
 };

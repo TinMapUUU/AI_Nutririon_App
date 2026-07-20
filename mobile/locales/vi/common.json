@@ -11,7 +11,8 @@
     "save": "Lưu",
     "cancelChanges": "Hủy thay đổi",
     "saveChanges": "Lưu thay đổi",
-    "signOut": "Đăng xuất"
+    "signOut": "Đăng xuất",
+    "confirm": "Xác nhận"
   },
   "pronouns": {
     "you": "bạn"
@@ -24,6 +25,41 @@
     "profile": "Hồ sơ"
   },
   "units": {
-    "metric": "Hệ mét"
+    "metric": "Hệ mét",
+    "kcal": "kcal",
+    "gram": "g"
+  },
+  "calendar": {
+    "header": "Tháng {{month}}, {{year}}",
+    "pickMonthYear": "Chọn tháng/năm",
+    "year": "Năm",
+    "month": "Tháng",
+    "monthShort": "T{{month}}",
+    "monthNames": {
+      "1": "Tháng 1",
+      "2": "Tháng 2",
+      "3": "Tháng 3",
+      "4": "Tháng 4",
+      "5": "Tháng 5",
+      "6": "Tháng 6",
+      "7": "Tháng 7",
+      "8": "Tháng 8",
+      "9": "Tháng 9",
+      "10": "Tháng 10",
+      "11": "Tháng 11",
+      "12": "Tháng 12"
+    },
+    "legend": {
+      "under": "🟡 Thiếu calo",
+      "balanced": "🟢 Vừa đủ",
+      "over": "🔴 Quá lượng"
+    }
+  },
+  "nutrition": {
+    "totalTitle": "Tổng dinh dưỡng",
+    "calories": "Calories",
+    "protein": "Protein",
+    "carbs": "Carbs",
+    "fat": "Fat"
   }
 }

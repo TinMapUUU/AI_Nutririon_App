@@ -7,8 +7,11 @@
   "language": {
     "label": "Language",
     "current": "English UI",
-    "vi": "Tiếng Việt",
-    "en": "English"
+    "vi": "Vietnamese",
+    "en": "English",
+    "choose": "Choose language",
+    "loading": "Loading language...",
+    "server": "From server"
   },
   "rows": {
     "units": "Units",
@@ -16,7 +19,18 @@
     "authProvider": "Auth provider",
     "userId": "User ID"
   },
-  "securityNote": "Your password and email are managed in Supabase Auth.",
+  "account": {
+    "email": "Email",
+    "phone": "Phone number",
+    "password": "Password",
+    "verified": "Verified",
+    "unverified": "Unverified",
+    "changeEmail": "Change email",
+    "changePhone": "Change phone",
+    "changePassword": "Change password",
+    "comingSoon": "Coming soon"
+  },
+  "securityNote": "Sign-in details are protected. Email, phone, and password changes will be available soon.",
   "signOutNote": "Signing out removes the session from this device.",
   "alerts": {
     "signOutFailedTitle": "Sign-out failed",

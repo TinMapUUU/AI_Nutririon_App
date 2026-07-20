@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { Calendar } from "react-native-calendars";
+import { useTranslation } from "react-i18next";
 
 import { colors, radius, spacing, typography } from "@/constants/theme";
 
@@ -46,6 +47,7 @@ export function DatePicker({
   onDateSelect,
   minDate = formatDateValue(new Date()),
 }: DatePickerProps) {
+  const { t } = useTranslation("common");
   const initialMonth = selectedDate ?? getMonthStart(minDate);
   const [visibleMonth, setVisibleMonth] = useState(getMonthStart(initialMonth));
   const [isPickerOpen, setIsPickerOpen] = useState(false);
@@ -55,7 +57,7 @@ export function DatePicker({
   const minYearMonth = parseYearMonth(minDate);
   const years = useMemo(
     () => Array.from({ length: YEAR_RANGE + 1 }, (_, index) => minYearMonth.year + index),
-    [minYearMonth.year]
+    [minYearMonth.year],
   );
 
   useEffect(() => {
@@ -116,6 +118,15 @@ export function DatePicker({
     setIsPickerOpen(false);
   }
 
+  function getHeaderLabel(dateValue: string): string {
+    const { year, month } = parseYearMonth(dateValue);
+    return t("calendar.header", {
+      month,
+      monthName: t(`calendar.monthNames.${month}`),
+      year,
+    });
+  }
+
   return (
     <View style={styles.container}>
       <Calendar
@@ -131,7 +142,7 @@ export function DatePicker({
         onMonthChange={handleMonthChange}
         renderHeader={() => (
           <TouchableOpacity accessibilityRole="button" onPress={openPicker} style={styles.headerButton}>
-            <Text style={styles.headerTitle}>{formatHeaderLabel(visibleMonth)}</Text>
+            <Text style={styles.headerTitle}>{getHeaderLabel(visibleMonth)}</Text>
           </TouchableOpacity>
         )}
         theme={{
@@ -152,8 +163,8 @@ export function DatePicker({
       <Modal animationType="fade" transparent visible={isPickerOpen} onRequestClose={() => setIsPickerOpen(false)}>
         <Pressable style={styles.modalBackdrop} onPress={() => setIsPickerOpen(false)}>
           <Pressable style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Chọn tháng/năm</Text>
-            <Text style={styles.modalLabel}>Năm</Text>
+            <Text style={styles.modalTitle}>{t("calendar.pickMonthYear")}</Text>
+            <Text style={styles.modalLabel}>{t("calendar.year")}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.yearList}>
               {years.map((year) => (
                 <Pressable
@@ -167,7 +178,7 @@ export function DatePicker({
               ))}
             </ScrollView>
 
-            <Text style={styles.modalLabel}>Tháng</Text>
+            <Text style={styles.modalLabel}>{t("calendar.month")}</Text>
             <View style={styles.monthGrid}>
               {MONTHS.map((month) => {
                 const disabled = isPastMonth(pendingYear, month, minDate);
@@ -190,7 +201,7 @@ export function DatePicker({
                         disabled ? styles.optionTextDisabled : null,
                       ]}
                     >
-                      T{month}
+                      {t("calendar.monthShort", { month })}
                     </Text>
                   </Pressable>
                 );
@@ -199,10 +210,10 @@ export function DatePicker({
 
             <View style={styles.modalActions}>
               <Pressable accessibilityRole="button" onPress={() => setIsPickerOpen(false)} style={styles.actionButton}>
-                <Text style={styles.actionText}>Đóng</Text>
+                <Text style={styles.actionText}>{t("actions.close")}</Text>
               </Pressable>
               <Pressable accessibilityRole="button" onPress={confirmPicker} style={[styles.actionButton, styles.confirmButton]}>
-                <Text style={[styles.actionText, styles.confirmText]}>Xác nhận</Text>
+                <Text style={[styles.actionText, styles.confirmText]}>{t("actions.confirm")}</Text>
               </Pressable>
             </View>
           </Pressable>
@@ -259,11 +270,6 @@ function parseYearMonth(dateValue: string): { year: number; month: number } {
     year: Number.isFinite(year) ? year : new Date().getFullYear(),
     month: Number.isFinite(month) ? month : new Date().getMonth() + 1,
   };
-}
-
-function formatHeaderLabel(dateValue: string): string {
-  const { year, month } = parseYearMonth(dateValue);
-  return `Tháng ${month}, ${year}`;
 }
 
 const styles = StyleSheet.create({

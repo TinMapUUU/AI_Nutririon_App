@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from "react-native";
+import { useTranslation } from "react-i18next";
 import Svg, { Circle } from "react-native-svg";
 
 import { colors, typography } from "@/constants/theme";
@@ -10,6 +11,7 @@ type MacroRingProps = {
 };
 
 export function MacroRing({ calories, goal, size = 184 }: MacroRingProps) {
+  const { t } = useTranslation("common");
   const strokeWidth = 14;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -43,7 +45,9 @@ export function MacroRing({ calories, goal, size = 184 }: MacroRingProps) {
       </Svg>
       <View style={styles.center}>
         <Text style={styles.calories}>{Math.round(calories)}</Text>
-        <Text style={styles.caption}>/ {Math.round(goal)} kcal</Text>
+        <Text style={styles.caption}>
+          / {Math.round(goal)} {t("units.kcal")}
+        </Text>
       </View>
     </View>
   );

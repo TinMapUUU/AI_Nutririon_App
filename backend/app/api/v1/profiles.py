@@ -40,6 +40,8 @@ async def update_my_profile(
     age_changed = "age" in payload and payload["age"] != current_user.age
     if "age" in payload:
         current_user.age = payload.pop("age")
+    if "locale" in payload:
+        current_user.locale = payload.pop("locale")
 
     for field, value in payload.items():
         setattr(profile, field, value)
@@ -62,7 +64,11 @@ async def update_my_profile(
         and profile.sessions_per_week is not None
         and profile.minutes_per_session is not None
     ):
-        profile.activity_level = estimate_activity_level(profile.sessions_per_week, profile.minutes_per_session)
+        profile.activity_level = estimate_activity_level(
+            profile.sessions_per_week,
+            profile.minutes_per_session,
+            activity_type=profile.activity_type,
+        )
 
     if should_recalculate and _can_recalculate_weight_goal(current_user, profile):
         weight_goal_payload = WeightGoalRequest(

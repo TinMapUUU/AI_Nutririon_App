@@ -59,7 +59,12 @@
     "searchHint": "Nhập tên món để tìm trong food database hoặc chuyển sang nhập thủ công.",
     "searching": "Đang tìm món...",
     "searchPlaceholder": "Tìm món ăn...",
-    "title": "Nhật ký bữa ăn"
+    "title": "Nhật ký bữa ăn",
+    "gram": "Gram",
+    "kcalPer100g": "Kcal/100g",
+    "proteinPer100g": "Protein/100g",
+    "carbsPer100g": "Carbs/100g",
+    "fatPer100g": "Fat/100g"
   },
   "scan": {
     "advanced": "Nâng cao",
@@ -98,7 +103,9 @@
       "oneHalf": "1.5 phần",
       "two": "2 phần"
     },
-    "subtitle": "Chụp ảnh món ăn để ước tính calories và macro."
+    "subtitle": "Chụp ảnh món ăn để ước tính calories và macro.",
+    "title": "AI Scan",
+    "camera": "Camera"
   },
   "source": {
     "food": "Food",

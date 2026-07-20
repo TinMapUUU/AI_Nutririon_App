@@ -5,9 +5,9 @@ from app.core.database import get_db
 from app.core.dependencies import bearer_scheme, get_current_user
 from app.core.security import extract_user_id, verify_supabase_token
 from app.models.user import User
-from app.schemas.user import UserResponse, OnboardingRequest
+from app.schemas.user import UserResponse, OnboardingRequest, validate_phone_number
 from app.services.auth_service import get_or_create_user, complete_onboarding
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, field_validator
 
 router = APIRouter()
 
@@ -16,6 +16,15 @@ class SyncUserRequest(BaseModel):
     supabase_uid: str
     email: EmailStr
     name: str
+    phone: str | None = None
+    phone_verified: bool = False
+    email_verified: bool = False
+    locale: str | None = None
+
+    @field_validator("phone")
+    @classmethod
+    def validate_optional_phone(cls, value: str | None) -> str | None:
+        return validate_phone_number(value) if value else value
 
 
 @router.post("/sync", response_model=UserResponse, status_code=status.HTTP_200_OK)
@@ -32,7 +41,16 @@ async def sync_user(
 
     if token_user_id != body.supabase_uid:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="UID mismatch")
-    user = await get_or_create_user(db, body.supabase_uid, body.email, body.name)
+    user = await get_or_create_user(
+        db,
+        body.supabase_uid,
+        body.email,
+        body.name,
+        phone=body.phone,
+        phone_verified=body.phone_verified,
+        email_verified=body.email_verified,
+        locale=body.locale,
+    )
     return user
 
 

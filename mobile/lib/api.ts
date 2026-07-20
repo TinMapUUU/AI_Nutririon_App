@@ -14,6 +14,7 @@ import type {
   EntitlementResponse,
   GeneratedRecipe,
   IdentifyDishResponse,
+  LanguageOption,
   OnboardingPayload,
   FoodLogResponse,
   LogFromRecipePayload,
@@ -134,6 +135,7 @@ apiClient.interceptors.request.use(async (config) => {
   config.headers = config.headers ?? {};
   const headers = config.headers as Record<string, string>;
   headers.Accept = "application/json";
+  headers["Accept-Language"] = getCurrentAppLanguage();
 
   if (token) {
     headers.Authorization = `Bearer ${token}`;
@@ -255,6 +257,16 @@ export async function getProfile(): Promise<UserProfile> {
 
 export async function updateProfile(payload: UserProfileUpdatePayload): Promise<UserProfile> {
   const { data } = await apiClient.put<UserProfile>("/profiles/me", payload);
+  return data;
+}
+
+export async function getLanguages(): Promise<LanguageOption[]> {
+  const { data } = await apiClient.get<LanguageOption[]>("/languages");
+  return data;
+}
+
+export async function getLanguageTranslations(locale: string): Promise<Record<string, unknown>> {
+  const { data } = await apiClient.get<Record<string, unknown>>(`/languages/${locale}/translations`);
   return data;
 }
 

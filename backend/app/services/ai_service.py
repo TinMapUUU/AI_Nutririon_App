@@ -33,9 +33,20 @@ Be precise. Use standard nutritional databases as reference."""
 
 
 def _language_instruction(locale: str) -> str:
-    if (locale or "").lower().startswith("en"):
+    language_names = {
+        "vi": "Vietnamese",
+        "en": "English",
+        "ja": "Japanese",
+        "ko": "Korean",
+        "zh": "Chinese",
+        "th": "Thai",
+    }
+    normalized = (locale or "vi").lower().split("-")[0]
+    language_name = language_names.get(normalized, "Vietnamese")
+    if normalized != "vi":
         return (
-            "Use English for food_name and alternative food_name. "
+            f"Respond entirely in {language_name} for food_name and alternative food_name. "
+            f"All user-visible descriptions must be in {language_name}. "
             "Still include food_name_vi as a Vietnamese translation."
         )
     return (

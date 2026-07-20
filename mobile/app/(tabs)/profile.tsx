@@ -238,7 +238,9 @@ export default function ProfileScreen() {
         nextGoal = activeWeightGoal;
       }
       setSaveMessage(
-        nextGoal
+        isActivityDirty
+          ? t("profile:messages.activityUpdated")
+          : nextGoal
           ? t("profile:messages.goalUpdated", { kcal: nextGoal.daily_calorie_goal })
           : t("profile:messages.profileUpdated"),
       );
@@ -722,11 +724,13 @@ function ProfileDeadlinePanel({
   targetWeight: number | undefined;
   validation: DeadlineValidationState | null;
 }) {
+  const { t } = useTranslation("profile");
+
   if (goal === "maintain") {
     return (
       <View style={styles.deadlineBox}>
-        <Text style={styles.deadlineTitle}>Muc tieu duy tri khong can han.</Text>
-        <Text style={styles.deadlineText}>Calories se tinh theo muc duy tri va muc van dong hien tai.</Text>
+        <Text style={styles.deadlineTitle}>{t("deadline.maintainTitle")}</Text>
+        <Text style={styles.deadlineText}>{t("deadline.maintainText")}</Text>
       </View>
     );
   }
@@ -734,8 +738,8 @@ function ProfileDeadlinePanel({
   if (!targetWeight) {
     return (
       <View style={styles.deadlineBox}>
-        <Text style={styles.deadlineTitle}>Nhap can nang muc tieu truoc.</Text>
-        <Text style={styles.deadlineText}>Sau do chon ngay de app tinh lai toc do moi tuan va calories/ngay.</Text>
+        <Text style={styles.deadlineTitle}>{t("deadline.missingTargetTitle")}</Text>
+        <Text style={styles.deadlineText}>{t("deadline.missingTargetText")}</Text>
       </View>
     );
   }
@@ -749,26 +753,33 @@ function ProfileDeadlinePanel({
   if (validation.status === "danger") {
     return (
       <View style={[styles.deadlineBox, styles.deadlineBoxDanger]}>
-        <Text style={styles.deadlineDangerTitle}>Han muc tieu qua gap.</Text>
+        <Text style={styles.deadlineDangerTitle}>{t("deadline.tooSoonTitle")}</Text>
         <Text style={styles.deadlineText}>
-          Can toi thieu {validation.minWeeks} tuan de thay doi {formatNumber(validation.delta)}kg an toan. Ngay toi
-          thieu: {minDateLabel}.
+          {t("deadline.tooSoonMinimum", {
+            delta: formatNumber(validation.delta),
+            minDate: minDateLabel,
+            minWeeks: validation.minWeeks,
+          })}
         </Text>
         <Text style={styles.deadlineText}>
-          Ngay nay dang yeu cau {formatNumber(validation.actualRate)}kg/tuan, vuot hard limit{" "}
-          {formatNumber(validation.maxWeeklyRate)}kg/tuan.
+          {t("deadline.tooSoonRate", {
+            actualRate: formatNumber(validation.actualRate),
+            maxWeeklyRate: formatNumber(validation.maxWeeklyRate),
+          })}
         </Text>
-        <Button onPress={() => onUseSuggestedDate(validation.minDate)} title="Dung ngay de xuat" variant="secondary" />
+        <Button onPress={() => onUseSuggestedDate(validation.minDate)} title={t("deadline.useSuggestedDate")} variant="secondary" />
       </View>
     );
   }
 
   return (
     <View style={[styles.deadlineBox, styles.deadlineBoxSafe]}>
-      <Text style={styles.deadlineSafeTitle}>Han nay phu hop.</Text>
+      <Text style={styles.deadlineSafeTitle}>{t("deadline.safeTitle")}</Text>
       <Text style={styles.deadlineText}>
-        Du kien {formatNumber(validation.actualWeeks)} tuan - {formatNumber(validation.actualRate)}kg/tuan. Khi xac
-        nhan, calories/ngay se duoc tinh lai tu han nay.
+        {t("deadline.safeText", {
+          actualRate: formatNumber(validation.actualRate),
+          actualWeeks: formatNumber(validation.actualWeeks),
+        })}
       </Text>
     </View>
   );

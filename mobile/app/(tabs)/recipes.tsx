@@ -412,7 +412,7 @@ function getErrorData(error: unknown): unknown {
   return response?.data;
 }
 
-function getIngredientSuggestion(error: unknown): IngredientSuggestionState | null {
+function getIngredientSuggestion(error: unknown, fallbackDetail: string): IngredientSuggestionState | null {
   const data = getRecord(getErrorData(error));
   const detailValue = data?.detail;
   const payload = getRecord(detailValue) ?? data;
@@ -427,7 +427,7 @@ function getIngredientSuggestion(error: unknown): IngredientSuggestionState | nu
   return {
     dishName,
     suggestion,
-    detail: detail || "Đây là nguyên liệu chưa chế biến.",
+    detail: detail || fallbackDetail,
   };
 }
 
@@ -609,7 +609,7 @@ export default function RecipesScreen() {
       });
       setImageStatus("confirming");
     } catch (generateError) {
-      const ingredient = getIngredientSuggestion(generateError);
+      const ingredient = getIngredientSuggestion(generateError, t("recipes:ingredientSuggestion.detailFallback"));
       if (ingredient) {
         setIngredientSuggestion(ingredient);
       } else {
@@ -744,7 +744,7 @@ export default function RecipesScreen() {
                   autoCapitalize="none"
                   keyboardType="url"
                   onChangeText={setUrl}
-                  placeholder="https://youtube.com/..."
+                  placeholder={t("recipes:create.urlPlaceholder")}
                   placeholderTextColor={colors.textMuted}
                   style={[styles.textInput, urlError ? styles.inputError : null]}
                   value={url}
@@ -762,7 +762,7 @@ export default function RecipesScreen() {
                       <Text style={styles.fullActionText}>{t("recipes:create.generating")}</Text>
                     </>
                   ) : (
-                    <Text style={styles.fullActionText}>✨ {t("recipes:create.generate")}</Text>
+                    <Text style={styles.fullActionText}>{"\u2728"} {t("recipes:create.generate")}</Text>
                   )}
                 </Pressable>
               </View>
@@ -1007,7 +1007,7 @@ function DishNameConfirmModal({
             <Button
               loading={isLoading}
               onPress={onConfirm}
-              title={`✨ ${t("recipes:create.generate")}`}
+              title={`\u2728 ${t("recipes:create.generate")}`}
             />
 
             {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -1291,7 +1291,7 @@ function RecipeReviewModal({
                 <TextInput
                   keyboardType="number-pad"
                   onChangeText={setCookTime}
-                  placeholder="30"
+                  placeholder={t("recipes:review.placeholders.minutes")}
                   placeholderTextColor={colors.textMuted}
                   style={styles.textInput}
                   value={cookTime}
@@ -1302,18 +1302,18 @@ function RecipeReviewModal({
                 <TextInput
                   keyboardType="number-pad"
                   onChangeText={setServings}
-                  placeholder="2"
+                  placeholder={t("recipes:review.placeholders.servings")}
                   placeholderTextColor={colors.textMuted}
                   style={styles.textInput}
                   value={servings}
                 />
               </View>
               <View style={styles.compactInput}>
-                <Text style={styles.inputLabel}>Kcal</Text>
+                <Text style={styles.inputLabel}>{t("recipes:review.kcal")}</Text>
                 <TextInput
                   keyboardType="decimal-pad"
                   onChangeText={setKcal}
-                  placeholder="450"
+                  placeholder={t("recipes:review.placeholders.kcal")}
                   placeholderTextColor={colors.textMuted}
                   style={styles.textInput}
                   value={kcal}

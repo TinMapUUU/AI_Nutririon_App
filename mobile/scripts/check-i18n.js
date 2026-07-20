@@ -1,13 +1,24 @@
 const fs = require("fs");
 const path = require("path");
+const { TextDecoder } = require("util");
 
 const rootDir = path.resolve(__dirname, "..");
 const localeDir = path.join(rootDir, "locales");
 const baseLanguage = "vi";
 const targetLanguage = "en";
+const strictUtf8Decoder = new TextDecoder("utf-8", { fatal: true });
+
+function readTextStrict(filePath) {
+  const buffer = fs.readFileSync(filePath);
+  try {
+    return strictUtf8Decoder.decode(buffer);
+  } catch {
+    throw new Error(`${path.relative(rootDir, filePath)} is not valid UTF-8`);
+  }
+}
 
 function readJson(filePath) {
-  return JSON.parse(fs.readFileSync(filePath, "utf8"));
+  return JSON.parse(readTextStrict(filePath));
 }
 
 function flattenKeys(value, prefix = "") {
@@ -29,6 +40,51 @@ function getNamespaces(language) {
     .sort();
 }
 
+function getLanguages() {
+  return fs
+    .readdirSync(localeDir)
+    .filter((entryName) => fs.statSync(path.join(localeDir, entryName)).isDirectory())
+    .sort();
+}
+
+function hasSuspiciousQuestionMark(value) {
+  return /\?{2,}/.test(value) || /\p{L}\?\p{L}/u.test(value) || /(^|\s)\?\s*\p{L}/u.test(value);
+}
+
+function findSuspiciousQuestionMarks(value, filePath, prefix = "") {
+  if (typeof value === "string") {
+    return hasSuspiciousQuestionMark(value)
+      ? [`${path.relative(rootDir, filePath)} suspicious replacement "?": ${prefix}`]
+      : [];
+  }
+
+  if (!value || typeof value !== "object") {
+    return [];
+  }
+
+  if (Array.isArray(value)) {
+    return value.flatMap((child, index) => findSuspiciousQuestionMarks(child, filePath, `${prefix}[${index}]`));
+  }
+
+  return Object.entries(value).flatMap(([key, child]) => {
+    const nextPrefix = prefix ? `${prefix}.${key}` : key;
+    return findSuspiciousQuestionMarks(child, filePath, nextPrefix);
+  });
+}
+
+function validateLocaleFiles() {
+  return getLanguages().flatMap((language) =>
+    getNamespaces(language).flatMap((namespace) => {
+      const filePath = path.join(localeDir, language, `${namespace}.json`);
+      try {
+        return findSuspiciousQuestionMarks(readJson(filePath), filePath);
+      } catch (error) {
+        return [error instanceof Error ? error.message : String(error)];
+      }
+    }),
+  );
+}
+
 function compareKeySets(namespace) {
   const basePath = path.join(localeDir, baseLanguage, `${namespace}.json`);
   const targetPath = path.join(localeDir, targetLanguage, `${namespace}.json`);
@@ -48,7 +104,7 @@ function compareKeySets(namespace) {
   ];
 }
 
-const errors = getNamespaces(baseLanguage).flatMap(compareKeySets);
+const errors = [...validateLocaleFiles(), ...getNamespaces(baseLanguage).flatMap(compareKeySets)];
 
 if (errors.length > 0) {
   console.error("i18n key check failed:");

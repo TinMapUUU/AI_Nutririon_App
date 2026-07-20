@@ -59,7 +59,7 @@ async def create_weight_goal_snapshot(
     workout_style = getattr(payload, "workout_style", None) or profile.workout_style
 
     if sessions_per_week is not None and minutes_per_session is not None:
-        activity_level = estimate_activity_level(sessions_per_week, minutes_per_session)
+        activity_level = estimate_activity_level(sessions_per_week, minutes_per_session, activity_type=activity_type)
 
     age = get_user_age(user)
 

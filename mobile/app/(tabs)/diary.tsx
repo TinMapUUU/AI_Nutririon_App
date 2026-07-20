@@ -616,7 +616,9 @@ export default function DiaryScreen() {
                       <View style={styles.selectedHeader}>
                         <View style={styles.selectedText}>
                           <Text style={styles.selectedName}>{getSearchFoodName(selectedFood, locale)}</Text>
-                          <Text style={styles.selectedMeta}>{Math.round(selectedFood.calories_per_100g)} kcal/100g</Text>
+                          <Text style={styles.selectedMeta}>
+                            {Math.round(selectedFood.calories_per_100g)} {t("diary:screen.kcalPer100g")}
+                          </Text>
                         </View>
                         <Pressable accessibilityRole="button" disabled={isSubmitting} onPress={() => setSelectedFood(null)} style={styles.changeButton}>
                           <Text style={styles.changeText}>{t("diary:screen.changeFood")}</Text>
@@ -624,7 +626,7 @@ export default function DiaryScreen() {
                       </View>
 
                       <View style={styles.quantityGroup}>
-                        <Text style={styles.inputLabel}>Gram</Text>
+                        <Text style={styles.inputLabel}>{t("diary:screen.gram")}</Text>
                         <TextInput
                           editable={!isSubmitting}
                           keyboardType="decimal-pad"
@@ -639,7 +641,8 @@ export default function DiaryScreen() {
                       <View style={styles.previewCard}>
                         <Text style={styles.previewTitle}>{t("diary:screen.preview")}</Text>
                         <Text style={styles.previewText}>
-                          {getSearchFoodName(selectedFood, locale)} · {Number.isFinite(selectedQuantity) ? selectedQuantity : 0} g ·{" "}
+                          {getSearchFoodName(selectedFood, locale)} {"\u00B7"}{" "}
+                          {Number.isFinite(selectedQuantity) ? selectedQuantity : 0} g {"\u00B7"}{" "}
                           {Math.round(previewCalories)} kcal
                         </Text>
                       </View>
@@ -672,7 +675,9 @@ export default function DiaryScreen() {
                         <Pressable accessibilityRole="button" key={food.id} onPress={() => handleSelectFood(food)} style={styles.resultRow}>
                           <View style={styles.resultText}>
                             <Text style={styles.resultName}>{getSearchFoodName(food, locale)}</Text>
-                            <Text style={styles.resultMeta}>{Math.round(food.calories_per_100g)} kcal/100g</Text>
+                            <Text style={styles.resultMeta}>
+                              {Math.round(food.calories_per_100g)} {t("diary:screen.kcalPer100g")}
+                            </Text>
                           </View>
                           <Text style={styles.pickText}>{t("diary:screen.pick")}</Text>
                         </Pressable>
@@ -708,7 +713,7 @@ export default function DiaryScreen() {
                       />
                     </View>
                     <View style={styles.inlineInput}>
-                      <Text style={styles.inputLabel}>Kcal/100g</Text>
+                      <Text style={styles.inputLabel}>{t("diary:screen.kcalPer100g")}</Text>
                       <TextInput
                         editable={!isSubmitting}
                         keyboardType="decimal-pad"
@@ -723,7 +728,7 @@ export default function DiaryScreen() {
 
                   <View style={styles.inlineInputs}>
                     <View style={styles.inlineInput}>
-                      <Text style={styles.inputLabel}>Protein/100g</Text>
+                      <Text style={styles.inputLabel}>{t("diary:screen.proteinPer100g")}</Text>
                       <TextInput
                         editable={!isSubmitting}
                         keyboardType="decimal-pad"
@@ -735,7 +740,7 @@ export default function DiaryScreen() {
                       />
                     </View>
                     <View style={styles.inlineInput}>
-                      <Text style={styles.inputLabel}>Carbs/100g</Text>
+                      <Text style={styles.inputLabel}>{t("diary:screen.carbsPer100g")}</Text>
                       <TextInput
                         editable={!isSubmitting}
                         keyboardType="decimal-pad"
@@ -747,7 +752,7 @@ export default function DiaryScreen() {
                       />
                     </View>
                     <View style={styles.inlineInput}>
-                      <Text style={styles.inputLabel}>Fat/100g</Text>
+                      <Text style={styles.inputLabel}>{t("diary:screen.fatPer100g")}</Text>
                       <TextInput
                         editable={!isSubmitting}
                         keyboardType="decimal-pad"
@@ -763,7 +768,8 @@ export default function DiaryScreen() {
                   <View style={styles.previewCard}>
                     <Text style={styles.previewTitle}>{t("diary:screen.preview")}</Text>
                     <Text style={styles.previewText}>
-                      {manualName.trim() || t("diary:screen.manualFoodFallback")} · {Number.isFinite(manualQuantity) ? manualQuantity : 0} g ·{" "}
+                      {manualName.trim() || t("diary:screen.manualFoodFallback")} {"\u00B7"}{" "}
+                      {Number.isFinite(manualQuantity) ? manualQuantity : 0} g {"\u00B7"}{" "}
                       {Math.round(manualPreviewCalories)} kcal
                     </Text>
                   </View>

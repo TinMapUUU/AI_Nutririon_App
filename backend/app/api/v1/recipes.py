@@ -69,19 +69,31 @@ URL_FETCH_HEADERS = {
 }
 
 
+LANGUAGE_NAMES = {
+    "vi": "Vietnamese",
+    "en": "English",
+    "ja": "Japanese",
+    "ko": "Korean",
+    "zh": "Chinese",
+    "th": "Thai",
+}
+
+
 def normalize_locale(value: str | None) -> str:
-    return "en" if (value or "").lower().startswith("en") else "vi"
+    normalized = (value or "vi").lower().strip().split(",")[0].split(";")[0].split("-")[0]
+    return normalized if normalized in LANGUAGE_NAMES else "vi"
+
+
+def get_request_locale(request: Request, fallback: str | None = None) -> str:
+    return normalize_locale(request.headers.get("accept-language") or fallback)
 
 
 def language_instruction(locale: str) -> str:
-    if normalize_locale(locale) == "en":
-        return (
-            "Respond in English for every user-visible generated field: label, ingredient names, "
-            "recipeText, changes, suggestions, and alternatives. Keep JSON keys unchanged."
-        )
+    language_name = LANGUAGE_NAMES.get(normalize_locale(locale), LANGUAGE_NAMES["vi"])
     return (
-        "Trả lời bằng tiếng Việt có dấu đầy đủ cho mọi nội dung hiển thị với người dùng: "
-        "label, tên nguyên liệu, recipeText, changes, gợi ý và alternatives. Giữ nguyên JSON keys."
+        f"Respond entirely in {language_name}. All text including ingredient names, "
+        f"cooking steps, descriptions, changes, suggestions, and alternatives must be in {language_name}. "
+        "Keep JSON keys unchanged."
     )
 
 
@@ -1335,6 +1347,7 @@ def apply_recipe_body(recipe: Recipe, body: RecipeCreate | RecipeUpdate) -> None
 @router.post("/generate-from-url", response_model=RecipeGeneratedResponse)
 async def generate_recipe_from_url(
     body: RecipeGenerateFromUrlRequest,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -1348,7 +1361,8 @@ async def generate_recipe_from_url(
         )
         url_content = await fetch_url_content(body.url)
         page_context = build_url_recipe_context(url_content)
-        output_language = language_instruction(body.locale)
+        response_locale = get_request_locale(request, body.locale)
+        output_language = language_instruction(response_locale)
         tiktok_instruction = ""
         if url_content.tiktok_caption:
             tiktok_instruction = f"""
@@ -1425,7 +1439,7 @@ async def identify_dish_from_image(
     db: AsyncSession = Depends(get_db),
 ):
     image_bytes, image_url = await read_recipe_image(file)
-    response_locale = normalize_locale(locale)
+    response_locale = get_request_locale(request, locale)
     try:
         local_identification = await try_identify_recipe_with_local_model(request, db, image_bytes)
         if local_identification:
@@ -1533,7 +1547,7 @@ async def generate_recipe_from_image(
     db: AsyncSession = Depends(get_db),
 ):
     image_bytes, image_url = await read_recipe_image(file)
-    response_locale = normalize_locale(locale)
+    response_locale = get_request_locale(request, locale)
     try:
         local_identification = await try_identify_recipe_with_local_model(request, db, image_bytes)
         if local_identification:
@@ -1642,6 +1656,7 @@ async def generate_recipe_from_image(
 @router.post("/generate-from-name", response_model=RecipeGeneratedResponse)
 async def generate_recipe_from_name(
     body: RecipeGenerateFromNameRequest,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -1664,7 +1679,7 @@ async def generate_recipe_from_name(
             low_confidence=False,
             alternatives=[],
             nutrition_reference=nutrition_reference,
-            locale=body.locale,
+            locale=get_request_locale(request, body.locale),
         )
         logger.info(
             "recipe_name_lookup_pipeline",
@@ -1691,6 +1706,7 @@ async def generate_recipe_from_name(
 @router.post("/optimize", response_model=RecipeOptimizeResponse)
 async def optimize_recipe(
     body: RecipeOptimizeRequest,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -1702,7 +1718,7 @@ async def optimize_recipe(
         estimated_credit_cost=2.0,
     )
     profile_context = await build_profile_context(current_user.id, db)
-    output_language = language_instruction(body.locale)
+    output_language = language_instruction(get_request_locale(request, body.locale))
     ingredient_context = json.dumps(
         [ingredient_to_prompt_payload(ingredient) for ingredient in body.ingredients],
         ensure_ascii=False,

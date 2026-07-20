@@ -59,7 +59,12 @@
     "searchHint": "Enter a food name to search the food database or switch to manual entry.",
     "searching": "Searching foods...",
     "searchPlaceholder": "Search foods...",
-    "title": "Meal diary"
+    "title": "Meal diary",
+    "gram": "Gram",
+    "kcalPer100g": "Kcal/100g",
+    "proteinPer100g": "Protein/100g",
+    "carbsPer100g": "Carbs/100g",
+    "fatPer100g": "Fat/100g"
   },
   "scan": {
     "advanced": "Advanced",
@@ -98,7 +103,9 @@
       "oneHalf": "1.5 servings",
       "two": "2 servings"
     },
-    "subtitle": "Take a food photo to estimate calories and macros."
+    "subtitle": "Take a food photo to estimate calories and macros.",
+    "title": "AI Scan",
+    "camera": "Camera"
   },
   "source": {
     "food": "Food",

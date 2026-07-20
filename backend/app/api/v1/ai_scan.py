@@ -30,8 +30,16 @@ ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic"}
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
 
 
+SUPPORTED_AI_LOCALES = {"vi", "en", "ja", "ko", "zh", "th"}
+
+
 def _normalize_locale(value: str | None) -> str:
-    return "en" if (value or "").lower().startswith("en") else "vi"
+    normalized = (value or "vi").lower().strip().split(",")[0].split(";")[0].split("-")[0]
+    return normalized if normalized in SUPPORTED_AI_LOCALES else "vi"
+
+
+def _get_request_locale(request: Request, fallback: str | None = None) -> str:
+    return _normalize_locale(request.headers.get("accept-language") or fallback)
 
 
 def _validation_error_message(exc: ValidationError) -> str:
@@ -338,7 +346,7 @@ async def _scan_food_impl(
 
     image_data_url = await encode_image_to_base64(image_bytes, file.content_type)
 
-    response_locale = _normalize_locale(locale)
+    response_locale = _get_request_locale(request, locale)
     local_scan = await _try_local_model_scan(request, db, image_bytes, response_locale)
     if local_scan:
         result, model_used, inference_time_ms, vn_food_id = local_scan

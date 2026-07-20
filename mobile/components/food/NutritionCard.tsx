@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from "react-native";
+import { useTranslation } from "react-i18next";
 
 import { Card } from "@/components/ui/Card";
 import { colors, spacing, typography } from "@/constants/theme";
@@ -11,14 +12,16 @@ type NutritionCardProps = {
 };
 
 export function NutritionCard({ calories, protein, carbs, fat }: NutritionCardProps) {
+  const { t } = useTranslation("common");
+
   return (
     <Card>
-      <Text style={styles.title}>Tong dinh duong</Text>
+      <Text style={styles.title}>{t("nutrition.totalTitle")}</Text>
       <View style={styles.row}>
-        <Macro label="Calories" value={`${Math.round(calories)}`} unit="kcal" color={colors.primary} />
-        <Macro label="Protein" value={protein.toFixed(1)} unit="g" color={colors.protein} />
-        <Macro label="Carbs" value={carbs.toFixed(1)} unit="g" color={colors.carbs} />
-        <Macro label="Fat" value={fat.toFixed(1)} unit="g" color={colors.fat} />
+        <Macro label={t("nutrition.calories")} value={`${Math.round(calories)}`} unit={t("units.kcal")} color={colors.primary} />
+        <Macro label={t("nutrition.protein")} value={protein.toFixed(1)} unit={t("units.gram")} color={colors.protein} />
+        <Macro label={t("nutrition.carbs")} value={carbs.toFixed(1)} unit={t("units.gram")} color={colors.carbs} />
+        <Macro label={t("nutrition.fat")} value={fat.toFixed(1)} unit={t("units.gram")} color={colors.fat} />
       </View>
     </Card>
   );

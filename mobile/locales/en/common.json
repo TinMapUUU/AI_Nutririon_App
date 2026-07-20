@@ -11,7 +11,8 @@
     "save": "Save",
     "cancelChanges": "Cancel changes",
     "saveChanges": "Save changes",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "confirm": "Confirm"
   },
   "pronouns": {
     "you": "you"
@@ -24,6 +25,41 @@
     "profile": "Profile"
   },
   "units": {
-    "metric": "Metric"
+    "metric": "Metric",
+    "kcal": "kcal",
+    "gram": "g"
+  },
+  "calendar": {
+    "header": "{{monthName}} {{year}}",
+    "pickMonthYear": "Choose month/year",
+    "year": "Year",
+    "month": "Month",
+    "monthShort": "M{{month}}",
+    "monthNames": {
+      "1": "January",
+      "2": "February",
+      "3": "March",
+      "4": "April",
+      "5": "May",
+      "6": "June",
+      "7": "July",
+      "8": "August",
+      "9": "September",
+      "10": "October",
+      "11": "November",
+      "12": "December"
+    },
+    "legend": {
+      "under": "🟡 Under target",
+      "balanced": "🟢 On target",
+      "over": "🔴 Over target"
+    }
+  },
+  "nutrition": {
+    "totalTitle": "Total nutrition",
+    "calories": "Calories",
+    "protein": "Protein",
+    "carbs": "Carbs",
+    "fat": "Fat"
   }
 }

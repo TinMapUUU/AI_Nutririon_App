@@ -71,6 +71,10 @@ async def get_active_weight_goal(
         weekly_goal_kg=profile.weekly_goal_kg,
         goal=profile.goal,
         activity_level=profile.activity_level,
+        activity_type=profile.activity_type,
+        sessions_per_week=profile.sessions_per_week,
+        minutes_per_session=profile.minutes_per_session,
+        workout_style=profile.workout_style,
     )
     try:
         weight_goal = await create_weight_goal_snapshot(db, current_user, profile, fallback_payload)

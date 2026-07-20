@@ -18,48 +18,90 @@
   },
   "activityPicker": {
     "activities": {
-      "gym": "🏋 Gym",
-      "other": "🧘 Khác",
-      "running": "🏃 Chạy bộ",
-      "sports": "⚽ Thể thao",
-      "swimming": "🏊 Bơi",
-      "walking": "🚶 Đi bộ"
+      "walking": "Đi bộ",
+      "gym": "Gym / Nâng tạ",
+      "running": "Chạy bộ",
+      "cycling": "Đạp xe",
+      "swimming": "Bơi",
+      "yoga": "Yoga / Pilates",
+      "sports": "Thể thao đội",
+      "martial_arts": "Võ thuật",
+      "home_workout": "Tập tại nhà",
+      "other": "Khác",
+      "sedentary": "Tôi chưa tập luyện thường xuyên"
     },
-    "activityType": "Loại hoạt động chính",
-    "minutesLabel": "Tổng thời gian mỗi buổi?",
-    "minutesNote": "Tính cả thời gian nghỉ giữa hiệp, không cần chính xác tuyệt đối.",
-    "notice": {
-      "averageHint": "Lấy trung bình 4 tuần gần nhất để chính xác hơn nhé.",
-      "change": "Thay đổi này sẽ {{direction}} TDEE khoảng {{difference}} kcal/ngày (~{{percent}}%).",
-      "decreaseTitle": "💡 Nhịp tập của bạn đang nhẹ hơn.",
-      "decreaseVerb": "giảm",
-      "increaseTitle": "💡 Ồ, bạn chăm chỉ hơn rồi đó!",
-      "increaseVerb": "tăng",
-      "saveHint": "Nhớ bấm \"Lưu thay đổi\" khi xong nhé! 💾"
+    "subActivities": {
+      "sports": {
+        "football": "Bóng đá",
+        "basketball": "Bóng rổ",
+        "volleyball": "Bóng chuyền",
+        "badminton": "Cầu lông",
+        "tableTennis": "Bóng bàn",
+        "other": "Khác"
+      },
+      "martialArts": {
+        "boxing": "Quyền Anh",
+        "muayThai": "Muay Thai",
+        "judo": "Judo",
+        "taekwondo": "Taekwondo",
+        "jiuJitsu": "Jiu-jitsu",
+        "other": "Khác"
+      }
+    },
+    "activityType": "Loại hoạt động",
+    "sedentaryNote": "App sẽ dùng hệ số vận động 1.2 cho giai đoạn bạn chưa tập luyện thường xuyên.",
+    "sessionsLabel": "Mỗi tuần bạn thường tập mấy buổi?",
+    "sessionsNote": "Chọn số buổi trung bình thôi nha, đừng tính mấy tuần đặc biệt.",
+    "minutesLabel": "Mỗi buổi bạn tập khoảng bao lâu?",
+    "minutesNote": "Tính cả thời gian nghỉ giữa hiệp nha.",
+    "styleLabel": "Sau buổi tập, cơ thể bạn thường thế nào?",
+    "styleNote": "Nghĩ đến cảm giác sau khi về nhà, không phải lúc đang nghỉ giữa hiệp.",
+    "intensity": {
+      "light": {
+        "title": "Sảng khoái, tươi tỉnh",
+        "description": "Không mệt nhiều, sẵn sàng làm việc tiếp",
+        "examples": "Đi bộ, yoga, đá cầu nhẹ..."
+      },
+      "moderate": {
+        "title": "Hơi mệt nhưng ổn",
+        "description": "Ra mồ hôi, nghỉ chút là khỏe lại",
+        "examples": "Cầu lông trung bình, bơi thư giãn, gym nhẹ..."
+      },
+      "hard": {
+        "title": "Khá mệt, cần nghỉ ngơi",
+        "description": "Người nặng nề, cần ăn bù sức",
+        "examples": "Cầu lông cường độ cao, leo núi, gym tạ nặng..."
+      },
+      "intense": {
+        "title": "Rất mệt, kiệt sức",
+        "description": "Tay chân rã rời, chỉ muốn nằm",
+        "examples": "Thi đấu căng thẳng, HIIT, tập 2 buổi/ngày..."
+      }
+    },
+    "levels": {
+      "sedentary": "Ít vận động",
+      "light": "Nhẹ",
+      "moderate": "Vừa phải",
+      "active": "Nhiều",
+      "very_active": "Rất nhiều"
     },
     "preview": {
-      "level": "Mức độ: {{level}}",
+      "title": "🎯 Ước tính của bạn",
+      "weeklyActivity": "Vận động ~{{hours}} tiếng/tuần",
+      "level": "Mức: {{level}}",
       "tdee": "TDEE: ~{{kcal}} kcal/ngày",
-      "tdeeEmpty": "TDEE: --",
-      "title": "Ước tính của bạn",
-      "weeklyActivity": "Vận động: ~{{hours}} giờ/tuần"
+      "tdeeEmpty": "TDEE: --"
     },
-    "sessionsLabel": "Mỗi tuần bạn thường tập mấy buổi?",
-    "sessionsNote": "Chọn số buổi trung bình, không tính tuần đặc biệt như ốm, du lịch, quá bận.",
-    "styleLabel": "Buổi tập của bạn thường như thế nào?",
-    "styles": {
-      "continuous": {
-        "description": "Chạy bộ, bơi, đá bóng, đạp xe",
-        "title": "Vận động liên tục, ít nghỉ"
-      },
-      "interval": {
-        "description": "Gym tạ, nâng tạ nặng, tập theo set",
-        "title": "Tập ngắt quãng, nghỉ giữa hiệp"
-      },
-      "mixed": {
-        "description": "Vừa tạ vừa cardio, thể thao có nghỉ",
-        "title": "Kết hợp cả hai"
-      }
+    "notice": {
+      "neutralTitle": "Không thay đổi gì cả! 👍",
+      "neutralText": "TDEE gần như giữ nguyên. Bấm Lưu khi sẵn sàng nha!",
+      "increaseTitle": "💪 Ồ, chăm chỉ hơn rồi đó!",
+      "decreaseTitle": "😌 Nhẹ nhàng hơn một chút à?",
+      "increaseText": "Thay đổi này sẽ tăng ~{{difference}} kcal/ngày ({{percent}}%).",
+      "decreaseText": "TDEE sẽ giảm ~{{difference}} kcal/ngày ({{percent}}%).",
+      "increaseHint": "Nhớ lấy trung bình 4 tuần nha, đừng tính tuần này nếu đang hứng khởi quá.",
+      "decreaseHint": "App sẽ điều chỉnh mục tiêu calo cho hợp lý hơn. Lấy trung bình 4 tuần nha bạn ơi.",
+      "saveReady": "Bấm Lưu khi sẵn sàng nha!"
     }
   },
   "alerts": {
@@ -108,7 +150,8 @@
     "goalUpdated": "Đã cập nhật mục tiêu: {{kcal}} kcal/ngày.",
     "heightUpdated": "Đã cập nhật chiều cao.",
     "profileUpdated": "Đã cập nhật profile.",
-    "weightUpdated": "Đã cập nhật cân nặng."
+    "weightUpdated": "Đã cập nhật cân nặng.",
+    "activityUpdated": "✅ Cập nhật thói quen vận động xong!"
   },
   "metrics": {
     "age": "Tuổi",
@@ -146,5 +189,17 @@
   },
   "weightGoal": {
     "title": "Mục tiêu cân nặng"
+  },
+  "deadline": {
+    "maintainTitle": "Mục tiêu duy trì không cần hạn.",
+    "maintainText": "Calories sẽ tính theo mức duy trì và mức vận động hiện tại.",
+    "missingTargetTitle": "Nhập cân nặng mục tiêu trước.",
+    "missingTargetText": "Sau đó chọn ngày để app tính lại tốc độ mỗi tuần và calories/ngày.",
+    "tooSoonTitle": "Hạn mục tiêu quá gấp.",
+    "tooSoonMinimum": "Cần tối thiểu {{minWeeks}} tuần để thay đổi {{delta}}kg an toàn. Ngày tối thiểu: {{minDate}}.",
+    "tooSoonRate": "Ngày này đang yêu cầu {{actualRate}}kg/tuần, vượt hard limit {{maxWeeklyRate}}kg/tuần.",
+    "useSuggestedDate": "Dùng ngày đề xuất",
+    "safeTitle": "Hạn này phù hợp.",
+    "safeText": "Dự kiến {{actualWeeks}} tuần - {{actualRate}}kg/tuần. Khi xác nhận, calories/ngày sẽ được tính lại từ hạn này."
   }
 }

@@ -8,6 +8,23 @@
 | API v1 | `http://localhost:8000/api/v1` |
 | Frontend env | `EXPO_PUBLIC_API_URL` |
 
+## i18n và ngôn ngữ
+
+Frontend gửi thêm header:
+
+```text
+Accept-Language: vi|en|ja|ko|zh|th
+```
+
+Các endpoint AI gọi GPT-4o đọc header này để yêu cầu output cùng ngôn ngữ: `/ai-scan/`, `/recipes/generate-from-url`, `/recipes/generate-from-image`, `/recipes/generate-from-name`, `/recipes/identify-dish`, `/recipes/optimize`.
+
+Endpoint language pack:
+
+| Method | Path | Auth | Mô tả |
+|---|---|---:|---|
+| GET | `/api/v1/languages` | Có | Trả ngôn ngữ bundle `vi/en` và language pack active trong DB |
+| GET | `/api/v1/languages/{locale}/translations` | Có | Trả JSON translations của locale; response có `Cache-Control: max-age=3600` |
+
 ## Xác thực
 
 Frontend đăng nhập qua Supabase trong `mobile/stores/authStore.ts`. Axios interceptor ở `mobile/lib/api.ts` lấy access token từ `supabase.auth.getSession()` và gửi:
@@ -31,6 +48,8 @@ Sau khi Supabase login thành công, frontend gọi `POST /api/v1/auth/sync` đ�
 | Method | Path | Auth | Mô tả |
 |---|---|---:|---|
 | GET | `/health` | Không | Health check |
+| GET | `/api/v1/languages` | Có | Danh sách ngôn ngữ khả dụng |
+| GET | `/api/v1/languages/{locale}/translations` | Có | JSON translations của language pack active |
 | POST | `/api/v1/auth/sync` | Có | Sync Supabase user sang PostgreSQL, tạo profile và free subscription nếu mới |
 | POST | `/api/v1/auth/onboarding` | Có | Cập nhật user/profile, set `onboarding_completed`, tính calorie/macro goal |
 | GET | `/api/v1/auth/me` | Có | Lấy current backend user |
@@ -75,9 +94,15 @@ Body:
 {
   "supabase_uid": "uuid",
   "email": "user@example.com",
-  "name": "User"
+  "name": "User",
+  "phone": "0901234567",
+  "phone_verified": false,
+  "email_verified": true,
+  "locale": "vi"
 }
 ```
+
+`phone` bắt đầu bằng `0` hoặc `+84`; backend bỏ khoảng trắng/dấu gạch và validate trước khi lưu. Response `UserResponse` trả `phone` dạng masked, kèm `phone_verified`, `email_verified`, `locale`.
 
 Ràng buộc: `supabase_uid` phải khớp với user id lấy từ Supabase token.
 
@@ -103,6 +128,8 @@ Onboarding gửi thông tin cơ bản, mục tiêu và mức vận động. Back
 Response là `UserResponse` kèm `profile` đã sync `daily_calorie_goal`, `daily_protein_goal_g`, `daily_carbs_goal_g`, `daily_fat_goal_g`. Nếu thiếu `age`, `gender`, `height_cm`, `weight_kg`, `goal` hoặc `activity_level`, API trả HTTP 422.
 
 ### `PUT /profiles/me`
+
+Ngoài các field profile, endpoint nhận `locale` để lưu vào `users.locale`; Settings gọi field này khi user đổi ngôn ngữ.
 
 Endpoint này vẫn upsert các field trong `user_profiles`; riêng `age` được lưu vào `users.age`. Khi `age` thay đổi và profile đã đủ `height_cm`, `weight_kg`, `goal`, `activity_level`, backend tự tạo lại active `weight_goals` snapshot để lần gọi `GET /profile/weight-goal/active` kế tiếp trả BMR/TDEE/calorie/macro mới.
 

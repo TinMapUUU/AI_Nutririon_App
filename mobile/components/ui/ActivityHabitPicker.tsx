@@ -1,9 +1,11 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { ActivityPicker } from "@/components/ui/ActivityPicker";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import type {
   ActivityInfo,
+  ActivityIntensity,
   ActivityLevel,
   ActivityType,
   Gender,
@@ -12,7 +14,12 @@ import type {
   WorkoutStyle,
 } from "@/types/api";
 
-export type ActivityField = "activity_type" | "sessions_per_week" | "minutes_per_session" | "workout_style";
+export type ActivityField =
+  | "activity_type"
+  | "sub_activity"
+  | "sessions_per_week"
+  | "minutes_per_session"
+  | "workout_style";
 
 type ActivityHabitPickerProps = {
   value: ActivityInfo;
@@ -23,15 +30,25 @@ type ActivityHabitPickerProps = {
   showPreview?: boolean;
 };
 
-const ACTIVITY_OPTIONS: Array<{ labelKey: string; value: ActivityType }> = [
-  { labelKey: "profile:activityPicker.activities.gym", value: "gym" },
-  { labelKey: "profile:activityPicker.activities.running", value: "running" },
-  { labelKey: "profile:activityPicker.activities.swimming", value: "swimming" },
-  { labelKey: "profile:activityPicker.activities.sports", value: "sports" },
-  { labelKey: "profile:activityPicker.activities.walking", value: "walking" },
-  { labelKey: "profile:activityPicker.activities.other", value: "other" },
-];
+type IntensityOption = {
+  emoji: string;
+  key: ActivityIntensity;
+  value: ActivityIntensity;
+};
 
+const BASE_ACTIVITY_TYPES: ActivityType[] = [
+  "walking",
+  "gym",
+  "running",
+  "cycling",
+  "swimming",
+  "yoga",
+  "sports",
+  "martial_arts",
+  "home_workout",
+  "other",
+  "sedentary",
+];
 const SESSION_OPTIONS = [1, 2, 3, 4, 5, 6, 7];
 const MINUTE_OPTIONS: Array<{ label: string; value: number }> = [
   { label: "30ph", value: 30 },
@@ -40,40 +57,32 @@ const MINUTE_OPTIONS: Array<{ label: string; value: number }> = [
   { label: "2h", value: 120 },
   { label: "2h+", value: 150 },
 ];
-const STYLE_OPTIONS: Array<{ titleKey: string; descriptionKey: string; value: WorkoutStyle }> = [
-  {
-    titleKey: "profile:activityPicker.styles.interval.title",
-    descriptionKey: "profile:activityPicker.styles.interval.description",
-    value: "interval",
-  },
-  {
-    titleKey: "profile:activityPicker.styles.continuous.title",
-    descriptionKey: "profile:activityPicker.styles.continuous.description",
-    value: "continuous",
-  },
-  {
-    titleKey: "profile:activityPicker.styles.mixed.title",
-    descriptionKey: "profile:activityPicker.styles.mixed.description",
-    value: "mixed",
-  },
+const INTENSITY_OPTIONS: IntensityOption[] = [
+  { emoji: "\uD83D\uDE0C", key: "light", value: "light" },
+  { emoji: "\uD83D\uDE0A", key: "moderate", value: "moderate" },
+  { emoji: "\uD83D\uDE24", key: "hard", value: "hard" },
+  { emoji: "\uD83E\uDD75", key: "intense", value: "intense" },
 ];
 
 export const DEFAULT_ACTIVITY_INFO: ActivityInfo = {
-  activity_type: ["gym"],
+  activity_type: ["walking"],
   sessions_per_week: 3,
   minutes_per_session: 60,
-  workout_style: "mixed",
+  workout_style: "moderate",
+  sub_activity: null,
 };
 
 export function ActivityHabitPicker({
   value,
   onChange,
   bmr,
-  changedField,
+  changedField: _changedField,
   changeEstimate,
   showPreview = true,
 }: ActivityHabitPickerProps) {
-  const { t } = useTranslation(["profile"]);
+  const { t } = useTranslation("profile");
+  const baseTypes = getBaseActivityTypes(value.activity_type);
+  const isSedentary = baseTypes.includes("sedentary");
   const summary = getActivitySummary(value);
   const previewTdee = bmr ? estimateActivityTdee(bmr, value) : null;
 
@@ -81,130 +90,153 @@ export function ActivityHabitPicker({
     onChange({ ...value, ...nextValue }, changedField, value);
   }
 
-  function toggleActivity(activityType: ActivityType) {
-    const current: ActivityType[] = value.activity_type.length ? value.activity_type : ["other"];
-    const exists = current.includes(activityType);
-    const nextTypes = exists ? current.filter((item) => item !== activityType) : [...current, activityType];
-    update("activity_type", { activity_type: nextTypes.length ? nextTypes : ["other"] });
+  function handleChangeTypes(nextTypes: string[]) {
+    const safeTypes = normalizeBaseTypes(nextTypes);
+    const nextSubActivity = keepSubActivityForTypes(safeTypes, value.sub_activity);
+    update("activity_type", {
+      activity_type: composeActivityTypes(safeTypes, nextSubActivity),
+      sub_activity: nextSubActivity,
+    });
+  }
+
+  function handleChangeSubActivity(nextSubActivity: string | null) {
+    update("sub_activity", {
+      activity_type: composeActivityTypes(baseTypes, nextSubActivity),
+      sub_activity: nextSubActivity,
+    });
   }
 
   return (
     <View style={styles.container}>
       <View style={styles.section}>
-        <Text style={styles.label}>{t("profile:activityPicker.activityType")}</Text>
-        <View style={styles.activityGrid}>
-          {ACTIVITY_OPTIONS.map((item) => {
-            const selected = value.activity_type.includes(item.value);
-            return (
-              <Pressable
-                accessibilityRole="button"
-                key={item.value}
-                onPress={() => toggleActivity(item.value)}
-                style={[styles.activityCell, selected ? styles.optionActive : null]}
-              >
-                <Text style={[styles.activityText, selected ? styles.optionTextActive : null]}>{t(item.labelKey)}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-        {changedField === "activity_type" ? <ActivityChangeNotice estimate={changeEstimate} /> : null}
+        <Text style={styles.label}>{t("activityPicker.activityType")}</Text>
+        <ActivityPicker
+          onChangeSubActivity={handleChangeSubActivity}
+          onChangeTypes={handleChangeTypes}
+          selectedTypes={baseTypes}
+          subActivity={value.sub_activity}
+        />
       </View>
 
-      <View style={styles.section}>
-        <Text style={styles.label}>{t("profile:activityPicker.sessionsLabel")}</Text>
-        <Text style={styles.note}>{t("profile:activityPicker.sessionsNote")}</Text>
-        <View style={styles.optionRow}>
-          {SESSION_OPTIONS.map((item) => {
-            const selected = value.sessions_per_week === item;
-            return (
-              <Pressable
-                accessibilityRole="button"
-                key={item}
-                onPress={() => update("sessions_per_week", { sessions_per_week: item })}
-                style={[styles.smallOption, selected ? styles.optionActive : null]}
-              >
-                <Text style={[styles.optionText, selected ? styles.optionTextActive : null]}>{item}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-        {changedField === "sessions_per_week" ? <ActivityChangeNotice estimate={changeEstimate} /> : null}
-      </View>
+      {isSedentary ? (
+        <Text style={styles.note}>{t("activityPicker.sedentaryNote")}</Text>
+      ) : (
+        <>
+          <View style={styles.section}>
+            <Text style={styles.label}>{t("activityPicker.sessionsLabel")}</Text>
+            <Text style={styles.note}>{t("activityPicker.sessionsNote")}</Text>
+            <View style={styles.optionRow}>
+              {SESSION_OPTIONS.map((item) => {
+                const selected = value.sessions_per_week === item;
+                return (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    key={item}
+                    onPress={() => update("sessions_per_week", { sessions_per_week: item })}
+                    style={[styles.smallOption, selected ? styles.optionActive : null]}
+                  >
+                    <Text style={[styles.optionText, selected ? styles.optionTextActive : null]}>{item}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
 
-      <View style={styles.section}>
-        <Text style={styles.label}>{t("profile:activityPicker.minutesLabel")}</Text>
-        <Text style={styles.note}>{t("profile:activityPicker.minutesNote")}</Text>
-        <View style={styles.optionRow}>
-          {MINUTE_OPTIONS.map((item) => {
-            const selected = value.minutes_per_session === item.value;
-            return (
-              <Pressable
-                accessibilityRole="button"
-                key={item.value}
-                onPress={() => update("minutes_per_session", { minutes_per_session: item.value })}
-                style={[styles.minuteOption, selected ? styles.optionActive : null]}
-              >
-                <Text style={[styles.optionText, selected ? styles.optionTextActive : null]}>{item.label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-        {changedField === "minutes_per_session" ? <ActivityChangeNotice estimate={changeEstimate} /> : null}
-      </View>
+          <View style={styles.section}>
+            <Text style={styles.label}>{t("activityPicker.minutesLabel")}</Text>
+            <Text style={styles.note}>{t("activityPicker.minutesNote")}</Text>
+            <View style={styles.optionRow}>
+              {MINUTE_OPTIONS.map((item) => {
+                const selected = value.minutes_per_session === item.value;
+                return (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    key={item.value}
+                    onPress={() => update("minutes_per_session", { minutes_per_session: item.value })}
+                    style={[styles.minuteOption, selected ? styles.optionActive : null]}
+                  >
+                    <Text style={[styles.optionText, selected ? styles.optionTextActive : null]}>{item.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
 
-      <View style={styles.section}>
-        <Text style={styles.label}>{t("profile:activityPicker.styleLabel")}</Text>
-        <View style={styles.styleList}>
-          {STYLE_OPTIONS.map((item) => {
-            const selected = value.workout_style === item.value;
-            return (
-              <Pressable
-                accessibilityRole="button"
-                key={item.value}
-                onPress={() => update("workout_style", { workout_style: item.value })}
-                style={[styles.styleCard, selected ? styles.styleCardActive : null]}
-              >
-                <Text style={[styles.styleTitle, selected ? styles.optionTextActive : null]}>{t(item.titleKey)}</Text>
-                <Text style={[styles.styleDescription, selected ? styles.styleDescriptionActive : null]}>
-                  {t(item.descriptionKey)}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-        {changedField === "workout_style" ? <ActivityChangeNotice estimate={changeEstimate} /> : null}
-      </View>
+          <View style={styles.section}>
+            <Text style={styles.label}>{t("activityPicker.styleLabel")}</Text>
+            <Text style={styles.note}>{t("activityPicker.styleNote")}</Text>
+            <View style={styles.intensityList}>
+              {INTENSITY_OPTIONS.map((item) => {
+                const selected = value.workout_style === item.value;
+                return (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    key={item.value}
+                    onPress={() => update("workout_style", { workout_style: item.value })}
+                    style={[styles.intensityCard, selected ? styles.intensityCardActive : null]}
+                  >
+                    <View style={styles.intensityHeader}>
+                      <Text style={styles.intensityEmoji}>{item.emoji}</Text>
+                      <Text style={[styles.intensityTitle, selected ? styles.optionTextActive : null]}>
+                        {t(`activityPicker.intensity.${item.key}.title`)}
+                      </Text>
+                      {selected ? <Text style={styles.inlineCheck}>{"\u2713"}</Text> : null}
+                    </View>
+                    <Text style={[styles.intensityText, selected ? styles.intensityTextActive : null]}>
+                      {t(`activityPicker.intensity.${item.key}.description`)}
+                    </Text>
+                    <Text style={[styles.intensityText, selected ? styles.intensityTextActive : null]}>
+                      {t(`activityPicker.intensity.${item.key}.examples`)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        </>
+      )}
 
       {showPreview ? (
         <View style={styles.previewCard}>
-          <Text style={styles.previewTitle}>{t("profile:activityPicker.preview.title")}</Text>
+          <Text style={styles.previewTitle}>{t("activityPicker.preview.title")}</Text>
           <Text style={styles.previewLine}>
-            {t("profile:activityPicker.preview.weeklyActivity", { hours: formatHours(summary.weeklyMinutes) })}
+            {t("activityPicker.preview.weeklyActivity", { hours: formatHours(summary.weeklyMinutes) })}
           </Text>
           <Text style={styles.previewLine}>
-            {t("profile:activityPicker.preview.level", { level: t(`profile:activityLevels.${summary.level}`) })}
+            {t("activityPicker.preview.level", { level: t(`activityPicker.levels.${summary.level}`) })}
           </Text>
           <Text style={styles.previewValue}>
             {previewTdee
-              ? t("profile:activityPicker.preview.tdee", { kcal: Math.round(previewTdee).toLocaleString("en-US") })
-              : t("profile:activityPicker.preview.tdeeEmpty")}
+              ? t("activityPicker.preview.tdee", { kcal: Math.round(previewTdee).toLocaleString("en-US") })
+              : t("activityPicker.preview.tdeeEmpty")}
           </Text>
         </View>
       ) : null}
+
+      {changeEstimate ? <ActivityChangeNotice estimate={changeEstimate} /> : null}
     </View>
   );
 }
 
 export function normalizeActivityInfo(profile?: Partial<UserProfile> | null): ActivityInfo {
+  const { activityTypes, subActivity } = splitActivityTypes(profile?.activity_type);
   return {
-    activity_type: sanitizeActivityTypes(profile?.activity_type),
+    activity_type: composeActivityTypes(activityTypes, subActivity),
     sessions_per_week: clampInteger(profile?.sessions_per_week, 1, 7, DEFAULT_ACTIVITY_INFO.sessions_per_week),
     minutes_per_session: normalizeMinutes(profile?.minutes_per_session),
-    workout_style: normalizeWorkoutStyle(profile?.workout_style),
+    workout_style: normalizeIntensity(profile?.workout_style),
+    sub_activity: subActivity,
   };
 }
 
 export function getActivityLevelFromInfo(info: ActivityInfo): ActivityLevel {
+  if (getBaseActivityTypes(info.activity_type).includes("sedentary")) {
+    return "sedentary";
+  }
+
   const weeklyMinutes = info.sessions_per_week * info.minutes_per_session;
   if (weeklyMinutes < 60) {
     return "sedentary";
@@ -225,7 +257,11 @@ export function estimateActivityTdee(bmr: number, info: ActivityInfo): number {
   return bmr * getActivityMultiplier(info);
 }
 
-export function estimateTdeeChange(oldInfo: ActivityInfo, newInfo: ActivityInfo, bmr?: number | null): TDEEChangeEstimate | null {
+export function estimateTdeeChange(
+  oldInfo: ActivityInfo,
+  newInfo: ActivityInfo,
+  bmr?: number | null,
+): TDEEChangeEstimate | null {
   if (!bmr) {
     return null;
   }
@@ -256,44 +292,55 @@ export function calculatePreviewBmr(
 }
 
 export function activityInfoEquals(left: ActivityInfo, right: ActivityInfo): boolean {
+  const leftBaseTypes = getBaseActivityTypes(left.activity_type);
+  const rightBaseTypes = getBaseActivityTypes(right.activity_type);
   return (
     left.sessions_per_week === right.sessions_per_week &&
     left.minutes_per_session === right.minutes_per_session &&
     left.workout_style === right.workout_style &&
-    left.activity_type.length === right.activity_type.length &&
-    left.activity_type.every((item) => right.activity_type.includes(item))
+    left.sub_activity === right.sub_activity &&
+    leftBaseTypes.length === rightBaseTypes.length &&
+    leftBaseTypes.every((item) => rightBaseTypes.includes(item))
   );
 }
 
-function ActivityChangeNotice({ estimate }: { estimate?: TDEEChangeEstimate | null }) {
-  const { t } = useTranslation(["profile"]);
+function ActivityChangeNotice({ estimate }: { estimate: TDEEChangeEstimate }) {
+  const { t } = useTranslation("profile");
 
-  if (!estimate) {
-    return null;
+  if (estimate.difference === 0) {
+    return (
+      <View style={[styles.noticeCard, styles.noticeNeutral]}>
+        <Text style={styles.noticeTitle}>{t("activityPicker.notice.neutralTitle")}</Text>
+        <Text style={styles.noticeText}>{t("activityPicker.notice.neutralText")}</Text>
+      </View>
+    );
   }
-  const increase = estimate.difference >= 0;
+
+  const increase = estimate.difference > 0;
+  const difference = Math.abs(estimate.difference);
+  const percent = formatSignedNumber(estimate.percent_change);
+
   return (
     <View style={[styles.noticeCard, increase ? styles.noticeIncrease : styles.noticeDecrease]}>
       <Text style={styles.noticeTitle}>
-        {increase ? t("profile:activityPicker.notice.increaseTitle") : t("profile:activityPicker.notice.decreaseTitle")}
+        {increase ? t("activityPicker.notice.increaseTitle") : t("activityPicker.notice.decreaseTitle")}
       </Text>
       <Text style={styles.noticeText}>
-        {t("profile:activityPicker.notice.change", {
-          direction: increase
-            ? t("profile:activityPicker.notice.increaseVerb")
-            : t("profile:activityPicker.notice.decreaseVerb"),
-          difference: formatSignedNumber(estimate.difference),
-          percent: formatSignedNumber(estimate.percent_change),
-        })}
+        {increase
+          ? t("activityPicker.notice.increaseText", { difference, percent })
+          : t("activityPicker.notice.decreaseText", { difference, percent })}
       </Text>
-      <Text style={styles.noticeText}>{t("profile:activityPicker.notice.averageHint")}</Text>
-      <Text style={styles.noticeText}>{t("profile:activityPicker.notice.saveHint")}</Text>
+      <Text style={styles.noticeText}>
+        {increase ? t("activityPicker.notice.increaseHint") : t("activityPicker.notice.decreaseHint")}
+      </Text>
+      <Text style={styles.noticeText}>{t("activityPicker.notice.saveReady")}</Text>
     </View>
   );
 }
 
 function getActivitySummary(info: ActivityInfo): { weeklyMinutes: number; level: ActivityLevel } {
-  const weeklyMinutes = info.sessions_per_week * info.minutes_per_session;
+  const isSedentary = getBaseActivityTypes(info.activity_type).includes("sedentary");
+  const weeklyMinutes = isSedentary ? 0 : info.sessions_per_week * info.minutes_per_session;
   return {
     weeklyMinutes,
     level: getActivityLevelFromInfo(info),
@@ -301,33 +348,95 @@ function getActivitySummary(info: ActivityInfo): { weeklyMinutes: number; level:
 }
 
 function getActivityMultiplier(info: ActivityInfo): number {
-  const level = getActivityLevelFromInfo(info);
-  const base = {
-    sedentary: 1.2,
-    light: 1.375,
-    moderate: 1.55,
-    active: 1.725,
-    very_active: 1.9,
-  }[level];
-  const styleFactor = {
-    interval: 0.9,
-    continuous: 1.1,
-    mixed: 1.0,
-  }[info.workout_style];
-  return Math.min(Math.max(base * styleFactor, 1.2), 1.9);
-}
-
-function sanitizeActivityTypes(value: ActivityType[] | null | undefined): ActivityType[] {
-  if (!value?.length) {
-    return DEFAULT_ACTIVITY_INFO.activity_type;
+  if (getBaseActivityTypes(info.activity_type).includes("sedentary")) {
+    return 1.2;
   }
-  const allowed = new Set(ACTIVITY_OPTIONS.map((item) => item.value));
-  const next = value.filter((item) => allowed.has(item));
-  return next.length ? next : DEFAULT_ACTIVITY_INFO.activity_type;
+
+  const weeklyMinutes = info.sessions_per_week * info.minutes_per_session;
+  let multiplier = 1.2;
+  if (weeklyMinutes < 60) {
+    multiplier = 1.2;
+  } else if (weeklyMinutes < 150) {
+    multiplier = 1.375;
+  } else if (weeklyMinutes < 300) {
+    multiplier = 1.55;
+  } else if (weeklyMinutes <= 420) {
+    multiplier = 1.725;
+  } else {
+    multiplier = 1.9;
+  }
+
+  const intensityFactor = {
+    light: 0.85,
+    moderate: 1.0,
+    hard: 1.1,
+    intense: 1.2,
+  }[info.workout_style];
+
+  return Math.min(Math.max(multiplier * intensityFactor, 1.2), 1.9);
 }
 
-function normalizeWorkoutStyle(value: WorkoutStyle | null | undefined): WorkoutStyle {
-  return value === "interval" || value === "continuous" || value === "mixed" ? value : DEFAULT_ACTIVITY_INFO.workout_style;
+function splitActivityTypes(value: ActivityType[] | null | undefined): {
+  activityTypes: ActivityType[];
+  subActivity: string | null;
+} {
+  if (!value?.length) {
+    return {
+      activityTypes: getBaseActivityTypes(DEFAULT_ACTIVITY_INFO.activity_type),
+      subActivity: DEFAULT_ACTIVITY_INFO.sub_activity,
+    };
+  }
+
+  const subItem = value.find((item) => item.startsWith("sub:"));
+  const subActivity = subItem ? subItem.slice(4) : null;
+  const activityTypes = normalizeBaseTypes(value.filter((item) => !item.startsWith("sub:")));
+  return { activityTypes, subActivity: keepSubActivityForTypes(activityTypes, subActivity) };
+}
+
+function composeActivityTypes(types: string[], subActivity: string | null | undefined): ActivityType[] {
+  const baseTypes = normalizeBaseTypes(types);
+  const next: ActivityType[] = [...baseTypes];
+  const safeSubActivity = keepSubActivityForTypes(baseTypes, subActivity ?? null);
+  if (safeSubActivity) {
+    next.push(`sub:${safeSubActivity}` as ActivityType);
+  }
+  return next;
+}
+
+function getBaseActivityTypes(types: ActivityType[]): ActivityType[] {
+  return normalizeBaseTypes(types.filter((item) => !item.startsWith("sub:")));
+}
+
+function normalizeBaseTypes(types: string[]): ActivityType[] {
+  const allowed = new Set(BASE_ACTIVITY_TYPES);
+  const unique = types.filter((item, index) => allowed.has(item as ActivityType) && types.indexOf(item) === index);
+  if (unique.includes("sedentary")) {
+    return ["sedentary"];
+  }
+  return unique.length ? (unique as ActivityType[]) : getBaseActivityTypes(DEFAULT_ACTIVITY_INFO.activity_type);
+}
+
+function keepSubActivityForTypes(types: string[], subActivity: string | null): string | null {
+  if (!subActivity) {
+    return null;
+  }
+  if (types.includes("sports") && subActivity.startsWith("sports:")) {
+    return subActivity;
+  }
+  if (types.includes("martial_arts") && subActivity.startsWith("martial_arts:")) {
+    return subActivity;
+  }
+  return null;
+}
+
+function normalizeIntensity(value: WorkoutStyle | null | undefined): ActivityIntensity {
+  if (value === "light" || value === "moderate" || value === "hard" || value === "intense") {
+    return value;
+  }
+  if (value === "continuous") {
+    return "hard";
+  }
+  return DEFAULT_ACTIVITY_INFO.workout_style;
 }
 
 function normalizeMinutes(value: number | null | undefined): number {
@@ -369,28 +478,6 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     lineHeight: 18,
   },
-  activityGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
-  },
-  activityCell: {
-    width: "48%",
-    minHeight: 54,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: spacing.sm,
-  },
-  activityText: {
-    color: colors.text,
-    fontSize: typography.caption,
-    fontWeight: "900",
-    textAlign: "center",
-  },
   optionRow: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -430,10 +517,11 @@ const styles = StyleSheet.create({
   optionTextActive: {
     color: colors.surface,
   },
-  styleList: {
+  intensityList: {
     gap: spacing.sm,
   },
-  styleCard: {
+  intensityCard: {
+    minHeight: 72,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
@@ -441,22 +529,36 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.xs,
   },
-  styleCardActive: {
+  intensityCardActive: {
     borderColor: colors.primary,
     backgroundColor: colors.primary,
   },
-  styleTitle: {
+  intensityHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  intensityEmoji: {
+    fontSize: 18,
+  },
+  intensityTitle: {
+    flex: 1,
     color: colors.text,
     fontSize: typography.caption,
     fontWeight: "900",
   },
-  styleDescription: {
+  inlineCheck: {
+    color: colors.surface,
+    fontSize: typography.body,
+    fontWeight: "900",
+  },
+  intensityText: {
     color: colors.textMuted,
     fontSize: typography.caption,
     fontWeight: "700",
     lineHeight: 18,
   },
-  styleDescriptionActive: {
+  intensityTextActive: {
     color: colors.surface,
   },
   previewCard: {
@@ -495,6 +597,10 @@ const styles = StyleSheet.create({
   noticeDecrease: {
     borderColor: colors.accent,
     backgroundColor: "#FFF7E6",
+  },
+  noticeNeutral: {
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceMuted,
   },
   noticeTitle: {
     color: colors.text,

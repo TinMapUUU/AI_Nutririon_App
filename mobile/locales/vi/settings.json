@@ -1,25 +1,39 @@
 {
-  "eyebrow": "Tài khoản",
-  "title": "Cài đặt",
-  "appOptions": "Tùy chọn ứng dụng",
-  "security": "Bảo mật tài khoản",
-  "dangerZone": "Vùng nguy hiểm",
+  "eyebrow": "T\u00e0i kho\u1ea3n",
+  "title": "C\u00e0i \u0111\u1eb7t",
+  "appOptions": "T\u00f9y ch\u1ecdn \u1ee9ng d\u1ee5ng",
+  "security": "B\u1ea3o m\u1eadt t\u00e0i kho\u1ea3n",
+  "dangerZone": "V\u00f9ng nguy hi\u1ec3m",
   "language": {
-    "label": "Ngôn ngữ",
-    "current": "Giao diện tiếng Việt",
-    "vi": "Tiếng Việt",
-    "en": "English"
+    "label": "Ng\u00f4n ng\u1eef",
+    "current": "Giao di\u1ec7n ti\u1ebfng Vi\u1ec7t",
+    "vi": "Ti\u1ebfng Vi\u1ec7t",
+    "en": "English",
+    "choose": "Ch\u1ecdn ng\u00f4n ng\u1eef",
+    "loading": "\u0110ang t\u1ea3i ng\u00f4n ng\u1eef...",
+    "server": "T\u1eeb server"
   },
   "rows": {
-    "units": "Đơn vị",
+    "units": "\u0110\u01a1n v\u1ecb",
     "webDemo": "Web demo",
-    "authProvider": "Nhà cung cấp đăng nhập",
+    "authProvider": "Nh\u00e0 cung c\u1ea5p \u0111\u0103ng nh\u1eadp",
     "userId": "User ID"
   },
-  "securityNote": "Mật khẩu và email được quản lý trong Supabase Auth.",
-  "signOutNote": "Đăng xuất sẽ xóa phiên đăng nhập trên thiết bị hiện tại.",
+  "account": {
+    "email": "Email",
+    "phone": "S\u1ed1 \u0111i\u1ec7n tho\u1ea1i",
+    "password": "M\u1eadt kh\u1ea9u",
+    "verified": "\u0110\u00e3 x\u00e1c th\u1ef1c",
+    "unverified": "Ch\u01b0a x\u00e1c th\u1ef1c",
+    "changeEmail": "\u0110\u1ed5i email",
+    "changePhone": "\u0110\u1ed5i S\u0110T",
+    "changePassword": "\u0110\u1ed5i m\u1eadt kh\u1ea9u",
+    "comingSoon": "S\u1eafp ra m\u1eaft"
+  },
+  "securityNote": "Th\u00f4ng tin \u0111\u0103ng nh\u1eadp \u0111\u01b0\u1ee3c b\u1ea3o v\u1ec7. T\u00ednh n\u0103ng \u0111\u1ed5i email, S\u0110T v\u00e0 m\u1eadt kh\u1ea9u s\u1ebd \u0111\u01b0\u1ee3c m\u1edf sau.",
+  "signOutNote": "\u0110\u0103ng xu\u1ea5t s\u1ebd x\u00f3a phi\u00ean \u0111\u0103ng nh\u1eadp tr\u00ean thi\u1ebft b\u1ecb hi\u1ec7n t\u1ea1i.",
   "alerts": {
-    "signOutFailedTitle": "Đăng xuất thất bại",
-    "signOutFailedMessage": "Thử lại sau vài giây."
+    "signOutFailedTitle": "\u0110\u0103ng xu\u1ea5t th\u1ea5t b\u1ea1i",
+    "signOutFailedMessage": "Th\u1eed l\u1ea1i sau v\u00e0i gi\u00e2y."
   }
 }

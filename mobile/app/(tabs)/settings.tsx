@@ -1,19 +1,36 @@
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { type ReactNode } from "react";
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, LogOut, ShieldCheck, SlidersHorizontal } from "lucide-react-native";
+import {
+  ArrowLeft,
+  KeyRound,
+  LogOut,
+  Mail,
+  Phone,
+  ShieldCheck,
+  SlidersHorizontal,
+} from "lucide-react-native";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { colors, radius, spacing, typography } from "@/constants/theme";
-import { setAppLanguage, supportedLanguages, type AppLanguage } from "@/lib/i18n";
+import { supportedLanguages } from "@/lib/i18n";
 import { useAuthStore } from "@/stores/authStore";
 
 export default function SettingsScreen() {
   const router = useRouter();
   const { i18n, t } = useTranslation(["common", "settings", "errors"]);
-  const { backendUser, signOut, isLoading } = useAuthStore();
-  const activeLanguage = (i18n.resolvedLanguage ?? i18n.language).slice(0, 2) as AppLanguage;
+  const { backendUser, signOut, isLoading, setLocale } = useAuthStore();
+  const activeLanguage = (i18n.resolvedLanguage ?? i18n.language).slice(0, 2);
+  const languageOptions = supportedLanguages.filter((language) => ["vi", "en"].includes(language.code));
 
   async function handleSignOut() {
     try {
@@ -23,11 +40,15 @@ export default function SettingsScreen() {
     }
   }
 
-  async function handleLanguageChange(language: AppLanguage) {
+  async function handleLanguageChange(locale: string) {
+    if (locale === activeLanguage) {
+      return;
+    }
+
     try {
-      await setAppLanguage(language);
+      await setLocale(locale);
     } catch {
-      Alert.alert(t("errors:default", { defaultValue: "Có lỗi xảy ra. Vui lòng thử lại." }));
+      Alert.alert(t("errors:default", { defaultValue: "Something went wrong. Please try again." }));
     }
   }
 
@@ -45,7 +66,7 @@ export default function SettingsScreen() {
           <View>
             <Text style={styles.eyebrow}>{t("settings:eyebrow")}</Text>
             <Text style={styles.title}>{t("settings:title")}</Text>
-            <Text style={styles.subtitle}>{backendUser?.email}</Text>
+            <Text style={styles.subtitle}>{maskEmail(backendUser?.email)}</Text>
           </View>
         </View>
 
@@ -56,12 +77,12 @@ export default function SettingsScreen() {
           </View>
           <Text style={styles.rowLabel}>{t("settings:language.label")}</Text>
           <View style={styles.languageSegment}>
-            {supportedLanguages.map((language) => {
+            {languageOptions.map((language) => {
               const selected = activeLanguage === language.code;
               return (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityState={{ checked: selected }}
+                  accessibilityState={{ selected }}
                   key={language.code}
                   onPress={() => void handleLanguageChange(language.code)}
                   style={[styles.languageSegmentOption, selected ? styles.languageSegmentOptionActive : null]}
@@ -83,18 +104,32 @@ export default function SettingsScreen() {
             <ShieldCheck color={colors.primary} size={20} />
             <Text style={styles.sectionTitle}>{t("settings:security")}</Text>
           </View>
-          <SettingRow label={t("settings:rows.authProvider")} value="Supabase Auth" />
-          <SettingRow label={t("settings:rows.userId")} value={backendUser?.id ?? "--"} />
-          <Text style={styles.meta}>
-            {t("settings:securityNote")}
-          </Text>
+          <SecurityRow
+            actionLabel={t("settings:account.changeEmail")}
+            icon={<Mail color={colors.primary} size={18} />}
+            label={t("settings:account.email")}
+            value={maskEmail(backendUser?.email)}
+            verified={Boolean(backendUser?.email_verified)}
+          />
+          <SecurityRow
+            actionLabel={t("settings:account.changePhone")}
+            icon={<Phone color={colors.primary} size={18} />}
+            label={t("settings:account.phone")}
+            value={maskPhone(backendUser?.phone)}
+            verified={Boolean(backendUser?.phone_verified)}
+          />
+          <SecurityRow
+            actionLabel={t("settings:account.changePassword")}
+            icon={<KeyRound color={colors.primary} size={18} />}
+            label={t("settings:account.password")}
+            value="********"
+          />
+          <Text style={styles.meta}>{t("settings:securityNote")}</Text>
         </Card>
 
         <Card style={styles.panel}>
           <Text style={styles.sectionTitle}>{t("settings:dangerZone")}</Text>
-          <Text style={styles.meta}>
-            {t("settings:signOutNote")}
-          </Text>
+          <Text style={styles.meta}>{t("settings:signOutNote")}</Text>
           <Button
             icon={<LogOut color={colors.surface} size={18} />}
             loading={isLoading}
@@ -115,6 +150,69 @@ function SettingRow({ label, value }: { label: string; value: string }) {
       <Text style={styles.rowValue}>{value}</Text>
     </View>
   );
+}
+
+function SecurityRow({
+  actionLabel,
+  icon,
+  label,
+  value,
+  verified,
+}: {
+  actionLabel: string;
+  icon: ReactNode;
+  label: string;
+  value: string;
+  verified?: boolean;
+}) {
+  const { t } = useTranslation("settings");
+  const hasVerification = typeof verified === "boolean";
+
+  return (
+    <View style={styles.securityRow}>
+      <View style={styles.securityIcon}>{icon}</View>
+      <View style={styles.securityBody}>
+        <Text style={styles.securityLabel}>{label}</Text>
+        <Text style={styles.securityValue}>{value}</Text>
+        <View style={styles.badgeRow}>
+          {hasVerification ? (
+            <Text style={[styles.badge, verified ? styles.badgeVerified : styles.badgeUnverified]}>
+              {verified ? t("account.verified") : t("account.unverified")}
+            </Text>
+          ) : null}
+          <Text style={[styles.badge, styles.badgeMuted]}>{t("account.comingSoon")}</Text>
+        </View>
+      </View>
+      <Pressable disabled style={styles.disabledAction}>
+        <Text style={styles.disabledActionText}>{actionLabel}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function maskEmail(email: string | null | undefined): string {
+  if (!email) {
+    return "--";
+  }
+  const [name, domain] = email.split("@");
+  if (!name || !domain) {
+    return email;
+  }
+  return `${name[0]}***@${domain}`;
+}
+
+function maskPhone(phone: string | null | undefined): string {
+  if (!phone) {
+    return "--";
+  }
+  if (phone.includes("*")) {
+    return phone;
+  }
+  const normalized = phone.replace(/[^\d+]/g, "");
+  if (normalized.length < 7) {
+    return normalized;
+  }
+  return `${normalized.slice(0, 3)}****${normalized.slice(-3)}`;
 }
 
 const styles = StyleSheet.create({
@@ -190,18 +288,18 @@ const styles = StyleSheet.create({
     textAlign: "right",
   },
   languageSegment: {
-    minHeight: 48,
+    minHeight: 52,
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surfaceMuted,
     flexDirection: "row",
-    padding: 3,
-    gap: 3,
+    padding: 4,
+    gap: 4,
   },
   languageSegmentOption: {
     flex: 1,
-    minHeight: 48,
+    minHeight: 44,
     borderRadius: radius.pill,
     flexDirection: "row",
     alignItems: "center",
@@ -223,6 +321,74 @@ const styles = StyleSheet.create({
   languageSegmentLabelActive: {
     color: colors.surface,
     fontWeight: "900",
+  },
+  securityRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingTop: spacing.md,
+  },
+  securityIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.pill,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#E8F6EE",
+  },
+  securityBody: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  securityLabel: {
+    color: colors.text,
+    fontSize: typography.body,
+    fontWeight: "900",
+  },
+  securityValue: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    fontWeight: "700",
+  },
+  badgeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: spacing.xs,
+  },
+  badge: {
+    borderRadius: radius.pill,
+    overflow: "hidden",
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
+    fontSize: 11,
+    fontWeight: "900",
+  },
+  badgeVerified: {
+    backgroundColor: "#E8F6EE",
+    color: colors.primary,
+  },
+  badgeUnverified: {
+    backgroundColor: "#FEF3C7",
+    color: "#92400E",
+  },
+  badgeMuted: {
+    backgroundColor: colors.surfaceMuted,
+    color: colors.textMuted,
+  },
+  disabledAction: {
+    minHeight: 34,
+    borderRadius: radius.pill,
+    justifyContent: "center",
+    backgroundColor: colors.surfaceMuted,
+    paddingHorizontal: spacing.md,
+  },
+  disabledActionText: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    fontWeight: "800",
   },
   meta: {
     color: colors.textMuted,

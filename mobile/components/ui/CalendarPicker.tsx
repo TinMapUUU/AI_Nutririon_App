@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { Calendar } from "react-native-calendars";
+import { useTranslation } from "react-i18next";
 
 import { colors, radius, spacing, typography } from "@/constants/theme";
 
@@ -57,6 +58,7 @@ export function CalendarPicker({
   datesWithLogs,
   onMonthChange,
 }: CalendarPickerProps) {
+  const { t } = useTranslation("common");
   const [visibleMonth, setVisibleMonth] = useState(getMonthStart(selectedDate));
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [pendingYear, setPendingYear] = useState(parseYearMonth(visibleMonth).year);
@@ -65,7 +67,7 @@ export function CalendarPicker({
   const currentYear = new Date().getFullYear();
   const years = useMemo(
     () => Array.from({ length: currentYear - START_YEAR + 1 }, (_, index) => START_YEAR + index),
-    [currentYear]
+    [currentYear],
   );
 
   useEffect(() => {
@@ -131,6 +133,15 @@ export function CalendarPicker({
     setIsPickerOpen(false);
   }
 
+  function getHeaderLabel(dateValue: string): string {
+    const { year, month } = parseYearMonth(dateValue);
+    return t("calendar.header", {
+      month,
+      monthName: t(`calendar.monthNames.${month}`),
+      year,
+    });
+  }
+
   return (
     <View style={styles.container}>
       <Calendar
@@ -146,7 +157,7 @@ export function CalendarPicker({
         onMonthChange={handleMonthChange}
         renderHeader={() => (
           <TouchableOpacity accessibilityRole="button" onPress={openPicker} style={styles.headerButton}>
-            <Text style={styles.headerTitle}>{formatHeaderLabel(visibleMonth)}</Text>
+            <Text style={styles.headerTitle}>{getHeaderLabel(visibleMonth)}</Text>
           </TouchableOpacity>
         )}
         theme={{
@@ -164,16 +175,16 @@ export function CalendarPicker({
         }}
       />
       <View style={styles.legend}>
-        <Text style={styles.legendText}>🟡 Thiếu calo</Text>
-        <Text style={styles.legendText}>🟢 Vừa đủ</Text>
-        <Text style={styles.legendText}>🔴 Quá lượng</Text>
+        <Text style={styles.legendText}>{t("calendar.legend.under")}</Text>
+        <Text style={styles.legendText}>{t("calendar.legend.balanced")}</Text>
+        <Text style={styles.legendText}>{t("calendar.legend.over")}</Text>
       </View>
 
       <Modal animationType="fade" transparent visible={isPickerOpen} onRequestClose={() => setIsPickerOpen(false)}>
         <Pressable style={styles.modalBackdrop} onPress={() => setIsPickerOpen(false)}>
           <Pressable style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Chọn tháng/năm</Text>
-            <Text style={styles.modalLabel}>Năm</Text>
+            <Text style={styles.modalTitle}>{t("calendar.pickMonthYear")}</Text>
+            <Text style={styles.modalLabel}>{t("calendar.year")}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.yearList}>
               {years.map((year) => (
                 <Pressable
@@ -187,7 +198,7 @@ export function CalendarPicker({
               ))}
             </ScrollView>
 
-            <Text style={styles.modalLabel}>Tháng</Text>
+            <Text style={styles.modalLabel}>{t("calendar.month")}</Text>
             <View style={styles.monthGrid}>
               {MONTHS.map((month) => (
                 <Pressable
@@ -197,7 +208,7 @@ export function CalendarPicker({
                   style={[styles.monthButton, pendingMonth === month ? styles.optionActive : null]}
                 >
                   <Text style={[styles.optionText, pendingMonth === month ? styles.optionTextActive : null]}>
-                    T{month}
+                    {t("calendar.monthShort", { month })}
                   </Text>
                 </Pressable>
               ))}
@@ -205,10 +216,10 @@ export function CalendarPicker({
 
             <View style={styles.modalActions}>
               <Pressable accessibilityRole="button" onPress={() => setIsPickerOpen(false)} style={styles.actionButton}>
-                <Text style={styles.actionText}>Đóng</Text>
+                <Text style={styles.actionText}>{t("actions.close")}</Text>
               </Pressable>
               <Pressable accessibilityRole="button" onPress={confirmPicker} style={[styles.actionButton, styles.confirmButton]}>
-                <Text style={[styles.actionText, styles.confirmText]}>Xác nhận</Text>
+                <Text style={[styles.actionText, styles.confirmText]}>{t("actions.confirm")}</Text>
               </Pressable>
             </View>
           </Pressable>
@@ -307,11 +318,6 @@ function parseYearMonth(dateValue: string): { year: number; month: number } {
     year: Number.isFinite(year) ? year : new Date().getFullYear(),
     month: Number.isFinite(month) ? month : new Date().getMonth() + 1,
   };
-}
-
-function formatHeaderLabel(dateValue: string): string {
-  const { year, month } = parseYearMonth(dateValue);
-  return `Tháng ${month}, ${year}`;
 }
 
 const styles = StyleSheet.create({

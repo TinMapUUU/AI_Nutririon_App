@@ -1,5 +1,13 @@
 # Database schema
 
+## Cập nhật 011 - i18n và bảo mật user
+
+Migration `backend/alembic/versions/011_i18n_user_security.py` bổ sung dữ liệu phục vụ đăng ký SĐT, trạng thái xác thực và đa ngôn ngữ:
+
+- `users`: thêm `phone` nullable unique, `phone_verified`, `email_verified`, `locale` mặc định `vi`.
+- `language_packs`: lưu language pack động cho admin thêm ngôn ngữ ngoài bundle (`locale`, `name`, `translations` JSONB, `is_active`, `version`, `updated_at`).
+- Index mới: `ix_users_phone_unique` cho SĐT khác null và `ix_language_packs_locale` cho lookup language pack.
+
 ## Tổng quan
 
 PostgreSQL 16 là database nghiệp vụ chính. Supabase chỉ quản lý identity; sau login frontend phải gọi backend sync để tạo/mirror user trong bảng `users`.

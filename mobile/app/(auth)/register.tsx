@@ -22,13 +22,28 @@ export default function RegisterScreen() {
   const { signUp, isLoading, error } = useAuthStore();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
 
-  const canSubmit = name.trim().length >= 2 && email.includes("@") && password.length >= 6;
+  const phoneError = phone.trim().length === 0 ? null : validatePhone(phone) ? null : t("register.phoneInvalid");
+  const canSubmit =
+    name.trim().length >= 2 &&
+    email.includes("@") &&
+    validatePhone(phone) &&
+    password.length >= 6;
 
   async function handleRegister() {
+    if (!phone.trim()) {
+      Alert.alert(t("register.phoneRequired"), t("register.phonePlaceholder"));
+      return;
+    }
+    if (!validatePhone(phone)) {
+      Alert.alert(t("register.phoneInvalid"), t("register.phonePlaceholder"));
+      return;
+    }
+
     try {
-      const hasSession = await signUp(email, password, name);
+      const hasSession = await signUp(email, password, name, normalizePhone(phone));
       if (hasSession) {
         router.replace("/(auth)/onboarding");
         return;
@@ -59,6 +74,15 @@ export default function RegisterScreen() {
             placeholder="you@example.com"
             value={email}
           />
+          <Input
+            autoComplete="tel"
+            keyboardType="phone-pad"
+            label={t("register.phone")}
+            onChangeText={setPhone}
+            placeholder={t("register.phonePlaceholder")}
+            value={phone}
+          />
+          {phoneError ? <Text style={styles.error}>{phoneError}</Text> : null}
           <Input
             autoCapitalize="none"
             label={t("register.password")}
@@ -121,3 +145,12 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
 });
+
+function normalizePhone(value: string): string {
+  return value.trim().replace(/\s+/g, "").replace(/-/g, "");
+}
+
+function validatePhone(value: string): boolean {
+  const normalized = normalizePhone(value);
+  return /^(0\d{9,10}|\+84\d{9,10})$/.test(normalized);
+}

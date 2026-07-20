@@ -16,7 +16,20 @@ from app.services.weight_goal_service import create_weight_goal_snapshot, get_or
 import uuid
 
 
-async def get_or_create_user(db: AsyncSession, user_id: str, email: str, name: str) -> User:
+async def get_or_create_user(
+    db: AsyncSession,
+    user_id: str,
+    email: str,
+    name: str,
+    phone: str | None = None,
+    phone_verified: bool = False,
+    email_verified: bool = False,
+    locale: str | None = None,
+) -> User:
+    if phone and not await _phone_available_for_user(db, phone, user_id):
+        phone = None
+        phone_verified = False
+
     existing_by_id = await _get_user_by_id(db, user_id)
     existing_by_email = await _get_user_by_email(db, email)
 
@@ -24,26 +37,80 @@ async def get_or_create_user(db: AsyncSession, user_id: str, email: str, name: s
         if existing_by_email and existing_by_email.id != existing_by_id.id:
             return await _merge_stale_email_user(db, existing_by_email, user_id, email, name, existing_by_id)
 
-        _apply_user_identity(existing_by_id, email, name)
+        await _apply_user_identity(
+            db,
+            existing_by_id,
+            email,
+            name,
+            phone=phone,
+            phone_verified=phone_verified,
+            email_verified=email_verified,
+            locale=locale,
+        )
         await _ensure_user_defaults(db, existing_by_id.id)
         await db.flush()
         return await _get_user_by_id(db, existing_by_id.id) or existing_by_id
 
     if existing_by_email:
-        return await _merge_stale_email_user(db, existing_by_email, user_id, email, name)
+        return await _merge_stale_email_user(
+            db,
+            existing_by_email,
+            user_id,
+            email,
+            name,
+            phone=phone,
+            phone_verified=phone_verified,
+            email_verified=email_verified,
+            locale=locale,
+        )
 
     try:
-        return await _insert_new_user(db, user_id, email, name)
+        return await _insert_new_user(
+            db,
+            user_id,
+            email,
+            name,
+            phone=phone,
+            phone_verified=phone_verified,
+            email_verified=email_verified,
+            locale=locale,
+        )
     except IntegrityError as exc:
         await db.rollback()
-        recovered = await _recover_user_after_integrity_error(db, user_id, email, name)
+        recovered = await _recover_user_after_integrity_error(
+            db,
+            user_id,
+            email,
+            name,
+            phone=phone,
+            phone_verified=phone_verified,
+            email_verified=email_verified,
+            locale=locale,
+        )
         if recovered:
             return recovered
         raise RuntimeError("Unable to recover user after duplicate auth sync conflict") from exc
 
 
-async def _insert_new_user(db: AsyncSession, user_id: str, email: str, name: str) -> User:
-    user = User(id=user_id, email=email, name=name)
+async def _insert_new_user(
+    db: AsyncSession,
+    user_id: str,
+    email: str,
+    name: str,
+    phone: str | None = None,
+    phone_verified: bool = False,
+    email_verified: bool = False,
+    locale: str | None = None,
+) -> User:
+    user = User(
+        id=user_id,
+        email=email,
+        name=name,
+        phone=phone,
+        phone_verified=phone_verified,
+        email_verified=email_verified,
+        locale=locale or "vi",
+    )
     user.profile = UserProfile(id=str(uuid.uuid4()), user_id=user_id)
     user.subscription = Subscription(
         id=str(uuid.uuid4()),
@@ -62,6 +129,10 @@ async def _recover_user_after_integrity_error(
     user_id: str,
     email: str,
     name: str,
+    phone: str | None = None,
+    phone_verified: bool = False,
+    email_verified: bool = False,
+    locale: str | None = None,
 ) -> User | None:
     existing_by_id = await _get_user_by_id(db, user_id)
     existing_by_email = await _get_user_by_email(db, email)
@@ -70,13 +141,32 @@ async def _recover_user_after_integrity_error(
         if existing_by_email and existing_by_email.id != existing_by_id.id:
             return await _merge_stale_email_user(db, existing_by_email, user_id, email, name, existing_by_id)
 
-        _apply_user_identity(existing_by_id, email, name)
+        await _apply_user_identity(
+            db,
+            existing_by_id,
+            email,
+            name,
+            phone=phone,
+            phone_verified=phone_verified,
+            email_verified=email_verified,
+            locale=locale,
+        )
         await _ensure_user_defaults(db, existing_by_id.id)
         await db.flush()
         return await _get_user_by_id(db, existing_by_id.id) or existing_by_id
 
     if existing_by_email:
-        return await _merge_stale_email_user(db, existing_by_email, user_id, email, name)
+        return await _merge_stale_email_user(
+            db,
+            existing_by_email,
+            user_id,
+            email,
+            name,
+            phone=phone,
+            phone_verified=phone_verified,
+            email_verified=email_verified,
+            locale=locale,
+        )
 
     return None
 
@@ -93,11 +183,32 @@ async def _get_user_by_email(db: AsyncSession, email: str) -> User | None:
     return result.scalar_one_or_none()
 
 
-def _apply_user_identity(user: User, email: str, name: str) -> None:
+async def _apply_user_identity(
+    db: AsyncSession,
+    user: User,
+    email: str,
+    name: str,
+    phone: str | None = None,
+    phone_verified: bool = False,
+    email_verified: bool = False,
+    locale: str | None = None,
+) -> None:
     if user.email != email:
         user.email = email
     if user.name != name:
         user.name = name
+    if phone and await _phone_available_for_user(db, phone, user.id):
+        user.phone = phone
+        user.phone_verified = phone_verified
+    if email_verified:
+        user.email_verified = True
+    if locale:
+        user.locale = locale
+
+
+async def _phone_available_for_user(db: AsyncSession, phone: str, user_id: str) -> bool:
+    result = await db.execute(select(User.id).where(User.phone == phone, User.id != user_id))
+    return result.scalar_one_or_none() is None
 
 
 async def _merge_stale_email_user(
@@ -107,16 +218,40 @@ async def _merge_stale_email_user(
     email: str,
     name: str,
     target_user: User | None = None,
+    phone: str | None = None,
+    phone_verified: bool = False,
+    email_verified: bool = False,
+    locale: str | None = None,
 ) -> User:
     stale_user_id = stale_user.id
     stale_user.email = _make_replaced_email(stale_user_id)
     await db.flush()
 
     if target_user is None:
-        target_user = User(id=user_id, email=email, name=name)
+        target_user = User(
+            id=user_id,
+            email=email,
+            name=name,
+            locale=locale or stale_user.locale or "vi",
+        )
         db.add(target_user)
     else:
-        _apply_user_identity(target_user, email, name)
+        await _apply_user_identity(
+            db,
+            target_user,
+            email,
+            name,
+            phone=phone,
+            phone_verified=phone_verified,
+            email_verified=email_verified,
+            locale=locale,
+        )
+
+    if phone and await _phone_available_for_user(db, phone, user_id):
+        target_user.phone = phone
+        target_user.phone_verified = phone_verified
+    if email_verified:
+        target_user.email_verified = True
 
     await db.flush()
     await _move_user_references(db, stale_user_id, user_id)
@@ -183,6 +318,8 @@ async def _ensure_user_defaults(db: AsyncSession, user_id: str) -> None:
 
 async def complete_onboarding(db: AsyncSession, user: User, data: OnboardingRequest) -> User:
     user.name = data.name
+    if data.phone:
+        user.phone = data.phone
     if data.age is not None:
         user.age = data.age
     if data.gender:
