@@ -104,12 +104,19 @@ function getExpoDevHost(): string | null {
 
 function resolveApiBaseUrl(): string {
   const envUrl = process.env.EXPO_PUBLIC_API_URL;
+  const nativeEnvUrl = process.env.EXPO_PUBLIC_API_URL_NATIVE?.trim();
   const envHost = getHostname(envUrl);
   const expoDevHost = getExpoDevHost();
 
+  if (Platform.OS !== "web" && nativeEnvUrl) {
+    return nativeEnvUrl;
+  }
+
   if (
     expoDevHost &&
-    (!envUrl || isLocalhost(envHost) || (isPrivateIPv4(envHost) && envHost !== expoDevHost))
+    (!envUrl ||
+      isLocalhost(envHost) ||
+      (isPrivateIPv4(envHost) && isPrivateIPv4(expoDevHost) && envHost !== expoDevHost))
   ) {
     return `http://${expoDevHost}:${DEFAULT_API_PORT}${DEFAULT_API_PATH}`;
   }
@@ -126,6 +133,7 @@ if (__DEV__) {
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   timeout: 30000,
+  ...(Platform.OS === "web" ? {} : { adapter: "fetch" as const }),
 });
 
 apiClient.interceptors.request.use(async (config) => {

@@ -27,6 +27,8 @@ import type { OnboardingPayload, UserProfileUpdatePayload, UserResponse, WeightG
 WebBrowser.maybeCompleteAuthSession();
 
 let authStateListenerRegistered = false;
+let backendSyncPromise: Promise<{ session: Session; user: UserResponse }> | null = null;
+let backendSyncUserId: string | null = null;
 
 type AuthState = {
   session: Session | null;
@@ -91,6 +93,25 @@ async function postSyncUser(session: Session): Promise<UserResponse> {
 }
 
 async function syncUserWithFreshToken(session: Session): Promise<{ session: Session; user: UserResponse }> {
+  if (backendSyncPromise && backendSyncUserId === session.user.id) {
+    return backendSyncPromise;
+  }
+
+  backendSyncUserId = session.user.id;
+  const currentSync = performBackendSync(session);
+  backendSyncPromise = currentSync;
+
+  try {
+    return await currentSync;
+  } finally {
+    if (backendSyncPromise === currentSync) {
+      backendSyncPromise = null;
+      backendSyncUserId = null;
+    }
+  }
+}
+
+async function performBackendSync(session: Session): Promise<{ session: Session; user: UserResponse }> {
   const freshSession = await getFreshSupabaseSession(session);
   if (!freshSession) {
     throw new Error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
@@ -163,20 +184,24 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           });
 
           if (nextSession) {
-            void get().syncBackend(nextSession).catch((error) => {
-              if (getApiStatusCode(error) === 401) {
-                void clearSupabaseSessionLocally().catch(() => undefined);
-              }
-              set({
-                session: null,
-                supabaseUser: null,
-                backendUser: null,
-                activeWeightGoal: null,
-                weightGoalHistory: [],
-                isOnboarded: false,
-                error: getApiErrorMessage(error),
+            // Supabase holds an internal auth lock while notifying this callback.
+            // Defer API work until the callback has returned to avoid a deadlock.
+            setTimeout(() => {
+              void get().syncBackend(nextSession).catch((error) => {
+                if (getApiStatusCode(error) === 401) {
+                  void clearSupabaseSessionLocally().catch(() => undefined);
+                }
+                set({
+                  session: null,
+                  supabaseUser: null,
+                  backendUser: null,
+                  activeWeightGoal: null,
+                  weightGoalHistory: [],
+                  isOnboarded: false,
+                  error: getApiErrorMessage(error),
+                });
               });
-            });
+            }, 0);
           } else {
             set({ backendUser: null, activeWeightGoal: null, weightGoalHistory: [], isOnboarded: false });
           }

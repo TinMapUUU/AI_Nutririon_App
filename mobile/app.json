@@ -30,7 +30,8 @@
           "cameraPermission": "Cho phep AI Nutrition chup anh bua an."
         }
       ],
-      "expo-font"
+      "expo-font",
+      "expo-localization"
     ],
     "extra": {
       "router": {

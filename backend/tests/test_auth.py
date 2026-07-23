@@ -1,8 +1,11 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ec
 from httpx import AsyncClient, ASGITransport
 from jose import jwt
+from jose.utils import base64url_encode
 
 from app.core import security
 from app.core.security import verify_supabase_token
@@ -85,3 +88,52 @@ async def test_verify_supabase_token_falls_back_to_remote_when_local_rejects(mon
     payload = await verify_supabase_token("externally-signed-token")
 
     assert payload["sub"] == "user-remote"
+
+
+@pytest.mark.asyncio
+async def test_verify_supabase_token_uses_es256_jwks(monkeypatch):
+    supabase_url = "https://example.supabase.co"
+    key_id = "test-es256-key"
+    private_key = ec.generate_private_key(ec.SECP256R1())
+    public_numbers = private_key.public_key().public_numbers()
+    private_pem = private_key.private_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
+    )
+
+    token = jwt.encode(
+        {
+            "sub": "user-es256",
+            "email": "es256@example.com",
+            "aud": "authenticated",
+            "iss": f"{supabase_url}/auth/v1",
+            "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
+        },
+        private_pem,
+        algorithm="ES256",
+        headers={"kid": key_id},
+    )
+
+    async def fake_get_jwks(force_refresh: bool = False) -> dict:
+        return {
+            "keys": [
+                {
+                    "alg": "ES256",
+                    "crv": "P-256",
+                    "kid": key_id,
+                    "kty": "EC",
+                    "use": "sig",
+                    "x": base64url_encode(public_numbers.x.to_bytes(32, "big")).decode(),
+                    "y": base64url_encode(public_numbers.y.to_bytes(32, "big")).decode(),
+                }
+            ]
+        }
+
+    monkeypatch.setattr(security.settings, "SUPABASE_URL", supabase_url)
+    monkeypatch.setattr(security, "get_supabase_jwks", fake_get_jwks)
+
+    payload = await verify_supabase_token(token)
+
+    assert payload["sub"] == "user-es256"
+    assert payload["email"] == "es256@example.com"
