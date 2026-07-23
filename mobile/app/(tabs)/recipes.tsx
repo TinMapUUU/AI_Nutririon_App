@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Image,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -14,7 +15,7 @@ import {
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import type { ImagePickerAsset } from "expo-image-picker";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import {
   Camera,
   Check,
@@ -431,6 +432,25 @@ function getIngredientSuggestion(error: unknown, fallbackDetail: string): Ingred
   };
 }
 
+function isQuotaGateError(error: unknown): boolean {
+  const record = getRecord(error);
+  const response = getRecord(record?.response);
+  const status = typeof response?.status === "number" ? response.status : null;
+  if (status === 402 || status === 429) {
+    return true;
+  }
+
+  const data = getRecord(getErrorData(error));
+  const detail = getRecord(data?.detail) ?? data;
+  const errorCode = String(detail?.error ?? detail?.code ?? "").toLowerCase();
+  if (errorCode === "soft_limit_reached" || errorCode === "premium_required") {
+    return true;
+  }
+
+  const message = getApiErrorMessage(error).toLowerCase();
+  return message.includes("quota") || message.includes("limit") || message.includes("giới hạn");
+}
+
 async function readAssetAsDataUrl(asset: ImagePickerAsset): Promise<string | null> {
   try {
     const response = await fetch(asset.uri);
@@ -483,6 +503,7 @@ function toDraftFromRecipe(recipe: Recipe): RecipeDraft {
 
 export default function RecipesScreen() {
   const { t } = useTranslation(["common", "recipes"]);
+  const router = useRouter();
   const { width } = useWindowDimensions();
   const { recipes: storeRecipes, fetchRecipes, isLoading, error: storeError } = useFoodStore();
   const [recipes, setRecipes] = useState<Recipe[]>([]);
@@ -530,6 +551,15 @@ export default function RecipesScreen() {
 
   const displayedRecipes = useMemo(() => sortRecipes(recipes), [recipes]);
 
+  function routeQuotaGateIfNative(error: unknown): boolean {
+    if (!isQuotaGateError(error) || Platform.OS === "web") {
+      return false;
+    }
+
+    router.push("/paywall");
+    return true;
+  }
+
   async function handleGenerateFromUrl() {
     const nextUrl = url.trim();
     if (!nextUrl) {
@@ -543,6 +573,9 @@ export default function RecipesScreen() {
       const generated = await generateRecipeFromUrl(nextUrl);
       setReview({ mode: "create", data: toDraftFromGenerated(generated, "url") });
     } catch (generateError) {
+      if (routeQuotaGateIfNative(generateError)) {
+        return;
+      }
       setUrlError(getApiErrorMessage(generateError));
     } finally {
       setIsGeneratingUrl(false);
@@ -609,6 +642,9 @@ export default function RecipesScreen() {
       });
       setImageStatus("confirming");
     } catch (generateError) {
+      if (routeQuotaGateIfNative(generateError)) {
+        return;
+      }
       const ingredient = getIngredientSuggestion(generateError, t("recipes:ingredientSuggestion.detailFallback"));
       if (ingredient) {
         setIngredientSuggestion(ingredient);
@@ -640,6 +676,9 @@ export default function RecipesScreen() {
       setIngredientSuggestion(null);
       setReview({ mode: "create", data: toDraftFromGenerated(imageRecipe, "image") });
     } catch (generateError) {
+      if (routeQuotaGateIfNative(generateError)) {
+        return;
+      }
       setImageError(getApiErrorMessage(generateError));
     } finally {
       setImageStatus("idle");

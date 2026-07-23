@@ -83,8 +83,37 @@ Sau khi Supabase login thành công, frontend gọi `POST /api/v1/auth/sync` đ�
 | GET | `/api/v1/subscriptions/me` | Có | Lấy subscription |
 | POST | `/api/v1/subscriptions/checkout` | Có | Tạo Stripe checkout URL |
 | POST | `/api/v1/subscriptions/webhook/stripe` | Không | Stripe webhook, verify signature |
+| GET | `/api/v1/payments/entitlement` | Có | Trả entitlement hiện tại từ subscription PostgreSQL |
+| POST | `/api/v1/payments/sync` | Có | Đọc RevenueCat subscriber và đồng bộ subscription; `revenueCatAppUserId` phải bằng current user ID |
+| POST | `/api/v1/payments/revenuecat/webhook` | RevenueCat secret | Nhận event RevenueCat, xử lý idempotent và trả `ok`/`duplicate` |
 
 ## Request/response đáng chú ý
+
+### RevenueCat entitlement và sync
+
+`GET /payments/entitlement` trả trạng thái backend hiện tại:
+
+```json
+{
+  "entitled": true,
+  "subscription": {
+    "product_id": "premium_annual",
+    "plan": "premium",
+    "status": "active"
+  }
+}
+```
+
+Sau native purchase hoặc restore thành công, `subscriptionStore` gọi:
+
+```http
+POST /api/v1/payments/sync
+Content-Type: application/json
+
+{"revenueCatAppUserId":"<current_user.id>"}
+```
+
+Backend từ chối `403` nếu app user ID không khớp user đang đăng nhập; lỗi cấu hình RevenueCat trả `503`, lỗi upstream sync trả `502`. Mobile không hiển thị raw exception từ các lỗi này trên paywall.
 
 ### `POST /auth/sync`
 

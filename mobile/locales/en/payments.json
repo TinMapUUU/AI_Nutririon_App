@@ -4,6 +4,98 @@
     "description": "You're using the app actively. Upgrade to Premium for a higher limit and more breathing room.",
     "usedToday": "Used: {{used}}/{{limit}} scans today",
     "resetNote": "Your scan limit resets when a new day starts.",
-    "upgrade": "Upgrade to Premium"
+    "upgrade": "Upgrade to Premium",
+    "nativeTitle": "AI Nutrition Premium",
+    "nativeSubtitle": "Scan meals, create recipes, and track nutrition more intelligently with AI.",
+    "webSubtitle": "Choose a package, then continue to web checkout.",
+    "previewTitle": "Expo Go preview",
+    "previewText": "You can review and select packages here. The final purchase step requires an EAS Development Build.",
+    "testBadge": "Test transaction",
+    "testNote": "No real payment will be charged in this development environment.",
+    "benefitsTitle": "Premium includes",
+    "benefits": {
+      "nutritionAnalysis": "AI-powered calorie and macro analysis",
+      "recipeGeneration": "Create recipes from a dish name or photo",
+      "recipeOptimization": "Optimize recipes for your nutrition goals",
+      "advancedDiary": "Advanced diary, calendar, and insights",
+      "adFree": "No ads"
+    },
+    "paidPlanNote": "All paid plans unlock the same core Premium features. AI limits depend on the selected plan.",
+    "choosePlan": "Choose your plan",
+    "badges": {
+      "popular": "Most popular",
+      "earlySupporter": "Early Supporter"
+    },
+    "priceUnavailable": "Price shown in Development Build",
+    "monthlyEquivalent": "Approximately {{price}} per month",
+    "creditsPerMonth": "{{count}} AI credits/month",
+    "detailTitle": "{{plan}} details",
+    "details": {
+      "lifetimeAccess": "Unlock core Premium features permanently.",
+      "creditsRefresh": "{{count}} AI credits refresh every month.",
+      "bonusCredits": "Includes {{count}} bonus credits on the first eligible purchase.",
+      "bonusNoExpiry": "Bonus credits do not expire.",
+      "noDefaultBonus": "No default bonus credits are included.",
+      "introPricing": "Introductory price {{introPrice}} for the first billing period, then {{price}}/{{cycle}}.",
+      "standardPricing": "Current store price: {{price}}/{{cycle}}.",
+      "oneTimePrice": "One-time payment of {{price}}.",
+      "autoRenew": "Automatically renews until canceled.",
+      "noAutoRenew": "No automatic renewal."
+    },
+    "disclosures": {
+      "recurringIntro": "{{introPrice}} for the first billing period, then renews automatically at {{price}}/{{cycle}} until canceled.",
+      "recurringStandard": "Renews automatically at {{price}}/{{cycle}} until canceled.",
+      "lifetime": "One-time payment of {{price}}. No automatic renewal.",
+      "pricePending": "The localized price and billing terms will be shown by the store before purchase."
+    },
+    "cta": {
+      "monthly": "Start monthly plan",
+      "annual": "Start annual plan",
+      "lifetime": "Unlock Lifetime Premium"
+    },
+    "packages": {
+      "monthly": {
+        "title": "Monthly",
+        "billingCycle": "month"
+      },
+      "annual": {
+        "title": "Annual",
+        "billingCycle": "year"
+      },
+      "lifetime": {
+        "title": "Lifetime",
+        "billingCycle": "one-time payment"
+      }
+    },
+    "restore": "Restore purchases",
+    "restoring": "Restoring...",
+    "terms": "Terms of Use",
+    "privacy": "Privacy Policy",
+    "retry": "Try again",
+    "footerNote": "Purchases are handled by RevenueCat Test Store in development builds.",
+    "webFooterNote": "Checkout opens from the existing RevenueCat web purchase link.",
+    "developmentBuildRequiredTitle": "Development Build required",
+    "developmentBuildRequiredMessage": "Expo Go is preview-only. Package selection works here, but purchases require an EAS Development Build.",
+    "restoreDevelopmentBuildMessage": "Expo Go is preview-only. Restoring purchases requires an EAS Development Build.",
+    "checkoutMissingTitle": "Checkout is not configured",
+    "checkoutMissingMessage": "The web checkout link for this package is not configured.",
+    "loginRequiredTitle": "Sign-in required",
+    "loginRequiredMessage": "Sign in again before upgrading.",
+    "purchaseSuccessTitle": "Purchase complete",
+    "purchaseSuccessMessage": "Premium is active on this account.",
+    "purchaseErrorTitle": "Purchase could not be completed",
+    "purchaseErrorMessage": "Please check your connection and try again. You have not been charged.",
+    "noOfferingTitle": "Plans are temporarily unavailable",
+    "noOfferingMessage": "We could not load the store packages. Please try again in a moment.",
+    "restoreSuccessTitle": "Purchases restored",
+    "restoreSuccessMessage": "Premium access has been restored for this account.",
+    "restoreEmptyTitle": "Nothing to restore",
+    "restoreEmptyMessage": "No active Premium purchase was found for this store account.",
+    "restoreErrorTitle": "Restore unavailable",
+    "restoreErrorMessage": "We could not restore purchases right now. Please try again.",
+    "legalLinkMissingTitle": "Link not configured",
+    "legalLinkMissingMessage": "This legal document link is not configured yet.",
+    "legalLinkErrorTitle": "Could not open link",
+    "legalLinkErrorMessage": "Please try opening this legal document again."
   }
 }

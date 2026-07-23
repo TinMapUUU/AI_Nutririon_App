@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -290,6 +291,10 @@ export default function ScanScreen() {
       const limitPayload = getScanLimitPayload(error);
       if (limitPayload) {
         setScanCounter(limitPayload);
+        if (Platform.OS !== "web") {
+          router.push("/paywall");
+          return;
+        }
         setPaywall(limitPayload);
       }
     }
@@ -370,7 +375,7 @@ export default function ScanScreen() {
   function handleUpgrade() {
     setPaywall(null);
     handleReset();
-    router.push("/(tabs)/profile");
+    router.push(Platform.OS === "web" ? "/(tabs)/profile" : "/paywall");
   }
 
   async function handleConfirm() {

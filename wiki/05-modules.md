@@ -36,6 +36,8 @@
 | `backend/app/api/v1/recipes.py` | `/recipes` CRUD, generate URL/ảnh, generate từ tên món, optimize, pin | Recipe cá nhân dùng `recipe_text`, `kcal`, `source`, `pinned`; GPT-4o trích/tối ưu theo profile; URL fetch hỗ trợ YouTube/Shorts, web recipe JSON-LD và TikTok caption với `source_reliability`; nhánh ảnh D1.6 dùng classifier ảnh, identify tên món rồi lookup công thức chuẩn từ knowledge base |
 | `backend/app/api/v1/subscriptions.py` | `/subscriptions/me`, checkout, webhook | Subscription và Stripe |
 | `backend/app/services/subscription_service.py` | Stripe session/webhook helpers | Verify webhook signature |
+| `backend/app/api/v1/payments.py` | `/payments/entitlement`, `/payments/sync`, `/payments/revenuecat/webhook` | Entitlement PostgreSQL, RevenueCat subscriber sync và webhook authorization |
+| `backend/app/services/payment_service.py` | RevenueCat REST sync, event application, entitlement helpers | `app_user_id` phải khớp user; event webhook xử lý idempotent |
 
 ## Backend models
 
@@ -59,20 +61,24 @@
 | `mobile/lib/storage.ts` | SecureStore native, localStorage web | Dùng cho Supabase session |
 | `mobile/stores/authStore.ts` | Auth, sync backend, onboarding, profile age, weight goal, sign out | `backendUser`, `activeWeightGoal`, `weightGoalHistory` là nguồn profile/macro trên UI; sau PUT weight goal hoặc đổi tuổi đều refresh active snapshot |
 | `mobile/stores/foodStore.ts` | Daily summary, search/log, scan, recipes | Web scan upload dùng `Blob/File`; refresh summary sau create/delete/confirm/log recipe theo `logged_at`; cache list recipes |
+| `mobile/services/revenueCatService.ts` | RevenueCat native adapter | Dùng Test API key trong `__DEV__`, phát hiện Expo Go, lấy Current Offering, purchase/restore/manage và kiểm tra entitlement `premium` |
+| `mobile/stores/subscriptionStore.ts` | Payment state và orchestration | Bind RevenueCat app user với backend user ID; purchase/restore đều sync `/payments/sync`; cancellation không tạo lỗi UI |
+| `mobile/lib/payments.ts` | Web checkout helper | Map ba product sang URL env và thêm `app_user_id`; không dùng trên native paywall |
 
 ## Mobile screens
 
 | Screen | File | Trạng thái |
 |---|---|---|
 | Root guard | `mobile/app/_layout.tsx` | Điều hướng auth/onboarding/tabs |
+| Paywall | `mobile/app/paywall.tsx` | Một route với Annual/Monthly/Lifetime selector; Annual mặc định; một shared detail pane và CTA; store price/intro data từ RevenueCat; Expo Go preview-only; restore, Terms, Privacy và `__DEV__` badge |
 | Tabs guard | `mobile/app/(tabs)/_layout.tsx` | Chặn vào tab nếu chưa auth/onboarding; ẩn Settings khỏi tab |
 | Login/Register | `mobile/app/(auth)/login.tsx`, `register.tsx` | Supabase email/password |
 | Onboarding | `mobile/app/(auth)/onboarding.tsx` | Wizard nhiều bước: thông tin cơ bản dùng `age`/ScrollPicker; mục tiêu cân nặng có Đề xuất, nút tốc độ và DatePicker có hard limit; bước vận động dùng `ActivityHabitPicker` + `ActivityPicker` với 11 loại hoạt động, sub-activity inline cho thể thao đội/võ thuật, số buổi/tuần, thời gian/buổi, cường độ `light/moderate/hard/intense`, sedentary hide details và TDEE preview realtime; kết quả calorie/macro, cảnh báo `is_feasible=false` và info BMR/TDEE |
 | Home | `mobile/app/(tabs)/index.tsx` | Daily dashboard with CalendarPicker trên `react-native-calendars`, dot ngày có log màu vàng/xanh/đỏ theo `ratio`, calorie SVG ring và macro bars theo profile; selected date sync qua `foodStore`, refetch summary khi tab focus; recent meal rows hỗ trợ food log, recipe log và fallback recipe đã xóa |
 | Diary | `mobile/app/(tabs)/diary.tsx` | CalendarPicker trên `react-native-calendars` thay nút ngày trước/sau, dot màu theo calories/goal, daily food log fetch theo selected date dùng chung với Home, grouped meal sections, bottom sheet search/add flow, recipe row có icon/serving label, fallback "Recipe da xoa" khi recipe null, long-press delete confirm, footer calorie progress; refetch khi tab focus |
-| Scan | `mobile/app/(tabs)/scan.tsx` | Camera/gallery upload, preview ảnh, loading nhận diện, badge model scan, confidence bar, nutrition preview realtime theo khẩu phần, serving selector 0.5/1/1.5/2 phần, advanced gram input, backend trả `serving_size_g` từ `local_pth`/`food_database_vn` hoặc `gpt4o.estimated_quantity_g` rồi UI fallback 100g, alternatives, retry lỗi, paywall modal khi API trả 429, scan counter cho Free, confirm lưu log và reset màn |
+| Scan | `mobile/app/(tabs)/scan.tsx` | Camera/gallery upload, serving selector và nutrition preview; khi quota lỗi, native mở `/paywall`, web giữ `PaywallModal`; confirm lưu log và reset màn |
 | Recipes | `mobile/app/(tabs)/recipes.tsx` | Search + nút Tạo; panel URL/ảnh; URL giữ flow review cũ; ảnh dùng state `idle/identifying/confirming/generating`, gọi `/identify-dish` trước rồi luôn dừng ở modal xác nhận tên món có ảnh bìa, input sửa trực tiếp và alternative chip chỉ điền lại tên; bấm "Tạo công thức" mới gọi `/generate-from-name`; nếu ảnh là nguyên liệu thô hiện nút "Tìm công thức"; popup review dùng badge xanh "Công thức từ database đầu bếp", tách generated ingredients thành "Nguyên liệu chính" (`is_required=true`) và "Nguyên liệu tùy chọn" (`is_required=false`) với amount scale theo servings đang nhập, optimize theo hồ sơ, lưu note; grid cards ảnh nền 2-3 cột, pin optimistic và card ghim đứng đầu |
-| Profile | `mobile/app/(tabs)/profile.tsx` | Section mục tiêu cân nặng giữ tốc độ/tuần read-only theo deadline; target date dùng DatePicker và backend tự tính lại calories; section thói quen vận động dùng `ActivityHabitPicker` + `ActivityPicker`, giữ lựa chọn đã lưu qua JSON `activity_type`, hiện TDEE change notice khi đổi bất kỳ field, nút "Lưu thay đổi" riêng gọi `PUT /profiles/me` và refresh active snapshot |
+| Profile | `mobile/app/(tabs)/profile.tsx` | Quản lý mục tiêu/vận động/subscription; native mở `/paywall` không truyền package để Annual mặc định, web giữ RevenueCat checkout URL theo nút gói |
 | Settings | `mobile/app/(tabs)/settings.tsx` | Dropdown ngôn ngữ có remote language packs, account security mask email/SĐT, ẩn UID/auth provider, logout |
 
 ## Recent onboarding update
@@ -96,4 +102,12 @@
 | `MacroRing` | Calorie progress ring |
 | `NutritionCard` | Macro tổng cũ, vẫn dùng được ở màn khác |
 | `FoodLogItem` | Row log món ăn; hỗ trợ food log, recipe log và fallback recipe đã xóa |
-| `PaywallModal` | Modal chặn scan khi Free user hết lượt; hiển thị `{scans_used}/{scans_limit}`, nút upgrade sang Profile và note lượt scan reset khi sang ngày mới |
+| `PaywallModal` | Modal quota dành cho web Scan; native dùng route `/paywall` |
+
+## Payment/Paywall
+
+- UI policy metadata trong `paywall.tsx` mô tả monthly `100`, annual `100 + 100 bonus`, lifetime `60 + 300 bonus`; đây chỉ là metadata hiển thị, backend/RevenueCat mới là nguồn enforcement.
+- Card dùng `StoreProduct.priceString`; không hardcode giá chính hoặc chuỗi test package. Intro offer chỉ render khi package data xác nhận có offer.
+- Một `selectedProductId` điều khiển shared detail/CTA; `purchaseLockRef` và loading state ngăn double-tap.
+- Expo Go không purchase/restore và chỉ Alert sau thao tác cuối. Development Build gọi store action, kiểm tra entitlement, sync backend rồi đóng paywall khi thành công.
+- Legal links đọc `EXPO_PUBLIC_TERMS_OF_USE_URL` và `EXPO_PUBLIC_PRIVACY_POLICY_URL`; repo chưa cung cấp URL pháp lý production.

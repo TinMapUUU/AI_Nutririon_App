@@ -85,7 +85,6 @@ export default function ProfileScreen() {
     isLoading: subscriptionStoreLoading,
     isNativeAvailable,
     openManageSubscription,
-    purchaseProduct,
     refreshCustomerInfo,
     restorePurchases,
   } = useSubscriptionStore();
@@ -113,6 +112,7 @@ export default function ProfileScreen() {
   const displayedSubscription = backendSubscription ?? subscription;
   const subscriptionLoading = loading || subscriptionStoreLoading;
   const subscriptionError = error ?? subscriptionStoreError;
+  const upgradeButtonLoading = Platform.OS === "web" ? subscriptionLoading : loading;
   const showNativeSubscriptionActions = Platform.OS !== "web" && isNativeAvailable;
   const localizedGoals = [
     { label: t("profile:goals.loseWeight"), value: "lose_weight" as const },
@@ -399,30 +399,24 @@ export default function ProfileScreen() {
       return;
     }
 
+    if (Platform.OS !== "web") {
+      router.push("/paywall");
+      return;
+    }
+
     setLoading(true);
     setError(null);
     try {
-      if (Platform.OS === "web" || !isNativeAvailable) {
-        const opened = await openRevenueCatCheckout(productId, backendUser.id);
-        if (!opened) {
-          Alert.alert(
-            t("profile:alerts.checkoutMissingTitle"),
-            t("profile:alerts.checkoutMissingMessage"),
-          );
-          return;
-        }
-        const entitlement = await syncRevenueCatEntitlement(backendUser.id);
-        setSubscription(entitlement.subscription);
+      const opened = await openRevenueCatCheckout(productId, backendUser.id);
+      if (!opened) {
+        Alert.alert(
+          t("profile:alerts.checkoutMissingTitle"),
+          t("profile:alerts.checkoutMissingMessage"),
+        );
         return;
       }
-
-      await initializeSubscription(backendUser.id);
-      const purchased = await purchaseProduct(productId);
-      if (purchased) {
-        const entitlement = await getEntitlement();
-        setSubscription(entitlement.subscription);
-        Alert.alert(t("profile:alerts.purchaseSuccessTitle"), t("profile:alerts.purchaseSuccessMessage"));
-      }
+      const entitlement = await syncRevenueCatEntitlement(backendUser.id);
+      setSubscription(entitlement.subscription);
     } catch (error) {
       setError(getApiErrorMessage(error));
     } finally {
@@ -706,18 +700,18 @@ export default function ProfileScreen() {
               </Text>
               {subscriptionError ? <Text style={styles.error}>{subscriptionError}</Text> : null}
               <Button
-                loading={subscriptionLoading}
+                loading={upgradeButtonLoading}
                 onPress={() => void handleUpgrade("premium_monthly")}
                 title={t("profile:subscription.plus")}
               />
               <Button
-                loading={subscriptionLoading}
+                loading={upgradeButtonLoading}
                 onPress={() => void handleUpgrade("premium_annual")}
                 title={t("profile:subscription.pro")}
                 variant="secondary"
               />
               <Button
-                loading={subscriptionLoading}
+                loading={upgradeButtonLoading}
                 onPress={() => void handleUpgrade("premium_lifetime")}
                 title={t("profile:subscription.lifetime")}
                 variant="secondary"

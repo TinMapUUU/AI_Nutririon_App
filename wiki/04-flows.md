@@ -184,8 +184,44 @@ Profile tập trung chỉnh mục tiêu dinh dưỡng. Settings tách riêng cho
 
 ### Mô tả
 
-Backend có Stripe checkout/webhook. Frontend hiện chỉ hiển thị subscription và thông báo payment chưa bật.
+Mobile dùng RevenueCat cho native IAP và giữ web checkout hiện có. `/paywall` là route duy nhất cho Monthly, Annual và Lifetime; card chỉ chọn gói, còn detail/CTA dùng chung. Annual được chọn mặc định.
 
-### Ghi chú
+### Native purchase
 
-Stripe không phải lựa chọn thuận tiện nếu merchant account không hỗ trợ Việt Nam. Giai đoạn sau nên chọn RevenueCat cho mobile IAP hoặc cổng thanh toán Việt Nam cho web.
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant P as /paywall
+  participant S as subscriptionStore
+  participant RC as RevenueCat
+  participant API as /payments/sync
+  U->>P: Chọn package
+  U->>P: Bấm shared CTA
+  alt Expo Go
+    P-->>U: Alert cần Development Build
+  else Development Build
+    P->>S: purchaseProduct(selectedProductId)
+    S->>RC: Purchases.purchasePackage(package)
+    RC-->>S: CustomerInfo
+    S->>API: Sync RevenueCat app user
+    API-->>S: Entitlement/subscription
+    S-->>P: Premium active
+    P-->>U: Thành công và đóng paywall
+  end
+```
+
+- `mobile/services/revenueCatService.ts` dùng `isRevenueCatExpoGoPreview()` để tách Expo Go khỏi Development Build.
+- Giá card lấy từ `Current Offering -> StoreProduct.priceString`; khi không có package data, UI dùng copy trung tính thay vì giá giả.
+- Intro price chỉ xuất hiện khi package có `introPrice` hoặc Android `introPhase`.
+- `subscriptionStore` xử lý user cancellation yên lặng, chặn lỗi raw khỏi UI và sync backend sau purchase/restore.
+- Restore chỉ gọi RevenueCat restore và backend sync; mobile không tự cấp bonus credit.
+
+### Entry point và web
+
+- Profile native, Scan/Recipes native khi chạm quota đều mở `/paywall`; Expo Go vẫn xem/chọn được package và chỉ cảnh báo khi bấm CTA.
+- Profile web giữ checkout URL theo product. Scan web tiếp tục dùng `PaywallModal`, sau đó điều hướng Profile; không cấu hình RevenueCat Web Billing trong phase này.
+- `__DEV__` hiển thị badge giao dịch thử nghiệm. Terms/Privacy dùng URL từ env và báo thân thiện nếu chưa cấu hình.
+
+### Giới hạn kiểm thử
+
+Typecheck, i18n check và web bundle đã pass. Purchase/restore/cancellation end-to-end vẫn cần Development Build trên thiết bị; không được coi Expo Go là bằng chứng purchase thành công.

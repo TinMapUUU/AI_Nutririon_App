@@ -112,6 +112,8 @@
     "currentWeight": "Current weight: {{value}}kg",
     "deadlineTooSoonMessage": "Choose a later date to keep weight change at a safe pace.",
     "deadlineTooSoonTitle": "Target deadline is too soon",
+    "developmentBuildRequiredMessage": "Expo Go is preview-only. To test purchases, open AI Nutrition in an EAS Development Build.",
+    "developmentBuildRequiredTitle": "Development Build required",
     "invalidHeight": "Enter height from 100 to 250cm.",
     "invalidValueTitle": "Invalid value",
     "invalidWeight": "Enter weight from 30 to 200kg.",

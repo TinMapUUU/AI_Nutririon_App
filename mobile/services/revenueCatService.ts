@@ -35,8 +35,12 @@ function isExpoGoRuntime(): boolean {
   );
 }
 
+export function isRevenueCatExpoGoPreview(): boolean {
+  return (Platform.OS === "ios" || Platform.OS === "android") && isExpoGoRuntime();
+}
+
 export function isRevenueCatNativeAvailable(): boolean {
-  return (Platform.OS === "ios" || Platform.OS === "android") && !isExpoGoRuntime();
+  return (Platform.OS === "ios" || Platform.OS === "android") && !isRevenueCatExpoGoPreview();
 }
 
 function getRevenueCatApiKey(): string {
