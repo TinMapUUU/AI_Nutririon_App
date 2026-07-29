@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Alert,
+  Modal,
   Platform,
   Pressable,
   RefreshControl,
@@ -10,9 +11,10 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { useRouter } from "expo-router";
-import { Crown, Save, Settings, Target } from "lucide-react-native";
+import { useFocusEffect, useRouter } from "expo-router";
+import { ChevronRight, Crown, Save, Settings, Target, X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -29,10 +31,20 @@ import {
 } from "@/components/ui/ActivityHabitPicker";
 import { getApiErrorMessage, getEntitlement, syncRevenueCatEntitlement } from "@/lib/api";
 import { openRevenueCatCheckout, type PremiumProductId } from "@/lib/payments";
+import { formatResetDate } from "@/lib/quota";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import { useAuthStore } from "@/stores/authStore";
 import { useSubscriptionStore } from "@/stores/subscriptionStore";
-import type { ActivityInfo, Subscription, TDEEChangeEstimate, UserProfile, WeightGoalResponse } from "@/types/api";
+import { useUsageStore } from "@/stores/usageStore";
+import { getRevenueCatEntitlement } from "@/services/revenueCatService";
+import type {
+  ActivityInfo,
+  Subscription,
+  TDEEChangeEstimate,
+  UsageQuota,
+  UserProfile,
+  WeightGoalResponse,
+} from "@/types/api";
 
 const goals = [
   { label: "Giam can", value: "lose_weight" },
@@ -66,8 +78,9 @@ const MAX_WEEKLY_GAIN = 0.5;
 
 export default function ProfileScreen() {
   const router = useRouter();
-  const { t } = useTranslation(["common", "profile"]);
+  const { i18n, t } = useTranslation("profile");
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const {
     backendUser,
     activeWeightGoal,
@@ -80,14 +93,25 @@ export default function ProfileScreen() {
   } = useAuthStore();
   const {
     backendSubscription,
+    backendSyncPending,
+    customerInfo,
+    currentPlanProductId,
     error: subscriptionStoreError,
     initializeSubscription,
     isLoading: subscriptionStoreLoading,
     isNativeAvailable,
+    isPremium,
     openManageSubscription,
     refreshCustomerInfo,
     restorePurchases,
   } = useSubscriptionStore();
+  const {
+    error: usageError,
+    isLoading: usageLoading,
+    refreshUsage,
+    resetUsage,
+    summary: usageSummary,
+  } = useUsageStore();
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -107,17 +131,32 @@ export default function ProfileScreen() {
   const [savedActivityInfo, setSavedActivityInfo] = useState<ActivityInfo>(() => normalizeActivityInfo(null));
   const [activityChangedField, setActivityChangedField] = useState<ActivityField | null>(null);
   const [activityChangeEstimate, setActivityChangeEstimate] = useState<TDEEChangeEstimate | null>(null);
+  const [editSection, setEditSection] = useState<"personal" | "goal" | "activity" | null>(null);
   const isWide = width >= 980;
   const profile = backendUser?.profile;
   const displayedSubscription = backendSubscription ?? subscription;
+  const activeProductId = currentPlanProductId ?? displayedSubscription?.product_id;
+  const displayedPlan =
+    activeProductId === "premium_lifetime"
+      ? t("dashboard.lifetimePremium")
+      : activeProductId === "premium_annual"
+      ? t("dashboard.annualPremium")
+      : activeProductId === "premium_monthly"
+      ? t("dashboard.monthlyPremium")
+      : isPremium
+      ? t("dashboard.premiumPlan")
+      : t("dashboard.freePlan");
+  const displayedStatus = isPremium
+    ? t("dashboard.activeStatus")
+    : displayedSubscription?.status ?? t("dashboard.inactiveStatus");
   const subscriptionLoading = loading || subscriptionStoreLoading;
   const subscriptionError = error ?? subscriptionStoreError;
   const upgradeButtonLoading = Platform.OS === "web" ? subscriptionLoading : loading;
   const showNativeSubscriptionActions = Platform.OS !== "web" && isNativeAvailable;
   const localizedGoals = [
-    { label: t("profile:goals.loseWeight"), value: "lose_weight" as const },
-    { label: t("profile:goals.maintain"), value: "maintain" as const },
-    { label: t("profile:goals.gainMuscle"), value: "gain_muscle" as const },
+    { label: t("goals.loseWeight"), value: "lose_weight" as const },
+    { label: t("goals.maintain"), value: "maintain" as const },
+    { label: t("goals.gainMuscle"), value: "gain_muscle" as const },
   ];
 
   const loadSubscription = useCallback(async () => {
@@ -148,6 +187,50 @@ export default function ProfileScreen() {
       setSubscription(backendSubscription);
     }
   }, [backendSubscription]);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      if (backendUser?.id) {
+        void refreshUsage({ silent: Boolean(useUsageStore.getState().summary) });
+      }
+      void refreshCustomerInfo().then(() => {
+        if (!__DEV__ || !active) {
+          return;
+        }
+        const state = useSubscriptionStore.getState();
+        const entitlement = getRevenueCatEntitlement(state.customerInfo);
+        console.debug("[Profile] subscription_card", {
+          active_entitlement_keys: state.customerInfo
+            ? Object.keys(state.customerInfo.entitlements.active)
+            : [],
+          backend_subscription_response: state.backendSubscription,
+          backend_sync_pending: state.backendSyncPending,
+          current_revenuecat_app_user_id: state.appUserId,
+          expiration_date: entitlement?.expirationDate ?? null,
+          is_premium: state.isPremium,
+          plan_displayed:
+            entitlement?.productIdentifier === "premium_lifetime"
+              ? "lifetime_premium"
+              : state.isPremium
+              ? "premium"
+              : state.backendSubscription?.plan ?? "free",
+          premium_entitlement: entitlement ?? null,
+          premium_product_identifier: entitlement?.productIdentifier ?? null,
+        });
+      });
+
+      return () => {
+        active = false;
+      };
+    }, [backendUser?.id, refreshCustomerInfo, refreshUsage]),
+  );
+
+  useEffect(() => {
+    if (!backendUser?.id) {
+      resetUsage();
+    }
+  }, [backendUser?.id, resetUsage]);
 
   useEffect(() => {
     const nextActivityInfo = normalizeActivityInfo(profile);
@@ -262,17 +345,18 @@ export default function ProfileScreen() {
       }
       setSaveMessage(
         isActivityDirty
-          ? t("profile:messages.activityUpdated")
+          ? t("messages.activityUpdated")
           : nextGoal
-          ? t("profile:messages.goalUpdated", { kcal: nextGoal.daily_calorie_goal })
-          : t("profile:messages.profileUpdated"),
+          ? t("messages.goalUpdated", { kcal: nextGoal.daily_calorie_goal })
+          : t("messages.profileUpdated"),
       );
       setActivityLevel(getActivityLevelFromInfo(activityInfo));
       setSavedActivityInfo(activityInfo);
       setActivityChangedField(null);
       setActivityChangeEstimate(null);
+      setEditSection(null);
     } catch {
-      Alert.alert(t("profile:alerts.updateFailedTitle"), t("profile:alerts.updateFailedMessage"));
+      Alert.alert(t("alerts.updateFailedTitle"), t("alerts.updateFailedMessage"));
     }
   }
 
@@ -288,14 +372,14 @@ export default function ProfileScreen() {
     const isHeight = field === "height";
     const currentValue = isHeight ? height : weight;
     Alert.alert(
-      isHeight ? t("profile:alerts.changeHeightTitle") : t("profile:alerts.updateWeightTitle"),
+      isHeight ? t("alerts.changeHeightTitle") : t("alerts.updateWeightTitle"),
       isHeight
-        ? t("profile:alerts.currentHeight", { value: currentValue })
-        : t("profile:alerts.currentWeight", { value: currentValue }),
+        ? t("alerts.currentHeight", { value: currentValue })
+        : t("alerts.currentWeight", { value: currentValue }),
       [
-        { text: t("common:actions.cancel"), style: "cancel" },
+        { text: t("actions.cancel", { ns: "common" }), style: "cancel" },
         {
-          text: isHeight ? t("profile:actions.change") : t("profile:actions.update"),
+          text: isHeight ? t("actions.change") : t("actions.update"),
           onPress: () => {
             setEditingMeasurement(field);
             setMeasurementDraft(String(currentValue));
@@ -318,8 +402,8 @@ export default function ProfileScreen() {
 
     if (!Number.isFinite(nextValue) || nextValue < min || nextValue > max) {
       Alert.alert(
-        t("profile:alerts.invalidValueTitle"),
-        isHeight ? t("profile:alerts.invalidHeight") : t("profile:alerts.invalidWeight"),
+        t("alerts.invalidValueTitle"),
+        isHeight ? t("alerts.invalidHeight") : t("alerts.invalidWeight"),
       );
       return;
     }
@@ -333,9 +417,9 @@ export default function ProfileScreen() {
         setWeight(roundedValue);
       }
       setEditingMeasurement(null);
-      setSaveMessage(isHeight ? t("profile:messages.heightUpdated") : t("profile:messages.weightUpdated"));
+      setSaveMessage(isHeight ? t("messages.heightUpdated") : t("messages.weightUpdated"));
     } catch {
-      Alert.alert(t("profile:alerts.updateFailedTitle"), t("profile:alerts.updateFailedMessage"));
+      Alert.alert(t("alerts.updateFailedTitle"), t("alerts.updateFailedMessage"));
     }
   }
 
@@ -356,12 +440,12 @@ export default function ProfileScreen() {
 
   async function saveTargetDateEdit() {
     if (!targetWeightValue) {
-      Alert.alert(t("profile:alerts.missingTargetWeightTitle"), t("profile:alerts.missingTargetWeightMessage"));
+      Alert.alert(t("alerts.missingTargetWeightTitle"), t("alerts.missingTargetWeightMessage"));
       return;
     }
 
     if (deadlineValidation?.status === "danger") {
-      Alert.alert(t("profile:alerts.deadlineTooSoonTitle"), t("profile:alerts.deadlineTooSoonMessage"));
+      Alert.alert(t("alerts.deadlineTooSoonTitle"), t("alerts.deadlineTooSoonMessage"));
       return;
     }
 
@@ -380,22 +464,23 @@ export default function ProfileScreen() {
       });
       setTargetDate(draftTargetDate);
       setIsEditingTargetDate(false);
-      setSaveMessage(t("profile:messages.deadlineUpdated", { kcal: nextGoal.daily_calorie_goal }));
+      setSaveMessage(t("messages.deadlineUpdated", { kcal: nextGoal.daily_calorie_goal }));
     } catch {
-      Alert.alert(t("profile:alerts.updateFailedTitle"), t("profile:alerts.updateFailedMessage"));
+      Alert.alert(t("alerts.updateFailedTitle"), t("alerts.updateFailedMessage"));
     }
   }
 
   function handleRefresh() {
     void loadSubscription();
     void refreshCustomerInfo();
+    void refreshUsage();
     void loadActiveWeightGoal();
     void loadWeightGoalHistory();
   }
 
   async function handleUpgrade(productId: PremiumProductId) {
     if (!backendUser?.id) {
-      Alert.alert(t("profile:alerts.loginRequiredTitle"), t("profile:alerts.loginRequiredMessage"));
+      Alert.alert(t("alerts.loginRequiredTitle"), t("alerts.loginRequiredMessage"));
       return;
     }
 
@@ -410,13 +495,14 @@ export default function ProfileScreen() {
       const opened = await openRevenueCatCheckout(productId, backendUser.id);
       if (!opened) {
         Alert.alert(
-          t("profile:alerts.checkoutMissingTitle"),
-          t("profile:alerts.checkoutMissingMessage"),
+          t("alerts.checkoutMissingTitle"),
+          t("alerts.checkoutMissingMessage"),
         );
         return;
       }
       const entitlement = await syncRevenueCatEntitlement(backendUser.id);
       setSubscription(entitlement.subscription);
+      void refreshUsage();
     } catch (error) {
       setError(getApiErrorMessage(error));
     } finally {
@@ -426,7 +512,7 @@ export default function ProfileScreen() {
 
   async function handleRestorePurchases() {
     if (!backendUser?.id) {
-      Alert.alert(t("profile:alerts.loginRequiredTitle"), t("profile:alerts.loginRequiredMessage"));
+      Alert.alert(t("alerts.loginRequiredTitle"), t("alerts.loginRequiredMessage"));
       return;
     }
 
@@ -437,9 +523,10 @@ export default function ProfileScreen() {
       const restored = await restorePurchases();
       const entitlement = await getEntitlement();
       setSubscription(entitlement.subscription);
+      void refreshUsage();
       Alert.alert(
-        restored ? t("profile:alerts.restoreSuccessTitle") : t("profile:alerts.restoreEmptyTitle"),
-        restored ? t("profile:alerts.restoreSuccessMessage") : t("profile:alerts.restoreEmptyMessage"),
+        restored ? t("alerts.restoreSuccessTitle") : t("alerts.restoreEmptyTitle"),
+        restored ? t("alerts.restoreSuccessMessage") : t("alerts.restoreEmptyMessage"),
       );
     } catch (error) {
       setError(getApiErrorMessage(error));
@@ -451,7 +538,7 @@ export default function ProfileScreen() {
   async function handleManageSubscription() {
     const opened = await openManageSubscription();
     if (!opened) {
-      Alert.alert(t("profile:alerts.manageUnavailableTitle"), t("profile:alerts.manageUnavailableMessage"));
+      Alert.alert(t("alerts.manageUnavailableTitle"), t("alerts.manageUnavailableMessage"));
     }
   }
 
@@ -459,284 +546,238 @@ export default function ProfileScreen() {
   const displayWeight = activeWeightGoal?.current_weight_kg ?? profile?.weight_kg;
   const displayWeeklyGoal = parseOptionalNumber(weeklyGoal);
   const canConfirmTargetDate = Boolean(targetWeightValue) && deadlineValidation?.status !== "danger";
+  const remainingWeight =
+    displayWeight != null && targetWeightValue != null
+      ? Math.max(Math.abs(displayWeight - targetWeightValue), 0)
+      : null;
+  const activityTypeLabel = activityInfo.activity_type.length
+    ? activityInfo.activity_type.map(formatEnum).join(", ")
+    : "--";
+  const usageLocale = i18n.resolvedLanguage ?? i18n.language ?? "vi";
+  const usageResetDate = usageSummary
+    ? formatResetDate(usageSummary.reset_at, usageLocale)
+    : null;
 
   return (
     <ScrollView
-      contentContainerStyle={styles.page}
+      contentContainerStyle={[styles.page, { paddingBottom: Math.max(insets.bottom, spacing.md) + 74 }]}
       refreshControl={<RefreshControl refreshing={subscriptionLoading} onRefresh={handleRefresh} />}
     >
       <View style={styles.content}>
-        <View style={[styles.header, isWide ? styles.headerWide : null]}>
+        <View style={styles.header}>
           <View style={styles.headerText}>
-            <Text style={styles.eyebrow}>{t("profile:eyebrow")}</Text>
-            <Text style={styles.title}>{t("profile:title")}</Text>
-            <Text style={styles.subtitle}>{backendUser?.email}</Text>
+            <Text style={styles.eyebrow}>{t("eyebrow")}</Text>
+            <Text style={styles.title}>{t("title")}</Text>
+            <Text numberOfLines={1} style={styles.subtitle}>{backendUser?.email ?? "--"}</Text>
           </View>
-          <Button
-            icon={<Settings color={colors.text} size={18} />}
+          <Pressable
+            accessibilityLabel={t("actions.settings")}
+            accessibilityRole="button"
             onPress={() => router.push("/(tabs)/settings")}
-            title={t("profile:actions.settings")}
-            variant="secondary"
-            style={isWide ? styles.settingsButton : null}
-          />
+            style={styles.iconButton}
+          >
+            <Settings color={colors.text} size={20} />
+          </Pressable>
         </View>
 
         <View style={styles.metricGrid}>
-          <ProfileMetric label={t("profile:metrics.age")} value={displayAge ? `${displayAge}` : "--"} />
-          <ProfileMetric label={t("profile:metrics.height")} value={height ? `${height}cm` : "--"} />
-          <ProfileMetric label={t("profile:metrics.weight")} value={displayWeight ? `${displayWeight}kg` : "--"} />
-          <ProfileMetric label={t("profile:metrics.dailyGoal")} value={dailyTarget ? `${dailyTarget} kcal` : "--"} />
-          <ProfileMetric label={t("profile:metrics.currentPlan")} value={displayedSubscription?.plan ?? "free"} />
+          <ProfileMetric label={t("dashboard.currentWeight")} value={formatUnit(displayWeight, "kg")} />
+          <ProfileMetric label={t("dashboard.targetWeight")} value={formatUnit(targetWeightValue, "kg")} />
+          <ProfileMetric label={t("dashboard.dailyTarget")} value={formatUnit(dailyTarget, "kcal")} />
+          <ProfileMetric label={t("dashboard.weeklyRate")} value={displayWeeklyGoal ? t("values.weeklyKg", { value: formatNumber(displayWeeklyGoal) }) : "--"} />
         </View>
 
-        <View style={[styles.mainGrid, isWide ? styles.mainGridWide : null]}>
-          <Card style={[styles.formPanel, isWide ? styles.formPanelWide : null]}>
-            <View style={styles.iconTitleRow}>
-              <Target color={colors.primary} size={20} />
-              <Text style={styles.sectionTitle}>{t("profile:weightGoal.title")}</Text>
-            </View>
+        <Card style={styles.compactCard}>
+          <View style={styles.sectionHeading}>
+            <Text style={styles.sectionTitle}>{t("dashboard.weightProgress")}</Text>
+            <Text style={styles.goalBadge}>{localizedGoals.find((item) => item.value === goal)?.label}</Text>
+          </View>
+          <View style={styles.progressStats}>
+            <CompactStat label={t("dashboard.current")} value={formatUnit(displayWeight, "kg")} />
+            <CompactStat label={t("dashboard.target")} value={formatUnit(targetWeightValue, "kg")} />
+            <CompactStat label={t("dashboard.remaining")} value={formatUnit(remainingWeight, "kg")} />
+          </View>
+          <InfoRow
+            label={t("dashboard.targetDate")}
+            value={goal === "maintain" || !targetDate ? "--" : formatDisplayDate(targetDate)}
+          />
+        </Card>
 
-            <View style={styles.staticInfoList}>
-              <StaticProfileRow
-                label={t("profile:fields.age")}
-                note={t("profile:notes.ageAutoUpdate")}
-                value={displayAge ? t("profile:values.age", { value: displayAge }) : "--"}
+        <ProfileNavigationRow
+          onPress={() => setEditSection("personal")}
+          title={t("dashboard.personalInformation")}
+          summary={[
+            displayAge ? t("values.age", { value: displayAge }) : "--",
+            formatUnit(profile?.height_cm, "cm"),
+            formatUnit(displayWeight, "kg"),
+          ].join(" · ")}
+        />
+        <ProfileNavigationRow
+          onPress={() => setEditSection("goal")}
+          title={t("dashboard.goalSettings")}
+          summary={[
+            formatUnit(targetWeightValue, "kg"),
+            localizedGoals.find((item) => item.value === goal)?.label ?? "--",
+            displayWeeklyGoal ? t("values.weeklyKg", { value: formatNumber(displayWeeklyGoal) }) : "--",
+          ].join(" · ")}
+        />
+        <ProfileNavigationRow
+          onPress={() => setEditSection("activity")}
+          title={t("dashboard.activitySettings")}
+          summary={`${t(`activityLevels.${activityLevel}`)} · ${activityTypeLabel}`}
+        />
+
+        <Card style={styles.compactCard}>
+          <Text style={styles.sectionTitle}>{t("dashboard.nutritionTargets")}</Text>
+          <View style={styles.nutritionRow}>
+            <CompactStat label="BMR" value={formatUnit(activeWeightGoal?.bmr, "kcal")} />
+            <CompactStat label="TDEE" value={formatUnit(activeWeightGoal?.tdee, "kcal")} />
+          </View>
+          <View style={styles.nutritionRow}>
+            <CompactStat label={t("dashboard.protein")} value={formatMacro(activeWeightGoal?.protein_g ?? profile?.daily_protein_goal_g)} />
+            <CompactStat label={t("dashboard.carbs")} value={formatMacro(activeWeightGoal?.carb_g ?? profile?.daily_carbs_goal_g)} />
+            <CompactStat label={t("dashboard.fat")} value={formatMacro(activeWeightGoal?.fat_g ?? profile?.daily_fat_goal_g)} />
+          </View>
+        </Card>
+
+        <Card style={styles.compactCard}>
+          <Text style={styles.sectionTitle}>{t("dashboard.recentHistory")}</Text>
+          {weightGoalHistory.slice(0, 3).map((item) => (
+            <InfoRow key={item.id} label={formatDisplayDate(item.calculated_at.slice(0, 10))} value={formatUnit(item.daily_calorie_goal, "kcal")} />
+          ))}
+          {weightGoalHistory.length === 0 ? <Text style={styles.meta}>{t("history.empty")}</Text> : null}
+        </Card>
+
+        <Card style={styles.compactCard}>
+          <Text style={styles.sectionTitle}>{t("usage.monthlyTitle")}</Text>
+          {!usageSummary && (usageLoading || !usageError) ? (
+            <UsageSkeleton />
+          ) : usageSummary ? (
+            <>
+              <UsageProgress
+                label={t("usage.foodScan")}
+                quota={usageSummary.quotas.nutrition_scan}
+                remainingText={t("usage.remainingFormat", {
+                  limit: usageSummary.quotas.nutrition_scan.limit,
+                  remaining: usageSummary.quotas.nutrition_scan.remaining,
+                })}
               />
-              <StaticProfileRow
-                label={t("profile:fields.height")}
-                note={t("profile:notes.heightStable")}
-                onPress={() => startMeasurementEdit("height")}
-                value={`${height}cm`}
+              <UsageProgress
+                label={t("usage.recipeAi")}
+                quota={usageSummary.quotas.recipe_ai}
+                remainingText={t("usage.remainingFormat", {
+                  limit: usageSummary.quotas.recipe_ai.limit,
+                  remaining: usageSummary.quotas.recipe_ai.remaining,
+                })}
               />
-              <StaticProfileRow
-                label={t("profile:fields.currentWeight")}
-                note={t("profile:notes.weightReminder")}
-                noteVariant="success"
-                onPress={() => startMeasurementEdit("weight")}
-                value={`${weight}kg`}
-              />
-            </View>
-
-            {editingMeasurement ? (
-              <View style={styles.measurementEditor}>
-                <Input
-                  keyboardType="numeric"
-                  label={editingMeasurement === "height" ? t("profile:fields.newHeight") : t("profile:fields.newWeight")}
-                  onChangeText={setMeasurementDraft}
-                  placeholder={editingMeasurement === "height" ? "cm" : "kg"}
-                  value={measurementDraft}
-                />
-                <View style={styles.measurementActions}>
-                  <Button
-                    disabled={authLoading}
-                    onPress={() => setEditingMeasurement(null)}
-                    title={t("common:actions.cancel")}
-                    variant="secondary"
-                    style={styles.measurementButton}
-                  />
-                  <Button
-                    loading={authLoading}
-                    onPress={saveMeasurementEdit}
-                    title={t("common:actions.save")}
-                    style={styles.measurementButton}
-                  />
-                </View>
-              </View>
-            ) : null}
-
-            <View style={styles.inputGrid}>
-              <Input
-                keyboardType="decimal-pad"
-                label={t("profile:fields.targetWeight")}
-                onChangeText={setTargetWeight}
-                placeholder="kg"
-                value={targetWeight}
-              />
-            </View>
-
-            <View style={styles.staticInfoList}>
-              <StaticProfileRow
-                label={t("profile:fields.weeklySpeed")}
-                note={t("profile:notes.autoByTargetDate")}
-                value={displayWeeklyGoal ? t("profile:values.weeklyKg", { value: formatNumber(displayWeeklyGoal) }) : "--"}
-              />
-              <StaticProfileRow
-                label={t("profile:fields.targetDate")}
-                note={goal === "maintain" ? t("profile:notes.maintainNoDeadline") : t("profile:notes.tapCalendarRecalculate")}
-                onPress={goal === "maintain" ? undefined : startTargetDateEdit}
-                value={goal === "maintain" ? "--" : targetDate ? formatDisplayDate(targetDate) : "--"}
-              />
-            </View>
-
-            {isEditingTargetDate ? (
-              <View style={styles.targetDateEditor}>
-                <DatePicker
-                  minDate={formatDateValue(startOfToday())}
-                  onDateSelect={setDraftTargetDate}
-                  selectedDate={draftTargetDate}
-                />
-                <ProfileDeadlinePanel
-                  goal={goal}
-                  onUseSuggestedDate={useSuggestedTargetDate}
-                  targetWeight={targetWeightValue}
-                  validation={deadlineValidation}
-                />
-                <View style={styles.measurementActions}>
-                  <Button
-                    disabled={authLoading}
-                    onPress={cancelTargetDateEdit}
-                    title={t("common:actions.cancel")}
-                    variant="secondary"
-                    style={styles.measurementButton}
-                  />
-                  <Button
-                    disabled={!canConfirmTargetDate}
-                    loading={authLoading}
-                    onPress={saveTargetDateEdit}
-                    title={t("profile:actions.confirmDate")}
-                    style={styles.measurementButton}
-                  />
-                </View>
-              </View>
-            ) : null}
-
-            <Text style={styles.label}>{t("profile:fields.goal")}</Text>
-            <SegmentedControl items={localizedGoals} value={goal} onChange={setGoal} />
-
-            <View style={styles.activitySection}>
-              <Text style={styles.sectionTitle}>{t("profile:activity.title")}</Text>
-              <ActivityHabitPicker
-                bmr={activityPreviewBmr}
-                changedField={activityChangedField}
-                changeEstimate={activityChangeEstimate}
-                onChange={handleActivityInfoChange}
-                value={activityInfo}
-              />
-            </View>
-
-            {activeWeightGoal && !activeWeightGoal.is_feasible ? (
-              <View style={styles.warningBox}>
-                <Text style={styles.warningTitle}>{t("profile:warnings.goalTooFastTitle")}</Text>
-                <Text style={styles.warningText}>
-                  {t("profile:warnings.goalTooFastMessage")}
+              {usageResetDate ? (
+                <Text style={styles.usageReset}>
+                  {t("usage.renewsOn", { date: usageResetDate })}
                 </Text>
-                {activeWeightGoal.suggested_target_date ? (
-                  <Button
-                    onPress={() => setTargetDate(activeWeightGoal.suggested_target_date ?? "")}
-                    title={t("profile:actions.useSuggestedDate")}
-                    variant="secondary"
-                  />
-                ) : null}
-              </View>
-            ) : null}
-
-            {saveMessage ? <Text style={styles.success}>{saveMessage}</Text> : null}
-            <View style={styles.profileActions}>
-              <Button
-                disabled={!hasProfileChanges || authLoading}
-                onPress={resetProfileDrafts}
-                title={t("common:actions.cancelChanges")}
-                variant="secondary"
-                style={styles.profileActionButton}
-              />
-              <Button
-                disabled={!canSave || !hasProfileChanges}
-                icon={<Save color={colors.surface} size={18} />}
-                loading={authLoading}
-                onPress={handleSaveProfile}
-                title={t("common:actions.saveChanges")}
-                style={styles.profileActionButton}
-              />
+              ) : null}
+              {usageError ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void refreshUsage()}
+                >
+                  <Text style={styles.usageRetry}>{t("usage.retry")}</Text>
+                </Pressable>
+              ) : null}
+            </>
+          ) : (
+            <View style={styles.usageError}>
+              <Text style={styles.error}>{t("usage.loadError")}</Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void refreshUsage()}
+              >
+                <Text style={styles.usageRetry}>{t("usage.retry")}</Text>
+              </Pressable>
             </View>
-          </Card>
+          )}
+        </Card>
 
-          <View style={[styles.sideColumn, isWide ? styles.sideColumnWide : null]}>
-            <Card style={styles.sidePanel}>
-              <View style={styles.iconTitleRow}>
-                <Target color={colors.primary} size={20} />
-                <Text style={styles.sectionTitle}>{t("profile:personalGoal.title")}</Text>
-              </View>
-              <InfoRow label="Goal" value={formatEnum(activeWeightGoal?.goal ?? profile?.goal)} />
-              <InfoRow label="Activity" value={formatEnum(activeWeightGoal?.activity_level ?? profile?.activity_level)} />
-              <InfoRow label="BMR" value={activeWeightGoal ? `${activeWeightGoal.bmr} kcal` : "--"} />
-              <InfoRow label="TDEE" value={activeWeightGoal ? `${activeWeightGoal.tdee} kcal` : "--"} />
-              <InfoRow
-                label="Protein"
-                value={formatMacro(activeWeightGoal?.protein_g ?? profile?.daily_protein_goal_g)}
-              />
-              <InfoRow
-                label="Carbs"
-                value={formatMacro(activeWeightGoal?.carb_g ?? profile?.daily_carbs_goal_g)}
-              />
-              <InfoRow
-                label="Fat"
-                value={formatMacro(activeWeightGoal?.fat_g ?? profile?.daily_fat_goal_g)}
-              />
-              <View style={styles.historyBox}>
-                <Text style={styles.historyTitle}>{t("profile:history.recent")}</Text>
-                {weightGoalHistory.slice(0, 3).map((item) => (
-                  <InfoRow
-                    key={item.id}
-                    label={formatDate(item.calculated_at)}
-                    value={`${item.daily_calorie_goal} kcal`}
-                  />
-                ))}
-                {weightGoalHistory.length === 0 ? (
-                  <Text style={styles.meta}>{t("profile:history.empty")}</Text>
-                ) : null}
-              </View>
-            </Card>
+        <Card style={styles.compactCard}>
+          <View style={styles.sectionHeading}>
+            <View>
+              <Text style={styles.sectionTitle}>{t("dashboard.currentPlan")}</Text>
+              <Text style={styles.plan}>{displayedPlan}</Text>
+            </View>
+            <Crown color={colors.accent} size={22} />
+          </View>
+          <InfoRow label={t("dashboard.status")} value={displayedStatus} />
+          {backendSyncPending ? (
+            <Text style={styles.meta}>
+              {t("dashboard.syncPending")}. {t("dashboard.premiumStillActive")}
+            </Text>
+          ) : null}
+          {subscriptionError ? (
+            <View style={styles.usageError}>
+              <Text style={styles.error}>{t("dashboard.subscriptionUnavailable")}</Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  void refreshCustomerInfo();
+                  void loadSubscription();
+                }}
+              >
+                <Text style={styles.usageRetry}>{t("dashboard.retry")}</Text>
+              </Pressable>
+            </View>
+          ) : null}
+          <Button onPress={() => router.push("/paywall")} title={t("dashboard.comparePlans")} />
+        </Card>
 
-            <Card style={styles.sidePanel}>
-              <View style={styles.iconTitleRow}>
-                <Crown color={colors.accent} size={20} />
-                <Text style={styles.sectionTitle}>{t("profile:subscription.title")}</Text>
-              </View>
-              <Text style={styles.plan}>{displayedSubscription?.plan ?? "free"}</Text>
-              <InfoRow label="Status" value={displayedSubscription?.status ?? "active"} />
-              {displayedSubscription?.product_id ? <InfoRow label="Product" value={displayedSubscription.product_id} /> : null}
-              <Text style={styles.meta}>
-                {t("profile:subscription.summary")}
+        {saveMessage ? <Text style={styles.success}>{saveMessage}</Text> : null}
+      </View>
+
+      <Modal animationType="slide" onRequestClose={() => { resetProfileDrafts(); setEditSection(null); }} transparent visible={editSection !== null}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalSheet, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.sectionTitle}>
+                {editSection === "personal"
+                  ? t("dashboard.editProfile")
+                  : editSection === "goal"
+                  ? t("dashboard.editGoal")
+                  : t("dashboard.editActivity")}
               </Text>
-              {subscriptionError ? <Text style={styles.error}>{subscriptionError}</Text> : null}
-              <Button
-                loading={upgradeButtonLoading}
-                onPress={() => void handleUpgrade("premium_monthly")}
-                title={t("profile:subscription.plus")}
-              />
-              <Button
-                loading={upgradeButtonLoading}
-                onPress={() => void handleUpgrade("premium_annual")}
-                title={t("profile:subscription.pro")}
-                variant="secondary"
-              />
-              <Button
-                loading={upgradeButtonLoading}
-                onPress={() => void handleUpgrade("premium_lifetime")}
-                title={t("profile:subscription.lifetime")}
-                variant="secondary"
-              />
-              {showNativeSubscriptionActions ? (
+              <Pressable accessibilityLabel={t("actions.close", { ns: "common" })} accessibilityRole="button" onPress={() => { resetProfileDrafts(); setEditSection(null); }} style={styles.iconButton}>
+                <X color={colors.text} size={20} />
+              </Pressable>
+            </View>
+            <ScrollView contentContainerStyle={styles.modalContent} keyboardShouldPersistTaps="handled">
+              {editSection === "personal" ? (
                 <>
-                  <Button
-                    loading={subscriptionLoading}
-                    onPress={() => void handleRestorePurchases()}
-                    title={t("profile:subscription.restore")}
-                    variant="secondary"
-                  />
-                  {displayedSubscription?.plan === "premium" ? (
-                    <Button
-                      onPress={() => void handleManageSubscription()}
-                      title={t("profile:subscription.manage")}
-                      variant="ghost"
-                    />
+                  <Input keyboardType="numeric" label={t("fields.height")} onChangeText={(value) => setHeight(parseRequiredNumber(value))} placeholder="cm" value={String(height)} />
+                  <Input keyboardType="decimal-pad" label={t("fields.currentWeight")} onChangeText={(value) => setWeight(parseRequiredNumber(value))} placeholder="kg" value={String(weight)} />
+                </>
+              ) : null}
+              {editSection === "goal" ? (
+                <>
+                  <Input keyboardType="decimal-pad" label={t("fields.targetWeight")} onChangeText={setTargetWeight} placeholder="kg" value={targetWeight} />
+                  <Text style={styles.label}>{t("fields.goal")}</Text>
+                  <SegmentedControl items={localizedGoals} value={goal} onChange={setGoal} />
+                  {goal !== "maintain" ? (
+                    <>
+                      <DatePicker minDate={formatDateValue(startOfToday())} onDateSelect={(value) => { setDraftTargetDate(value); setTargetDate(value); }} selectedDate={targetDate || draftTargetDate} />
+                      <ProfileDeadlinePanel goal={goal} onUseSuggestedDate={(value) => { setDraftTargetDate(value); setTargetDate(value); }} targetWeight={targetWeightValue} validation={deadlineValidation} />
+                    </>
                   ) : null}
                 </>
               ) : null}
-            </Card>
+              {editSection === "activity" ? (
+                <ActivityHabitPicker bmr={activityPreviewBmr} changedField={activityChangedField} changeEstimate={activityChangeEstimate} onChange={handleActivityInfoChange} value={activityInfo} />
+              ) : null}
+              {activeWeightGoal && !activeWeightGoal.is_feasible ? <Text style={styles.error}>{t("warnings.goalTooFastMessage")}</Text> : null}
+              <View style={styles.profileActions}>
+                <Button disabled={authLoading} onPress={() => { resetProfileDrafts(); setEditSection(null); }} title={t("dashboard.cancel")} variant="secondary" style={styles.profileActionButton} />
+                <Button disabled={!canSave || !hasProfileChanges} icon={<Save color={colors.surface} size={18} />} loading={authLoading} onPress={handleSaveProfile} title={t("dashboard.saveChanges")} style={styles.profileActionButton} />
+              </View>
+            </ScrollView>
           </View>
         </View>
-      </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -747,6 +788,87 @@ function ProfileMetric({ label, value }: { label: string; value: string }) {
       <Text style={styles.metricValue}>{value}</Text>
       <Text style={styles.metricLabel}>{label}</Text>
     </Card>
+  );
+}
+
+function CompactStat({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.compactStat}>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={styles.compactStatValue}>{value}</Text>
+      <Text numberOfLines={2} style={styles.metricLabel}>{label}</Text>
+    </View>
+  );
+}
+
+function UsageProgress({
+  label,
+  quota,
+  remainingText,
+}: {
+  label: string;
+  quota: UsageQuota;
+  remainingText: string;
+}) {
+  const usedRatio =
+    quota.limit > 0
+      ? Math.min(Math.max(quota.used / quota.limit, 0), 1)
+      : 0;
+
+  return (
+    <View style={styles.usageRow}>
+      <View style={styles.usageCopy}>
+        <Text style={styles.usageLabel}>{label}</Text>
+        <Text style={styles.usageRemaining}>{remainingText}</Text>
+      </View>
+      <View
+        accessibilityRole="progressbar"
+        accessibilityValue={{
+          max: Math.max(0, quota.limit),
+          min: 0,
+          now: Math.min(Math.max(0, quota.used), Math.max(0, quota.limit)),
+        }}
+        style={styles.usageTrack}
+      >
+        <View style={[styles.usageFill, { width: `${usedRatio * 100}%` }]} />
+      </View>
+    </View>
+  );
+}
+
+function UsageSkeleton() {
+  return (
+    <View style={styles.usageSkeleton}>
+      {[0, 1].map((item) => (
+        <View key={item} style={styles.usageSkeletonRow}>
+          <View style={styles.usageSkeletonLabel} />
+          <View style={styles.usageSkeletonTrack} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function ProfileNavigationRow({
+  onPress,
+  summary,
+  title,
+}: {
+  onPress: () => void;
+  summary: string;
+  title: string;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.navigationRow, pressed ? styles.navigationRowPressed : null]}
+    >
+      <View style={styles.navigationCopy}>
+        <Text style={styles.navigationTitle}>{title}</Text>
+        <Text numberOfLines={2} style={styles.navigationSummary}>{summary}</Text>
+      </View>
+      <ChevronRight color={colors.textMuted} size={20} />
+    </Pressable>
   );
 }
 
@@ -954,6 +1076,10 @@ function formatMacro(value: number | null | undefined): string {
   return value ? `${value}g` : "--";
 }
 
+function formatUnit(value: number | null | undefined, unit: string): string {
+  return value != null && Number.isFinite(value) && value > 0 ? `${formatNumber(value)} ${unit}` : "--";
+}
+
 function validateProfileDeadline({
   currentWeight,
   targetWeight,
@@ -1092,18 +1218,21 @@ function optionalNumberEquals(left: number | undefined, right: number | null | u
 const styles = StyleSheet.create({
   page: {
     backgroundColor: colors.background,
-    padding: spacing.xl,
+    padding: spacing.lg,
     paddingBottom: 96,
   },
   content: {
     width: "100%",
-    maxWidth: 1280,
+    maxWidth: 720,
     alignSelf: "center",
     gap: spacing.lg,
   },
   header: {
+    alignItems: "center",
+    flexDirection: "row",
     gap: spacing.md,
-    paddingTop: spacing.lg,
+    justifyContent: "space-between",
+    paddingTop: spacing.sm,
   },
   headerWide: {
     flexDirection: "row",
@@ -1138,13 +1267,16 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   metricCard: {
-    minWidth: 180,
-    flex: 1,
+    flexBasis: "46%",
+    flexGrow: 1,
+    minHeight: 88,
+    minWidth: 0,
     gap: spacing.xs,
+    justifyContent: "center",
   },
   metricValue: {
     color: colors.text,
-    fontSize: typography.heading,
+    fontSize: typography.subheading,
     fontWeight: "900",
     textTransform: "capitalize",
   },
@@ -1152,6 +1284,169 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: typography.caption,
     fontWeight: "700",
+  },
+  iconButton: {
+    alignItems: "center",
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: radius.pill,
+    height: 44,
+    justifyContent: "center",
+    width: 44,
+  },
+  compactCard: {
+    gap: spacing.md,
+  },
+  sectionHeading: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: spacing.md,
+    justifyContent: "space-between",
+  },
+  goalBadge: {
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: radius.pill,
+    color: colors.primaryDark,
+    fontSize: typography.caption,
+    fontWeight: "800",
+    overflow: "hidden",
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  progressStats: {
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  nutritionRow: {
+    borderTopColor: colors.border,
+    borderTopWidth: 1,
+    flexDirection: "row",
+    gap: spacing.sm,
+    paddingTop: spacing.md,
+  },
+  compactStat: {
+    flex: 1,
+    gap: spacing.xs,
+    minWidth: 0,
+  },
+  compactStatValue: {
+    color: colors.text,
+    fontSize: typography.body,
+    fontWeight: "900",
+  },
+  usageRow: {
+    gap: spacing.sm,
+  },
+  usageCopy: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: spacing.sm,
+    justifyContent: "space-between",
+  },
+  usageLabel: {
+    color: colors.text,
+    flex: 1,
+    fontSize: typography.body,
+    fontWeight: "900",
+  },
+  usageRemaining: {
+    color: colors.textMuted,
+    flexShrink: 1,
+    fontSize: typography.caption,
+    fontWeight: "700",
+    textAlign: "right",
+  },
+  usageTrack: {
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: radius.pill,
+    height: 7,
+    overflow: "hidden",
+  },
+  usageFill: {
+    backgroundColor: colors.primary,
+    borderRadius: radius.pill,
+    height: "100%",
+  },
+  usageReset: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    lineHeight: 18,
+  },
+  usageError: {
+    gap: spacing.sm,
+  },
+  usageRetry: {
+    color: colors.primaryDark,
+    fontSize: typography.caption,
+    fontWeight: "900",
+  },
+  usageSkeleton: {
+    gap: spacing.md,
+  },
+  usageSkeletonRow: {
+    gap: spacing.sm,
+  },
+  usageSkeletonLabel: {
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: radius.pill,
+    height: 16,
+    width: "58%",
+  },
+  usageSkeletonTrack: {
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: radius.pill,
+    height: 7,
+    width: "100%",
+  },
+  navigationRow: {
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: spacing.md,
+    minHeight: 72,
+    padding: spacing.lg,
+  },
+  navigationRowPressed: {
+    backgroundColor: colors.surfaceMuted,
+  },
+  navigationCopy: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  navigationTitle: {
+    color: colors.text,
+    fontSize: typography.body,
+    fontWeight: "900",
+  },
+  navigationSummary: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    lineHeight: 18,
+  },
+  modalBackdrop: {
+    backgroundColor: "rgba(20,35,24,0.35)",
+    flex: 1,
+    justifyContent: "flex-end",
+  },
+  modalSheet: {
+    backgroundColor: colors.background,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    maxHeight: "90%",
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+  },
+  modalHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: spacing.md,
+  },
+  modalContent: {
+    gap: spacing.lg,
+    paddingBottom: spacing.xl,
   },
   mainGrid: {
     gap: spacing.lg,

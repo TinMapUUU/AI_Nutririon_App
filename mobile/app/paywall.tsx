@@ -17,6 +17,7 @@ import { useTranslation } from "react-i18next";
 import type { PurchasesPackage } from "react-native-purchases";
 
 import { Button } from "@/components/ui/Button";
+import { quotaPolicy } from "@/constants/quotaPolicy.generated";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import { openRevenueCatCheckout, type PremiumProductId } from "@/lib/payments";
 import {
@@ -26,36 +27,34 @@ import {
 } from "@/services/revenueCatService";
 import { useAuthStore } from "@/stores/authStore";
 import { useSubscriptionStore } from "@/stores/subscriptionStore";
+import { useUsageStore } from "@/stores/usageStore";
 
 type PlanKey = "annual" | "monthly" | "lifetime";
 
 type PaywallPlan = {
   key: PlanKey;
   productId: PremiumProductId;
-  creditsPerMonth: number;
-  bonusCredits?: number;
   badgeKey?: "popular" | "earlySupporter";
 };
 
-// UI policy metadata only; enforcement must come from backend/RevenueCat.
+type PaywallDetail = {
+  id: string;
+  text: string;
+};
+
 const PAYWALL_PLANS: PaywallPlan[] = [
   {
     key: "annual",
     productId: "premium_annual",
-    creditsPerMonth: 100,
-    bonusCredits: 100,
     badgeKey: "popular",
   },
   {
     key: "monthly",
     productId: "premium_monthly",
-    creditsPerMonth: 100,
   },
   {
     key: "lifetime",
     productId: "premium_lifetime",
-    creditsPerMonth: 60,
-    bonusCredits: 300,
     badgeKey: "earlySupporter",
   },
 ];
@@ -70,15 +69,55 @@ type StoreDisplayData = {
   revenueCatPackage: PurchasesPackage | null;
 };
 
-function getStoreDisplayData(revenueCatPackage: PurchasesPackage | null): StoreDisplayData {
+function getPackageDisplayPrice(revenueCatPackage: PurchasesPackage | null): string | null {
+  return revenueCatPackage?.product.priceString || null;
+}
+
+function getPackageCurrencyCode(revenueCatPackage: PurchasesPackage | null): string | null {
+  return revenueCatPackage?.product.currencyCode || null;
+}
+
+function getPackageNumericPrice(revenueCatPackage: PurchasesPackage | null): number | null {
+  const price = revenueCatPackage?.product.price;
+  return typeof price === "number" && Number.isFinite(price) ? price : null;
+}
+
+function formatAnnualMonthlyEquivalent(
+  revenueCatPackage: PurchasesPackage | null,
+  locale: string,
+): string | null {
+  const numericPrice = getPackageNumericPrice(revenueCatPackage);
+  const currencyCode = getPackageCurrencyCode(revenueCatPackage);
+  if (numericPrice === null || !currencyCode) {
+    return null;
+  }
+
+  try {
+    return new Intl.NumberFormat(locale, {
+      currency: currencyCode,
+      maximumFractionDigits: currencyCode === "VND" ? 0 : 2,
+      style: "currency",
+    }).format(numericPrice / 12);
+  } catch {
+    return null;
+  }
+}
+
+function getStoreDisplayData(
+  revenueCatPackage: PurchasesPackage | null,
+  locale: string,
+  isAnnual: boolean,
+): StoreDisplayData {
   const product = revenueCatPackage?.product;
   return {
     introPrice:
       product?.introPrice?.priceString ??
       product?.defaultOption?.introPhase?.price.formatted ??
       null,
-    monthlyEquivalent: product?.pricePerMonthString ?? null,
-    price: product?.priceString ?? null,
+    monthlyEquivalent: isAnnual
+      ? formatAnnualMonthlyEquivalent(revenueCatPackage, locale)
+      : null,
+    price: getPackageDisplayPrice(revenueCatPackage),
     revenueCatPackage,
   };
 }
@@ -86,18 +125,22 @@ function getStoreDisplayData(revenueCatPackage: PurchasesPackage | null): StoreD
 export default function PaywallScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
-  const { t } = useTranslation(["common", "payments"]);
+  const { i18n, t } = useTranslation("payments");
   const backendUserId = useAuthStore((state) => state.backendUser?.id);
   const {
+    backendSyncPending,
     clearError,
     currentOffering,
+    currentPlanProductId,
     initializeSubscription,
     isLoading,
     loadOfferings,
     purchaseProduct,
     refreshCustomerInfo,
+    retryBackendSync,
     restorePurchases,
   } = useSubscriptionStore();
+  const refreshUsage = useUsageStore((state) => state.refreshUsage);
   const [selectedProductId, setSelectedProductId] =
     useState<PremiumProductId>("premium_annual");
   const [isPurchasing, setIsPurchasing] = useState(false);
@@ -110,6 +153,7 @@ export default function PaywallScreen() {
   const nativeAvailable = isRevenueCatNativeAvailable();
   const isWide = width >= 900;
   const isBusy = isPurchasing || isRestoring;
+  const selectedIsCurrent = currentPlanProductId === selectedProductId;
 
   useEffect(() => {
     if (!backendUserId || Platform.OS === "web" || !nativeAvailable) {
@@ -131,89 +175,116 @@ export default function PaywallScreen() {
     };
   }, [backendUserId, initializeSubscription, loadOfferings, nativeAvailable]);
 
+  useEffect(() => {
+    if (currentPlanProductId) {
+      setSelectedProductId(currentPlanProductId);
+    }
+  }, [currentPlanProductId]);
+
+  useEffect(() => {
+    if (!__DEV__ || !currentOffering) {
+      return;
+    }
+
+    for (const packageItem of currentOffering.availablePackages) {
+      console.debug("[RevenueCat Test Store package]", {
+        currencyCode: packageItem.product.currencyCode,
+        numericPrice: packageItem.product.price,
+        packageIdentifier: packageItem.identifier,
+        priceString: packageItem.product.priceString,
+        productIdentifier: packageItem.product.identifier,
+        storeMode: "test_store",
+      });
+    }
+  }, [currentOffering]);
+
   const productCards = useMemo(
     () =>
       PAYWALL_PLANS.map((plan) => ({
         ...plan,
         store: getStoreDisplayData(
           getRevenueCatPackageForProductId(currentOffering, plan.productId),
+          i18n.resolvedLanguage ?? i18n.language ?? "vi",
+          plan.key === "annual",
         ),
       })),
-    [currentOffering],
+    [currentOffering, i18n.language, i18n.resolvedLanguage],
   );
 
   const selectedProduct =
     productCards.find((product) => product.productId === selectedProductId) ?? productCards[0]!;
   const selectedStorePrice = selectedProduct.store.price;
   const selectedIntroPrice = selectedProduct.store.introPrice;
-  const selectedCycle = t(`payments:paywall.packages.${selectedProduct.key}.billingCycle`);
+  const selectedCycle = t(`paywall.packages.${selectedProduct.key}.billingCycle`);
+  const selectedQuota = quotaPolicy.plans[selectedProduct.productId].pools;
 
   const selectedDetails = useMemo(() => {
-    const details: string[] = [];
-
-    if (selectedProduct.key === "lifetime") {
-      details.push(t("payments:paywall.details.lifetimeAccess"));
-    }
-
-    details.push(
-      t("payments:paywall.details.creditsRefresh", {
-        count: selectedProduct.creditsPerMonth,
-      }),
-    );
-
-    if (selectedProduct.bonusCredits) {
-      details.push(
-        t("payments:paywall.details.bonusCredits", {
-          count: selectedProduct.bonusCredits,
+    const details: PaywallDetail[] = [
+      {
+        id: "foodScans",
+        text: t("paywall.foodScansPerMonth", {
+          scanLimit: selectedQuota.nutrition_scan.limit,
         }),
-      );
-      details.push(t("payments:paywall.details.bonusNoExpiry"));
-    } else {
-      details.push(t("payments:paywall.details.noDefaultBonus"));
-    }
+      },
+      {
+        id: "recipeUses",
+        text: t("paywall.recipeUsesPerMonth", {
+          recipeUses: selectedQuota.recipe_ai.limit,
+        }),
+      },
+    ];
 
     if (selectedProduct.key === "lifetime") {
+      details.push({ id: "lifetimeQuota", text: t("paywall.lifetimeQuotaNote") });
       details.push(
         selectedStorePrice
-          ? t("payments:paywall.details.oneTimePrice", { price: selectedStorePrice })
-          : t("payments:paywall.priceUnavailable"),
+          ? { id: "oneTimePrice", text: t("paywall.details.oneTimePrice", { price: selectedStorePrice }) }
+          : { id: "priceUnavailable", text: t("paywall.priceUnavailable") },
       );
-      details.push(t("payments:paywall.details.noAutoRenew"));
       return details;
     }
 
     if (selectedIntroPrice && selectedStorePrice) {
-      details.push(
-        t("payments:paywall.details.introPricing", {
+      details.push({
+        id: "introPricing",
+        text: t("paywall.details.introPricing", {
           introPrice: selectedIntroPrice,
           price: selectedStorePrice,
           cycle: selectedCycle,
         }),
-      );
+      });
     } else if (selectedStorePrice) {
-      details.push(
-        t("payments:paywall.details.standardPricing", {
+      details.push({
+        id: "standardPricing",
+        text: t("paywall.details.standardPricing", {
           price: selectedStorePrice,
           cycle: selectedCycle,
         }),
-      );
+      });
     } else {
-      details.push(t("payments:paywall.priceUnavailable"));
+      details.push({ id: "priceUnavailable", text: t("paywall.priceUnavailable") });
     }
-
-    details.push(t("payments:paywall.details.autoRenew"));
+    details.push({ id: "autoRenew", text: t("paywall.details.autoRenew") });
     return details;
-  }, [selectedCycle, selectedIntroPrice, selectedProduct, selectedStorePrice, t]);
+  }, [
+    selectedCycle,
+    selectedIntroPrice,
+    selectedProduct.key,
+    selectedQuota.nutrition_scan.limit,
+    selectedQuota.recipe_ai.limit,
+    selectedStorePrice,
+    t,
+  ]);
 
   const disclosure = useMemo(() => {
     if (selectedProduct.key === "lifetime") {
       return selectedStorePrice
-        ? t("payments:paywall.disclosures.lifetime", { price: selectedStorePrice })
-        : t("payments:paywall.disclosures.pricePending");
+        ? t("paywall.lifetimeBillingNote", { price: selectedStorePrice })
+        : t("paywall.disclosures.pricePending");
     }
 
     if (selectedIntroPrice && selectedStorePrice) {
-      return t("payments:paywall.disclosures.recurringIntro", {
+      return t("paywall.disclosures.recurringIntro", {
         introPrice: selectedIntroPrice,
         price: selectedStorePrice,
         cycle: selectedCycle,
@@ -221,12 +292,23 @@ export default function PaywallScreen() {
     }
 
     return selectedStorePrice
-      ? t("payments:paywall.disclosures.recurringStandard", {
-          price: selectedStorePrice,
-          cycle: selectedCycle,
-        })
-      : t("payments:paywall.disclosures.pricePending");
+      ? selectedProduct.key === "annual"
+        ? t("paywall.annualBillingNote", { price: selectedStorePrice })
+        : t("paywall.autoRenewNote")
+      : t("paywall.disclosures.pricePending");
   }, [selectedCycle, selectedIntroPrice, selectedProduct.key, selectedStorePrice, t]);
+
+  const purchaseCta = selectedIsCurrent
+    ? t("paywall.currentPlan")
+    : currentPlanProductId
+    ? t("paywall.switchPlan")
+    : selectedStorePrice
+    ? selectedProduct.key === "monthly"
+      ? t("paywall.subscribeMonthly", { price: selectedStorePrice })
+      : selectedProduct.key === "annual"
+      ? t("paywall.subscribeAnnual", { price: selectedStorePrice })
+      : t("paywall.unlockLifetime")
+    : t("paywall.priceUnavailable");
 
   async function retryOfferings() {
     if (!backendUserId || !nativeAvailable || isLoading) {
@@ -244,11 +326,15 @@ export default function PaywallScreen() {
       return;
     }
 
+    if (selectedIsCurrent) {
+      return;
+    }
+
     if (Platform.OS === "web") {
       if (!backendUserId) {
         Alert.alert(
-          t("payments:paywall.loginRequiredTitle"),
-          t("payments:paywall.loginRequiredMessage"),
+          t("paywall.loginRequiredTitle"),
+          t("paywall.loginRequiredMessage"),
         );
         return;
       }
@@ -259,16 +345,17 @@ export default function PaywallScreen() {
         const opened = await openRevenueCatCheckout(selectedProductId, backendUserId);
         if (!opened) {
           Alert.alert(
-            t("payments:paywall.checkoutMissingTitle"),
-            t("payments:paywall.checkoutMissingMessage"),
+            t("paywall.checkoutMissingTitle"),
+            t("paywall.checkoutMissingMessage"),
           );
           return;
         }
         await refreshCustomerInfo();
+        void refreshUsage({ silent: true });
       } catch {
         Alert.alert(
-          t("payments:paywall.purchaseErrorTitle"),
-          t("payments:paywall.purchaseErrorMessage"),
+          t("paywall.purchaseErrorTitle"),
+          t("paywall.purchaseErrorMessage"),
         );
       } finally {
         purchaseLockRef.current = false;
@@ -279,24 +366,24 @@ export default function PaywallScreen() {
 
     if (isExpoGoPreview || !nativeAvailable) {
       Alert.alert(
-        t("payments:paywall.developmentBuildRequiredTitle"),
-        t("payments:paywall.developmentBuildRequiredMessage"),
+        t("paywall.developmentBuildRequiredTitle"),
+        t("paywall.developmentBuildRequiredMessage"),
       );
       return;
     }
 
     if (!backendUserId) {
       Alert.alert(
-        t("payments:paywall.loginRequiredTitle"),
-        t("payments:paywall.loginRequiredMessage"),
+        t("paywall.loginRequiredTitle"),
+        t("paywall.loginRequiredMessage"),
       );
       return;
     }
 
     if (!selectedProduct.store.revenueCatPackage) {
       Alert.alert(
-        t("payments:paywall.noOfferingTitle"),
-        t("payments:paywall.noOfferingMessage"),
+        t("paywall.noOfferingTitle"),
+        t("paywall.noOfferingMessage"),
       );
       return;
     }
@@ -306,32 +393,55 @@ export default function PaywallScreen() {
     clearError();
     try {
       await initializeSubscription(backendUserId);
-      const purchased = await purchaseProduct(selectedProductId);
-      if (!purchased) {
+      const outcome = await purchaseProduct(selectedProductId);
+      if (outcome === "cancelled") {
+        return;
+      }
+      if (outcome === "failed") {
         const purchaseError = useSubscriptionStore.getState().error;
         if (purchaseError) {
           Alert.alert(
-            t("payments:paywall.purchaseErrorTitle"),
-            t("payments:paywall.purchaseErrorMessage"),
+            t("paywall.purchaseErrorTitle"),
+            t("paywall.purchaseErrorMessage"),
           );
         }
         return;
       }
 
-      await refreshCustomerInfo();
+      if (outcome === "already_owned") {
+        await refreshCustomerInfo();
+        return;
+      }
+
+      if (outcome === "sync_pending") {
+        void refreshUsage({ silent: true });
+        return;
+      }
+
+      void refreshUsage({ silent: true });
       Alert.alert(
-        t("payments:paywall.purchaseSuccessTitle"),
-        t("payments:paywall.purchaseSuccessMessage"),
-        [{ text: t("common:actions.close"), onPress: () => router.back() }],
+        t("paywall.purchaseSuccessTitle"),
+        t("paywall.purchaseSuccessMessage"),
+        [{ text: t("actions.close", { ns: "common" }), onPress: closePaywall }],
       );
     } catch {
       Alert.alert(
-        t("payments:paywall.purchaseErrorTitle"),
-        t("payments:paywall.purchaseErrorMessage"),
+        t("paywall.purchaseErrorTitle"),
+        t("paywall.purchaseErrorMessage"),
       );
     } finally {
       purchaseLockRef.current = false;
       setIsPurchasing(false);
+    }
+  }
+
+  function closePaywall() {
+    if (__DEV__) {
+      console.debug("[RevenueCat] paywall_close_started");
+    }
+    router.back();
+    if (__DEV__) {
+      console.debug("[RevenueCat] paywall_close_completed");
     }
   }
 
@@ -342,16 +452,16 @@ export default function PaywallScreen() {
 
     if (isExpoGoPreview || !nativeAvailable) {
       Alert.alert(
-        t("payments:paywall.developmentBuildRequiredTitle"),
-        t("payments:paywall.restoreDevelopmentBuildMessage"),
+        t("paywall.developmentBuildRequiredTitle"),
+        t("paywall.restoreDevelopmentBuildMessage"),
       );
       return;
     }
 
     if (!backendUserId) {
       Alert.alert(
-        t("payments:paywall.loginRequiredTitle"),
-        t("payments:paywall.loginRequiredMessage"),
+        t("paywall.loginRequiredTitle"),
+        t("paywall.loginRequiredMessage"),
       );
       return;
     }
@@ -365,24 +475,25 @@ export default function PaywallScreen() {
       const restoreError = useSubscriptionStore.getState().error;
       if (!restored && restoreError) {
         Alert.alert(
-          t("payments:paywall.restoreErrorTitle"),
-          t("payments:paywall.restoreErrorMessage"),
+          t("paywall.restoreErrorTitle"),
+          t("paywall.restoreErrorMessage"),
         );
         return;
       }
       await refreshCustomerInfo();
+      void refreshUsage({ silent: true });
       Alert.alert(
         restored
-          ? t("payments:paywall.restoreSuccessTitle")
-          : t("payments:paywall.restoreEmptyTitle"),
+          ? t("paywall.restoreSuccessTitle")
+          : t("paywall.restoreEmptyTitle"),
         restored
-          ? t("payments:paywall.restoreSuccessMessage")
-          : t("payments:paywall.restoreEmptyMessage"),
+          ? t("paywall.restoreSuccessMessage")
+          : t("paywall.restoreEmptyMessage"),
       );
     } catch {
       Alert.alert(
-        t("payments:paywall.restoreErrorTitle"),
-        t("payments:paywall.restoreErrorMessage"),
+        t("paywall.restoreErrorTitle"),
+        t("paywall.restoreErrorMessage"),
       );
     } finally {
       restoreLockRef.current = false;
@@ -393,8 +504,8 @@ export default function PaywallScreen() {
   async function openLegalLink(url: string | undefined) {
     if (!url) {
       Alert.alert(
-        t("payments:paywall.legalLinkMissingTitle"),
-        t("payments:paywall.legalLinkMissingMessage"),
+        t("paywall.legalLinkMissingTitle"),
+        t("paywall.legalLinkMissingMessage"),
       );
       return;
     }
@@ -407,8 +518,8 @@ export default function PaywallScreen() {
       await Linking.openURL(url);
     } catch {
       Alert.alert(
-        t("payments:paywall.legalLinkErrorTitle"),
-        t("payments:paywall.legalLinkErrorMessage"),
+        t("paywall.legalLinkErrorTitle"),
+        t("paywall.legalLinkErrorMessage"),
       );
     }
   }
@@ -425,12 +536,12 @@ export default function PaywallScreen() {
             <Crown color={colors.primary} size={24} />
           </View>
           <View style={styles.titleCopy}>
-            <Text style={styles.title}>{t("payments:paywall.nativeTitle")}</Text>
-            <Text style={styles.subtitle}>{t("payments:paywall.nativeSubtitle")}</Text>
+            <Text style={styles.title}>{t("paywall.nativeTitle")}</Text>
+            <Text style={styles.subtitle}>{t("paywall.nativeSubtitle")}</Text>
           </View>
         </View>
         <Pressable
-          accessibilityLabel={t("common:actions.close")}
+          accessibilityLabel={t("actions.close", { ns: "common" })}
           accessibilityRole="button"
           onPress={() => router.back()}
           style={styles.closeButton}
@@ -442,37 +553,37 @@ export default function PaywallScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         {__DEV__ ? (
           <View style={styles.testNotice}>
-            <Text style={styles.testBadge}>{t("payments:paywall.testBadge")}</Text>
-            <Text style={styles.testText}>{t("payments:paywall.testNote")}</Text>
+            <Text style={styles.testBadge}>{t("paywall.testBadge")}</Text>
+            <Text style={styles.testText}>{t("paywall.testNote")}</Text>
           </View>
         ) : null}
 
         {isExpoGoPreview ? (
           <View style={styles.previewNotice}>
-            <Text style={styles.previewTitle}>{t("payments:paywall.previewTitle")}</Text>
-            <Text style={styles.previewText}>{t("payments:paywall.previewText")}</Text>
+            <Text style={styles.previewTitle}>{t("paywall.previewTitle")}</Text>
+            <Text style={styles.previewText}>{t("paywall.previewText")}</Text>
           </View>
         ) : null}
 
         <View style={styles.benefits}>
-          <Text style={styles.sectionTitle}>{t("payments:paywall.benefitsTitle")}</Text>
-          {[
-            "nutritionAnalysis",
-            "recipeGeneration",
-            "recipeOptimization",
-            "advancedDiary",
+          <Text style={styles.sectionTitle}>{t("paywall.featureSection.title")}</Text>
+          {([
             "adFree",
-          ].map((key) => (
-            <View key={key} style={styles.benefitRow}>
+            "foodScan",
+            "recipeAi",
+            "advancedDiary",
+          ] as const).map((id) => (
+            <View key={`feature-${id}`} style={styles.benefitRow}>
               <Check color={colors.primary} size={18} />
-              <Text style={styles.benefitText}>{t(`payments:paywall.benefits.${key}`)}</Text>
+              <Text style={styles.benefitText}>
+                {t(`paywall.featureSection.features.${id}.title`)}
+              </Text>
             </View>
           ))}
-          <Text style={styles.paidPlanNote}>{t("payments:paywall.paidPlanNote")}</Text>
         </View>
 
         <View>
-          <Text style={styles.sectionTitle}>{t("payments:paywall.choosePlan")}</Text>
+          <Text style={styles.sectionTitle}>{t("paywall.choosePlan")}</Text>
           {showPackageSkeleton ? (
             <View style={[styles.productList, isWide ? styles.productListWide : null]}>
               {PAYWALL_PLANS.map((plan) => (
@@ -486,6 +597,7 @@ export default function PaywallScreen() {
             <View style={[styles.productList, isWide ? styles.productListWide : null]}>
               {productCards.map((product) => {
                 const selected = product.productId === selectedProductId;
+                const current = product.productId === currentPlanProductId;
                 return (
                   <Pressable
                     accessibilityRole="radio"
@@ -495,17 +607,23 @@ export default function PaywallScreen() {
                     style={[
                       styles.productCard,
                       isWide ? styles.productCardWide : null,
+                      current ? styles.productCardCurrent : null,
                       selected ? styles.productCardSelected : null,
                     ]}
                   >
                     <View style={styles.productHeader}>
                       <View style={styles.productTitleWrap}>
                         <Text style={styles.productTitle}>
-                          {t(`payments:paywall.packages.${product.key}.title`)}
+                          {t(`paywall.packages.${product.key}.title`)}
                         </Text>
                         {product.badgeKey ? (
                           <Text style={styles.badge}>
-                            {t(`payments:paywall.badges.${product.badgeKey}`)}
+                            {t(`paywall.badges.${product.badgeKey}`)}
+                          </Text>
+                        ) : null}
+                        {current ? (
+                          <Text style={styles.currentBadge}>
+                            {t("paywall.currentPlanBadge")}
                           </Text>
                         ) : null}
                       </View>
@@ -514,23 +632,18 @@ export default function PaywallScreen() {
                       </View>
                     </View>
                     <Text style={styles.price}>
-                      {product.store.price ?? t("payments:paywall.priceUnavailable")}
+                      {product.store.price ?? t("paywall.priceUnavailable")}
                     </Text>
                     <Text style={styles.billingCycle}>
-                      {t(`payments:paywall.packages.${product.key}.billingCycle`)}
+                      {t(`paywall.packages.${product.key}.billingCycle`)}
                     </Text>
                     {product.key === "annual" && product.store.monthlyEquivalent ? (
                       <Text style={styles.monthlyEquivalent}>
-                        {t("payments:paywall.monthlyEquivalent", {
+                        {t("paywall.monthlyEquivalent", {
                           price: product.store.monthlyEquivalent,
                         })}
                       </Text>
                     ) : null}
-                    <Text style={styles.credits}>
-                      {t("payments:paywall.creditsPerMonth", {
-                        count: product.creditsPerMonth,
-                      })}
-                    </Text>
                   </Pressable>
                 );
               })}
@@ -538,43 +651,80 @@ export default function PaywallScreen() {
           )}
         </View>
 
+        <View style={styles.detailPane}>
+          <Text style={styles.detailTitle}>{t("paywall.monthlyAiAllowance")}</Text>
+          {selectedDetails.map((detail) => (
+            <View key={`${selectedProduct.key}-${detail.id}`} style={styles.detailRow}>
+              <View style={styles.detailDot} />
+              <Text style={styles.detailText}>{detail.text}</Text>
+            </View>
+          ))}
+        </View>
+
+        {backendSyncPending ? (
+          <View style={styles.syncBanner}>
+            <Text style={styles.syncText}>{t("paywall.syncingPlan")}</Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                void retryBackendSync().then((synced) => {
+                  if (synced) {
+                    void refreshUsage({ silent: true });
+                  }
+                });
+              }}
+            >
+              <Text style={styles.syncRetry}>{t("paywall.retrySync")}</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
         {offeringUnavailable && nativeAvailable ? (
           <View style={styles.offeringError}>
-            <Text style={styles.offeringErrorTitle}>{t("payments:paywall.noOfferingTitle")}</Text>
-            <Text style={styles.offeringErrorText}>{t("payments:paywall.noOfferingMessage")}</Text>
+            <Text style={styles.offeringErrorTitle}>{t("paywall.noOfferingTitle")}</Text>
+            <Text style={styles.offeringErrorText}>{t("paywall.noOfferingMessage")}</Text>
             <Pressable
               accessibilityRole="button"
               disabled={isLoading}
               onPress={() => void retryOfferings()}
             >
-              <Text style={styles.retryText}>{t("payments:paywall.retry")}</Text>
+              <Text style={styles.retryText}>{t("paywall.retry")}</Text>
             </Pressable>
           </View>
         ) : null}
 
-        <View style={styles.detailPane}>
-          <Text style={styles.detailTitle}>
-            {t("payments:paywall.detailTitle", {
-              plan: t(`payments:paywall.packages.${selectedProduct.key}.title`),
-            })}
-          </Text>
-          {selectedDetails.map((detail) => (
-            <View key={detail} style={styles.detailRow}>
-              <View style={styles.detailDot} />
-              <Text style={styles.detailText}>{detail}</Text>
-            </View>
-          ))}
-        </View>
       </ScrollView>
 
       <View style={styles.footer}>
         <Button
-          disabled={isBusy || selectedPackageUnavailable || showPackageSkeleton}
+          disabled={
+            isBusy ||
+            selectedIsCurrent ||
+            selectedPackageUnavailable ||
+            showPackageSkeleton
+          }
           loading={isPurchasing}
           onPress={() => void handleSubscribe()}
-          title={t(`payments:paywall.cta.${selectedProduct.key}`)}
+          title={purchaseCta}
         />
         <Text style={styles.disclosure}>{disclosure}</Text>
+        <Text style={styles.agreement}>{t("paywall.agreementPrefix")}</Text>
+        <View style={styles.legalAgreementLinks}>
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => void openLegalLink(TERMS_OF_USE_URL)}
+          >
+            <Text style={styles.footerLink}>{t("paywall.terms")}</Text>
+          </Pressable>
+          <Text style={styles.agreement}>{t("paywall.agreementConnector")}</Text>
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => void openLegalLink(PRIVACY_POLICY_URL)}
+          >
+            <Text style={styles.footerLink}>{t("paywall.privacy")}</Text>
+          </Pressable>
+          <Text style={styles.agreement}>.</Text>
+        </View>
         <View style={styles.footerLinks}>
           <Pressable
             accessibilityRole="button"
@@ -582,22 +732,8 @@ export default function PaywallScreen() {
             onPress={() => void handleRestore()}
           >
             <Text style={[styles.footerLink, isBusy ? styles.footerLinkDisabled : null]}>
-              {isRestoring ? t("payments:paywall.restoring") : t("payments:paywall.restore")}
+              {isRestoring ? t("paywall.restoring") : t("paywall.restore")}
             </Text>
-          </Pressable>
-          <Text style={styles.footerSeparator}>|</Text>
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => void openLegalLink(TERMS_OF_USE_URL)}
-          >
-            <Text style={styles.footerLink}>{t("payments:paywall.terms")}</Text>
-          </Pressable>
-          <Text style={styles.footerSeparator}>|</Text>
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => void openLegalLink(PRIVACY_POLICY_URL)}
-          >
-            <Text style={styles.footerLink}>{t("payments:paywall.privacy")}</Text>
           </Pressable>
         </View>
       </View>
@@ -733,6 +869,20 @@ const styles = StyleSheet.create({
     fontSize: typography.body,
     fontWeight: "700",
   },
+  featureCopy: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  featureTitle: {
+    color: colors.text,
+    fontSize: typography.body,
+    fontWeight: "900",
+  },
+  featureDescription: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    lineHeight: 18,
+  },
   paidPlanNote: {
     borderTopColor: colors.border,
     borderTopWidth: 1,
@@ -766,6 +916,9 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
     borderWidth: 2,
   },
+  productCardCurrent: {
+    borderColor: colors.accent,
+  },
   productHeader: {
     alignItems: "flex-start",
     flexDirection: "row",
@@ -787,7 +940,20 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     color: colors.surface,
     fontSize: typography.caption,
+    flexShrink: 1,
     fontWeight: "900",
+    maxWidth: "100%",
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  currentBadge: {
+    backgroundColor: colors.accent,
+    borderRadius: radius.pill,
+    color: colors.surface,
+    flexShrink: 1,
+    fontSize: typography.caption,
+    fontWeight: "900",
+    maxWidth: "100%",
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
   },
@@ -806,6 +972,7 @@ const styles = StyleSheet.create({
   },
   price: {
     color: colors.text,
+    flexShrink: 1,
     fontSize: typography.heading,
     fontWeight: "900",
     marginTop: spacing.sm,
@@ -819,12 +986,6 @@ const styles = StyleSheet.create({
     color: colors.primaryDark,
     fontSize: typography.caption,
     fontWeight: "800",
-  },
-  credits: {
-    color: colors.primaryDark,
-    fontSize: typography.body,
-    fontWeight: "900",
-    marginTop: spacing.sm,
   },
   packageSkeleton: {
     backgroundColor: colors.surfaceMuted,
@@ -887,6 +1048,29 @@ const styles = StyleSheet.create({
     fontSize: typography.body,
     lineHeight: 22,
   },
+  syncBanner: {
+    alignItems: "center",
+    backgroundColor: "#FFF7E6",
+    borderColor: "#F8D08A",
+    borderRadius: radius.md,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: spacing.md,
+    justifyContent: "space-between",
+    padding: spacing.md,
+  },
+  syncText: {
+    color: colors.text,
+    flex: 1,
+    fontSize: typography.caption,
+    fontWeight: "700",
+    lineHeight: 18,
+  },
+  syncRetry: {
+    color: colors.primaryDark,
+    fontSize: typography.caption,
+    fontWeight: "900",
+  },
   footer: {
     backgroundColor: colors.surface,
     borderTopColor: colors.border,
@@ -899,6 +1083,19 @@ const styles = StyleSheet.create({
     fontSize: typography.caption,
     lineHeight: 17,
     textAlign: "center",
+  },
+  agreement: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    lineHeight: 17,
+    textAlign: "center",
+  },
+  legalAgreementLinks: {
+    alignItems: "center",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.xs,
+    justifyContent: "center",
   },
   footerLinks: {
     alignItems: "center",

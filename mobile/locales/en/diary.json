@@ -82,7 +82,7 @@
     "confirmAndSave": "Confirm and save",
     "errors": {
       "fallback": "Something went wrong, please try again",
-      "freeLimit": "You have used all 5 scans today. Upgrade to Premium for unlimited scans."
+      "freeLimit": "You have used today's free scan allowance. Upgrade to Premium for monthly AI allowances."
     },
     "identifying": "Identifying...",
     "library": "Library",

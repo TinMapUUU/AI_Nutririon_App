@@ -44,6 +44,19 @@
   "meta": {
     "minutesPeopleKcal": "{{minutes}} phút - {{servings}} người - {{kcal}} kcal"
   },
+  "quotaExhausted": {
+    "title": "Đã dùng hết lượt AI",
+    "features": {
+      "nutrition_scan": "lượt quét món ăn",
+      "recipe_ai": "lượt công thức AI"
+    },
+    "freeDescription": "Bạn đã dùng hết {{feature}} trong kỳ này.",
+    "premiumDescription": "Bạn đã dùng hết {{feature}} trong kỳ này. Quyền Premium vẫn được giữ nguyên.",
+    "remaining": "Còn {{remaining}}/{{limit}} lượt",
+    "resetsOn": "Có thể dùng lại vào {{date}}.",
+    "manualHint": "Bạn vẫn có thể tiếp tục bằng cách nhập thủ công.",
+    "viewPremium": "Xem gói Premium"
+  },
   "review": {
     "aiChanged": "AI đã điều chỉnh:",
     "errors": {

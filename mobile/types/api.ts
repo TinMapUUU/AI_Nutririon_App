@@ -407,6 +407,32 @@ export type RecipeOptimizePayload = {
   locale?: string;
 };
 
+export type AIQuotaFeature = "nutrition_scan" | "recipe_ai";
+
+export type UsageQuota = {
+  limit: number;
+  used: number;
+  remaining: number;
+  reset_at?: string;
+};
+
+export type UsageSummaryResponse = {
+  plan: "free" | "premium_monthly" | "premium_annual" | "premium_lifetime" | string;
+  is_premium: boolean;
+  reset_at: string;
+  quotas: Record<AIQuotaFeature, UsageQuota>;
+};
+
+export type AIQuotaExhaustedDetail = {
+  code: "ai_quota_exhausted";
+  feature: AIQuotaFeature;
+  plan: UsageSummaryResponse["plan"];
+  limit: number;
+  used: number;
+  remaining: number;
+  reset_at: string;
+};
+
 export type RecipeOptimizeResponse = {
   recipe_text: string;
   kcal: number;
@@ -423,6 +449,7 @@ export type Subscription = {
   entitlement?: string | null;
   product_id?: "premium_monthly" | "premium_annual" | "premium_lifetime" | string | null;
   is_lifetime?: boolean;
+  current_period_start?: string | null;
   current_period_end?: string | null;
   will_renew?: boolean;
   store?: "web" | "app_store" | "play_store" | null;

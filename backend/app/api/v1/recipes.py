@@ -40,7 +40,12 @@ from app.schemas.recipe import (
 )
 from app.services.payment_service import get_subscription_by_user_id
 from app.services.ai_service import encode_image_to_base64
-from app.services.usage_service import ensure_recipe_ai_allowed, log_usage
+from app.services.usage_service import (
+    complete_quota_reservation,
+    refund_quota_reservation,
+    reserve_quota,
+    resolve_plan_key,
+)
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -1351,12 +1356,13 @@ async def generate_recipe_from_url(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    reservation = None
     try:
-        subscription = await get_subscription_by_user_id(db, current_user.id)
-        await ensure_recipe_ai_allowed(
+        reservation = await reserve_quota(
             db,
             user_id=current_user.id,
-            subscription=subscription,
+            pool_type=UsagePoolType.RECIPE_AI,
+            action_type=UsageActionType.RECIPE_CREATE,
             estimated_credit_cost=2.0,
         )
         url_content = await fetch_url_content(body.url)
@@ -1412,18 +1418,20 @@ Nếu CONTEXT không liên quan món ăn/công thức, trả {{ "error": "Không
         generated = normalize_generated_recipe(data, error_detail, url_content.source_reliability)
         if not generated.image_url and url_content.image_url:
             generated.image_url = url_content.image_url
-        await log_usage(
+        await complete_quota_reservation(
             db,
-            user_id=current_user.id,
-            action_type=UsageActionType.RECIPE_URL,
-            pool_type=UsagePoolType.RECIPE_AI,
+            reservation_id=reservation.reservation_id,
             credit_cost=2.0,
             matched_local_model=False,
         )
         return generated
     except HTTPException:
+        if reservation is not None:
+            await refund_quota_reservation(db, reservation_id=reservation.reservation_id)
         raise
     except Exception as exc:
+        if reservation is not None:
+            await refund_quota_reservation(db, reservation_id=reservation.reservation_id)
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=URL_RECIPE_ERROR,
@@ -1440,18 +1448,13 @@ async def identify_dish_from_image(
 ):
     image_bytes, image_url = await read_recipe_image(file)
     response_locale = get_request_locale(request, locale)
+    reservation = None
     try:
+        subscription = await get_subscription_by_user_id(db, current_user.id)
+        plan_key = resolve_plan_key(subscription)
         local_identification = await try_identify_recipe_with_local_model(request, db, image_bytes)
         if local_identification:
             food_vn, confidence, alternatives, inference_time_ms = local_identification
-            await log_usage(
-                db,
-                user_id=current_user.id,
-                action_type=UsageActionType.IDENTIFY_DISH,
-                pool_type=UsagePoolType.RECIPE_AI,
-                credit_cost=0.0,
-                matched_local_model=True,
-            )
             logger.info(
                 "recipe_identify_dish_local_pth",
                 extra={
@@ -1474,13 +1477,18 @@ async def identify_dish_from_image(
                 nutrition_reference=build_recipe_nutrition_reference(food_vn),
             )
 
-        subscription = await get_subscription_by_user_id(db, current_user.id)
-        await ensure_recipe_ai_allowed(
-            db,
-            user_id=current_user.id,
-            subscription=subscription,
-            estimated_credit_cost=10.0,
-        )
+        # Premium's 30-use allowance is for a completed recipe create or
+        # optimize. Image identification is a preliminary step and must not
+        # consume a second Premium use. Free retains its existing credit-cost
+        # behavior, so remote identification reserves ten Free credits.
+        if plan_key == "free":
+            reservation = await reserve_quota(
+                db,
+                user_id=current_user.id,
+                pool_type=UsagePoolType.RECIPE_AI,
+                action_type=UsageActionType.IDENTIFY_DISH,
+                estimated_credit_cost=10.0,
+            )
         category, category_confidence = await classify_recipe_image(image_url)
         if category == "not_food" or category_confidence < 0.5:
             raise HTTPException(
@@ -1511,14 +1519,13 @@ async def identify_dish_from_image(
                 "user_id": current_user.id,
             },
         )
-        await log_usage(
-            db,
-            user_id=current_user.id,
-            action_type=UsageActionType.IDENTIFY_DISH,
-            pool_type=UsagePoolType.RECIPE_AI,
-            credit_cost=10.0,
-            matched_local_model=False,
-        )
+        if reservation is not None:
+            await complete_quota_reservation(
+                db,
+                reservation_id=reservation.reservation_id,
+                credit_cost=10.0,
+                matched_local_model=False,
+            )
         return IdentifyDishResponse(
             dish_name=dish_name,
             dish_name_en=identified["dish_name_en"],
@@ -1530,8 +1537,12 @@ async def identify_dish_from_image(
             image_data_url=image_url,
         )
     except HTTPException:
+        if reservation is not None:
+            await refund_quota_reservation(db, reservation_id=reservation.reservation_id)
         raise
     except Exception as exc:
+        if reservation is not None:
+            await refund_quota_reservation(db, reservation_id=reservation.reservation_id)
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=IMAGE_RECIPE_ERROR,
@@ -1548,15 +1559,16 @@ async def generate_recipe_from_image(
 ):
     image_bytes, image_url = await read_recipe_image(file)
     response_locale = get_request_locale(request, locale)
+    reservation = None
     try:
         local_identification = await try_identify_recipe_with_local_model(request, db, image_bytes)
         if local_identification:
             food_vn, confidence, alternatives, inference_time_ms = local_identification
-            subscription = await get_subscription_by_user_id(db, current_user.id)
-            await ensure_recipe_ai_allowed(
+            reservation = await reserve_quota(
                 db,
                 user_id=current_user.id,
-                subscription=subscription,
+                pool_type=UsagePoolType.RECIPE_AI,
+                action_type=UsageActionType.RECIPE_CREATE,
                 estimated_credit_cost=2.0,
             )
             generated = await lookup_recipe_from_name(
@@ -1578,21 +1590,19 @@ async def generate_recipe_from_image(
                     "user_id": current_user.id,
                 },
             )
-            await log_usage(
+            await complete_quota_reservation(
                 db,
-                user_id=current_user.id,
-                action_type=UsageActionType.RECIPE_IMAGE,
-                pool_type=UsagePoolType.RECIPE_AI,
+                reservation_id=reservation.reservation_id,
                 credit_cost=2.0,
                 matched_local_model=True,
             )
             return generated.model_copy(update={"image_url": image_url})
 
-        subscription = await get_subscription_by_user_id(db, current_user.id)
-        await ensure_recipe_ai_allowed(
+        reservation = await reserve_quota(
             db,
             user_id=current_user.id,
-            subscription=subscription,
+            pool_type=UsagePoolType.RECIPE_AI,
+            action_type=UsageActionType.RECIPE_CREATE,
             estimated_credit_cost=12.0,
         )
         category, category_confidence = await classify_recipe_image(image_url)
@@ -1635,18 +1645,20 @@ async def generate_recipe_from_image(
                 "user_id": current_user.id,
             },
         )
-        await log_usage(
+        await complete_quota_reservation(
             db,
-            user_id=current_user.id,
-            action_type=UsageActionType.RECIPE_IMAGE,
-            pool_type=UsagePoolType.RECIPE_AI,
+            reservation_id=reservation.reservation_id,
             credit_cost=12.0,
             matched_local_model=False,
         )
         return generated
     except HTTPException:
+        if reservation is not None:
+            await refund_quota_reservation(db, reservation_id=reservation.reservation_id)
         raise
     except Exception as exc:
+        if reservation is not None:
+            await refund_quota_reservation(db, reservation_id=reservation.reservation_id)
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=IMAGE_RECIPE_ERROR,
@@ -1660,15 +1672,16 @@ async def generate_recipe_from_name(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    reservation = None
     try:
         nutrition_reference = body.nutrition_reference
         if nutrition_reference and not recipe_reference_matches_dish(body.dish_name, nutrition_reference):
             nutrition_reference = None
-        subscription = await get_subscription_by_user_id(db, current_user.id)
-        await ensure_recipe_ai_allowed(
+        reservation = await reserve_quota(
             db,
             user_id=current_user.id,
-            subscription=subscription,
+            pool_type=UsagePoolType.RECIPE_AI,
+            action_type=UsageActionType.RECIPE_CREATE,
             estimated_credit_cost=2.0,
         )
 
@@ -1685,18 +1698,20 @@ async def generate_recipe_from_name(
             "recipe_name_lookup_pipeline",
             extra={"label": generated.label, "user_id": current_user.id},
         )
-        await log_usage(
+        await complete_quota_reservation(
             db,
-            user_id=current_user.id,
-            action_type=UsageActionType.RECIPE_IMAGE,
-            pool_type=UsagePoolType.RECIPE_AI,
+            reservation_id=reservation.reservation_id,
             credit_cost=2.0,
             matched_local_model=nutrition_reference is not None,
         )
         return generated
     except HTTPException:
+        if reservation is not None:
+            await refund_quota_reservation(db, reservation_id=reservation.reservation_id)
         raise
     except Exception as exc:
+        if reservation is not None:
+            await refund_quota_reservation(db, reservation_id=reservation.reservation_id)
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=IMAGE_RECIPE_ERROR,
@@ -1710,13 +1725,6 @@ async def optimize_recipe(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    subscription = await get_subscription_by_user_id(db, current_user.id)
-    await ensure_recipe_ai_allowed(
-        db,
-        user_id=current_user.id,
-        subscription=subscription,
-        estimated_credit_cost=2.0,
-    )
     profile_context = await build_profile_context(current_user.id, db)
     output_language = language_instruction(get_request_locale(request, body.locale))
     ingredient_context = json.dumps(
@@ -1763,7 +1771,15 @@ Yêu cầu:
   "changes": ["mô tả thay đổi 1", "mô tả thay đổi 2"]
 }}
 changes phải viết đúng theo Ngôn ngữ output, ngắn gọn, giải thích lý do."""
+    reservation = None
     try:
+        reservation = await reserve_quota(
+            db,
+            user_id=current_user.id,
+            pool_type=UsagePoolType.RECIPE_AI,
+            action_type=UsageActionType.RECIPE_OPTIMIZE,
+            estimated_credit_cost=2.0,
+        )
         data = await request_openai_json(
             [
                 {
@@ -1777,18 +1793,20 @@ changes phải viết đúng theo Ngôn ngữ output, ngắn gọn, giải thíc
             ]
         )
         optimized = normalize_optimize_response(data, body)
-        await log_usage(
+        await complete_quota_reservation(
             db,
-            user_id=current_user.id,
-            action_type=UsageActionType.OPTIMIZE,
-            pool_type=UsagePoolType.RECIPE_AI,
+            reservation_id=reservation.reservation_id,
             credit_cost=2.0,
             matched_local_model=False,
         )
         return optimized
     except HTTPException:
+        if reservation is not None:
+            await refund_quota_reservation(db, reservation_id=reservation.reservation_id)
         raise
     except Exception as exc:
+        if reservation is not None:
+            await refund_quota_reservation(db, reservation_id=reservation.reservation_id)
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=OPTIMIZE_ERROR,

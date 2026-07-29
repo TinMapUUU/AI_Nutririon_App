@@ -12,12 +12,13 @@ class Settings(BaseSettings):
     STRIPE_WEBHOOK_SECRET: str = ""
     REVENUECAT_API_KEY: str = ""
     REVENUECAT_WEBHOOK_SECRET: str = ""
+    REVENUECAT_MONTHLY_PRODUCT_ALIASES: str = ""
+    REVENUECAT_ANNUAL_PRODUCT_ALIASES: str = ""
+    REVENUECAT_LIFETIME_PRODUCT_ALIASES: str = ""
     STRIPE_PREMIUM_PRICE_ID: str = ""
     STRIPE_FAMILY_PRICE_ID: str = ""
     ENVIRONMENT: str = "development"
     CORS_ORIGINS: str = "http://localhost:3000,http://localhost:8081"
-    AI_SCAN_FREE_LIMIT_ENABLED: bool = True
-    AI_SCAN_DAILY_FREE_LIMIT: int = 5
     AI_SCAN_OPENAI_FALLBACK_ENABLED: bool = True
     LOCAL_MODEL_CONFIDENCE_THRESHOLD: float = 0.25
     S3_BUCKET: str = ""

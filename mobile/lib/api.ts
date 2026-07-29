@@ -27,6 +27,7 @@ import type {
   UserProfile,
   UserProfileUpdatePayload,
   UserResponse,
+  UsageSummaryResponse,
   WeightGoalPayload,
   WeightGoalResponse,
 } from "@/types/api";
@@ -109,7 +110,16 @@ function resolveApiBaseUrl(): string {
   const expoDevHost = getExpoDevHost();
 
   if (Platform.OS !== "web" && nativeEnvUrl) {
-    return nativeEnvUrl;
+    const nativeHost = getHostname(nativeEnvUrl);
+    // `localhost` and Android's `10.0.2.2` are emulator-only routes. When
+    // Expo exposes the computer's LAN host, prefer that address so a physical
+    // device does not fail with the opaque "Network request failed" error.
+    if (
+      !expoDevHost ||
+      (!isLocalhost(nativeHost) && nativeHost !== "10.0.2.2")
+    ) {
+      return nativeEnvUrl;
+    }
   }
 
   if (
@@ -153,6 +163,8 @@ apiClient.interceptors.request.use(async (config) => {
 });
 
 const DEFAULT_API_ERROR_MESSAGE = "Đã xảy ra lỗi, vui lòng thử lại";
+const NETWORK_ERROR_MESSAGE =
+  "Không thể kết nối đến máy chủ. Hãy kiểm tra backend đang chạy và cấu hình địa chỉ API.";
 
 function normalizeErrorMessage(value: unknown): string | null {
   if (!value) {
@@ -195,6 +207,9 @@ function normalizeErrorMessage(value: unknown): string | null {
 
 export function getApiErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
+    if (!error.response && (error.code === "ERR_NETWORK" || /network request failed|failed to fetch/i.test(error.message))) {
+      return __DEV__ ? `${NETWORK_ERROR_MESSAGE} (${API_BASE_URL})` : NETWORK_ERROR_MESSAGE;
+    }
     return (
       normalizeErrorMessage(error.response?.data) ??
       normalizeErrorMessage(error.message) ??
@@ -203,6 +218,9 @@ export function getApiErrorMessage(error: unknown): string {
   }
 
   if (error instanceof Error) {
+    if (/network request failed|failed to fetch/i.test(error.message)) {
+      return __DEV__ ? `${NETWORK_ERROR_MESSAGE} (${API_BASE_URL})` : NETWORK_ERROR_MESSAGE;
+    }
     return error.message || DEFAULT_API_ERROR_MESSAGE;
   }
 
@@ -363,6 +381,11 @@ export async function generateRecipeFromUrl(url: string): Promise<GeneratedRecip
     url,
     locale: getCurrentAppLanguage(),
   });
+  return data;
+}
+
+export async function getUsageSummary(): Promise<UsageSummaryResponse> {
+  const { data } = await apiClient.get<UsageSummaryResponse>("/usage/summary");
   return data;
 }
 

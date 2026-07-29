@@ -82,7 +82,7 @@
     "confirmAndSave": "Xác nhận và lưu",
     "errors": {
       "fallback": "Đã xảy ra lỗi, vui lòng thử lại",
-      "freeLimit": "Đã dùng hết 5 lần scan hôm nay. Nâng cấp Premium để scan không giới hạn."
+      "freeLimit": "Bạn đã dùng hết lượt quét miễn phí hôm nay. Nâng cấp Premium để có hạn mức AI theo tháng."
     },
     "identifying": "Đang nhận diện...",
     "library": "Thư viện",

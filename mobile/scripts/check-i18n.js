@@ -106,6 +106,124 @@ function compareKeySets(namespace) {
 
 const errors = [...validateLocaleFiles(), ...getNamespaces(baseLanguage).flatMap(compareKeySets)];
 
+const paywallSource = readTextStrict(path.join(rootDir, "app", "paywall.tsx"));
+const requiredPaywallKeys = [
+  "paywall.featureSection.title",
+  "paywall.featureSection.features.adFree.title",
+  "paywall.featureSection.features.foodScan.title",
+  "paywall.featureSection.features.recipeAi.title",
+  "paywall.featureSection.features.advancedDiary.title",
+  "paywall.monthlyAiAllowance",
+  "paywall.foodScansPerMonth",
+  "paywall.recipeUsesPerMonth",
+  "paywall.currentPlanBadge",
+  "paywall.currentPlan",
+  "paywall.switchPlan",
+  "paywall.syncingPlan",
+  "paywall.lifetimeQuotaNote",
+  "paywall.agreementPrefix",
+  "paywall.agreementConnector",
+  "paywall.terms",
+  "paywall.privacy",
+  "paywall.restore",
+];
+function getPath(value, dottedPath) {
+  return dottedPath.split(".").reduce((current, segment) => current?.[segment], value);
+}
+const viPayments = readJson(path.join(localeDir, "vi", "payments.json"));
+const enPayments = readJson(path.join(localeDir, "en", "payments.json"));
+for (const key of requiredPaywallKeys) {
+  for (const [language, resource] of [["vi", viPayments], ["en", enPayments]]) {
+    const value = getPath(resource, key);
+    if (typeof value !== "string" || value.trim() === "") {
+      errors.push(`${language}/payments.json missing parsed key: ${key}`);
+    }
+  }
+}
+
+const requiredLocalizedKeys = {
+  profile: [
+    "usage.monthlyTitle",
+    "usage.foodScan",
+    "usage.recipeAi",
+    "usage.remainingFormat",
+    "usage.renewsOn",
+    "usage.loadError",
+    "usage.retry",
+    "dashboard.monthlyPremium",
+    "dashboard.annualPremium",
+    "dashboard.subscriptionUnavailable",
+    "dashboard.retry",
+  ],
+  recipes: [
+    "quotaExhausted.title",
+    "quotaExhausted.features.nutrition_scan",
+    "quotaExhausted.features.recipe_ai",
+    "quotaExhausted.freeDescription",
+    "quotaExhausted.premiumDescription",
+    "quotaExhausted.remaining",
+    "quotaExhausted.resetsOn",
+    "quotaExhausted.manualHint",
+    "quotaExhausted.viewPremium",
+  ],
+};
+
+for (const [namespace, keys] of Object.entries(requiredLocalizedKeys)) {
+  for (const language of ["vi", "en"]) {
+    const resource = readJson(path.join(localeDir, language, `${namespace}.json`));
+    for (const key of keys) {
+      const value = getPath(resource, key);
+      if (typeof value !== "string" || value.trim() === "") {
+        errors.push(`${language}/${namespace}.json missing parsed key: ${key}`);
+      }
+    }
+  }
+}
+const staticPaymentKeys = [...paywallSource.matchAll(/t\("([^"]+)"/g)]
+  .map((match) => match[1])
+  .filter((key) => key.startsWith("paywall."));
+for (const key of new Set(staticPaymentKeys)) {
+  for (const [language, resource] of [["vi", viPayments], ["en", enPayments]]) {
+    const value = getPath(resource, key);
+    if (typeof value !== "string" || value.trim() === "") {
+      errors.push(`${language}/payments.json missing static component key: ${key}`);
+    }
+  }
+}
+
+for (const forbidden of [
+  "800 AI",
+  "800 Recipe AI",
+  "800 điểm",
+  "800 credits",
+  "scans/day",
+  "lượt quét/ngày",
+  "Unlimited AI",
+  "AI không giới hạn",
+]) {
+  if (paywallSource.includes(forbidden)) {
+    errors.push(`app/paywall.tsx contains inaccurate quota copy: ${forbidden}`);
+  }
+}
+
+if (paywallSource.includes("Content unavailable")) {
+  errors.push("app/paywall.tsx contains the generic missing-content fallback");
+}
+
+for (const benefitId of ["adFree", "foodScan", "recipeAi", "advancedDiary"]) {
+  if (!paywallSource.includes(`"${benefitId}"`)) {
+    errors.push(`app/paywall.tsx missing stable benefit id: ${benefitId}`);
+  }
+}
+for (const oldKey of ["paywall.benefits.", "paywall.benefitsTitles.", "paywall.additionalDetailsTitle"]) {
+  if (paywallSource.includes(oldKey)) {
+    errors.push(`app/paywall.tsx contains obsolete translation path: ${oldKey}`);
+  }
+}
+if (paywallSource.includes("key={benefit}") || paywallSource.includes("key={detail}")) {
+  errors.push("app/paywall.tsx uses translated benefit/detail text as a React key");
+}
+
 if (errors.length > 0) {
   console.error("i18n key check failed:");
   for (const error of errors) {

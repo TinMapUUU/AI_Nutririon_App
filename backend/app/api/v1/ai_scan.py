@@ -21,7 +21,7 @@ from app.models.payment import UsageActionType, UsagePoolType
 from app.schemas.ai_scan import AIScanResponse, AIScanResult, ConfirmScanRequest
 from app.services.ai_service import analyze_food_image, encode_image_to_base64
 from app.services.payment_service import get_subscription_by_user_id, is_entitled
-from app.services.usage_service import ensure_nutrition_scan_allowed, log_usage
+from app.services.usage_service import complete_quota_reservation, quota_reservation
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -70,12 +70,6 @@ async def _is_premium(db: AsyncSession, user_id: str) -> bool:
         )
     )
     return result.scalar_one_or_none() is not None
-
-
-def _get_scan_limit(is_premium: bool) -> int:
-    if is_premium or not settings.AI_SCAN_FREE_LIMIT_ENABLED:
-        return 999
-    return settings.AI_SCAN_DAILY_FREE_LIMIT
 
 
 async def _build_local_scan_result(
@@ -339,64 +333,69 @@ async def _scan_food_impl(
     if len(image_bytes) > MAX_FILE_SIZE:
         raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Image too large (max 10MB)")
 
-    subscription = await get_subscription_by_user_id(db, current_user.id)
-    usage_limit = await ensure_nutrition_scan_allowed(db, user_id=current_user.id, subscription=subscription)
-    daily_count = int(usage_limit.used)
-    daily_scan_limit = int(usage_limit.limit)
-
-    image_data_url = await encode_image_to_base64(image_bytes, file.content_type)
-
-    response_locale = _get_request_locale(request, locale)
-    local_scan = await _try_local_model_scan(request, db, image_bytes, response_locale)
-    if local_scan:
-        result, model_used, inference_time_ms, vn_food_id = local_scan
-        matched_local_model = True
-        credit_cost = 0.0
-    else:
-        started_at = perf_counter()
-        try:
-            result = await analyze_food_image(image_data_url, locale=response_locale)
-        except Exception as e:
-            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"AI analysis failed: {str(e)}")
-        result.serving_size_g = result.estimated_quantity_g
-        inference_time_ms = int((perf_counter() - started_at) * 1000)
-        model_used = ScanModel.GPT4O
-        vn_food_id = None
-        matched_local_model = False
-        credit_cost = 10.0
-
-    scan = AIScan(
-        id=str(uuid.uuid4()),
-        user_id=current_user.id,
-        image_url=image_data_url[:100],
-        model_used=model_used,
-        confidence=result.confidence,
-        inference_time_ms=inference_time_ms,
-        vn_food_id=vn_food_id,
-        ai_result=result.model_dump(),
-        scanned_at=datetime.utcnow(),
-    )
-    db.add(scan)
-    await db.flush()
-    await log_usage(
+    async with quota_reservation(
         db,
         user_id=current_user.id,
-        action_type=UsageActionType.SCAN_CALORIE,
         pool_type=UsagePoolType.NUTRITION_SCAN,
-        credit_cost=credit_cost,
-        matched_local_model=matched_local_model,
-    )
+        action_type=UsageActionType.SCAN_CALORIE,
+        estimated_credit_cost=1.0,
+    ) as reservation:
+        daily_count = int(reservation.usage.used) - 1
+        daily_scan_limit = int(reservation.usage.limit)
+        image_data_url = await encode_image_to_base64(image_bytes, file.content_type)
 
-    return AIScanResponse(
-        scan_id=scan.id,
-        image_url=scan.image_url,
-        model_used=scan.model_used.value,
-        vn_food_id=scan.vn_food_id,
-        result=result,
-        scanned_at=scan.scanned_at,
-        daily_scans_used=daily_count + 1,
-        daily_scans_limit=daily_scan_limit,
-    )
+        response_locale = _get_request_locale(request, locale)
+        local_scan = await _try_local_model_scan(request, db, image_bytes, response_locale)
+        if local_scan:
+            result, model_used, inference_time_ms, vn_food_id = local_scan
+            matched_local_model = True
+            credit_cost = 0.0
+        else:
+            started_at = perf_counter()
+            try:
+                result = await analyze_food_image(image_data_url, locale=response_locale)
+            except Exception as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_502_BAD_GATEWAY,
+                    detail="AI analysis failed",
+                ) from exc
+            result.serving_size_g = result.estimated_quantity_g
+            inference_time_ms = int((perf_counter() - started_at) * 1000)
+            model_used = ScanModel.GPT4O
+            vn_food_id = None
+            matched_local_model = False
+            credit_cost = 10.0
+
+        scan = AIScan(
+            id=str(uuid.uuid4()),
+            user_id=current_user.id,
+            image_url=image_data_url[:100],
+            model_used=model_used,
+            confidence=result.confidence,
+            inference_time_ms=inference_time_ms,
+            vn_food_id=vn_food_id,
+            ai_result=result.model_dump(),
+            scanned_at=datetime.now(timezone.utc),
+        )
+        db.add(scan)
+        await db.flush()
+        await complete_quota_reservation(
+            db,
+            reservation_id=reservation.reservation_id,
+            credit_cost=credit_cost,
+            matched_local_model=matched_local_model,
+        )
+
+        return AIScanResponse(
+            scan_id=scan.id,
+            image_url=scan.image_url,
+            model_used=scan.model_used.value,
+            vn_food_id=scan.vn_food_id,
+            result=result,
+            scanned_at=scan.scanned_at,
+            daily_scans_used=daily_count + 1,
+            daily_scans_limit=daily_scan_limit,
+        )
 
 
 @router.post("/confirm", status_code=status.HTTP_201_CREATED)

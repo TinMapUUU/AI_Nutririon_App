@@ -4,23 +4,33 @@ import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/Button";
 import { colors, radius, spacing, typography } from "@/constants/theme";
+import { formatResetDate, isPremiumQuotaPlan } from "@/lib/quota";
+import type { AIQuotaExhaustedDetail } from "@/types/api";
 
 type PaywallModalProps = {
   visible: boolean;
-  scansUsed: number;
-  scansLimit: number;
+  quota: AIQuotaExhaustedDetail | null;
   onClose: () => void;
   onUpgrade: () => void;
 };
 
 export function PaywallModal({
   visible,
-  scansUsed,
-  scansLimit,
+  quota,
   onClose,
   onUpgrade,
 }: PaywallModalProps) {
-  const { t } = useTranslation(["common", "payments"]);
+  const { i18n, t } = useTranslation("payments");
+  if (!quota) {
+    return null;
+  }
+
+  const isPremium = isPremiumQuotaPlan(quota.plan);
+  const resetDate = formatResetDate(
+    quota.reset_at,
+    i18n.resolvedLanguage ?? i18n.language ?? "vi",
+  );
+  const featureName = t(`paywall.quotaExhausted.features.${quota.feature}`);
 
   return (
     <Modal animationType="fade" transparent visible={visible} onRequestClose={onClose}>
@@ -29,17 +39,34 @@ export function PaywallModal({
           <View style={styles.iconWrap}>
             <Zap color={colors.primary} size={32} />
           </View>
-          <Text style={styles.title}>{t("payments:paywall.title")}</Text>
-          <Text style={styles.description}>{t("payments:paywall.description")}</Text>
+          <Text style={styles.title}>{t("paywall.quotaExhausted.title")}</Text>
+          <Text style={styles.description}>
+            {t(
+              isPremium
+                ? "paywall.quotaExhausted.premiumDescription"
+                : "paywall.quotaExhausted.freeDescription",
+              { feature: featureName },
+            )}
+          </Text>
           <View style={styles.counterBox}>
             <Text style={styles.counterText}>
-              {t("payments:paywall.usedToday", { used: scansUsed, limit: scansLimit })}
+              {t("paywall.quotaExhausted.remaining", {
+                limit: quota.limit,
+                remaining: quota.remaining,
+              })}
             </Text>
           </View>
-          <Text style={styles.note}>{t("payments:paywall.resetNote")}</Text>
+          {resetDate ? (
+            <Text style={styles.note}>
+              {t("paywall.quotaExhausted.resetsOn", { date: resetDate })}
+            </Text>
+          ) : null}
+          <Text style={styles.note}>{t("paywall.quotaExhausted.manualHint")}</Text>
           <View style={styles.actions}>
-            <Button onPress={onUpgrade} title={t("payments:paywall.upgrade")} />
-            <Button onPress={onClose} title={t("common:actions.later")} variant="secondary" />
+            {!isPremium ? (
+              <Button onPress={onUpgrade} title={t("paywall.quotaExhausted.viewPremium")} />
+            ) : null}
+            <Button onPress={onClose} title={t("actions.later", { ns: "common" })} variant="secondary" />
           </View>
         </Pressable>
       </Pressable>

@@ -9,7 +9,10 @@ import Purchases, {
   type PurchasesPackage,
 } from "react-native-purchases";
 
-import type { PremiumProductId } from "@/lib/payments";
+import {
+  resolvePremiumProductId,
+  type PremiumProductId,
+} from "@/lib/payments";
 
 export const REVENUECAT_ENTITLEMENT_ID =
   process.env.EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID?.trim() || "premium";
@@ -24,9 +27,18 @@ class RevenueCatConfigurationError extends Error {
 }
 
 let isConfigured = false;
-let configurePromise: Promise<void> | null = null;
 let currentAppUserId: string | null = null;
 let customerInfoListener: CustomerInfoUpdateListener | null = null;
+let identityTransitionQueue: Promise<void> = Promise.resolve();
+
+function runSerializedIdentityTransition<T>(transition: () => Promise<T>): Promise<T> {
+  const result = identityTransitionQueue.then(transition, transition);
+  identityTransitionQueue = result.then(
+    () => undefined,
+    () => undefined,
+  );
+  return result;
+}
 
 function isExpoGoRuntime(): boolean {
   return (
@@ -93,47 +105,42 @@ export async function configureRevenueCatForUser(appUserId: string): Promise<Cus
     throw new RevenueCatConfigurationError("RevenueCat app user id is required.");
   }
 
-  if (!isConfigured) {
-    if (!configurePromise) {
-      configurePromise = Promise.resolve()
-        .then(async () => {
-          if (__DEV__) {
-            await Purchases.setLogLevel(LOG_LEVEL.DEBUG).catch(() => undefined);
-          }
+  const normalizedAppUserId = appUserId.trim();
+  return runSerializedIdentityTransition(async () => {
+    if (!isConfigured) {
+      try {
+        if (__DEV__) {
+          await Purchases.setLogLevel(LOG_LEVEL.DEBUG).catch(() => undefined);
+        }
 
-          Purchases.configure({
-            apiKey: getRevenueCatApiKey(),
-            appUserID: appUserId,
-          });
-          isConfigured = true;
-          currentAppUserId = appUserId;
-        })
-        .catch((error) => {
-          configurePromise = null;
-          isConfigured = false;
-          currentAppUserId = null;
-          throw error;
+        Purchases.configure({
+          apiKey: getRevenueCatApiKey(),
+          appUserID: normalizedAppUserId,
         });
+        isConfigured = true;
+      } catch (error) {
+        isConfigured = false;
+        currentAppUserId = null;
+        throw error;
+      }
     }
 
-    await configurePromise;
+    const sdkAppUserId = await Purchases.getAppUserID();
+    if (sdkAppUserId !== normalizedAppUserId) {
+      const result = await Purchases.logIn(normalizedAppUserId);
+      const verifiedAppUserId = await Purchases.getAppUserID();
+      if (verifiedAppUserId !== normalizedAppUserId) {
+        throw new RevenueCatConfigurationError(
+          "RevenueCat identity verification failed.",
+        );
+      }
+      currentAppUserId = normalizedAppUserId;
+      return result.customerInfo;
+    }
+
+    currentAppUserId = normalizedAppUserId;
     return Purchases.getCustomerInfo();
-  }
-
-  if (currentAppUserId !== appUserId) {
-    const result = await Purchases.logIn(appUserId);
-    currentAppUserId = appUserId;
-    return result.customerInfo;
-  }
-
-  const sdkAppUserId = await Purchases.getAppUserID().catch(() => currentAppUserId);
-  if (sdkAppUserId !== appUserId) {
-    const result = await Purchases.logIn(appUserId);
-    currentAppUserId = appUserId;
-    return result.customerInfo;
-  }
-
-  return Purchases.getCustomerInfo();
+  });
 }
 
 export function setRevenueCatCustomerInfoListener(listener: CustomerInfoUpdateListener): void {
@@ -164,7 +171,15 @@ export async function getRevenueCatCustomerInfo(): Promise<CustomerInfo | null> 
     return null;
   }
 
-  return Purchases.getCustomerInfo();
+  return runSerializedIdentityTransition(() => Purchases.getCustomerInfo());
+}
+
+export async function getRevenueCatAppUserId(): Promise<string | null> {
+  if (!isRevenueCatNativeAvailable() || !isConfigured) {
+    return null;
+  }
+
+  return runSerializedIdentityTransition(() => Purchases.getAppUserID());
 }
 
 export async function getRevenueCatCurrentOffering(): Promise<PurchasesOffering | null> {
@@ -172,8 +187,14 @@ export async function getRevenueCatCurrentOffering(): Promise<PurchasesOffering 
     return null;
   }
 
-  const offerings = await Purchases.getOfferings();
-  return offerings.current ?? offerings.all[REVENUECAT_DEFAULT_OFFERING_ID] ?? null;
+  return runSerializedIdentityTransition(async () => {
+    const offerings = await Purchases.getOfferings();
+    return (
+      offerings.current ??
+      offerings.all[REVENUECAT_DEFAULT_OFFERING_ID] ??
+      null
+    );
+  });
 }
 
 export function getRevenueCatPackageForProductId(
@@ -185,26 +206,18 @@ export function getRevenueCatPackageForProductId(
   }
 
   const matchingProduct = offering.availablePackages.find(
-    (item) => item.product.identifier === productId,
+    (item) => resolvePremiumProductId(item.product.identifier) === productId,
   );
-  if (matchingProduct) {
-    return matchingProduct;
-  }
-
-  if (productId === "premium_monthly") {
-    return offering.monthly;
-  }
-  if (productId === "premium_annual") {
-    return offering.annual;
-  }
-  return offering.lifetime;
+  return matchingProduct ?? null;
 }
 
 export async function purchaseRevenueCatPackage(
   packageToPurchase: PurchasesPackage,
 ): Promise<CustomerInfo> {
-  const result = await Purchases.purchasePackage(packageToPurchase);
-  return result.customerInfo;
+  return runSerializedIdentityTransition(async () => {
+    const result = await Purchases.purchasePackage(packageToPurchase);
+    return result.customerInfo;
+  });
 }
 
 export async function restoreRevenueCatPurchases(): Promise<CustomerInfo | null> {
@@ -212,19 +225,24 @@ export async function restoreRevenueCatPurchases(): Promise<CustomerInfo | null>
     return null;
   }
 
-  return Purchases.restorePurchases();
+  return runSerializedIdentityTransition(() => Purchases.restorePurchases());
 }
 
 export async function logOutRevenueCat(): Promise<void> {
   clearRevenueCatCustomerInfoListener();
 
-  if (!isRevenueCatNativeAvailable() || !isConfigured) {
+  if (!isRevenueCatNativeAvailable()) {
     currentAppUserId = null;
     return;
   }
 
-  await Purchases.logOut().catch(() => undefined);
-  currentAppUserId = null;
+  await runSerializedIdentityTransition(async () => {
+    if (!isConfigured || !currentAppUserId) {
+      return;
+    }
+    await Purchases.logOut();
+    currentAppUserId = null;
+  });
 }
 
 export async function openRevenueCatManagementUrl(customerInfo: CustomerInfo | null): Promise<boolean> {
@@ -251,14 +269,6 @@ export function isRevenueCatPurchaseCancelled(error: unknown): boolean {
 }
 
 export function getRevenueCatErrorMessage(error: unknown): string {
-  if (error instanceof Error && error.message.trim()) {
-    return error.message;
-  }
-
-  const purchasesError = error as Partial<PurchasesError>;
-  if (typeof purchasesError.message === "string" && purchasesError.message.trim()) {
-    return purchasesError.message;
-  }
-
-  return "RevenueCat purchase failed. Please try again.";
+  void error;
+  return "Subscription service is temporarily unavailable. Please try again.";
 }

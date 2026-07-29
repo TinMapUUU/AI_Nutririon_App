@@ -178,9 +178,22 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             return;
           }
 
-          set({
-            session: nextSession,
-            supabaseUser: nextSession?.user ?? null,
+          set((currentState) => {
+            const nextSupabaseUser = nextSession?.user ?? null;
+            const identityChanged =
+              currentState.supabaseUser?.id !== nextSupabaseUser?.id;
+            return {
+              session: nextSession,
+              supabaseUser: nextSupabaseUser,
+              ...(identityChanged
+                ? {
+                    backendUser: null,
+                    activeWeightGoal: null,
+                    weightGoalHistory: [],
+                    isOnboarded: false,
+                  }
+                : {}),
+            };
           });
 
           if (nextSession) {

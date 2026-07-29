@@ -9,6 +9,7 @@ class SubscriptionResponse(BaseModel):
     user_id: str
     plan: SubscriptionPlan
     status: SubscriptionStatus
+    current_period_start: Optional[datetime] = None
     expires_at: Optional[datetime] = None
     created_at: datetime
 

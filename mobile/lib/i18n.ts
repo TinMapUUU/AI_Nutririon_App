@@ -54,6 +54,32 @@ const resources = {
   },
 } as const;
 
+const criticalPaywallPaths = [
+  "paywall.featureSection.title",
+  "paywall.featureSection.features.adFree.title",
+  "paywall.featureSection.features.foodScan.title",
+  "paywall.featureSection.features.recipeAi.title",
+  "paywall.featureSection.features.advancedDiary.title",
+  "paywall.monthlyAiAllowance",
+  "paywall.foodScansPerMonth",
+  "paywall.recipeUsesPerMonth",
+  "paywall.currentPlanBadge",
+  "paywall.currentPlan",
+  "paywall.switchPlan",
+  "paywall.syncingPlan",
+] as const;
+
+export function validatePaywallResources(language: AppLanguage): boolean {
+  const missing = criticalPaywallPaths.filter((key) => {
+    const value = i18n.getResource(language, "payments", key);
+    return typeof value !== "string" || value.trim() === "";
+  });
+  if (missing.length > 0 && __DEV__) {
+    console.error(`[i18n] Missing paywall resources for ${language}: ${missing.join(", ")}`);
+  }
+  return missing.length === 0;
+}
+
 export function normalizeLanguage(value: string | null | undefined): AppLanguage | null {
   if (!value) {
     return null;
@@ -101,11 +127,20 @@ if (!i18n.isInitialized) {
   void i18n.use(initReactI18next).init({
     compatibilityJSON: "v4",
     defaultNS: "common",
-    fallbackLng: "vi",
+    fallbackLng: "en",
     initAsync: false,
     interpolation: {
       escapeValue: false,
     },
+    missingKeyHandler: (_languages, namespace, key) => {
+      if (__DEV__) {
+        console.warn(`[i18n] Missing translation: ${namespace}:${key}`);
+      }
+    },
+    parseMissingKeyHandler: () => "—",
+    returnEmptyString: false,
+    returnNull: false,
+    saveMissing: __DEV__,
     lng: "vi",
     ns: namespaces,
     react: {
@@ -114,6 +149,11 @@ if (!i18n.isInitialized) {
     resources,
     supportedLngs: false,
   });
+
+  if (__DEV__) {
+    validatePaywallResources("vi");
+    validatePaywallResources("en");
+  }
 
   languageReadyPromise = loadSavedLanguage()
     .then(async (language) => {

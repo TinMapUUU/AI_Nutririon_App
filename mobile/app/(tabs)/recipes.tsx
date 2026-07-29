@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Image,
   Modal,
-  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -13,6 +13,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
+import type { TFunction } from "i18next";
 import * as ImagePicker from "expo-image-picker";
 import type { ImagePickerAsset } from "expo-image-picker";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -41,8 +42,11 @@ import {
   pinRecipe,
   updateRecipe,
 } from "@/lib/api";
+import { formatResetDate, getAIQuotaExhaustedDetail, isPremiumQuotaPlan } from "@/lib/quota";
 import { useFoodStore } from "@/stores/foodStore";
+import { useUsageStore } from "@/stores/usageStore";
 import type {
+  AIQuotaExhaustedDetail,
   GeneratedRecipe,
   Recipe,
   RecipeCreatePayload,
@@ -432,23 +436,42 @@ function getIngredientSuggestion(error: unknown, fallbackDetail: string): Ingred
   };
 }
 
-function isQuotaGateError(error: unknown): boolean {
-  const record = getRecord(error);
-  const response = getRecord(record?.response);
-  const status = typeof response?.status === "number" ? response.status : null;
-  if (status === 402 || status === 429) {
-    return true;
-  }
+function showQuotaExhaustedAlert(
+  detail: AIQuotaExhaustedDetail,
+  t: TFunction,
+  locale: string,
+  onViewPlans: () => void,
+): void {
+  const premium = isPremiumQuotaPlan(detail.plan);
+  const feature = t(`recipes:quotaExhausted.features.${detail.feature}`);
+  const resetDate = formatResetDate(detail.reset_at, locale);
+  const message = [
+    t(
+      premium
+        ? "recipes:quotaExhausted.premiumDescription"
+        : "recipes:quotaExhausted.freeDescription",
+      { feature },
+    ),
+    t("recipes:quotaExhausted.remaining", {
+      limit: detail.limit,
+      remaining: detail.remaining,
+    }),
+    resetDate ? t("recipes:quotaExhausted.resetsOn", { date: resetDate }) : null,
+    t("recipes:quotaExhausted.manualHint"),
+  ]
+    .filter((part): part is string => Boolean(part))
+    .join("\n\n");
 
-  const data = getRecord(getErrorData(error));
-  const detail = getRecord(data?.detail) ?? data;
-  const errorCode = String(detail?.error ?? detail?.code ?? "").toLowerCase();
-  if (errorCode === "soft_limit_reached" || errorCode === "premium_required") {
-    return true;
-  }
-
-  const message = getApiErrorMessage(error).toLowerCase();
-  return message.includes("quota") || message.includes("limit") || message.includes("giới hạn");
+  Alert.alert(
+    t("recipes:quotaExhausted.title"),
+    message,
+    premium
+      ? [{ text: t("common:actions.close") }]
+      : [
+          { text: t("common:actions.later") },
+          { onPress: onViewPlans, text: t("recipes:quotaExhausted.viewPremium") },
+        ],
+  );
 }
 
 async function readAssetAsDataUrl(asset: ImagePickerAsset): Promise<string | null> {
@@ -502,10 +525,11 @@ function toDraftFromRecipe(recipe: Recipe): RecipeDraft {
 }
 
 export default function RecipesScreen() {
-  const { t } = useTranslation(["common", "recipes"]);
+  const { i18n, t } = useTranslation(["common", "recipes"]);
   const router = useRouter();
   const { width } = useWindowDimensions();
   const { recipes: storeRecipes, fetchRecipes, isLoading, error: storeError } = useFoodStore();
+  const refreshUsage = useUsageStore((state) => state.refreshUsage);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [query, setQuery] = useState("");
   const [screenError, setScreenError] = useState<string | null>(null);
@@ -551,12 +575,19 @@ export default function RecipesScreen() {
 
   const displayedRecipes = useMemo(() => sortRecipes(recipes), [recipes]);
 
-  function routeQuotaGateIfNative(error: unknown): boolean {
-    if (!isQuotaGateError(error) || Platform.OS === "web") {
+  function handleQuotaExhausted(error: unknown): boolean {
+    const detail = getAIQuotaExhaustedDetail(error);
+    if (!detail) {
       return false;
     }
 
-    router.push("/paywall");
+    void refreshUsage({ silent: true });
+    showQuotaExhaustedAlert(
+      detail,
+      t,
+      i18n.resolvedLanguage ?? i18n.language ?? "vi",
+      () => router.push("/paywall"),
+    );
     return true;
   }
 
@@ -571,9 +602,10 @@ export default function RecipesScreen() {
     setUrlError(null);
     try {
       const generated = await generateRecipeFromUrl(nextUrl);
+      void refreshUsage({ silent: true });
       setReview({ mode: "create", data: toDraftFromGenerated(generated, "url") });
     } catch (generateError) {
-      if (routeQuotaGateIfNative(generateError)) {
+      if (handleQuotaExhausted(generateError)) {
         return;
       }
       setUrlError(getApiErrorMessage(generateError));
@@ -631,6 +663,7 @@ export default function RecipesScreen() {
     setIngredientSuggestion(null);
     try {
       const identified = await identifyDishFromImage(selectedImage);
+      void refreshUsage({ silent: true });
       const coverImageUrl = selectedImageDataUrl ?? identified.image_data_url ?? selectedImage.uri;
       setNameConfirmation({
         dishName: identified.dish_name,
@@ -642,7 +675,7 @@ export default function RecipesScreen() {
       });
       setImageStatus("confirming");
     } catch (generateError) {
-      if (routeQuotaGateIfNative(generateError)) {
+      if (handleQuotaExhausted(generateError)) {
         return;
       }
       const ingredient = getIngredientSuggestion(generateError, t("recipes:ingredientSuggestion.detailFallback"));
@@ -671,12 +704,13 @@ export default function RecipesScreen() {
     setImageError(null);
     try {
       const generated = await generateRecipeFromName(cleanDishName, cuisine, nutritionReference);
+      void refreshUsage({ silent: true });
       const imageRecipe = coverImageUrl ? { ...generated, image_url: coverImageUrl } : generated;
       setNameConfirmation(null);
       setIngredientSuggestion(null);
       setReview({ mode: "create", data: toDraftFromGenerated(imageRecipe, "image") });
     } catch (generateError) {
-      if (routeQuotaGateIfNative(generateError)) {
+      if (handleQuotaExhausted(generateError)) {
         return;
       }
       setImageError(getApiErrorMessage(generateError));
@@ -1114,7 +1148,9 @@ function RecipeReviewModal({
   onClose: () => void;
   onSaved: (recipe: Recipe, mode: ReviewMode) => void;
 }) {
-  const { t } = useTranslation(["common", "recipes"]);
+  const { i18n, t } = useTranslation(["common", "recipes"]);
+  const router = useRouter();
+  const refreshUsage = useUsageStore((state) => state.refreshUsage);
   const [label, setLabel] = useState(data.label);
   const [imageUrl, setImageUrl] = useState(data.image_url ?? "");
   const [cookTime, setCookTime] = useState(data.cook_time_minutes ? String(data.cook_time_minutes) : "");
@@ -1225,7 +1261,19 @@ function RecipeReviewModal({
       setIngredientBaseServings(currentServings);
       setKcal(String(Math.round(normalizeOptimizedKcal(optimized.kcal, currentServings))));
       setChanges(optimized.changes);
-    } catch {
+      void refreshUsage({ silent: true });
+    } catch (optimizeRequestError) {
+      const quotaDetail = getAIQuotaExhaustedDetail(optimizeRequestError);
+      if (quotaDetail) {
+        void refreshUsage({ silent: true });
+        showQuotaExhaustedAlert(
+          quotaDetail,
+          t,
+          i18n.resolvedLanguage ?? i18n.language ?? "vi",
+          () => router.push("/paywall"),
+        );
+        return;
+      }
       setOptimizeError(t("recipes:review.errors.optimizeFailed"));
     } finally {
       isOptimizingRef.current = false;

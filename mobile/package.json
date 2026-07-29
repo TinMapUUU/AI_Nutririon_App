@@ -10,7 +10,12 @@
     "web": "node scripts/start-web.js",
     "web:clear": "node scripts/start-web.js --clear",
     "typecheck": "tsc --noEmit",
-    "i18n:check": "node scripts/check-i18n.js"
+    "i18n:check": "node scripts/check-i18n.js",
+    "ui:check": "node scripts/check-mobile-quota-ui.js",
+    "api:check": "node scripts/check-api-connectivity.js",
+    "subscription:check": "node scripts/check-subscription-contract.mjs",
+    "quota:check": "node scripts/check-quota-sync.js",
+    "quota:generate": "python ../backend/scripts/export_quota_manifest.py"
   },
   "dependencies": {
     "@expo/metro-runtime": "~6.1.2",

@@ -1,0 +1,112 @@
+export type PremiumProductId =
+  | "premium_monthly"
+  | "premium_annual"
+  | "premium_lifetime";
+
+export type PremiumPlanKey = "monthly" | "annual" | "lifetime";
+
+export type PremiumProductAliasConfig = Partial<
+  Record<PremiumProductId, string | readonly string[] | null | undefined>
+>;
+
+export const PREMIUM_PRODUCT_IDS = [
+  "premium_monthly",
+  "premium_annual",
+  "premium_lifetime",
+] as const satisfies readonly PremiumProductId[];
+
+const PLAN_KEY_BY_PRODUCT_ID: Record<PremiumProductId, PremiumPlanKey> = {
+  premium_monthly: "monthly",
+  premium_annual: "annual",
+  premium_lifetime: "lifetime",
+};
+
+function parseAliases(
+  productId: PremiumProductId,
+  configuredAliases: PremiumProductAliasConfig[PremiumProductId],
+): string[] {
+  const aliases = Array.isArray(configuredAliases)
+    ? configuredAliases
+    : typeof configuredAliases === "string"
+      ? configuredAliases.split(",")
+      : [];
+
+  return [
+    productId,
+    ...aliases.map((alias) => alias.trim()).filter(Boolean),
+  ];
+}
+
+export function createPremiumProductResolver(config: PremiumProductAliasConfig = {}) {
+  const productByIdentifier = new Map<string, PremiumProductId>();
+  const ambiguousIdentifiers = new Set<string>();
+  const identifiersByProduct = new Map<PremiumProductId, readonly string[]>();
+
+  for (const productId of PREMIUM_PRODUCT_IDS) {
+    const identifiers = [...new Set(parseAliases(productId, config[productId]))];
+    identifiersByProduct.set(productId, identifiers);
+
+    for (const identifier of identifiers) {
+      const existingProductId = productByIdentifier.get(identifier);
+      if (existingProductId && existingProductId !== productId) {
+        ambiguousIdentifiers.add(identifier);
+        productByIdentifier.delete(identifier);
+        continue;
+      }
+      if (!ambiguousIdentifiers.has(identifier)) {
+        productByIdentifier.set(identifier, productId);
+      }
+    }
+  }
+
+  return {
+    getConfiguredProductIdentifiers(productId: PremiumProductId): readonly string[] {
+      return identifiersByProduct.get(productId) ?? [productId];
+    },
+    resolve(identifier: string | null | undefined): PremiumProductId | null {
+      const normalizedIdentifier = identifier?.trim();
+      if (!normalizedIdentifier || ambiguousIdentifiers.has(normalizedIdentifier)) {
+        return null;
+      }
+      return productByIdentifier.get(normalizedIdentifier) ?? null;
+    },
+  };
+}
+
+const configuredResolver = createPremiumProductResolver({
+  premium_monthly:
+    process.env.EXPO_PUBLIC_REVENUECAT_MONTHLY_PRODUCT_ALIASES,
+  premium_annual:
+    process.env.EXPO_PUBLIC_REVENUECAT_ANNUAL_PRODUCT_ALIASES,
+  premium_lifetime:
+    process.env.EXPO_PUBLIC_REVENUECAT_LIFETIME_PRODUCT_ALIASES,
+});
+
+export function resolvePremiumProductId(
+  identifier: string | null | undefined,
+): PremiumProductId | null {
+  return configuredResolver.resolve(identifier);
+}
+
+export function getConfiguredProductIdentifiers(
+  productId: PremiumProductId,
+): readonly string[] {
+  return configuredResolver.getConfiguredProductIdentifiers(productId);
+}
+
+export function getPremiumPlanKey(
+  productId: PremiumProductId | null | undefined,
+): PremiumPlanKey | null {
+  return productId ? PLAN_KEY_BY_PRODUCT_ID[productId] : null;
+}
+
+export function isBackendPremiumProductAligned(
+  activeRevenueCatProductId: PremiumProductId | null,
+  backendProductId: PremiumProductId | null,
+): boolean {
+  return Boolean(
+    backendProductId &&
+      (!activeRevenueCatProductId ||
+        activeRevenueCatProductId === backendProductId),
+  );
+}

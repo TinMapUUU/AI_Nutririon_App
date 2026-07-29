@@ -44,6 +44,19 @@
   "meta": {
     "minutesPeopleKcal": "{{minutes}} min - {{servings}} servings - {{kcal}} kcal"
   },
+  "quotaExhausted": {
+    "title": "AI allowance reached",
+    "features": {
+      "nutrition_scan": "food scans",
+      "recipe_ai": "AI recipes"
+    },
+    "freeDescription": "You have used the available {{feature}} for this period.",
+    "premiumDescription": "You have used the available {{feature}} for this period. Premium access remains active.",
+    "remaining": "{{remaining}} of {{limit}} remaining",
+    "resetsOn": "Available again on {{date}}.",
+    "manualHint": "You can still continue with manual entry.",
+    "viewPremium": "View Premium"
+  },
   "review": {
     "aiChanged": "AI adjusted:",
     "errors": {

@@ -1,41 +1,66 @@
 {
   "paywall": {
-    "title": "Today's limit reached",
-    "description": "You're using the app actively. Upgrade to Premium for a higher limit and more breathing room.",
-    "usedToday": "Used: {{used}}/{{limit}} scans today",
-    "resetNote": "Your scan limit resets when a new day starts.",
-    "upgrade": "Upgrade to Premium",
+    "quotaExhausted": {
+      "title": "AI allowance reached",
+      "features": {
+        "nutrition_scan": "food scans",
+        "recipe_ai": "AI recipes"
+      },
+      "freeDescription": "You have used the available {{feature}} for this period.",
+      "premiumDescription": "You have used the available {{feature}} for this period. Premium access remains active.",
+      "remaining": "{{remaining}} of {{limit}} remaining",
+      "resetsOn": "Available again on {{date}}.",
+      "manualHint": "You can still continue with manual entry.",
+      "viewPremium": "View Premium"
+    },
     "nativeTitle": "AI Nutrition Premium",
     "nativeSubtitle": "Scan meals, create recipes, and track nutrition more intelligently with AI.",
     "webSubtitle": "Choose a package, then continue to web checkout.",
     "previewTitle": "Expo Go preview",
     "previewText": "You can review and select packages here. The final purchase step requires an EAS Development Build.",
-    "testBadge": "Test transaction",
+    "testBadge": "Test Store",
     "testNote": "No real payment will be charged in this development environment.",
-    "benefitsTitle": "Premium includes",
-    "benefits": {
-      "nutritionAnalysis": "AI-powered calorie and macro analysis",
-      "recipeGeneration": "Create recipes from a dish name or photo",
-      "recipeOptimization": "Optimize recipes for your nutrition goals",
-      "advancedDiary": "Advanced diary, calendar, and insights",
-      "adFree": "No ads"
+    "featureSection": {
+      "title": "Premium helps you",
+      "features": {
+        "adFree": {
+          "title": "Stay focused without ads"
+        },
+        "foodScan": {
+          "title": "Scan food from a photo",
+          "description": "Quickly get nutrition information and add meals to your food log."
+        },
+        "recipeAi": {
+          "title": "Create and optimize recipes",
+          "description": "Use AI to create recipes or adjust them to match your goals."
+        },
+        "advancedDiary": {
+          "title": "Track nutrition with an advanced diary"
+        }
+      }
     },
-    "paidPlanNote": "All paid plans unlock the same core Premium features. AI limits depend on the selected plan.",
+    "lifetimeQuotaNote": "Pay once to keep Premium access. AI allowances still refresh periodically.",
     "choosePlan": "Choose your plan",
+    "monthlyAiAllowance": "Monthly AI allowance",
+    "foodScansPerMonth": "{{scanLimit}} AI food scans per month.",
+    "recipeUsesPerMonth": "{{recipeUses}} AI recipe uses per month for creating or optimizing recipes.",
+    "currentPlanBadge": "Current plan",
+    "currentPlan": "Current plan",
+    "switchPlan": "Switch to this plan",
+    "syncingPlan": "Syncing your plan status...",
     "badges": {
-      "popular": "Most popular",
+      "popular": "Best Value",
       "earlySupporter": "Early Supporter"
     },
-    "priceUnavailable": "Price shown in Development Build",
-    "monthlyEquivalent": "Approximately {{price}} per month",
-    "creditsPerMonth": "{{count}} AI credits/month",
-    "detailTitle": "{{plan}} details",
+    "priceUnavailable": "Price unavailable",
+    "monthlyEquivalent": "Equivalent to about {{price}} per month",
+    "subscribeMonthly": "Subscribe for {{price}}/month",
+    "subscribeAnnual": "Subscribe for {{price}}/year",
+    "unlockLifetime": "Unlock Premium for life",
+    "autoRenewNote": "Renews automatically. Cancel anytime.",
+    "annualBillingNote": "Billed {{price}} annually. Renews automatically.",
+    "lifetimeBillingNote": "One-time payment of {{price}}. No auto-renewal.",
     "details": {
-      "lifetimeAccess": "Unlock core Premium features permanently.",
-      "creditsRefresh": "{{count}} AI credits refresh every month.",
-      "bonusCredits": "Includes {{count}} bonus credits on the first eligible purchase.",
-      "bonusNoExpiry": "Bonus credits do not expire.",
-      "noDefaultBonus": "No default bonus credits are included.",
       "introPricing": "Introductory price {{introPrice}} for the first billing period, then {{price}}/{{cycle}}.",
       "standardPricing": "Current store price: {{price}}/{{cycle}}.",
       "oneTimePrice": "One-time payment of {{price}}.",
@@ -44,26 +69,19 @@
     },
     "disclosures": {
       "recurringIntro": "{{introPrice}} for the first billing period, then renews automatically at {{price}}/{{cycle}} until canceled.",
-      "recurringStandard": "Renews automatically at {{price}}/{{cycle}} until canceled.",
-      "lifetime": "One-time payment of {{price}}. No automatic renewal.",
       "pricePending": "The localized price and billing terms will be shown by the store before purchase."
-    },
-    "cta": {
-      "monthly": "Start monthly plan",
-      "annual": "Start annual plan",
-      "lifetime": "Unlock Lifetime Premium"
     },
     "packages": {
       "monthly": {
-        "title": "Monthly",
+        "title": "Monthly Premium",
         "billingCycle": "month"
       },
       "annual": {
-        "title": "Annual",
+        "title": "Annual Premium",
         "billingCycle": "year"
       },
       "lifetime": {
-        "title": "Lifetime",
+        "title": "Lifetime Premium",
         "billingCycle": "one-time payment"
       }
     },
@@ -71,9 +89,9 @@
     "restoring": "Restoring...",
     "terms": "Terms of Use",
     "privacy": "Privacy Policy",
+    "agreementPrefix": "By subscribing, you agree to the",
+    "agreementConnector": "and",
     "retry": "Try again",
-    "footerNote": "Purchases are handled by RevenueCat Test Store in development builds.",
-    "webFooterNote": "Checkout opens from the existing RevenueCat web purchase link.",
     "developmentBuildRequiredTitle": "Development Build required",
     "developmentBuildRequiredMessage": "Expo Go is preview-only. Package selection works here, but purchases require an EAS Development Build.",
     "restoreDevelopmentBuildMessage": "Expo Go is preview-only. Restoring purchases requires an EAS Development Build.",
@@ -83,6 +101,7 @@
     "loginRequiredMessage": "Sign in again before upgrading.",
     "purchaseSuccessTitle": "Purchase complete",
     "purchaseSuccessMessage": "Premium is active on this account.",
+    "retrySync": "Retry sync",
     "purchaseErrorTitle": "Purchase could not be completed",
     "purchaseErrorMessage": "Please check your connection and try again. You have not been charged.",
     "noOfferingTitle": "Plans are temporarily unavailable",

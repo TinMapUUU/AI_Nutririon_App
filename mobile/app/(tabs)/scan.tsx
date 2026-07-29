@@ -21,9 +21,17 @@ import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { PaywallModal } from "@/components/ui/PaywallModal";
 import { colors, radius, spacing, typography } from "@/constants/theme";
-import { getSubscription } from "@/lib/api";
+import { getAIQuotaExhaustedDetail } from "@/lib/quota";
 import { formatDateInput, useFoodStore } from "@/stores/foodStore";
-import type { AIScanAlternative, AIScanModelUsed, AIScanResult, MealType, Subscription } from "@/types/api";
+import { useSubscriptionStore } from "@/stores/subscriptionStore";
+import { useUsageStore } from "@/stores/usageStore";
+import type {
+  AIQuotaExhaustedDetail,
+  AIScanAlternative,
+  AIScanModelUsed,
+  AIScanResult,
+  MealType,
+} from "@/types/api";
 
 const CONFIDENCE_WARNING_COLOR = "#F59E0B";
 
@@ -72,47 +80,6 @@ function getErrorMessage(error: unknown, fallbackMessage: string): string {
 
   const text = String(error);
   return text && text !== "[object Object]" ? text : fallbackMessage;
-}
-
-function formatScanErrorMessage(error: unknown, fallbackMessage: string, freeLimitMessage: string): string {
-  const message = getErrorMessage(error, fallbackMessage);
-  const normalized = message.toLowerCase();
-
-  if (
-    normalized.includes("429") ||
-    normalized.includes("quota") ||
-    normalized.includes("limit") ||
-    normalized.includes("giới hạn") ||
-    normalized.includes("gioi han")
-  ) {
-    return freeLimitMessage;
-  }
-
-  return message;
-}
-
-function getScanLimitPayload(error: unknown): ScanLimitPayload | null {
-  if (!error || typeof error !== "object") {
-    return null;
-  }
-
-  const response = (error as { response?: { status?: number; data?: unknown } }).response;
-  if (response?.status !== 429 || !response.data || typeof response.data !== "object") {
-    return null;
-  }
-
-  const data = response.data as Record<string, unknown>;
-  const detail = typeof data.detail === "object" && data.detail !== null ? data.detail as Record<string, unknown> : data;
-  if (detail.error === "soft_limit_reached") {
-    return { scansUsed: 5, scansLimit: 5 };
-  }
-  const scansUsed = Number(data.scans_used);
-  const scansLimit = Number(data.scans_limit);
-
-  return {
-    scansUsed: Number.isFinite(scansUsed) ? scansUsed : 5,
-    scansLimit: Number.isFinite(scansLimit) ? scansLimit : 5,
-  };
 }
 
 function getTodayLoggedAt(): string {
@@ -200,6 +167,8 @@ export default function ScanScreen() {
   const router = useRouter();
   const { i18n, t } = useTranslation(["common", "diary"]);
   const { scanImage, scanResult, confirmScan, resetScan, clearError, isLoading, error } = useFoodStore();
+  const isPremium = useSubscriptionStore((state) => state.isPremium);
+  const refreshUsage = useUsageStore((state) => state.refreshUsage);
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [selectedAsset, setSelectedAsset] = useState<ImagePickerAsset | null>(null);
   const [selectedResult, setSelectedResult] = useState<AIScanResult | null>(null);
@@ -208,16 +177,13 @@ export default function ScanScreen() {
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
   const [mealType, setMealType] = useState<MealType>("lunch");
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [scanCounter, setScanCounter] = useState<ScanLimitPayload | null>(null);
-  const [paywall, setPaywall] = useState<ScanLimitPayload | null>(null);
-  const errorMessage = error
-    ? formatScanErrorMessage(error, t("diary:scan.errors.fallback"), t("diary:scan.errors.freeLimit"))
-    : null;
+  const [quotaExhausted, setQuotaExhausted] = useState<AIQuotaExhaustedDetail | null>(null);
+  const errorMessage =
+    error && !quotaExhausted
+      ? getErrorMessage(error, t("diary:scan.errors.fallback"))
+      : null;
   const showScanLoading = isLoading && imageUri !== null && !scanResult;
-  const isPremium =
-    subscription?.status === "active" &&
-    (subscription.plan === "premium" || subscription.plan === "family");
   const remainingScans = scanCounter ? Math.max(scanCounter.scansLimit - scanCounter.scansUsed, 0) : null;
   const showScanCounter = !isPremium && scanCounter !== null && scanCounter.scansLimit < 999;
   const servingSizeG = selectedResult ? getServingSizeG(selectedResult, scanResult?.model_used ?? "gpt4o") : 100;
@@ -253,26 +219,6 @@ export default function ScanScreen() {
   ];
 
   useEffect(() => {
-    let isMounted = true;
-
-    getSubscription()
-      .then((data) => {
-        if (isMounted) {
-          setSubscription(data);
-        }
-      })
-      .catch(() => {
-        if (isMounted) {
-          setSubscription(null);
-        }
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  useEffect(() => {
     setSelectedResult(scanResult?.result ?? null);
     setServingMultiplier(1);
     setManualQuantity("");
@@ -282,20 +228,28 @@ export default function ScanScreen() {
   async function scanSelectedAsset(asset: ImagePickerAsset) {
     try {
       const response = await scanImage(asset);
-      setScanCounter({
-        scansUsed: response.daily_scans_used,
-        scansLimit: response.daily_scans_limit,
-      });
+      if (!useSubscriptionStore.getState().isPremium) {
+        const scansUsed = Number(response.daily_scans_used);
+        const scansLimit = Number(response.daily_scans_limit);
+        if (Number.isFinite(scansUsed) && Number.isFinite(scansLimit)) {
+          setScanCounter({
+            scansUsed: Math.max(0, scansUsed),
+            scansLimit: Math.max(0, scansLimit),
+          });
+        } else {
+          setScanCounter(null);
+        }
+      } else {
+        setScanCounter(null);
+      }
+      setQuotaExhausted(null);
+      void refreshUsage({ silent: true });
       setSelectedResult(response.result ?? null);
     } catch (error) {
-      const limitPayload = getScanLimitPayload(error);
-      if (limitPayload) {
-        setScanCounter(limitPayload);
-        if (Platform.OS !== "web") {
-          router.push("/paywall");
-          return;
-        }
-        setPaywall(limitPayload);
+      const quotaDetail = getAIQuotaExhaustedDetail(error);
+      if (quotaDetail) {
+        setQuotaExhausted(quotaDetail);
+        void refreshUsage({ silent: true });
       }
     }
   }
@@ -368,12 +322,12 @@ export default function ScanScreen() {
   }
 
   function handleClosePaywall() {
-    setPaywall(null);
+    setQuotaExhausted(null);
     handleReset();
   }
 
   function handleUpgrade() {
-    setPaywall(null);
+    setQuotaExhausted(null);
     handleReset();
     router.push(Platform.OS === "web" ? "/(tabs)/profile" : "/paywall");
   }
@@ -624,9 +578,8 @@ export default function ScanScreen() {
         </Card>
       ) : null}
       <PaywallModal
-        visible={paywall !== null}
-        scansUsed={paywall?.scansUsed ?? 0}
-        scansLimit={paywall?.scansLimit ?? 5}
+        visible={quotaExhausted !== null}
+        quota={quotaExhausted}
         onClose={handleClosePaywall}
         onUpgrade={handleUpgrade}
       />

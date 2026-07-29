@@ -15,6 +15,7 @@ class PaymentSubscriptionResponse(BaseModel):
     plan: SubscriptionPlan
     status: SubscriptionStatus
     is_lifetime: bool
+    current_period_start: Optional[datetime] = None
     current_period_end: Optional[datetime] = None
     will_renew: bool
     store: Optional[SubscriptionStore] = None
@@ -29,6 +30,22 @@ class PaymentSubscriptionResponse(BaseModel):
 class EntitlementResponse(BaseModel):
     entitled: bool
     subscription: Optional[PaymentSubscriptionResponse] = None
+
+
+class UsagePoolResponse(BaseModel):
+    pool: Literal["nutrition_scan", "recipe_ai"]
+    used: float
+    limit: float
+    remaining: float
+    unit: Literal["request_count", "credit_cost"]
+    reset_at: datetime
+    reset_window: Literal["utc_day", "billing_cycle_month", "utc_calendar_month"]
+    policy_version: str
+    plan_key: str
+
+
+class UsageStatusResponse(BaseModel):
+    pools: list[UsagePoolResponse]
 
 
 class PaymentSyncRequest(BaseModel):

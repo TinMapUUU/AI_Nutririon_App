@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import logging
 from datetime import datetime, timezone
 from typing import Any
 
@@ -10,11 +12,68 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.models.payment import RevenueCatEvent
 from app.models.subscription import Subscription, SubscriptionPlan, SubscriptionStatus, SubscriptionStore
+from app.policies.quota_manifest import PRODUCT_TO_PLAN
 from app.models.user import User
 
+logger = logging.getLogger(__name__)
 PREMIUM_ENTITLEMENT = "premium"
-REVENUECAT_PRODUCTS = {"premium_monthly", "premium_annual", "premium_lifetime"}
+
+
+def _product_aliases(value: str) -> tuple[str, ...]:
+    return tuple(dict.fromkeys(item.strip() for item in value.split(",") if item.strip()))
+
+
+def _build_product_plan_mapping() -> dict[str, str]:
+    mapping: dict[str, str] = dict(PRODUCT_TO_PLAN)
+    configured_aliases = {
+        "premium_monthly": _product_aliases(settings.REVENUECAT_MONTHLY_PRODUCT_ALIASES),
+        "premium_annual": _product_aliases(settings.REVENUECAT_ANNUAL_PRODUCT_ALIASES),
+        "premium_lifetime": _product_aliases(settings.REVENUECAT_LIFETIME_PRODUCT_ALIASES),
+    }
+    for plan_key, aliases in configured_aliases.items():
+        for alias in aliases:
+            existing_plan = mapping.get(alias)
+            if existing_plan is not None and existing_plan != plan_key:
+                logger.error(
+                    "revenuecat_product_alias_conflict",
+                    extra={"product_id": alias, "existing_plan": existing_plan, "configured_plan": plan_key},
+                )
+                continue
+            mapping[alias] = plan_key
+    return mapping
+
+
+PRODUCT_PLAN_MAPPING = _build_product_plan_mapping()
+REVENUECAT_PRODUCTS = set(PRODUCT_PLAN_MAPPING)
 REVENUECAT_API_BASE = "https://api.revenuecat.com/v1"
+
+
+class RevenueCatConfigurationError(RuntimeError):
+    def __init__(
+        self,
+        message: str,
+        *,
+        entitlement: str | None = None,
+        product_id: str | None = None,
+        store: str | None = None,
+    ):
+        self.entitlement = entitlement
+        self.product_id = product_id
+        self.store = store
+        super().__init__(message)
+
+
+class UnknownRevenueCatProductError(RevenueCatConfigurationError):
+    def __init__(self, *, product_id: str | None, entitlement: str | None, store: str | None, app_user_id: str):
+        self.product_id = product_id
+        self.entitlement = entitlement
+        self.store = store
+        self.app_user_id = app_user_id
+        super().__init__("RevenueCat product is not mapped to a supported plan")
+
+
+def _app_user_log_id(app_user_id: str) -> str:
+    return hashlib.sha256(app_user_id.encode("utf-8")).hexdigest()[:16]
 
 
 def is_entitled(subscription: Subscription | None) -> bool:
@@ -68,8 +127,35 @@ def parse_store(value: Any) -> SubscriptionStore | None:
 
 def get_product_id(event: dict[str, Any]) -> str | None:
     product_id = event.get("product_id") or event.get("product_identifier")
-    product_id = str(product_id).strip() if product_id else None
-    return product_id if product_id in REVENUECAT_PRODUCTS else product_id
+    return str(product_id).strip() if product_id else None
+
+
+def get_subscriber_store(
+    subscriber: dict[str, Any],
+    premium: dict[str, Any],
+    product_id: str | None,
+) -> SubscriptionStore | None:
+    direct_store = parse_store(premium.get("store") or subscriber.get("store"))
+    if direct_store is not None:
+        return direct_store
+    if not product_id:
+        return None
+
+    for collection_name in ("subscriptions", "non_subscriptions"):
+        collection = subscriber.get(collection_name)
+        if not isinstance(collection, dict):
+            continue
+        records = collection.get(product_id)
+        if isinstance(records, dict):
+            records = [records]
+        if not isinstance(records, list):
+            continue
+        for record in reversed(records):
+            if isinstance(record, dict):
+                parsed_store = parse_store(record.get("store"))
+                if parsed_store is not None:
+                    return parsed_store
+    return None
 
 
 async def get_or_create_subscription(db: AsyncSession, user_id: str, revenuecat_app_user_id: str) -> Subscription | None:
@@ -99,6 +185,7 @@ def apply_revenuecat_state(
     product_id: str | None,
     status: SubscriptionStatus,
     store: SubscriptionStore | None,
+    current_period_start: datetime | None,
     current_period_end: datetime | None,
     will_renew: bool,
     is_lifetime: bool,
@@ -110,6 +197,7 @@ def apply_revenuecat_state(
     subscription.plan = SubscriptionPlan.PREMIUM
     subscription.status = status
     subscription.store = store
+    subscription.current_period_start = current_period_start
     subscription.current_period_end = current_period_end
     subscription.expires_at = current_period_end
     subscription.is_lifetime = is_lifetime
@@ -146,17 +234,57 @@ async def apply_revenuecat_event(db: AsyncSession, event: dict[str, Any]) -> boo
         return True
 
     product_id = get_product_id(event)
+    plan_key = PRODUCT_PLAN_MAPPING.get(product_id or "")
+    if (product_id and plan_key is None) or (
+        event_type in {
+            "INITIAL_PURCHASE",
+            "RENEWAL",
+            "UNCANCELLATION",
+            "PRODUCT_CHANGE",
+            "NON_RENEWING_PURCHASE",
+        }
+        and (not product_id or plan_key is None)
+    ):
+        store_value = str(event.get("store") or "")
+        logger.error(
+            "revenuecat_webhook_unmapped_product",
+            extra={
+                "entitlement": PREMIUM_ENTITLEMENT,
+                "product_id": product_id,
+                "store": store_value,
+                "environment": settings.ENVIRONMENT,
+                "app_user_id_hash": _app_user_log_id(app_user_id),
+            },
+        )
+        raise UnknownRevenueCatProductError(
+            product_id=product_id,
+            entitlement=PREMIUM_ENTITLEMENT,
+            store=store_value,
+            app_user_id=app_user_id,
+        )
+    current_period_start = parse_revenuecat_datetime(
+        event.get("purchased_at_ms")
+        or event.get("purchased_at")
+        or event.get("purchase_date_ms")
+        or event.get("purchase_date")
+    )
     current_period_end = parse_revenuecat_datetime(event.get("expiration_at_ms") or event.get("expiration_at"))
     store = parse_store(event.get("store"))
-    is_lifetime = event_type == "NON_RENEWING_PURCHASE" or product_id == "premium_lifetime"
+    canonical_product_id = plan_key if plan_key in {
+        "premium_monthly",
+        "premium_annual",
+        "premium_lifetime",
+    } else product_id
+    is_lifetime = event_type == "NON_RENEWING_PURCHASE" or plan_key == "premium_lifetime"
 
     if event_type in {"INITIAL_PURCHASE", "RENEWAL", "UNCANCELLATION", "PRODUCT_CHANGE", "NON_RENEWING_PURCHASE"}:
         apply_revenuecat_state(
             subscription,
             revenuecat_app_user_id=app_user_id,
-            product_id=product_id,
+            product_id=canonical_product_id,
             status=SubscriptionStatus.ACTIVE,
             store=store,
+            current_period_start=current_period_start,
             current_period_end=None if is_lifetime else current_period_end,
             will_renew=not is_lifetime,
             is_lifetime=is_lifetime,
@@ -165,9 +293,10 @@ async def apply_revenuecat_event(db: AsyncSession, event: dict[str, Any]) -> boo
         apply_revenuecat_state(
             subscription,
             revenuecat_app_user_id=app_user_id,
-            product_id=product_id or subscription.product_id,
+            product_id=canonical_product_id or subscription.product_id,
             status=SubscriptionStatus.ACTIVE,
             store=store or subscription.store,
+            current_period_start=current_period_start or subscription.current_period_start,
             current_period_end=current_period_end or subscription.current_period_end,
             will_renew=False,
             is_lifetime=subscription.is_lifetime,
@@ -192,7 +321,20 @@ async def apply_revenuecat_event(db: AsyncSession, event: dict[str, Any]) -> boo
 async def fetch_revenuecat_subscriber(revenuecat_app_user_id: str) -> dict[str, Any]:
     api_key = settings.REVENUECAT_API_KEY.strip()
     if not api_key:
-        raise ValueError("REVENUECAT_API_KEY is not configured")
+        logger.error(
+            "revenuecat_sync_missing_api_key",
+            extra={
+                "entitlement": PREMIUM_ENTITLEMENT,
+                "product_id": None,
+                "store": None,
+                "environment": settings.ENVIRONMENT,
+                "app_user_id_hash": _app_user_log_id(revenuecat_app_user_id),
+            },
+        )
+        raise RevenueCatConfigurationError(
+            "REVENUECAT_API_KEY is not configured",
+            entitlement=PREMIUM_ENTITLEMENT,
+        )
 
     async with httpx.AsyncClient(timeout=15.0) as client:
         response = await client.get(
@@ -221,8 +363,48 @@ async def sync_revenuecat_subscriber(db: AsyncSession, revenuecat_app_user_id: s
         return subscription
 
     product_id = get_product_id(premium) or get_product_id(subscriber)
+    store = get_subscriber_store(subscriber, premium, product_id)
+    plan_key = PRODUCT_PLAN_MAPPING.get(product_id or "")
+    if not product_id or plan_key is None:
+        logger.error(
+            "revenuecat_sync_unknown_product",
+            extra={
+                "entitlement": PREMIUM_ENTITLEMENT,
+                "product_id": product_id,
+                "store": store.value if store else str(premium.get("store") or ""),
+                "environment": settings.ENVIRONMENT,
+                "app_user_id_hash": _app_user_log_id(revenuecat_app_user_id),
+            },
+        )
+        raise UnknownRevenueCatProductError(
+            product_id=product_id,
+            entitlement=PREMIUM_ENTITLEMENT,
+            store=store.value if store else str(premium.get("store") or ""),
+            app_user_id=revenuecat_app_user_id,
+        )
+    logger.info(
+        "revenuecat_sync_product_resolved",
+        extra={
+            "entitlement": PREMIUM_ENTITLEMENT,
+            "product_id": product_id,
+            "mapped_plan": plan_key,
+            "store": store.value if store else str(premium.get("store") or ""),
+            "environment": settings.ENVIRONMENT,
+            "app_user_id_hash": _app_user_log_id(revenuecat_app_user_id),
+        },
+    )
+    current_period_start = parse_revenuecat_datetime(
+        premium.get("purchase_date")
+        or premium.get("purchase_date_ms")
+        or premium.get("purchased_at")
+        or premium.get("purchased_at_ms")
+    )
     expires_at = parse_revenuecat_datetime(premium.get("expires_date") or premium.get("expires_date_ms"))
-    is_lifetime = product_id == "premium_lifetime" or expires_at is None
+    canonical_product_id = plan_key
+    # Lifetime is determined by the mapped product, never by a missing expiry
+    # field. A transiently incomplete monthly/annual payload must not become a
+    # lifetime entitlement.
+    is_lifetime = plan_key == "premium_lifetime"
     now = datetime.now(timezone.utc)
     active = is_lifetime or expires_at is None or expires_at > now
     status = SubscriptionStatus.ACTIVE if active else SubscriptionStatus.EXPIRED
@@ -230,9 +412,10 @@ async def sync_revenuecat_subscriber(db: AsyncSession, revenuecat_app_user_id: s
     apply_revenuecat_state(
         subscription,
         revenuecat_app_user_id=revenuecat_app_user_id,
-        product_id=product_id,
+        product_id=canonical_product_id,
         status=status,
-        store=parse_store(premium.get("store")),
+        store=store,
+        current_period_start=current_period_start,
         current_period_end=None if is_lifetime else expires_at,
         will_renew=not is_lifetime and active,
         is_lifetime=is_lifetime,

@@ -1,6 +1,17 @@
 import * as WebBrowser from "expo-web-browser";
 
-export type PremiumProductId = "premium_monthly" | "premium_annual" | "premium_lifetime";
+import type { PremiumProductId } from "@/lib/subscriptionProducts";
+
+export {
+  getConfiguredProductIdentifiers,
+  getPremiumPlanKey,
+  isBackendPremiumProductAligned,
+  resolvePremiumProductId,
+} from "@/lib/subscriptionProducts";
+export type {
+  PremiumPlanKey,
+  PremiumProductId,
+} from "@/lib/subscriptionProducts";
 
 const checkoutUrls: Record<PremiumProductId, string | undefined> = {
   premium_monthly: process.env.EXPO_PUBLIC_REVENUECAT_PLUS_URL,

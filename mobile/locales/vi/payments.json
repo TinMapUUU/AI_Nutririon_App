@@ -1,41 +1,66 @@
 {
   "paywall": {
-    "title": "Đã chạm giới hạn hôm nay",
-    "description": "Bạn đang dùng ứng dụng khá tích cực. Nâng cấp Premium để có hạn mức cao hơn và sử dụng thoải mái hơn.",
-    "usedToday": "Đã dùng: {{used}}/{{limit}} lượt hôm nay",
-    "resetNote": "Hạn mức scan sẽ được tính lại khi sang ngày mới.",
-    "upgrade": "Nâng cấp Premium",
+    "quotaExhausted": {
+      "title": "Đã dùng hết lượt AI",
+      "features": {
+        "nutrition_scan": "lượt quét món ăn",
+        "recipe_ai": "lượt công thức AI"
+      },
+      "freeDescription": "Bạn đã dùng hết {{feature}} trong kỳ này.",
+      "premiumDescription": "Bạn đã dùng hết {{feature}} trong kỳ này. Quyền Premium vẫn được giữ nguyên.",
+      "remaining": "Còn {{remaining}}/{{limit}} lượt",
+      "resetsOn": "Có thể dùng lại vào {{date}}.",
+      "manualHint": "Bạn vẫn có thể tiếp tục bằng cách nhập thủ công.",
+      "viewPremium": "Xem gói Premium"
+    },
     "nativeTitle": "AI Nutrition Premium",
     "nativeSubtitle": "Quét món ăn, tạo công thức và theo dõi dinh dưỡng thông minh hơn với AI.",
     "webSubtitle": "Chọn gói, sau đó tiếp tục đến trang thanh toán web.",
     "previewTitle": "Xem trước trên Expo Go",
     "previewText": "Bạn có thể xem và chọn gói tại đây. Bước mua cuối cùng cần EAS Development Build.",
-    "testBadge": "Giao dịch thử nghiệm",
+    "testBadge": "Test Store",
     "testNote": "Không phát sinh thanh toán thật trong môi trường phát triển này.",
-    "benefitsTitle": "Premium bao gồm",
-    "benefits": {
-      "nutritionAnalysis": "Phân tích calories và macros bằng AI",
-      "recipeGeneration": "Tạo công thức từ tên món hoặc hình ảnh",
-      "recipeOptimization": "Tối ưu công thức theo mục tiêu dinh dưỡng",
-      "advancedDiary": "Nhật ký, lịch và thống kê nâng cao",
-      "adFree": "Không quảng cáo"
+    "featureSection": {
+      "title": "Premium giúp bạn",
+      "features": {
+        "adFree": {
+          "title": "Không quảng cáo"
+        },
+        "foodScan": {
+          "title": "Quét món ăn từ ảnh",
+          "description": "Nhanh chóng nhận thông tin dinh dưỡng và hỗ trợ ghi món ăn vào nhật ký."
+        },
+        "recipeAi": {
+          "title": "Tạo và tối ưu công thức",
+          "description": "Dùng AI để tạo hoặc điều chỉnh công thức theo mục tiêu của bạn."
+        },
+        "advancedDiary": {
+          "title": "Theo dõi dinh dưỡng với nhật ký nâng cao"
+        }
+      }
     },
-    "paidPlanNote": "Tất cả các gói trả phí mở khóa cùng tính năng Premium cốt lõi. Hạn mức AI phụ thuộc vào gói đã chọn.",
+    "lifetimeQuotaNote": "Thanh toán một lần để giữ quyền truy cập Premium. Hạn mức AI vẫn được làm mới định kỳ.",
     "choosePlan": "Chọn gói phù hợp",
+    "monthlyAiAllowance": "Hạn mức AI theo tháng",
+    "foodScansPerMonth": "{{scanLimit}} lượt quét món ăn bằng AI mỗi tháng.",
+    "recipeUsesPerMonth": "{{recipeUses}} lượt công thức AI mỗi tháng để tạo hoặc tối ưu công thức.",
+    "currentPlanBadge": "Gói hiện tại",
+    "currentPlan": "Gói hiện tại",
+    "switchPlan": "Chuyển sang gói này",
+    "syncingPlan": "Đang đồng bộ trạng thái gói...",
     "badges": {
-      "popular": "Phổ biến nhất",
-      "earlySupporter": "Early Supporter"
+      "popular": "Giá trị tốt nhất",
+      "earlySupporter": "Người ủng hộ sớm"
     },
-    "priceUnavailable": "Giá sẽ hiển thị trong Development Build",
+    "priceUnavailable": "Không tải được giá",
     "monthlyEquivalent": "Tương đương khoảng {{price}} mỗi tháng",
-    "creditsPerMonth": "{{count}} AI credit/tháng",
-    "detailTitle": "Chi tiết gói {{plan}}",
+    "subscribeMonthly": "Đăng ký với {{price}}/tháng",
+    "subscribeAnnual": "Đăng ký với {{price}}/năm",
+    "unlockLifetime": "Mở khóa Premium trọn đời",
+    "autoRenewNote": "Tự động gia hạn. Có thể hủy bất kỳ lúc nào.",
+    "annualBillingNote": "Thanh toán {{price}} mỗi năm. Tự động gia hạn.",
+    "lifetimeBillingNote": "Thanh toán một lần {{price}}. Không tự động gia hạn.",
     "details": {
-      "lifetimeAccess": "Mở khóa vĩnh viễn các tính năng Premium cốt lõi.",
-      "creditsRefresh": "{{count}} AI credit được làm mới mỗi tháng.",
-      "bonusCredits": "Tặng {{count}} bonus credit trong lần mua đầu tiên đủ điều kiện.",
-      "bonusNoExpiry": "Bonus credit không hết hạn.",
-      "noDefaultBonus": "Không có bonus credit mặc định.",
       "introPricing": "Giá ưu đãi {{introPrice}} cho kỳ thanh toán đầu tiên, sau đó {{price}}/{{cycle}}.",
       "standardPricing": "Giá hiện tại từ cửa hàng: {{price}}/{{cycle}}.",
       "oneTimePrice": "Thanh toán một lần {{price}}.",
@@ -44,36 +69,29 @@
     },
     "disclosures": {
       "recurringIntro": "{{introPrice}} cho kỳ thanh toán đầu tiên, sau đó tự động gia hạn {{price}}/{{cycle}} cho đến khi hủy.",
-      "recurringStandard": "Tự động gia hạn {{price}}/{{cycle}} cho đến khi hủy.",
-      "lifetime": "Thanh toán một lần {{price}}. Không tự động gia hạn.",
       "pricePending": "Giá bản địa hóa và điều khoản thanh toán sẽ được cửa hàng hiển thị trước khi mua."
-    },
-    "cta": {
-      "monthly": "Bắt đầu gói hàng tháng",
-      "annual": "Bắt đầu gói hàng năm",
-      "lifetime": "Mở khóa Premium trọn đời"
     },
     "packages": {
       "monthly": {
-        "title": "Hàng tháng",
+        "title": "Premium hàng tháng",
         "billingCycle": "tháng"
       },
       "annual": {
-        "title": "Hàng năm",
+        "title": "Premium hàng năm",
         "billingCycle": "năm"
       },
       "lifetime": {
-        "title": "Trọn đời",
+        "title": "Premium trọn đời",
         "billingCycle": "thanh toán một lần"
       }
     },
     "restore": "Khôi phục giao dịch mua",
     "restoring": "Đang khôi phục...",
     "terms": "Điều khoản sử dụng",
-    "privacy": "Chính sách bảo mật",
+    "privacy": "Chính sách quyền riêng tư",
+    "agreementPrefix": "Bằng cách đăng ký, bạn đồng ý với",
+    "agreementConnector": "và",
     "retry": "Thử lại",
-    "footerNote": "Giao dịch được xử lý qua RevenueCat Test Store trong Development Build.",
-    "webFooterNote": "Trang thanh toán mở từ liên kết RevenueCat Web Checkout hiện có.",
     "developmentBuildRequiredTitle": "Cần Development Build",
     "developmentBuildRequiredMessage": "Expo Go chỉ dùng để xem trước. Bạn vẫn có thể chọn gói tại đây, nhưng việc mua gói cần EAS Development Build.",
     "restoreDevelopmentBuildMessage": "Expo Go chỉ dùng để xem trước. Việc khôi phục giao dịch mua cần EAS Development Build.",
@@ -83,6 +101,7 @@
     "loginRequiredMessage": "Vui lòng đăng nhập lại trước khi nâng cấp.",
     "purchaseSuccessTitle": "Mua gói thành công",
     "purchaseSuccessMessage": "Premium đã được kích hoạt cho tài khoản này.",
+    "retrySync": "Thử đồng bộ lại",
     "purchaseErrorTitle": "Chưa thể hoàn tất giao dịch",
     "purchaseErrorMessage": "Vui lòng kiểm tra kết nối và thử lại. Bạn chưa bị tính phí.",
     "noOfferingTitle": "Các gói đang tạm thời không khả dụng",

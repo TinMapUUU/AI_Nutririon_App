@@ -15,6 +15,7 @@
     },
     "android": {
       "package": "com.ainutrition.app",
+      "usesCleartextTraffic": true,
       "adaptiveIcon": {
         "backgroundColor": "#F7FBF7"
       }
