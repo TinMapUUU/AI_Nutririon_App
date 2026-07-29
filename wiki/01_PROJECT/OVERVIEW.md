@@ -74,5 +74,5 @@ Chỉ ghi tên biến; không ghi hoặc xác nhận giá trị secret.
 
 ## Nguồn legacy được bảo toàn
 
-- [Legacy wiki README](../README.md) và [legacy overview](../00-overview.md) giữ bối cảnh/runbook cũ; facts hiện hành do trang này sở hữu.
-- [Legacy changelog](../07-changelog.md) chỉ dùng để truy vết lịch sử. Các claim pass/verified trong đó không được nâng thành Success hoặc UAT.
+- [Legacy wiki README](../_archive/legacy-2026-07-29/README.md) và [legacy overview](../_archive/legacy-2026-07-29/00-overview.md) giữ bối cảnh/runbook cũ; facts hiện hành do trang này sở hữu.
+- [Legacy changelog](../_archive/legacy-2026-07-29/07-changelog.md) chỉ dùng để truy vết lịch sử. Các claim pass/verified trong đó không được nâng thành Success hoặc UAT.

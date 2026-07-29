@@ -63,20 +63,20 @@ flowchart TD
 - [Recovery review, mapping và P0–P2 execution record](06_REPORTS/2026-07-29-legacy-recovery-migration-mapping.md)
 - [Archive](_archive/README.md)
 
-### Nguồn legacy được bảo toàn
+### Nguồn legacy đã lưu trữ
 
-Các trang dưới đây là nguồn historical, không phải owner hiện hành hoặc bằng chứng Decision, Success hay UAT:
+Các trang dưới đây được giữ nguyên trong controlled archive ngày 2026-07-29. Chúng là nguồn historical, không phải owner hiện hành hoặc bằng chứng Decision, Success hay UAT:
 
-- [Legacy wiki README](README.md)
-- [Legacy overview](00-overview.md)
-- [Legacy architecture](01-architecture.md)
-- [Legacy database](02-database.md)
-- [Legacy API](03-api.md)
-- [Legacy flows](04-flows.md)
-- [Legacy modules](05-modules.md)
-- [Legacy conventions](06-conventions.md)
-- [Legacy changelog](07-changelog.md)
-- [D1 redo recipes historical spec](08-d1-redo-recipes-spec.md)
+- [Legacy wiki README](_archive/legacy-2026-07-29/README.md)
+- [Legacy overview](_archive/legacy-2026-07-29/00-overview.md)
+- [Legacy architecture](_archive/legacy-2026-07-29/01-architecture.md)
+- [Legacy database](_archive/legacy-2026-07-29/02-database.md)
+- [Legacy API](_archive/legacy-2026-07-29/03-api.md)
+- [Legacy flows](_archive/legacy-2026-07-29/04-flows.md)
+- [Legacy modules](_archive/legacy-2026-07-29/05-modules.md)
+- [Legacy conventions](_archive/legacy-2026-07-29/06-conventions.md)
+- [Legacy changelog](_archive/legacy-2026-07-29/07-changelog.md)
+- [D1 redo recipes historical spec](_archive/legacy-2026-07-29/08-d1-redo-recipes-spec.md)
 
 ## Mapping chức năng
 
