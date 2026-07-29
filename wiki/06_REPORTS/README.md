@@ -1,6 +1,6 @@
 # Reports
 
-> 2026-07-29 · Status: DETECTED · Scope: reports · Source: bootstrap
+> 2026-07-29 · Status: TRIAGED · Scope: report inventory and supersession navigation · Source: controlled P2 migration, current report metadata
 
 Lưu báo cáo theo thời điểm:
 
@@ -15,6 +15,9 @@ Báo cáo không thay thế các trang owner ổn định.
 
 ## Report index
 
-| Ngày | Báo cáo | Scope | Status | File |
+| Ngày | Báo cáo | Record | Quan hệ | File |
 |---|---|---|---|---|
+| 2026-07-29 | Recovery review và mapping migration legacy wiki | `MAPPING` | Current recovery record; chứa execution record P0–P2 và đề xuất archive | [Mở](2026-07-29-legacy-recovery-migration-mapping.md) |
+| 2026-07-29 | Phân loại tài liệu — migration và project review | `REVIEW` | Superseded bởi recovery record; giữ historical | [Mở](2026-07-29-project-review-classification.md) |
+| 2026-07-29 | Inventory migration | `MIGRATION` | Superseded bởi recovery record; giữ historical | [Mở](2026-07-29-wiki-migration-inventory.md) |
 <!-- WIKIQA:REPORT_ROWS -->

@@ -287,3 +287,29 @@ Không có merge, archive, delete hay chỉnh sửa wiki hiện hữu nào đư�
 - Trạng thái “Không có merge” và phần “Chờ duyệt” phía trên được supersede cho riêng P0 bởi các owner pages: [BACKEND](../02_ARCHITECTURE/BACKEND.md), [API_FLOW](../02_ARCHITECTURE/API_FLOW.md), [DATA_FLOW](../02_ARCHITECTURE/DATA_FLOW.md), [FRONTEND](../02_ARCHITECTURE/FRONTEND.md), [INTEGRATIONS](../02_ARCHITECTURE/INTEGRATIONS.md), [RISKS](../04_QUALITY/RISKS.md), [TEST_MATRIX](../04_QUALITY/TEST_MATRIX.md).
 - [Project review classification cũ](2026-07-29-project-review-classification.md) được giữ nguyên như provisional historical report; các kết luận P0 mâu thuẫn trong report đó được supersede bởi mapping và owner links ở trên.
 - P1 và P2 vẫn chưa merge. Legacy pages chưa được archive, delete hoặc sửa.
+
+## P2 execution record — append-only
+
+> 2026-07-29 · Record: MIGRATION · Scope: P2 legacy provenance, navigation, report supersession and archive proposal · Source: user-approved P2, canonical owners, preserved legacy sources and strict audit
+
+- P2 đã thêm backlink từ owner pages đến nguồn legacy còn giá trị, cập nhật Index/report navigation và loại `08-d1-redo-recipes-spec.md` khỏi vị trí Decision.
+- [Migration inventory cũ](2026-07-29-wiki-migration-inventory.md) và [project review cũ](2026-07-29-project-review-classification.md) dùng `Record:` metadata, có append-only superseded link về report này và vẫn được giữ làm historical point-in-time records.
+- `wiki/07-changelog.md`, `wiki/08-d1-redo-recipes-spec.md` và tám trang legacy còn lại không bị sửa, di chuyển, xóa hoặc archive trong P2.
+- Các câu “P1 và P2 vẫn chưa merge” và “bước tiếp theo cần duyệt P0 → P1 → P2” phía trên được supersede bởi execution records P0 và P2 cùng các owner page đã đồng bộ ở P1. Không có Decision, Success hay UAT mới được tạo.
+
+### Bảng đề xuất ARCHIVE cho legacy pages
+
+| Legacy page | Giá trị cần bảo toàn | Owner/backlink hiện hành | Đề xuất sau khi duyệt |
+|---|---|---|---|
+| `wiki/README.md` | Mục lục và workflow flat-wiki theo thời điểm | [00_INDEX](../00_INDEX.md), [OVERVIEW](../01_PROJECT/OVERVIEW.md) | `ARCHIVE` → `wiki/_archive/legacy/README.md` |
+| `wiki/00-overview.md` | Tổng quan, stack và runbook legacy | [OVERVIEW](../01_PROJECT/OVERVIEW.md) | `ARCHIVE` → `wiki/_archive/legacy/00-overview.md` |
+| `wiki/01-architecture.md` | Sơ đồ/boundary kiến trúc legacy | [SYSTEM_MAP](../02_ARCHITECTURE/SYSTEM_MAP.md) | `ARCHIVE` → `wiki/_archive/legacy/01-architecture.md` |
+| `wiki/02-database.md` | Schema và drift notes trước migration `012` | [DATA_FLOW](../02_ARCHITECTURE/DATA_FLOW.md) | `ARCHIVE` → `wiki/_archive/legacy/02-database.md` |
+| `wiki/03-api.md` | Contract API legacy để so sánh drift | [API_FLOW](../02_ARCHITECTURE/API_FLOW.md) | `ARCHIVE` → `wiki/_archive/legacy/03-api.md` |
+| `wiki/04-flows.md` | Luồng nghiệp vụ/evidence theo thời điểm | [USER_FLOWS](../03_WORKFLOWS/USER_FLOWS.md) | `ARCHIVE` → `wiki/_archive/legacy/04-flows.md` |
+| `wiki/05-modules.md` | Mapping module legacy | [MODULE_WORKFLOWS](../03_WORKFLOWS/MODULE_WORKFLOWS.md) | `ARCHIVE` → `wiki/_archive/legacy/05-modules.md` |
+| `wiki/06-conventions.md` | Runbook và quy ước trước owner-based Wiki Gate | [TEST_WORKFLOW](../03_WORKFLOWS/TEST_WORKFLOW.md) | `ARCHIVE` → `wiki/_archive/legacy/06-conventions.md` |
+| `wiki/07-changelog.md` | Historical timeline; không nâng claim thành UAT/Success | [00_INDEX](../00_INDEX.md), [OVERVIEW](../01_PROJECT/OVERVIEW.md) | `ARCHIVE` → `wiki/_archive/legacy/07-changelog.md`, giữ nguyên nội dung |
+| `wiki/08-d1-redo-recipes-spec.md` | Historical design/checklist; không phải accepted Decision | [00_INDEX](../00_INDEX.md), [MODULE_WORKFLOWS](../03_WORKFLOWS/MODULE_WORKFLOWS.md) | `ARCHIVE` → `wiki/_archive/legacy/08-d1-redo-recipes-spec.md`, giữ nguyên nội dung |
+
+Mọi dòng `ARCHIVE` ở trên chỉ là đề xuất. Chưa thực hiện move/delete. Trước thao tác tương lai cần người dùng duyệt rõ, retarget toàn bộ backlink sang vị trí archive, xác nhận không còn dependent link và chạy lại strict audit.

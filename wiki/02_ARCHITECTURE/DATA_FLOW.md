@@ -100,3 +100,7 @@
 | `012_atomic_ai_quota_reservations` | `011` | Adds recipe action enum values, subscription period start and checked/indexed reservations | Concurrent check-and-reserve lifecycle |
 
 This is repository schema intent at Alembic head `012`. P1 did not run `alembic upgrade head`, inspect a live database, or validate downgrade behavior; deployed schema state remains `UNKNOWN`.
+
+## Nguồn legacy được bảo toàn
+
+- [Legacy database reference](../02-database.md) là historical schema source. Chuỗi migration `001`–`012` và data ownership hiện hành do trang này sở hữu.

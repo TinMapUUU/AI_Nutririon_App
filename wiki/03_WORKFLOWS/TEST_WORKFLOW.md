@@ -13,3 +13,7 @@
 7. Chỉ `CLOSED` sau audit tài liệu.
 
 ## Handoff format
+
+## Nguồn legacy được bảo toàn
+
+- [Legacy conventions](../06-conventions.md) là historical workflow/runbook source. Wiki Gate và test evidence hiện hành phải theo owner pages, không theo mapping flat-wiki cũ.

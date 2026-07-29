@@ -1,6 +1,6 @@
 # AI Nutrition App — Wiki Index
 
-> 2026-07-29 · Status: TRIAGED · Scope: project-wide migration/review with P0+P1 owner sync · Source: code, config, migrations 001–012, schemas, tests, README, legacy wiki
+> 2026-07-29 · Status: TRIAGED · Scope: project-wide migration/review with P0–P2 owner sync · Source: code, config, migrations 001–012, tests, canonical owners and preserved legacy sources
 
 ## Sơ đồ liên kết
 
@@ -60,8 +60,23 @@ flowchart TD
 - [Change requests](05_DECISIONS/CHANGE_REQUESTS.md)
 - [Deprecated](05_DECISIONS/DEPRECATED.md)
 - [Reports](06_REPORTS/README.md)
-- [P0 recovery mapping và execution record](06_REPORTS/2026-07-29-legacy-recovery-migration-mapping.md)
+- [Recovery review, mapping và P0–P2 execution record](06_REPORTS/2026-07-29-legacy-recovery-migration-mapping.md)
 - [Archive](_archive/README.md)
+
+### Nguồn legacy được bảo toàn
+
+Các trang dưới đây là nguồn historical, không phải owner hiện hành hoặc bằng chứng Decision, Success hay UAT:
+
+- [Legacy wiki README](README.md)
+- [Legacy overview](00-overview.md)
+- [Legacy architecture](01-architecture.md)
+- [Legacy database](02-database.md)
+- [Legacy API](03-api.md)
+- [Legacy flows](04-flows.md)
+- [Legacy modules](05-modules.md)
+- [Legacy conventions](06-conventions.md)
+- [Legacy changelog](07-changelog.md)
+- [D1 redo recipes historical spec](08-d1-redo-recipes-spec.md)
 
 ## Mapping chức năng
 
@@ -71,12 +86,6 @@ flowchart TD
 | Profile, deadline & weight goal | Onboarding/Profile, `authStore.activeWeightGoal` | `profile.py`, `profiles.py`, `calorie_calculator.py`, `weight_goal_service.py` | `03_WORKFLOWS/USER_FLOWS.md`, `03_WORKFLOWS/MODULE_WORKFLOWS.md` | `test_calorie_calculator.py` có source; backend pytest `BLOCKED` | `04_QUALITY/BUGS.md` | `05_DECISIONS/DECISIONS.md` | `IMPLEMENTED`; deadline API exposed, screens use local validator |
 | Food diary & nutrition | `mobile/app/(tabs)/diary.tsx`, `foodStore.ts` | `backend/app/api/v1/food_logs.py`, `foods.py` | `03_WORKFLOWS/MODULE_WORKFLOWS.md` | Không có backend coverage: `test_foods.py` rỗng | `04_QUALITY/BUGS.md` | `05_DECISIONS/DECISIONS.md` | `IMPLEMENTED`; test gap recorded |
 | AI scan & quota | `mobile/app/(tabs)/scan.tsx`, `usageStore.ts`, `lib/quota.ts` | `ai_scan.py`, `usage.py`, `usage_service.py`, `quota_manifest.py` | `03_WORKFLOWS/MODULE_WORKFLOWS.md` | `test_usage_service.py` có source; `test_ai_scan.py` rỗng; mobile quota checks PASS | `04_QUALITY/BUGS.md` | `05_DECISIONS/DECISIONS.md` | `IMPLEMENTED`; backend pytest `BLOCKED`; device pending |
-| Recipes | `mobile/app/(tabs)/recipes.tsx`, `usageStore.ts` | `backend/app/api/v1/recipes.py`, `usage_service.py`, `recipe.py` | `03_WORKFLOWS/MODULE_WORKFLOWS.md` | Không có dedicated backend test; `test_foods.py` không phải indirect evidence; mobile quota UI check PASS | `04_QUALITY/BUGS.md` | `08-d1-redo-recipes-spec.md` | `IMPLEMENTED`; runtime pending |
+| Recipes | `mobile/app/(tabs)/recipes.tsx`, `usageStore.ts` | `backend/app/api/v1/recipes.py`, `usage_service.py`, `recipe.py` | `03_WORKFLOWS/MODULE_WORKFLOWS.md` | Không có dedicated backend test; `test_foods.py` không phải indirect evidence; mobile quota UI check PASS | `04_QUALITY/BUGS.md` | `05_DECISIONS/DECISIONS.md` — chưa có accepted decision | `IMPLEMENTED`; runtime pending |
 | Subscription & payments | `mobile/app/paywall.tsx`, `subscriptionStore.ts`, `usageStore.ts` | `payments.py`, `payment_service.py`, `usage.py`, `usage_service.py` | `03_WORKFLOWS/USER_FLOWS.md` | `test_payments.py` có source; `subscription:check` và `quota:check` PASS | `04_QUALITY/BUGS.md` | `05_DECISIONS/DECISIONS.md` | `IMPLEMENTED`; backend pytest `BLOCKED`; store/device pending |
 | Localization | `mobile/lib/i18n.ts`, Settings, API interceptor | `languages.py`, `users.locale`, `language_packs` | `03_WORKFLOWS/USER_FLOWS.md`, `03_WORKFLOWS/MODULE_WORKFLOWS.md` | `i18n:check` PASS from P0 evidence | `04_QUALITY/BUGS.md` | `05_DECISIONS/DECISIONS.md` | `IMPLEMENTED`; remote pack/runtime pending |
-
-- [Wiki README](README.md)
-- [Migration inventory](06_REPORTS/2026-07-29-wiki-migration-inventory.md)
-
-- [Wiki README](README.md)
-- [Migration inventory](06_REPORTS/2026-07-29-wiki-migration-inventory.md)

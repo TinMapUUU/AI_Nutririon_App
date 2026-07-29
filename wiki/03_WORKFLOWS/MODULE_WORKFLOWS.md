@@ -22,3 +22,8 @@
 - Food and recipe mutations refresh their primary state; calendar dots, usage and provider sync may retry independently.
 - Recipe create/optimize and nutrition scan reserve quota before external work, then complete or refund through `usage_service.py`.
 - Source inspection confirms wiring only. No row represents UAT, Success or production verification.
+
+## Nguồn legacy được bảo toàn
+
+- [Legacy module reference](../05-modules.md) giữ mapping module cũ để truy vết.
+- [D1 redo recipes historical spec](../08-d1-redo-recipes-spec.md) giữ target/checklist theo thời điểm; không phải accepted Decision, Success hoặc UAT. Workflow hiện hành do trang này và [API Flow](../02_ARCHITECTURE/API_FLOW.md) sở hữu.

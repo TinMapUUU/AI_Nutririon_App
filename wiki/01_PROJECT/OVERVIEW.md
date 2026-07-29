@@ -71,3 +71,8 @@ Chỉ ghi tên biến; không ghi hoặc xác nhận giá trị secret.
 - API contract: FastAPI route decorators, Pydantic schemas and service error construction.
 - Mobile contract: Expo routes, Zustand stores, `mobile/lib/api.ts` and `mobile/types/api.ts`.
 - README is runbook evidence only; stale roadmap or historical claims are not promoted into owner pages.
+
+## Nguồn legacy được bảo toàn
+
+- [Legacy wiki README](../README.md) và [legacy overview](../00-overview.md) giữ bối cảnh/runbook cũ; facts hiện hành do trang này sở hữu.
+- [Legacy changelog](../07-changelog.md) chỉ dùng để truy vết lịch sử. Các claim pass/verified trong đó không được nâng thành Success hoặc UAT.

@@ -121,3 +121,7 @@ All AI route HTTP/error exits refund a live reservation. `RecipeGeneratedRespons
 - `/languages` và `/languages/{locale}/translations` hiện không yêu cầu Bearer trong route; không giữ claim legacy `Auth: Có`.
 - `/ai-scan/test-local` also has no current-user dependency and is documented as a diagnostic route, not a production recommendation.
 - API contract được xác nhận bằng route/schema/source inspection. Backend pytest hiện `BLOCKED` trước collection vì local environment thiếu dependencies; device purchase/restore và production behavior vẫn `UNKNOWN`.
+
+## Nguồn legacy được bảo toàn
+
+- [Legacy API reference](../03-api.md) được giữ để truy vết contract cũ. Route, schema và error contract hiện hành do trang này sở hữu.

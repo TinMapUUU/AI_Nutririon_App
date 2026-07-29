@@ -20,3 +20,7 @@
 - Backend endpoint `POST /api/v1/profile/validate-deadline` accepts current/target weight, weekly goal, deadline and goal; it returns `safe`, `warning` or `danger` plus suggested deadline.
 - Onboarding/Profile screens currently evaluate equivalent local helpers and do not call this endpoint. Saving still invokes backend `calculate_weight_goal()`, which clamps unsafe weekly rate and stores `is_feasible`/`suggested_target_date`.
 - Expected code paths above are implementation mappings, not Success, UAT or user acceptance records.
+
+## Nguồn legacy được bảo toàn
+
+- [Legacy business flows](../04-flows.md) giữ mô tả và evidence theo thời điểm. Luồng hiện hành do trang này sở hữu; kết quả historical không được coi là UAT mới.

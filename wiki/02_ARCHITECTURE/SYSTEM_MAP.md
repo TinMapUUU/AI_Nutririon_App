@@ -64,3 +64,7 @@ flowchart LR
 | Localization | i18n module + Settings | language routes | bundled resources + `language_packs` |
 
 Mọi mapping trên là static/code-confirmed. Deployment topology, provider health và production data remain `UNKNOWN`.
+
+## Nguồn legacy được bảo toàn
+
+- [Legacy architecture](../01-architecture.md) là provenance cho sơ đồ cũ. Boundary hiện hành và các điểm drift được sở hữu bởi trang này.

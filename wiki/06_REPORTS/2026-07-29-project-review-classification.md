@@ -1,6 +1,6 @@
 # Phân loại tài liệu — migration và project review
 
-> 2026-07-29 · Status: TRIAGED · Scope: toàn bộ tài liệu dự án · Source: migration inventory, code/config/migrations/tests review
+> 2026-07-29 · Record: REVIEW · Scope: toàn bộ tài liệu dự án · Source: migration inventory, code/config/migrations/tests review
 
 ## KEEP
 
@@ -46,4 +46,10 @@
 - **Confirmed:** `wikiqa.config.json` đặt canonical root là `wiki`; Alembic hiện có revisions `001`–`012`; backend tests và mobile contract scripts tồn tại.
 - **Inferred:** một số trạng thái “IMPLEMENTED” trong legacy changelog cần runtime/device evidence để chuyển sang `VERIFIED`.
 - **Unknown:** chưa có kết quả chạy full Docker/Expo trong phiên review này; các mục liên quan payment, camera và native RevenueCat giữ trạng thái chờ kiểm thử người dùng.
+
+## Superseded record — append-only
+
+> 2026-07-29 · Record: REVIEW · Scope: supersession link · Source: user-approved P2 and recovery review
+
+Review provisional này được giữ làm historical point-in-time record. Các nhận định merge/archive và phạm vi hiện hành được supersede bởi [recovery review và mapping migration legacy wiki](2026-07-29-legacy-recovery-migration-mapping.md).
 
