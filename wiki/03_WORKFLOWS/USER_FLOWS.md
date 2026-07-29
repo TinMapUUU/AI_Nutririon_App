@@ -1,0 +1,26 @@
+# User flows
+
+> 2026-07-29 · Status: TRIAGED · Scope: P1 current user flows · Source: user-approved P1, current Expo routes/stores and FastAPI contracts
+
+## Luồng người dùng
+
+| Flow | Entry | Các bước chính | Code path khi hoàn tất | Failure/recovery | Feature/evidence |
+|---|---|---|---|---|---|
+| Đăng ký/đăng nhập | Register/Login | Supabase email/password hoặc Google → refresh session → `/auth/sync` với UID/token cùng user | Root guard có `backendUser`; user đã onboarding vào tabs, chưa onboarding vào wizard | Validation/auth/network error giữ ở auth; UID mismatch `403`; no session redirects login | Auth source; backend test source exists but local pytest remains blocked |
+| Onboarding mục tiêu | Onboarding steps | Nhập identity/body/activity/goal → local deadline state → `/auth/onboarding` → backend snapshot/calorie/macros → review result | `onboarding_completed=true`, profile và active `weight_goals` được ghi; user bấm Done vào tabs | Danger deadline bị UI chặn; warning cần risk acceptance; backend thiếu age/gender/body/activity trả `422` | Static code confirmed; không phải UAT |
+| Cập nhật deadline/profile | Profile | Load active/history → edit body/activity/target date → local safety check → `PUT /profile/weight-goal` hoặc `/profiles/me` | Backend deactivates old goal, creates active snapshot and updates profile targets | Missing target/danger blocked in UI; backend validation `422`; reset/retry draft | Deadline/profile source only |
+| Xem và sửa nhật ký | Dashboard/Diary | Chọn ngày/tháng → load daily totals/calendar → add food, delete log hoặc log recipe | Daily summary refreshes; recipe log uses servings and recipe kcal | Request cancellation ignores stale response; missing food/recipe/log returns `404`; calendar refresh may retry | Food/diary source |
+| Scan và xác nhận món | Scan | Pick/capture image → reserve quota → local classifier or GPT → review quantity/meal/date → confirm | `ai_scans` confirmed; food resolved/created; optional `food_logs` row; diary refreshed | Unsupported/large image, AI error, invalid quantity/meal, `429` quota; quota UI opens paywall | Scan/quota source; no device result claimed |
+| Tạo và lưu recipe | Recipes | URL/image/name → reserve quota → generated structured recipe → optional optimize → save/pin/search | Owned `recipes` record may be logged to diary with servings | URL/image validation or AI `422`; structured quota `429` opens paywall; failed AI path refunds reservation | Recipe contract source |
+| Mua/khôi phục subscription | Paywall/Profile | RevenueCat offering → purchase/restore → local customer state → backend `/payments/sync` retry → refresh usage | UI reflects provider/backend state when returned; backend plan mapping controls quota | Cancel is separate from failure; unavailable native/store/config/sync has safe error and retry; unknown product fails closed | Static payment flow; no store/UAT claim |
+| Đổi ngôn ngữ | Settings | Load bundled/remote options → update i18n locale → persist profile locale → send `Accept-Language` | Current UI resources and subsequent API locale change | Missing remote pack `404`; bundled `vi`/`en` remain local | i18n source |
+
+## Deadline validation boundary
+
+- Backend endpoint `POST /api/v1/profile/validate-deadline` accepts current/target weight, weekly goal, deadline and goal; it returns `safe`, `warning` or `danger` plus suggested deadline.
+- Onboarding/Profile screens currently evaluate equivalent local helpers and do not call this endpoint. Saving still invokes backend `calculate_weight_goal()`, which clamps unsafe weekly rate and stores `is_feasible`/`suggested_target_date`.
+- Expected code paths above are implementation mappings, not Success, UAT or user acceptance records.
+
+## Nguồn legacy được bảo toàn
+
+- [Legacy business flows](../04-flows.md) giữ mô tả và evidence theo thời điểm. Luồng hiện hành do trang này sở hữu; kết quả historical không được coi là UAT mới.

@@ -1,0 +1,78 @@
+# Tổng thể project
+
+> 2026-07-29 · Status: TRIAGED · Scope: P1 project stack/config/runbook · Source: user-approved P1, current code, dependency manifests, env examples, Docker/CI config and README
+
+## Mục tiêu
+
+- Ứng dụng dinh dưỡng có tài khoản, hồ sơ mục tiêu, nhật ký món ăn, AI food scan, recipe AI và subscription/quota.
+- Mobile là client chính; FastAPI giữ business rules, entitlement, quota và persistence. Các mô tả này là `CODE_CONFIRMED`, không phải production/UAT evidence.
+
+## Người dùng
+
+- Current code phục vụ user có Supabase session; backend mirror identity vào `users`, tạo `user_profiles` và Free `subscriptions`.
+- Không suy ra persona, market acceptance hoặc release readiness từ repository.
+
+## Phạm vi hiện tại
+
+- Auth email/password và Google qua Supabase; backend sync/onboarding.
+- Profile, deadline/weight-goal calculation, calorie/macro target và activity details.
+- Food search, daily diary, scan/confirm, recipe create/optimize/save/pin/log-to-diary.
+- Stripe web subscription path; RevenueCat native purchase/restore/sync; server-side usage/quota.
+- Bundled `vi`/`en` và database-backed language packs.
+
+## Ngoài phạm vi
+
+- Không có code-confirmed coach/meal-plan API dù `ANTHROPIC_API_KEY`, package `anthropic` và bảng `meal_plans` tồn tại.
+- Không thấy consumer hiện hành cho Redis hoặc S3 settings; không mô tả chúng là cache/queue/storage đang hoạt động.
+- Production deployment, live provider state, app-store acceptance và user acceptance đều `UNKNOWN`.
+
+## Công nghệ chính
+
+| Layer | CODE_CONFIRMED stack | Evidence |
+|---|---|---|
+| Backend runtime | Python 3.12, FastAPI 0.111, Uvicorn 0.30, Pydantic 2.7 | `backend/Dockerfile`, `backend/requirements.txt` |
+| Persistence | PostgreSQL 16, SQLAlchemy 2.0 async, asyncpg, Alembic 1.13 | `docker-compose.yml`, `backend/app/core/database.py`, migrations `001`–`012` |
+| Mobile | Expo 54, React Native 0.81, React 19, Expo Router 6, TypeScript 5.9, Zustand 4.5 | `mobile/package.json`, `mobile/app.json` |
+| Identity/i18n | Supabase JS 2.45, backend JWT verification, i18next/react-i18next | mobile dependencies, `security.py`, `mobile/lib/i18n.ts` |
+| AI | OpenAI client 1.30 + GPT-4o flows; Torch/Torchvision local `.pth` classifier | `ai_service.py`, `recipes.py`, `local_model_service.py`, requirements |
+| Payment | RevenueCat React Native SDK 10.4 + backend REST/webhook; Stripe 9.9 web path | mobile services/stores, `payment_service.py`, `subscription_service.py` |
+| Local infrastructure | Docker Compose: PostgreSQL, Redis, backend | `docker-compose.yml`; Redis has no identified application consumer |
+| CI | Non-empty backend GitHub Actions workflow: migration, pytest, Ruff | `.github/workflows/backend-ci.yml`; `mobile-ci.yml` is empty |
+
+## Environment names
+
+Chỉ ghi tên biến; không ghi hoặc xác nhận giá trị secret.
+
+| Boundary | Names declared in current config/examples |
+|---|---|
+| Backend core/auth/AI | `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_JWT_SECRET`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `ENVIRONMENT`, `CORS_ORIGINS`, `AI_SCAN_OPENAI_FALLBACK_ENABLED`, `LOCAL_MODEL_CONFIDENCE_THRESHOLD` |
+| Backend payment | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PREMIUM_PRICE_ID`, `STRIPE_FAMILY_PRICE_ID`, `REVENUECAT_API_KEY`, `REVENUECAT_WEBHOOK_SECRET`, `REVENUECAT_MONTHLY_PRODUCT_ALIASES`, `REVENUECAT_ANNUAL_PRODUCT_ALIASES`, `REVENUECAT_LIFETIME_PRODUCT_ALIASES` |
+| Backend storage placeholders | `S3_BUCKET`, `S3_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` |
+| Mobile API/auth | `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_API_URL_NATIVE`, `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `EXPO_PUBLIC_APP_SCHEME` |
+| Mobile RevenueCat | `EXPO_PUBLIC_REVENUECAT_TEST_API_KEY`, `EXPO_PUBLIC_REVENUECAT_IOS_API_KEY`, `EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY`, `EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID`, `EXPO_PUBLIC_REVENUECAT_MONTHLY_PRODUCT_ALIASES`, `EXPO_PUBLIC_REVENUECAT_ANNUAL_PRODUCT_ALIASES`, `EXPO_PUBLIC_REVENUECAT_LIFETIME_PRODUCT_ALIASES` |
+| Mobile external links | `EXPO_PUBLIC_REVENUECAT_PLUS_URL`, `EXPO_PUBLIC_REVENUECAT_PRO_URL`, `EXPO_PUBLIC_REVENUECAT_LIFETIME_URL`, `EXPO_PUBLIC_TERMS_OF_USE_URL`, `EXPO_PUBLIC_PRIVACY_POLICY_URL` |
+
+## Run commands
+
+| Purpose | CODE_CONFIRMED command | Source/verification boundary |
+|---|---|---|
+| Local services | `docker compose up db redis -d` | README + Compose; not executed in P1 |
+| Local backend setup | `cd backend`, `pip install -r requirements.txt`, `alembic upgrade head`, `uvicorn app.main:app --reload` | README/manifests; not executed in P1 |
+| Container backend | `docker compose up -d backend` | README + Compose |
+| Mobile dev | `cd mobile`, `npm run start`, `npm run android`, `npm run ios`, `npm run web` | `mobile/package.json` |
+| Development Build reset | `npx expo start --dev-client --clear` | README |
+| Repository checks | `npm run typecheck`, `npm run i18n:check`, `npm run ui:check`, `npm run api:check`, `npm run subscription:check`, `npm run quota:check` | package scripts; P1 does not claim a new execution |
+| Backend CI commands | `alembic upgrade head`, `pytest tests/ -v --tb=short`, `ruff check backend/app --select E,F,W --ignore E501` | backend workflow definition |
+
+## Nguồn sự thật
+
+- Runtime shape: current application code and manifests.
+- Database intent: ordered Alembic migrations `001`–`012`, then current SQLAlchemy models for code alignment.
+- API contract: FastAPI route decorators, Pydantic schemas and service error construction.
+- Mobile contract: Expo routes, Zustand stores, `mobile/lib/api.ts` and `mobile/types/api.ts`.
+- README is runbook evidence only; stale roadmap or historical claims are not promoted into owner pages.
+
+## Nguồn legacy được bảo toàn
+
+- [Legacy wiki README](../README.md) và [legacy overview](../00-overview.md) giữ bối cảnh/runbook cũ; facts hiện hành do trang này sở hữu.
+- [Legacy changelog](../07-changelog.md) chỉ dùng để truy vết lịch sử. Các claim pass/verified trong đó không được nâng thành Success hoặc UAT.

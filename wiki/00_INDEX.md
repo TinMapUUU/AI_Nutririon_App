@@ -1,0 +1,91 @@
+# AI Nutrition App — Wiki Index
+
+> 2026-07-29 · Status: TRIAGED · Scope: project-wide migration/review with P0–P2 owner sync · Source: code, config, migrations 001–012, tests, canonical owners and preserved legacy sources
+
+## Sơ đồ liên kết
+
+```mermaid
+flowchart TD
+  O[Project Overview] --> SM[System Map]
+  SM --> F[Features]
+  F --> FE[Frontend]
+  F --> BE[Backend]
+  F --> API[API Flow]
+  F --> DF[Data Flow]
+  F --> UF[User Flows]
+  F --> TM[Test Matrix]
+  F --> B[Bug]
+  B --> S[Success]
+  F --> D[Decisions]
+  F --> I[Ideas / Roadmap]
+```
+
+## Điều hướng
+
+### Project
+
+- [Overview](01_PROJECT/OVERVIEW.md)
+- [Features](01_PROJECT/FEATURES.md)
+- [Ideas backlog](01_PROJECT/IDEAS_BACKLOG.md)
+- [Roadmap](01_PROJECT/ROADMAP.md)
+- [Release status](01_PROJECT/RELEASE_STATUS.md)
+
+### Architecture
+
+- [System map](02_ARCHITECTURE/SYSTEM_MAP.md)
+- [Frontend](02_ARCHITECTURE/FRONTEND.md)
+- [Backend](02_ARCHITECTURE/BACKEND.md)
+- [API flow](02_ARCHITECTURE/API_FLOW.md)
+- [Data flow](02_ARCHITECTURE/DATA_FLOW.md)
+- [Integrations](02_ARCHITECTURE/INTEGRATIONS.md)
+
+### Workflows
+
+- [User flows](03_WORKFLOWS/USER_FLOWS.md)
+- [Agentic workflow](03_WORKFLOWS/AGENTIC_WORKFLOW.md)
+- [Module workflows](03_WORKFLOWS/MODULE_WORKFLOWS.md)
+- [Test workflow](03_WORKFLOWS/TEST_WORKFLOW.md)
+
+### Quality
+
+- [Bug và Success](04_QUALITY/BUGS.md)
+- [Success](04_QUALITY/SUCCESS.md)
+- [Test matrix](04_QUALITY/TEST_MATRIX.md)
+- [User acceptance](04_QUALITY/USER_ACCEPTANCE.md)
+- [Risks](04_QUALITY/RISKS.md)
+
+### Decisions và Reports
+
+- [Decisions](05_DECISIONS/DECISIONS.md)
+- [Change requests](05_DECISIONS/CHANGE_REQUESTS.md)
+- [Deprecated](05_DECISIONS/DEPRECATED.md)
+- [Reports](06_REPORTS/README.md)
+- [Recovery review, mapping và P0–P2 execution record](06_REPORTS/2026-07-29-legacy-recovery-migration-mapping.md)
+- [Archive](_archive/README.md)
+
+### Nguồn legacy được bảo toàn
+
+Các trang dưới đây là nguồn historical, không phải owner hiện hành hoặc bằng chứng Decision, Success hay UAT:
+
+- [Legacy wiki README](README.md)
+- [Legacy overview](00-overview.md)
+- [Legacy architecture](01-architecture.md)
+- [Legacy database](02-database.md)
+- [Legacy API](03-api.md)
+- [Legacy flows](04-flows.md)
+- [Legacy modules](05-modules.md)
+- [Legacy conventions](06-conventions.md)
+- [Legacy changelog](07-changelog.md)
+- [D1 redo recipes historical spec](08-d1-redo-recipes-spec.md)
+
+## Mapping chức năng
+
+| Feature | Frontend | Backend/API | Workflow | Test | Bug | Decision | Status |
+|---|---|---|---|---|---|---|---|
+| Auth & onboarding | `mobile/app/(auth)/*`, `mobile/stores/authStore.ts` | `backend/app/core/security.py`, `backend/app/api/v1/auth.py`, `profiles.py` | `03_WORKFLOWS/USER_FLOWS.md` | `test_auth.py` có test source; backend pytest `BLOCKED` | `04_QUALITY/BUGS.md` | `05_DECISIONS/DECISIONS.md` | `IMPLEMENTED`; static checked; runtime pending |
+| Profile, deadline & weight goal | Onboarding/Profile, `authStore.activeWeightGoal` | `profile.py`, `profiles.py`, `calorie_calculator.py`, `weight_goal_service.py` | `03_WORKFLOWS/USER_FLOWS.md`, `03_WORKFLOWS/MODULE_WORKFLOWS.md` | `test_calorie_calculator.py` có source; backend pytest `BLOCKED` | `04_QUALITY/BUGS.md` | `05_DECISIONS/DECISIONS.md` | `IMPLEMENTED`; deadline API exposed, screens use local validator |
+| Food diary & nutrition | `mobile/app/(tabs)/diary.tsx`, `foodStore.ts` | `backend/app/api/v1/food_logs.py`, `foods.py` | `03_WORKFLOWS/MODULE_WORKFLOWS.md` | Không có backend coverage: `test_foods.py` rỗng | `04_QUALITY/BUGS.md` | `05_DECISIONS/DECISIONS.md` | `IMPLEMENTED`; test gap recorded |
+| AI scan & quota | `mobile/app/(tabs)/scan.tsx`, `usageStore.ts`, `lib/quota.ts` | `ai_scan.py`, `usage.py`, `usage_service.py`, `quota_manifest.py` | `03_WORKFLOWS/MODULE_WORKFLOWS.md` | `test_usage_service.py` có source; `test_ai_scan.py` rỗng; mobile quota checks PASS | `04_QUALITY/BUGS.md` | `05_DECISIONS/DECISIONS.md` | `IMPLEMENTED`; backend pytest `BLOCKED`; device pending |
+| Recipes | `mobile/app/(tabs)/recipes.tsx`, `usageStore.ts` | `backend/app/api/v1/recipes.py`, `usage_service.py`, `recipe.py` | `03_WORKFLOWS/MODULE_WORKFLOWS.md` | Không có dedicated backend test; `test_foods.py` không phải indirect evidence; mobile quota UI check PASS | `04_QUALITY/BUGS.md` | `05_DECISIONS/DECISIONS.md` — chưa có accepted decision | `IMPLEMENTED`; runtime pending |
+| Subscription & payments | `mobile/app/paywall.tsx`, `subscriptionStore.ts`, `usageStore.ts` | `payments.py`, `payment_service.py`, `usage.py`, `usage_service.py` | `03_WORKFLOWS/USER_FLOWS.md` | `test_payments.py` có source; `subscription:check` và `quota:check` PASS | `04_QUALITY/BUGS.md` | `05_DECISIONS/DECISIONS.md` | `IMPLEMENTED`; backend pytest `BLOCKED`; store/device pending |
+| Localization | `mobile/lib/i18n.ts`, Settings, API interceptor | `languages.py`, `users.locale`, `language_packs` | `03_WORKFLOWS/USER_FLOWS.md`, `03_WORKFLOWS/MODULE_WORKFLOWS.md` | `i18n:check` PASS from P0 evidence | `04_QUALITY/BUGS.md` | `05_DECISIONS/DECISIONS.md` | `IMPLEMENTED`; remote pack/runtime pending |

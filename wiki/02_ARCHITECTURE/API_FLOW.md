@@ -1,0 +1,127 @@
+# API flow
+
+> 2026-07-29 · Status: TRIAGED · Scope: API P0+P1 current routes/deadline/recipes/quota · Source: user-approved P0/P1, current router decorators, schemas, services and mobile callers
+
+## Danh sách API
+
+| API | Caller | Handler | Service | Data/provider | Response/error | Feature |
+|---|---|---|---|---|---|---|
+| `GET /health` | Health/operator | `main.health` | — | `ENVIRONMENT` | `{status, environment}`; outside `/api/v1` | Runtime probe |
+| `POST /api/v1/auth/sync` | `authStore` | `auth.sync_user` | token verify + `get_or_create_user` | Supabase, users/profile/subscription | `UserResponse`; `401` token, `403` UID mismatch | Auth |
+| `POST /api/v1/auth/onboarding` | Onboarding | `auth.onboarding` | `complete_onboarding` → weight-goal snapshot | User/profile/goals | `UserResponse`; validation/calculation `422` | Onboarding |
+| `GET /api/v1/auth/me` | Auth store | `auth.get_me` | current-user dependency | `users` | Current `UserResponse` | Auth |
+| `GET/PUT /api/v1/profiles/me` | Profile/auth store | `profiles.py` | profile update/recalculation | profile + goal snapshot | `UserProfileResponse`; missing GET `404`, calculation `422` | Profile |
+| `POST /api/v1/profile/validate-deadline` | Exposed client helper | `validate_weight_goal_deadline` | `validate_deadline` | No write | Safety result with warning/suggestion | Weight goal |
+| `PUT /api/v1/profile/weight-goal` | Onboarding/Profile store | `update_weight_goal` | `create_weight_goal_snapshot` | profile + weight goals | `WeightGoalResponse`; invalid inputs `422` | Weight goal |
+| `GET /api/v1/profile/weight-goal/active` | Auth/Profile store | `get_active_weight_goal` | read or rebuild snapshot | profile + weight goals | Active goal; `404` insufficient data | Weight goal |
+| `GET /api/v1/profile/weight-goal/history` | Profile store | `get_weight_goal_history` | ordered history read | weight goals | List newest first | Weight goal |
+| `GET /api/v1/foods/search` | Food store | `search_foods` | catalogue + VN merge | foods, `food_database_vn` | `q` 1–100, `limit` 1–50 | Food |
+| `GET /api/v1/foods/barcode/{barcode}` / `/{food_id}` | Food UI | food lookup handlers | — | foods | `FoodResponse`; missing `404` | Food |
+| `POST /api/v1/foods/` | Food store | `create_food` | — | foods + `created_by` | `201 FoodResponse` | Food |
+| `GET /api/v1/food-logs/daily` | Dashboard/Diary | `get_daily_summary` | UTC+7 day window | logs/profile | Totals, goal and rows | Diary |
+| `GET /api/v1/food-logs/dates-with-logs` | Diary calendar | `get_dates_with_logs` | Asia/Ho_Chi_Minh aggregation | logs/profile | `month=YYYY-MM`; invalid `422` | Diary |
+| `POST /api/v1/food-logs` / `/from-recipe` | Food/recipe UI | create handlers | snapshot nutrient/kcal values | foods/recipes/logs | `201`; source missing `404`; positive quantity/servings schema | Diary |
+| `DELETE /api/v1/food-logs/{log_id}` | Diary | `delete_food_log` | owned delete | food logs | `204`; missing/not-owned `404` | Diary |
+| `POST /api/v1/ai-scan/test-local` | Diagnostic caller | `test_local_model` | local classifier only | app local model | No auth dependency at route; image/model errors | Scan diagnostic |
+| `GET /api/v1/usage/summary` | Mobile `usageStore` | `usage.get_usage_summary` | `get_usage_status`, `resolve_plan_key` | `Subscription`, `UsageLog`, `QuotaReservation`, `QUOTA_POLICIES` | Per-pool `limit/used/remaining/reset_at`; current user only | AI quota |
+| `GET /api/v1/payments/usage` | Mobile payment/usage UI | `payments.get_usage` | `get_usage_status` | Subscription + usage/reservation windows | `unit`, `reset_window`, `policy_version`, `plan_key` | Payment/quota |
+| `GET /api/v1/payments/entitlement` | Subscription store | `payments.get_entitlement` | `is_entitled` | `subscriptions` | `entitled` + subscription snapshot | Payment |
+| `POST /api/v1/payments/sync` | RevenueCat native store | `payments.sync_payment_entitlement` | `sync_revenuecat_subscriber` | RevenueCat REST → `Subscription` | `403` app-user mismatch; `503` config/product; `502` upstream | Payment |
+| `POST /api/v1/payments/revenuecat/webhook` | RevenueCat | `payments.revenuecat_webhook` | `apply_revenuecat_event` | `revenuecat_events`, `subscriptions` | Secret check; `ok`/`duplicate`; unmapped purchase fails closed | Payment |
+| `POST /api/v1/ai-scan/` | Mobile Scan | `ai_scan.scan_food` | `quota_reservation`, local PTH/OpenAI | `QuotaReservation`, `UsageLog`, `AIScan` | Structured `429` quota; `502` AI failure | AI scan |
+| `POST /api/v1/ai-scan/confirm` | Mobile Scan | `confirm_scan` | resolve/create food, optional log | scan/food/log | `201` IDs/message; invalid meal/quantity `422`, missing scan `404` | AI scan/diary |
+| `POST /api/v1/recipes/generate-from-url` | Recipes | `generate_recipe_from_url` | safe URL fetch + OpenAI | URL metadata + quota | Generated draft; controlled `422`; structured `429` | Recipes |
+| `POST /api/v1/recipes/identify-dish` | Recipes | `identify_dish_from_image` | local PTH or remote classify/identify | local/OpenAI + optional quota | Structured dish/category/reference; `422` non-food/ingredient | Recipes |
+| `POST /api/v1/recipes/generate-from-image` | Recipes | `generate_recipe_from_image` | identify → lookup → generated draft | local/OpenAI + quota | Generated draft; `422` media/AI | Recipes |
+| `POST /api/v1/recipes/generate-from-name` | Recipes | `generate_recipe_from_name` | lookup by name/reference | OpenAI + quota | Generated draft; mismatched nutrition reference ignored | Recipes |
+| `POST /api/v1/recipes/optimize` | Recipes | `optimize_recipe` | profile context + OpenAI | profile/active goal + quota | Optimized text/kcal/ingredients/changes | Recipes |
+| `GET/POST /api/v1/recipes` | Recipe library | list/create handlers | owned list/create | recipes | Search `q`; create `201`; Pydantic contract | Recipes |
+| `GET/PUT/DELETE /api/v1/recipes/{recipe_id}` | Recipe editor | owned CRUD | `get_owned_recipe_or_404` | recipes | Read/update or `204`; missing/not-owned `404` | Recipes |
+| `PATCH /api/v1/recipes/{recipe_id}/pin` | Recipe library | `pin_recipe` | owned update | recipes | Updated `RecipeResponse` | Recipes |
+| `GET /api/v1/subscriptions/me` | Web/payment UI | `get_my_subscription` | subscription read | subscriptions | `SubscriptionResponse`; missing `404` | Web subscription |
+| `POST /api/v1/subscriptions/checkout` | Web/payment UI | `create_checkout` | Stripe session | Stripe | `checkout_url`; config `503`, upstream `502` | Web subscription |
+| `POST /api/v1/subscriptions/webhook/stripe` | Stripe | `stripe_webhook` | signature/event apply | Stripe + subscriptions | `{status:"ok"}`; invalid `400` | Web subscription |
+| `GET /api/v1/languages` | Mobile i18n | `languages.list_languages` | — | Bundle + `language_packs` | Public endpoint; no current-user dependency | i18n |
+| `GET /api/v1/languages/{locale}/translations` | Mobile i18n | `languages.get_language_translations` | — | Active `language_packs` | Public endpoint; `404` absent pack; cache header | i18n |
+
+## Luồng chi tiết
+
+### Deadline validation
+
+`POST /api/v1/profile/validate-deadline` is Bearer-protected and has no database write.
+
+| Contract | Fields/behavior |
+|---|---|
+| Request | `current_weight_kg`, `target_weight_kg`, `weekly_goal_kg`, `deadline_date`, `goal` |
+| Response | `is_valid`, `min_weeks`, `actual_weeks`, `actual_weekly_rate`, `suggested_deadline`, `warning_level`, optional `warning_message` |
+| Safety constants | Loss ceiling `1.0 kg/week`; gain ceiling `0.5 kg/week`; maintain/no delta returns safe |
+| Result logic | Deadline earlier than computed minimum is `danger`; above safe speed may be `warning` up to 1.5× ceiling, otherwise `danger` |
+| Persistence boundary | Endpoint does not persist. Onboarding/goal update separately run `calculate_weight_goal()`, clamp unsafe rate and store feasibility/suggestion |
+| Mobile boundary | `mobile/lib/api.ts::validateDeadline()` exists, but current screens call local `validateTargetDeadline`/`validateProfileDeadline`; no current screen caller of the endpoint was found |
+
+### Auth token verification
+
+1. Mobile `apiClient` lấy Supabase session và gửi `Authorization: Bearer <access_token>`.
+2. `verify_supabase_token()` đọc JWT header.
+3. `HS256` + `SUPABASE_JWT_SECRET` được verify local trước.
+4. `ES256`/`RS256` được verify bằng Supabase JWKS (`/auth/v1/.well-known/jwks.json`) với cache; key không hợp lệ có một lần refresh.
+5. Nếu local/JWKS không thành công và có đủ `SUPABASE_URL` + `SUPABASE_SERVICE_KEY`, backend fallback đến `GET {SUPABASE_URL}/auth/v1/user`.
+6. Payload phải có `sub`; local/asymmetric path kiểm tra audience `authenticated` và issuer phù hợp. `/auth/sync` tiếp tục yêu cầu body `supabase_uid` khớp token subject.
+
+Đây là source-confirmed flow từ `backend/app/core/security.py`; chưa có runtime/production verification trong phiên này.
+
+### Quota reservation và API error flow
+
+1. AI/recipe route resolve subscription và plan từ `product_id`; unknown entitled product trả `503`, không đoán plan.
+2. `reserve_quota()` chọn pool/window theo policy, khóa advisory transaction ngắn, cộng `UsageLog` và reservations đang active, rồi tạo `QuotaReservation`.
+3. Route gọi local PTH/OpenAI. Scan local hoàn tất với `credit_cost=0.0`; GPT scan và recipe actions ghi cost theo route.
+4. Thành công gọi `complete_quota_reservation()` để ghi `UsageLog`; HTTP/AI/validation failure gọi refund.
+5. Vượt quota trả `429` với `detail.code="ai_quota_exhausted"`, `feature`, `plan`, `limit`, `used`, `remaining`, `reset_at`. Mobile parse bằng `mobile/lib/quota.ts`, refresh `usageStore` và mở paywall theo platform.
+
+FastAPI serializes this as:
+
+```json
+{
+  "detail": {
+    "code": "ai_quota_exhausted",
+    "feature": "nutrition_scan|recipe_ai",
+    "plan": "free|premium_monthly|premium_annual|premium_lifetime",
+    "limit": 0,
+    "used": 0,
+    "remaining": 0,
+    "reset_at": "UTC ISO-8601"
+  }
+}
+```
+
+`used` is capped at `limit`; `remaining` is always `0` in the exception. Unknown entitled product produces generic `503`, not this `429`.
+
+### Recipe contracts
+
+| Route | Input | Output/invariant | Quota behavior |
+|---|---|---|---|
+| `generate-from-url` | URL 8–2048 chars, locale | `RecipeGeneratedResponse`; server fetches only public HTTP(S), revalidates redirects, caps content and reports reliability | `recipe_create`; Free estimated 2 credits, premium 1 request |
+| `identify-dish` | Multipart image + locale | Category/confidence/alternatives/image data; local match may include VN nutrition reference | Local match no reservation; Free remote 10 credits; premium preliminary identify does not consume a second recipe use |
+| `generate-from-image` | Multipart image + locale | Local/remote identify followed by generated recipe; ingredient/non-food paths return controlled `422` | Local pipeline 2 credits or one premium request; remote 12 credits or one premium request |
+| `generate-from-name` | Dish name, optional cuisine/nutrition reference, locale | Reference is used only when it matches the dish; returns generated recipe | 2 Free credits or one premium request |
+| `optimize` | Non-empty text, non-negative kcal, positive servings, structured ingredients | Returns optimized text, per-serving kcal, ingredients and change list | 2 Free credits or one premium request |
+| Recipe CRUD | `RecipeCreate/Update`, pin boolean, owned ID | Stored `label`, source `url|image`, servings, per-serving kcal, text, note and pin | CRUD itself does not reserve AI quota |
+
+All AI route HTTP/error exits refund a live reservation. `RecipeGeneratedResponse` is a draft; persistence happens only through `POST /recipes`.
+
+### Payment sync và usage read
+
+1. Native RevenueCat gửi app user ID của current user đến `/payments/sync`.
+2. Backend đọc RevenueCat REST subscriber, map exact product/alias về `premium_monthly`, `premium_annual` hoặc `premium_lifetime`, cập nhật period/store/entitlement.
+3. `/payments/entitlement`, `/payments/usage` và `/usage/summary` chỉ đọc subscription của current JWT user.
+4. Webhook xác thực secret, lưu event idempotently và cập nhật subscription state; event duplicate trả `duplicate`.
+
+### Evidence boundary
+
+- `/languages` và `/languages/{locale}/translations` hiện không yêu cầu Bearer trong route; không giữ claim legacy `Auth: Có`.
+- `/ai-scan/test-local` also has no current-user dependency and is documented as a diagnostic route, not a production recommendation.
+- API contract được xác nhận bằng route/schema/source inspection. Backend pytest hiện `BLOCKED` trước collection vì local environment thiếu dependencies; device purchase/restore và production behavior vẫn `UNKNOWN`.
+
+## Nguồn legacy được bảo toàn
+
+- [Legacy API reference](../03-api.md) được giữ để truy vết contract cũ. Route, schema và error contract hiện hành do trang này sở hữu.

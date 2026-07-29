@@ -1,0 +1,65 @@
+{
+  "wiki_root": "wiki",
+  "language": "vi",
+  "final_output_min_words": 100,
+  "final_output_max_words": 200,
+  "metadata_exempt": [
+    "README.md",
+    "00-overview.md",
+    "01-architecture.md",
+    "02-database.md",
+    "03-api.md",
+    "04-flows.md",
+    "05-modules.md",
+    "06-conventions.md",
+    "07-changelog.md",
+    "08-d1-redo-recipes-spec.md"
+  ],
+  "stale_days": {
+    "DETECTED": 14,
+    "TRIAGED": 14,
+    "PLAN_AGREED": 21,
+    "IN_PROGRESS": 7,
+    "PENDING_USER_TEST": 14,
+    "BLOCKED": 30,
+    "REOPENED": 7
+  },
+  "required_wiki_files": [
+    "README.md",
+    "00-overview.md",
+    "01-architecture.md",
+    "02-database.md",
+    "03-api.md",
+    "04-flows.md",
+    "05-modules.md",
+    "06-conventions.md",
+    "07-changelog.md"
+  ],
+  "path_mappings": [
+    {
+      "name": "frontend",
+      "patterns": ["frontend/**", "web/**", "src/**", "app/**", "mobile/**"],
+      "wiki": ["01-architecture.md", "04-flows.md", "05-modules.md", "07-changelog.md"]
+    },
+    {
+      "name": "backend",
+      "patterns": ["backend/**", "server/**", "api/**", "services/**"],
+      "wiki": ["01-architecture.md", "03-api.md", "04-flows.md", "05-modules.md", "07-changelog.md"]
+    },
+    {
+      "name": "database",
+      "patterns": ["migrations/**", "database/**", "db/**", "schema/**", "backend/alembic/**"],
+      "wiki": ["02-database.md", "04-flows.md", "07-changelog.md"]
+    },
+    {
+      "name": "tests",
+      "patterns": ["tests/**", "backend/tests/**", "mobile/**/__tests__/**", "**/*.test.*", "**/*.spec.*"],
+      "wiki": ["06-conventions.md", "07-changelog.md"]
+    },
+    {
+      "name": "configuration",
+      "patterns": ["*.json", "*.toml", "*.yaml", "*.yml", ".env.example", "docker-compose.yml"],
+      "wiki": ["00-overview.md", "01-architecture.md", "06-conventions.md", "07-changelog.md"]
+    }
+  ]
+}
