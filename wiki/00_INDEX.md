@@ -1,6 +1,6 @@
 # AI Nutrition App — Wiki Index
 
-> 2026-07-29 · Status: TRIAGED · Scope: project-wide migration/review · Source: code, config, migrations, tests, README, legacy wiki
+> 2026-07-29 · Status: TRIAGED · Scope: project-wide migration/review with P0 owner sync · Source: code, config, migrations, tests, README, legacy wiki, executed mobile checks
 
 ## Sơ đồ liên kết
 
@@ -59,17 +59,18 @@ flowchart TD
 - [Change requests](05_DECISIONS/CHANGE_REQUESTS.md)
 - [Deprecated](05_DECISIONS/DEPRECATED.md)
 - [Reports](06_REPORTS/README.md)
+- [P0 recovery mapping và execution record](06_REPORTS/2026-07-29-legacy-recovery-migration-mapping.md)
 - [Archive](_archive/README.md)
 
 ## Mapping chức năng
 
 | Feature | Frontend | Backend/API | Workflow | Test | Bug | Decision | Status |
 |---|---|---|---|---|---|---|---|
-| Auth & onboarding | `mobile/app/(auth)/*`, `mobile/stores/authStore.ts` | `backend/app/api/v1/auth.py`, `profiles.py` | `03_WORKFLOWS/USER_FLOWS.md` | `backend/tests/test_auth.py` | `04_QUALITY/BUGS.md` | `05_DECISIONS/DECISIONS.md` | IMPLEMENTED; runtime confirmation pending |
-| Food diary & nutrition | `mobile/app/(tabs)/diary.tsx`, `foodStore.ts` | `backend/app/api/v1/food_logs.py`, `foods.py` | `03_WORKFLOWS/MODULE_WORKFLOWS.md` | `backend/tests/test_foods.py` | `04_QUALITY/BUGS.md` | `05_DECISIONS/DECISIONS.md` | IMPLEMENTED |
-| AI scan & quota | `mobile/app/(tabs)/scan.tsx`, `lib/quota.ts` | `backend/app/api/v1/ai_scan.py`, `usage_service.py` | `03_WORKFLOWS/MODULE_WORKFLOWS.md` | `backend/tests/test_ai_scan.py`, `test_usage_service.py` | `04_QUALITY/BUGS.md` | `05_DECISIONS/DECISIONS.md` | IMPLEMENTED; device test pending |
-| Recipes | `mobile/app/(tabs)/recipes.tsx` | `backend/app/api/v1/recipes.py`, `recipe.py` | `03_WORKFLOWS/MODULE_WORKFLOWS.md` | `backend/tests/test_foods.py` (indirect) | `04_QUALITY/BUGS.md` | `08-d1-redo-recipes-spec.md` | IMPLEMENTED/legacy spec requires reconciliation |
-| Subscription & payments | `mobile/app/paywall.tsx`, `subscriptionStore.ts` | `backend/app/api/v1/payments.py`, `subscriptions.py` | `03_WORKFLOWS/USER_FLOWS.md` | `backend/tests/test_payments.py` | `04_QUALITY/BUGS.md` | `05_DECISIONS/DECISIONS.md` | IMPLEMENTED; store/device test pending |
+| Auth & onboarding | `mobile/app/(auth)/*`, `mobile/stores/authStore.ts` | `backend/app/core/security.py`, `backend/app/api/v1/auth.py`, `profiles.py` | `03_WORKFLOWS/USER_FLOWS.md` | `test_auth.py` có test source; backend pytest `BLOCKED` | `04_QUALITY/BUGS.md` | `05_DECISIONS/DECISIONS.md` | `IMPLEMENTED`; static checked; runtime pending |
+| Food diary & nutrition | `mobile/app/(tabs)/diary.tsx`, `foodStore.ts` | `backend/app/api/v1/food_logs.py`, `foods.py` | `03_WORKFLOWS/MODULE_WORKFLOWS.md` | Không có backend coverage: `test_foods.py` rỗng | `04_QUALITY/BUGS.md` | `05_DECISIONS/DECISIONS.md` | `IMPLEMENTED`; test gap recorded |
+| AI scan & quota | `mobile/app/(tabs)/scan.tsx`, `usageStore.ts`, `lib/quota.ts` | `ai_scan.py`, `usage.py`, `usage_service.py`, `quota_manifest.py` | `03_WORKFLOWS/MODULE_WORKFLOWS.md` | `test_usage_service.py` có source; `test_ai_scan.py` rỗng; mobile quota checks PASS | `04_QUALITY/BUGS.md` | `05_DECISIONS/DECISIONS.md` | `IMPLEMENTED`; backend pytest `BLOCKED`; device pending |
+| Recipes | `mobile/app/(tabs)/recipes.tsx`, `usageStore.ts` | `backend/app/api/v1/recipes.py`, `usage_service.py`, `recipe.py` | `03_WORKFLOWS/MODULE_WORKFLOWS.md` | Không có dedicated backend test; `test_foods.py` không phải indirect evidence; mobile quota UI check PASS | `04_QUALITY/BUGS.md` | `08-d1-redo-recipes-spec.md` | `IMPLEMENTED`; runtime pending |
+| Subscription & payments | `mobile/app/paywall.tsx`, `subscriptionStore.ts`, `usageStore.ts` | `payments.py`, `payment_service.py`, `usage.py`, `usage_service.py` | `03_WORKFLOWS/USER_FLOWS.md` | `test_payments.py` có source; `subscription:check` và `quota:check` PASS | `04_QUALITY/BUGS.md` | `05_DECISIONS/DECISIONS.md` | `IMPLEMENTED`; backend pytest `BLOCKED`; store/device pending |
 
 - [Wiki README](README.md)
 - [Migration inventory](06_REPORTS/2026-07-29-wiki-migration-inventory.md)
