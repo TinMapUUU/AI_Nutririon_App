@@ -1,30 +1,28 @@
-> 2026-07-29 · Status: TRIAGED · Scope: legacy wiki page · Source: current repository review
-
 # Task D1-redo: Recipes generate + optimize
 
-TÃ i liá»‡u nÃ y lÃ  handoff/spec Ä‘á»ƒ triá»ƒn khai láº¡i Recipes tá»« tráº¡ng thÃ¡i D1 hiá»‡n táº¡i sang luá»“ng generate tá»« URL/áº£nh, tá»‘i Æ°u theo há»“ sÆ¡ user, pin card vÃ  popup review/edit.
+Tài liệu này là handoff/spec để triển khai lại Recipes từ trạng thái D1 hiện tại sang luồng generate từ URL/ảnh, tối ưu theo hồ sơ user, pin card và popup review/edit.
 
-## Má»¥c tiÃªu
+## Mục tiêu
 
-D1 hiá»‡n táº¡i Ä‘ang lÃ  recipe thá»§ cÃ´ng:
+D1 hiện tại đang là recipe thủ công:
 
-| Layer | Hiá»‡n táº¡i |
+| Layer | Hiện tại |
 |---|---|
-| DB | `recipes.name`, `description`, `instructions`, `servings`, `calories_per_serving`, macro per serving, `image_url`; báº£ng `recipe_ingredients` riÃªng |
+| DB | `recipes.name`, `description`, `instructions`, `servings`, `calories_per_serving`, macro per serving, `image_url`; bảng `recipe_ingredients` riêng |
 | API | CRUD `/recipes`, list theo `search`, update full replace ingredients |
-| Diary | `POST /food-logs/from-recipe` nhÃ¢n `calories_per_serving/protein/carbs/fat` theo `servings_logged` |
-| Mobile | Tab Recipes list/search; route riÃªng `/recipes/create`; route detail `/recipes/[id]`; `RecipeForm` thá»§ cÃ´ng |
+| Diary | `POST /food-logs/from-recipe` nhân `calories_per_serving/protein/carbs/fat` theo `servings_logged` |
+| Mobile | Tab Recipes list/search; route riêng `/recipes/create`; route detail `/recipes/[id]`; `RecipeForm` thủ công |
 
-D1-redo cáº§n Ä‘á»•i sang:
+D1-redo cần đổi sang:
 
 | Layer | Target |
 |---|---|
 | DB | `recipes.label`, `pinned`, `source`, `image_url`, `cook_time_minutes`, `servings`, `kcal`, `recipe_text`, `note` |
-| API | Generate tá»« URL/áº£nh qua GPT-4o, optimize theo profile, pin, CRUD má»›i |
-| Mobile | Tab `recipes.tsx` tá»± chá»©a search/create panel/review modal/card grid; bá» trang táº¡o thá»§ cÃ´ng cÅ© |
-| Docs | Cáº­p nháº­t `02-database.md`, `03-api.md`, `05-modules.md`, append `07-changelog.md` sau khi code tháº­t sá»± Ä‘á»•i |
+| API | Generate từ URL/ảnh qua GPT-4o, optimize theo profile, pin, CRUD mới |
+| Mobile | Tab `recipes.tsx` tự chứa search/create panel/review modal/card grid; bỏ trang tạo thủ công cũ |
+| Docs | Cập nhật `02-database.md`, `03-api.md`, `05-modules.md`, append `07-changelog.md` sau khi code thật sự đổi |
 
-## File Ä‘Ã£ Ä‘á»c
+## File đã đọc
 
 Wiki:
 
@@ -38,7 +36,7 @@ Wiki:
 - `wiki/06-conventions.md`
 - `wiki/07-changelog.md`
 
-Code liÃªn quan:
+Code liên quan:
 
 - `backend/app/api/v1/recipes.py`
 - `backend/app/models/recipe.py`
@@ -55,22 +53,22 @@ Code liÃªn quan:
 - `mobile/stores/foodStore.ts`
 - `mobile/types/api.ts`
 
-## RÃ ng buá»™c quan trá»ng
+## Ràng buộc quan trọng
 
-1. `OPENAI_API_KEY` Ä‘Ã£ cÃ³ trong `backend/app/core/config.py`, nhÆ°ng recipe generate/optimize chÆ°a cÃ³ service riÃªng.
-2. `weight_goals` model hiá»‡n dÃ¹ng:
+1. `OPENAI_API_KEY` đã có trong `backend/app/core/config.py`, nhưng recipe generate/optimize chưa có service riêng.
+2. `weight_goals` model hiện dùng:
    - `target_weight_kg`
    - `target_date`
    - `weekly_rate_kg`
-   KhÃ´ng cÃ³ `deadline_date` hoáº·c `weekly_goal_kg` trong báº£ng nÃ y. Náº¿u cáº§n tá»‘c Ä‘á»™ tuáº§n, query `WeightGoal.weekly_rate_kg`.
-3. `user_profiles` cÃ³:
+   Không có `deadline_date` hoặc `weekly_goal_kg` trong bảng này. Nếu cần tốc độ tuần, query `WeightGoal.weekly_rate_kg`.
+3. `user_profiles` có:
    - `height_cm`, `weight_kg`, `goal`, `activity_level`
    - `daily_calorie_goal`, `daily_protein_goal_g`, `daily_carbs_goal_g`, `daily_fat_goal_g`
-   - `weekly_goal_kg` náº±m á»Ÿ profile, khÃ´ng pháº£i active `weight_goals`.
-4. D1-redo target schema chá»‰ cÃ²n `kcal`, khÃ´ng cÃ²n macro per serving. Trong khi `POST /food-logs/from-recipe` hiá»‡n phá»¥ thuá»™c `calories_per_serving`, `protein_per_serving_g`, `carbs_per_serving_g`, `fat_per_serving_g`. Khi redo pháº£i chá»n má»™t trong hai hÆ°á»›ng:
-   - Giá»¯ thÃªm cÃ¡c cá»™t macro cÅ© Ä‘á»ƒ endpoint Diary khÃ´ng vá»¡.
-   - Hoáº·c cáº­p nháº­t/áº©n `from-recipe` Ä‘á»ƒ chá»‰ log calories vÃ  macro = 0.
-5. Existing DB Ä‘Ã£ cÃ³ migration `007_recipes_diary_integration.py`. Migration má»›i nÃªn dÃ¹ng revision káº¿ tiáº¿p sau head hiá»‡n táº¡i, khÃ´ng Ä‘oÃ¡n sá»‘.
+   - `weekly_goal_kg` nằm ở profile, không phải active `weight_goals`.
+4. D1-redo target schema chỉ còn `kcal`, không còn macro per serving. Trong khi `POST /food-logs/from-recipe` hiện phụ thuộc `calories_per_serving`, `protein_per_serving_g`, `carbs_per_serving_g`, `fat_per_serving_g`. Khi redo phải chọn một trong hai hướng:
+   - Giữ thêm các cột macro cũ để endpoint Diary không vỡ.
+   - Hoặc cập nhật/ẩn `from-recipe` để chỉ log calories và macro = 0.
+5. Existing DB đã có migration `007_recipes_diary_integration.py`. Migration mới nên dùng revision kế tiếp sau head hiện tại, không đoán số.
 
 ## Backend target design
 
@@ -82,39 +80,39 @@ Target columns:
 |---|---|---|
 | `id` | UUID string | PK |
 | `user_id` | UUID string | FK `users.id`, `ON DELETE CASCADE`, indexed |
-| `label` | string | TÃªn mÃ³n, search báº±ng ILIKE |
-| `pinned` | boolean | Default `false`; sort Ä‘áº§u list |
-| `source` | string | Chá»‰ nháº­n `"url"` hoáº·c `"image"` |
-| `image_url` | text nullable | áº¢nh cover |
+| `label` | string | Tên món, search bằng ILIKE |
+| `pinned` | boolean | Default `false`; sort đầu list |
+| `source` | string | Chỉ nhận `"url"` hoặc `"image"` |
+| `image_url` | text nullable | Ảnh cover |
 | `cook_time_minutes` | integer nullable | Meta card/modal |
 | `servings` | integer | Default `1`, `>0` |
-| `kcal` | float | Calorie hiá»ƒn thá»‹ tá»•ng hoáº·c per recipe theo contract task; UI dÃ¹ng Ä‘Ãºng string `{kcal} kcal` |
-| `recipe_text` | text | NguyÃªn liá»‡u + bÆ°á»›c náº¥u dáº¡ng text tá»± do |
-| `note` | text nullable | Ghi chÃº riÃªng user |
-| `created_at`, `updated_at` | timestamptz | `updated_at` dÃ¹ng sort khi khÃ´ng pinned |
+| `kcal` | float | Calorie hiển thị tổng hoặc per recipe theo contract task; UI dùng đúng string `{kcal} kcal` |
+| `recipe_text` | text | Nguyên liệu + bước nấu dạng text tự do |
+| `note` | text nullable | Ghi chú riêng user |
+| `created_at`, `updated_at` | timestamptz | `updated_at` dùng sort khi không pinned |
 
-Gá»£i Ã½ migration:
+Gợi ý migration:
 
-- Add new columns nullable trÆ°á»›c.
-- Backfill tá»« D1 hiá»‡n táº¡i:
+- Add new columns nullable trước.
+- Backfill từ D1 hiện tại:
   - `label = recipes.name`
   - `recipe_text = concat_ws(E'\n\n', recipes.description, recipes.instructions, ingredient list if needed)`
   - `kcal = recipes.calories_per_serving`
-  - `source = 'url'` hoáº·c default `'url'` náº¿u khÃ´ng rÃµ nguá»“n.
+  - `source = 'url'` hoặc default `'url'` nếu không rõ nguồn.
   - `pinned = false`
-- Drop `recipe_ingredients` náº¿u D1-redo tháº­t sá»± khÃ´ng dÃ¹ng ingredient table ná»¯a.
-- Drop hoáº·c giá»¯ compatibility columns tÃ¹y quyáº¿t Ä‘á»‹nh vá»›i `food_logs/from-recipe`.
-- Náº¿u drop cá»™t macro, cáº­p nháº­t `food_logs/from-recipe` cÃ¹ng migration/task.
+- Drop `recipe_ingredients` nếu D1-redo thật sự không dùng ingredient table nữa.
+- Drop hoặc giữ compatibility columns tùy quyết định với `food_logs/from-recipe`.
+- Nếu drop cột macro, cập nhật `food_logs/from-recipe` cùng migration/task.
 
 ### Schemas
 
-NÃªn táº¡o cÃ¡c schema rÃµ rÃ ng:
+Nên tạo các schema rõ ràng:
 
 | Schema | Fields |
 |---|---|
 | `RecipeBase` | `label`, `image_url`, `cook_time_minutes`, `servings`, `kcal`, `recipe_text`, `note`, `source`, `pinned` |
-| `RecipeCreate` | káº¿ thá»«a base, validate `source in {"url","image"}` |
-| `RecipeUpdate` | full update hoáº·c partial update cÃ³ chá»§ Ä‘Ã­ch |
+| `RecipeCreate` | kế thừa base, validate `source in {"url","image"}` |
+| `RecipeUpdate` | full update hoặc partial update có chủ đích |
 | `RecipeResponse` | base + `id`, `user_id`, timestamps |
 | `GenerateRecipeUrlRequest` | `url: str` |
 | `GeneratedRecipeResponse` | `label`, `image_url`, `cook_time_minutes`, `servings`, `kcal`, `recipe_text` |
@@ -137,24 +135,24 @@ NÃªn táº¡o cÃ¡c schema rÃµ rÃ ng:
 
 ### GPT service
 
-KhÃ´ng nÃªn nhÃ©t prompt dÃ i vÃ o route. NÃªn táº¡o helper/service trong backend, vÃ­ dá»¥:
+Không nên nhét prompt dài vào route. Nên tạo helper/service trong backend, ví dụ:
 
 - `backend/app/services/recipe_ai_service.py`
-- DÃ¹ng `AsyncOpenAI(api_key=settings.OPENAI_API_KEY)`
-- DÃ¹ng `response_format={"type": "json_object"}`
-- Parse JSON cháº·t, normalize key camelCase tá»« GPT sang snake_case API.
-- Vá»›i lá»—i OpenAI/auth/invalid JSON, route map vá» `422` theo message task.
+- Dùng `AsyncOpenAI(api_key=settings.OPENAI_API_KEY)`
+- Dùng `response_format={"type": "json_object"}`
+- Parse JSON chặt, normalize key camelCase từ GPT sang snake_case API.
+- Với lỗi OpenAI/auth/invalid JSON, route map về `422` theo message task.
 
-URL prompt response cáº§n map:
+URL prompt response cần map:
 
 ```json
 {
-  "label": "TÃªn mÃ³n",
+  "label": "Tên món",
   "imageUrl": "https://...",
   "cookTimeMinutes": 30,
   "servings": 2,
   "kcal": 520,
-  "recipeText": "NguyÃªn liá»‡u...\n\nCÃ¡c bÆ°á»›c..."
+  "recipeText": "Nguyên liệu...\n\nCác bước..."
 }
 ```
 
@@ -162,12 +160,12 @@ API response snake_case:
 
 ```json
 {
-  "label": "TÃªn mÃ³n",
+  "label": "Tên món",
   "image_url": "https://...",
   "cook_time_minutes": 30,
   "servings": 2,
   "kcal": 520,
-  "recipe_text": "NguyÃªn liá»‡u...\n\nCÃ¡c bÆ°á»›c..."
+  "recipe_text": "Nguyên liệu...\n\nCác bước..."
 }
 ```
 
@@ -192,7 +190,7 @@ Query active weight goal:
 - `WeightGoal.weekly_rate_kg`
 - `WeightGoal.target_date`
 
-Profile context khÃ´ng Ä‘Æ°á»£c lÃ  blocker. Náº¿u thiáº¿u nhiá»u field, váº«n optimize vá»›i pháº§n cÃ³ Ä‘Æ°á»£c.
+Profile context không được là blocker. Nếu thiếu nhiều field, vẫn optimize với phần có được.
 
 ## Frontend target design
 
@@ -213,7 +211,7 @@ Update:
 - `mobile/lib/api.ts`
 - `mobile/stores/foodStore.ts`
 - `mobile/types/api.ts`
-- `mobile/app/_layout.tsx` náº¿u route `recipes` stack cÅ© khÃ´ng cÃ²n dÃ¹ng.
+- `mobile/app/_layout.tsx` nếu route `recipes` stack cũ không còn dùng.
 
 ### API client/types
 
@@ -272,28 +270,28 @@ Recommended local state in `recipes.tsx`:
 
 ### UX rules
 
-- Header: search bar placeholder `"á»¨c gÃ , salad..."`, button `"TÃ¬m"`, button `"Táº¡o"`.
-- Create panel appears under header with tabs `"DÃ¡n URL"` and `"QuÃ©t áº£nh"`.
+- Header: search bar placeholder `"Ức gà, salad..."`, button `"Tìm"`, button `"Tạo"`.
+- Create panel appears under header with tabs `"Dán URL"` and `"Quét ảnh"`.
 - URL tab:
-  - Label `"DÃ¡n link YouTube hoáº·c trang web mÃ³n Äƒn"`
+  - Label `"Dán link YouTube hoặc trang web món ăn"`
   - Placeholder `"https://youtube.com/..."`
-  - Button `"âœ¨ Táº¡o cÃ´ng thá»©c"`
-  - Loading text `"Äang táº¡o..."`
+  - Button `"✨ Tạo công thức"`
+  - Loading text `"Đang tạo..."`
 - Image tab:
-  - Upload dashed area with icon and text `"Chá»¥p áº£nh hoáº·c táº£i áº£nh lÃªn"`
+  - Upload dashed area with icon and text `"Chụp ảnh hoặc tải ảnh lên"`
   - Preview after choosing image
-  - Button `"QuÃ©t ngay"` disabled until image selected
+  - Button `"Quét ngay"` disabled until image selected
 - Review modal:
   - Backdrop closes without saving.
   - Cover image ~150px.
   - Editable label over image bottom.
-  - Meta exactly `"{cook_time_minutes} phÃºt - {servings} ngÆ°á»i - {kcal} kcal"`.
+  - Meta exactly `"{cook_time_minutes} phút - {servings} người - {kcal} kcal"`.
   - Editable `recipe_text` textarea.
-  - Secondary optimize button with loading `"Äang tá»‘i Æ°u..."`.
+  - Secondary optimize button with loading `"Đang tối ưu..."`.
   - Preserve user text when optimize errors.
-  - Show `"AI Ä‘Ã£ Ä‘iá»u chá»‰nh:"` and bullet list changes.
+  - Show `"AI đã điều chỉnh:"` and bullet list changes.
   - `note` textarea.
-  - Full-width `"âœ“ LÆ°u recipe"` button.
+  - Full-width `"✓ Lưu recipe"` button.
 - Cards:
   - Responsive 2-3 columns.
   - Image as full card background, border radius 12px.
@@ -304,7 +302,7 @@ Recommended local state in `recipes.tsx`:
 
 ## Compatibility decision before coding
 
-D1-redo task text says "XÃ³a field cÅ© khÃ´ng dÃ¹ng", but the current app has recipe-to-Diary integration. Before coding, decide:
+D1-redo task text says "Xóa field cũ không dùng", but the current app has recipe-to-Diary integration. Before coding, decide:
 
 | Option | Impact |
 |---|---|
@@ -312,7 +310,7 @@ D1-redo task text says "XÃ³a field cÅ© khÃ´ng dÃ¹ng", but the current ap
 | B. Keep recipe-to-Diary support with calories only | Update `from-recipe` to use `Recipe.kcal * servings_logged`, set protein/carbs/fat totals to `0` |
 | C. Keep hidden macro fields | Preserve current macro columns even if UI does not show them, `from-recipe` keeps working fully |
 
-Option B is the smallest product-compatible path if the new recipe feature still needs Diary logging later. Option C preserves nutrition quality but violates the "xÃ³a field cÅ© khÃ´ng dÃ¹ng" wording.
+Option B is the smallest product-compatible path if the new recipe feature still needs Diary logging later. Option C preserves nutrition quality but violates the "xóa field cũ không dùng" wording.
 
 ## Verification checklist
 
@@ -349,5 +347,4 @@ After code actually changes, update:
 - `wiki/03-api.md`: generate-from-url, generate-from-image, optimize, pin, updated CRUD contracts.
 - `wiki/05-modules.md`: Recipes screen/module rewritten, API/service changes.
 - `wiki/07-changelog.md`: append one row with exact date.
-
 

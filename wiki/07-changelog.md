@@ -1,12 +1,9 @@
-> 2026-07-29 · Status: TRIAGED · Scope: legacy wiki page · Source: current repository review
-
 # Changelog Wiki
 
-File nÃ y theo dÃµi thay Ä‘á»•i wiki vÃ  drift giá»¯a wiki vá»›i code.
+File này theo dõi thay đổi wiki và drift giữa wiki với code.
 
 | Date | Trigger | Files Updated | Sections Changed | Summary |
 |------|---------|---------------|------------------|---------|
-| 2026-07-29 | project-wiki-qa migration + project review | `00_INDEX.md`, `01_PROJECT/*`, `02_ARCHITECTURE/*`, `03_WORKFLOWS/*`, `04_QUALITY/*`, `05_DECISIONS/*`, `06_REPORTS/*`, `README.md` | Wiki architecture, ownership map, document classification | Merged the new wiki architecture into configured `wiki/` root; preserved legacy pages and recorded KEEP/UPDATE/MERGE/ARCHIVE/DELETE_CANDIDATE classification. |
 | 2026-06-21 | Initial wiki generation | all | all | Created Vietnamese project wiki from then-current codebase |
 | 2026-07-01 | Expo Web loading issue | `06-conventions.md` | Local web run/debug | Added `npm.cmd run web`, `web:clear`, offline-mode note, and port 3000 guidance |
 | 2026-07-03 | Sync after auth/DB/UI progress | all | overview, architecture, database, API, flows, modules, conventions | [DRIFT FIX] Rewrote wiki in readable UTF-8 Vietnamese; updated Supabase token verification, migration 002/003, Home dashboard, editable Profile, Settings page, current run/debug flow |
@@ -31,8 +28,8 @@ File nÃ y theo dÃµi thay Ä‘á»•i wiki vÃ  drift giá»¯a wiki vá»
 | 2026-07-06 | Task C1-7 scan result confirm UI | `05-modules.md` | Scan screen | Documented model badge, confidence bar, realtime nutrition preview, alternatives, disabled confirm, and toast reset flow |
 | 2026-07-06 | Task C1-8 scan paywall UI | `05-modules.md` | Scan screen, UI components | Documented 429 paywall modal, Free scan counter, upgrade navigation to Profile, and daily reset note |
 | 2026-07-06 | Task C1-9 AI Scan E2E test report | `04-flows.md` | AI Scan flow | Documented actual local inference timing, DB scan stats, config blockers for local main flow, GPT mock, and free limit/paywall |
-| 2026-07-06 | AI Scan dev config defaults | `07-changelog.md` | Config verification | Updated local confidence threshold, dev OpenAI fallback flag, and free scan limit defaults; verified local phá»Ÿ confidence and 5-scan free limit |
-| 2026-07-06 | C1-9 config-only fixes | `07-changelog.md` | Config verification | Rechecked AI Scan env defaults, lowered threshold to 0.25 after phá»Ÿ confidence test, and verified free scan 429 behavior |
+| 2026-07-06 | AI Scan dev config defaults | `07-changelog.md` | Config verification | Updated local confidence threshold, dev OpenAI fallback flag, and free scan limit defaults; verified local phở confidence and 5-scan free limit |
+| 2026-07-06 | C1-9 config-only fixes | `07-changelog.md` | Config verification | Rechecked AI Scan env defaults, lowered threshold to 0.25 after phở confidence test, and verified free scan 429 behavior |
 | 2026-07-06 | AI Scan free limit user-scope verification | `07-changelog.md` | AI Scan quota | Verified scan quota query filters by `user_id`; exhausted user returns 429 while available/new users return 201 |
 | 2026-07-06 | Enable real GPT-4o fallback naming | `ai_service.py`, `config.py` | AI Scan fallback | Enabled real OpenAI fallback by default and tightened GPT-4o prompt to always return English `food_name` plus Vietnamese `food_name_vi` |
 | 2026-07-06 | Task UX-1 serving-based scan quantity | `05-modules.md` | Scan screen | Replaced direct gram entry with serving selector, advanced manual gram input, and serving-based realtime nutrition preview |
@@ -67,4 +64,3 @@ File nÃ y theo dÃµi thay Ä‘á»•i wiki vÃ  drift giá»¯a wiki vá»
 | 2026-07-20 | RevenueCat native Phase 2 foundation | `mobile/package.json`, `mobile/app.json`, `mobile/services/revenueCatService.ts`, `mobile/stores/subscriptionStore.ts`, `mobile/app/_layout.tsx`, `mobile/app/(tabs)/profile.tsx` | Mobile payments | Added native RevenueCat SDK foundation, auth-bound app user ID sync, native purchase/restore/manage actions, EAS dev build config, and queued backend `usage_service.py` mojibake fix as a separate follow-up |
 | 2026-07-23 | RevenueCat single paywall wiki sync | `00-overview.md`, `01-architecture.md`, `03-api.md`, `04-flows.md`, `05-modules.md`, `07-changelog.md` | Payment architecture, API, flow, modules, env | [DRIFT FIX] Documented the implemented RevenueCat native single paywall, Expo Go preview, Development Build purchase/restore sync, preserved web checkout, store-backed price rules, legal env links, and remaining device-test limits |
 | 2026-07-23 | Compact Profile dashboard | `mobile/app/(tabs)/profile.tsx`, `mobile/locales/*/profile.json`, `07-changelog.md` | Mobile Profile UI | Replaced the long inline form with a 2x2 summary, weight progress, compact navigation/edit sheets, nutrition grid, three-item history, and subscription summary while preserving profile and RevenueCat business flows |
-
