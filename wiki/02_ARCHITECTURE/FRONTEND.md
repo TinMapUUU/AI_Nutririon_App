@@ -1,31 +1,44 @@
 # Frontend
 
-> 2026-07-29 · Status: TRIAGED · Scope: frontend P0 quota/payment/usage · Source: user-approved P0, current mobile code and executed checks
+> 2026-07-29 · Status: TRIAGED · Scope: frontend P0+P1 current screens/state/flows · Source: user-approved P0/P1, current Expo routes, stores, API/types and recorded checks
 
 ## Screens và entry points
 
-| Entry/screen | P0 responsibility | API/state boundary |
+| Entry/screen | Responsibility | API/state boundary |
 |---|---|---|
+| `mobile/app/_layout.tsx` | Wait for i18n/auth, initialize subscription and guard login/onboarding/tabs | `authStore`, `subscriptionStore`, Expo Router segments |
+| `mobile/app/(auth)/login.tsx`, `register.tsx` | Supabase email/password, Google, phone validation and session handoff | `authStore`; backend sync happens after session |
+| `mobile/app/(auth)/onboarding.tsx` | Multi-step identity/body/activity/goal/deadline form and result review | Local deadline helper → `/auth/onboarding` → active goal |
+| `mobile/app/(tabs)/index.tsx` | Current-day dashboard, calories/macros, recent diary entries and shortcuts | `foodStore.dailySummary`, current profile |
+| `mobile/app/(tabs)/diary.tsx` | Day/month selection, calendar indicators, grouped logs and deletion | `/food-logs/daily`, `/dates-with-logs`, delete |
 | `mobile/app/(tabs)/profile.tsx` | Hiển thị current plan và quota progress; refresh usage khi focus/retry | `useUsageStore`, `GET /usage/summary`, `subscriptionStore` |
 | `mobile/app/(tabs)/scan.tsx` | Upload scan, parse structured quota error, refresh usage và route paywall | `getAIQuotaExhaustedDetail`, `PaywallModal` web hoặc `/paywall` native |
 | `mobile/app/(tabs)/recipes.tsx` | Generate/identify/optimize, parse quota error, refresh usage và route paywall | Shared `recipe_ai` pool; `useUsageStore` |
+| `mobile/app/(tabs)/settings.tsx` | Language, policy links and sign-out | `authStore.setLocale/signOut`, i18n |
 | `mobile/app/paywall.tsx` | Render current product, store price/intro và policy allowance; purchase/restore | RevenueCat store + generated `quotaPolicy` |
-| `mobile/app/_layout.tsx`, `mobile/app/(tabs)/_layout.tsx` | Auth/onboarding/tab guards | Supabase session + backend user state |
+| `mobile/app/(tabs)/_layout.tsx` | Tab-level auth/onboarding guard and visible/hidden tab configuration | Supabase session + backend user state |
 
 ## Component/module
 
 | Module | Responsibility | Source |
 |---|---|---|
+| `mobile/stores/authStore.ts` | Session/backend user, active/history goals, onboarding/profile updates and locale | Supabase + auth/profile APIs |
+| `mobile/stores/foodStore.ts` | Daily/calendar cache, food search/log mutations, scan state and saved recipe list | Food/diary/scan/recipe APIs |
 | `mobile/stores/usageStore.ts` | Load/cache `UsageSummaryResponse`, silent refresh và expose loading/error | `refreshUsage()` |
 | `mobile/lib/quota.ts` | Parse structured `ai_quota_exhausted`, format reset date và identify premium plan | Client error/presentation helper |
 | `mobile/constants/quotaPolicy.generated.ts` | Presentation manifest generated từ backend; không phải enforcement | `policy_version = "2026-07-29"` |
 | `mobile/stores/subscriptionStore.ts` | RevenueCat init, current offering, purchase/restore, backend sync và safe error logging | Native payment orchestration |
-| `mobile/lib/api.ts` | Bearer token + `Accept-Language`; API base URL resolution including native URL | Axios interceptor |
+| `mobile/lib/api.ts`, `mobile/types/api.ts` | Typed API calls, Bearer + `Accept-Language`, base URL and normalized errors | Axios interceptor/contracts |
+| `mobile/lib/i18n.ts` | Bundled resources, remote pack loading and persisted language | i18next + `secureStorage` |
 
 ## State và biến quan trọng
 
 | State | Meaning | Source/consumer |
 |---|---|---|
+| `authStore.session`, `backendUser`, `isOnboarded` | Auth/navigation source for root guard | Root/auth layouts |
+| `authStore.activeWeightGoal`, `weightGoalHistory` | Current calculated goal and immutable snapshots | Onboarding/Profile |
+| `foodStore.selectedDate`, `dailySummary`, `datesWithLogs` | Diary date/cache state | Dashboard/Diary/Scan confirm |
+| `foodStore.scanResult`, `recipes` | Current scan draft and saved recipe collection | Scan/Recipes |
 | `usageSummary.plan` | Effective plan returned by backend | Profile/Paywall |
 | `usageSummary.quotas.nutrition_scan` | Scan request count/remaining/reset | Profile/Scan |
 | `usageSummary.quotas.recipe_ai` | Shared recipe allowance/remaining/reset | Profile/Recipes |
@@ -35,26 +48,40 @@
 
 ## Navigation
 
+- No session allows only Login/Register; a session without completed backend profile is routed to Onboarding; onboarded auth routes redirect to tabs.
+- Main tabs own Dashboard, Diary, Scan, Recipes and Profile. Settings is hidden from tab bar but reachable from Profile; Paywall is a root modal route.
 - Native Scan/Recipes quota exhaustion opens `/paywall`; web Scan keeps `PaywallModal` and directs to Profile/checkout behavior.
 - Profile and Paywall can retry `refreshUsage`; purchase/restore refreshes usage after backend sync.
 - Settings remains a hidden tab route and is unrelated to quota enforcement.
 
 ## Error/loading/empty states
 
+- API base URL prefers `EXPO_PUBLIC_API_URL_NATIVE` or detected Expo LAN host on native; web/default falls back to `EXPO_PUBLIC_API_URL` or localhost.
+- `getApiErrorMessage()` normalizes nested FastAPI/Axios errors and distinguishes network failures; stale/cancelled diary requests do not replace newer state.
 - `getAIQuotaExhaustedDetail()` reads structured `detail.code`, `feature`, `plan`, `limit`, `used`, `remaining`, `reset_at`; UI does not rely on a legacy string message.
 - Scan/Recipes show a paywall/upgrade action on `429 ai_quota_exhausted`, refresh usage after an action and keep non-quota errors separate.
 - Paywall suppresses raw RevenueCat/backend exception text and shows localized safe copy.
 - Profile renders loading skeleton, retry action and an error state when usage summary cannot load.
 - No device purchase/restore/cancellation result is claimed here; that evidence remains `UNKNOWN`.
 
+## Deadline và weight-goal UI
+
+- Onboarding `validateTargetDeadline()` categorizes safe/warning/danger. Danger blocks progression; warning requires explicit risk acceptance; maintain skips target/deadline requirements.
+- Profile `validateProfileDeadline()` blocks saving a danger deadline and can apply a suggested date.
+- Both are local UI helpers. Although `mobile/lib/api.ts` defines `validateDeadline()`, current screen source does not call it.
+- Save paths call `/auth/onboarding`, `/profile/weight-goal` or `/profiles/me`; backend recalculation is authoritative and returned goal values replace local drafts.
+
 ## Mapping đến API, feature và test
 
 | UI area | Backend contract | Evidence |
 |---|---|---|
+| Root/Auth/Onboarding | Supabase + `/auth/sync`, `/auth/onboarding`, active goal | Source inspection; no auth runtime in P1 |
+| Dashboard/Diary | food search and `/food-logs/*` daily/calendar/mutations | Source inspection; empty `test_foods.py` remains no coverage |
+| Profile goal/deadline | `/profiles/me`, `/profile/weight-goal*`; exposed deadline endpoint not currently called | Source inspection |
 | Profile quota panel | `GET /api/v1/usage/summary` | Source + `npm.cmd run ui:check`; no device runtime |
 | Scan quota | `POST /api/v1/ai-scan/` structured 429 | Source + `ui:check`; `backend/tests/test_ai_scan.py` is empty |
 | Recipes quota | recipe AI routes, shared pool | Source + `ui:check`; no dedicated backend recipe test |
 | Paywall plan/allowance | generated manifest + RevenueCat offering | `subscription:check`, `quota:check`; purchase/restore device test pending |
 | API language/auth headers | `mobile/lib/api.ts` | `npm.cmd run typecheck`, `i18n:check` |
 
-Các check pass ở trên là automated/static checks chạy trong phiên sync; không chuyển thành `VERIFIED`, UAT hoặc production evidence.
+Các PASS nêu trên là P0 automated/static evidence đã ghi trong Test Matrix. P1 chỉ source-inspected và không chuyển thành `VERIFIED`, UAT hoặc production evidence.

@@ -1,19 +1,40 @@
 # Data flow
 
-> 2026-07-29 · Status: TRIAGED · Scope: data P0 subscription/usage/quota · Source: user-approved P0, models/migrations/services
+> 2026-07-29 · Status: TRIAGED · Scope: data P0+P1 effective schema and migrations 001–012 · Source: user-approved P0/P1, ordered Alembic migrations, current models/services/routes
 
 ## Entity và ownership
 
 | Entity | Owner/key | Purpose | Migration/model evidence |
 |---|---|---|---|
-| `subscriptions` | `users.id`, one subscription per user | RevenueCat/Stripe state, entitlement, product/store, period start/end, renewal/lifetime | `backend/app/models/subscription.py`, migration `009`, `012` |
+| `users` | Supabase UID | Identity mirror, verified flags, locale, age/gender and onboarding state | Base `001`; expanded `002`, `006`, `011`; `models/user.py` |
+| `user_profiles` | Unique `user_id` | Measurements, target/deadline, activity detail and current calorie/macro goals | Base `001`; expanded `002`, `005`, `010`; `UserProfile` |
+| `weight_goals` | `user_id`, active/history snapshots | Calculated BMR/TDEE/calorie/macros, feasibility and suggested target date | Migration `005`; `models/weight_goal.py` |
+| `language_packs` | Unique `locale` | Optional active remote translations/versioning | Migration `011`; `LanguagePack` |
+| `food_database_vn` / `foods` | PTH class / UUID | Vietnamese model reference plus normalized/custom food catalogue | Base `foods` in `001`; VN table/links in `002`; scan tracking in `004` |
+| `food_logs` | `user_id` + time, food-or-recipe source | Snapshot calories/macros per diary event | Base `001`; totals in `002`; recipe relation/XOR in `007` |
+| `ai_scans` | `user_id` + scanned time | Local/GPT result, confidence/model timing, VN mapping and confirmation | Base `001`; tracking fields/indexes in `002` |
+| `recipes` | `user_id`, pinned/update order | Final recipe library: `label`, source, servings/kcal, `recipe_text`, note | Base `001`; reshaped by `007`, then final compact schema in `008` |
+| `meal_plans` | `user_id` + week | JSON plan placeholder from initial schema | Migration `001`; model exists, no current API consumer identified |
+| `subscriptions` | Unique `user_id` | RevenueCat/Stripe state, entitlement, product/store, period start/end, renewal/lifetime | Base `001`; normalized `002`; RevenueCat `009`; period start `012` |
 | `revenuecat_events` | RevenueCat event `id` | Idempotency and payload audit for webhook | `RevenueCatEvent`, migration `009` |
 | `usage_logs` | `users.id` + pool/action/time | Completed AI usage and estimated cost | `UsageLog`, migration `009` |
 | `quota_reservations` | `users.id` + period/pool/status | Atomic in-flight quota reservation | `QuotaReservation`, migration `012` |
-| `users` / `user_profiles` | Supabase UID | Identity mirror, profile and locale/security data | `User`, `UserProfile`, migration `011` |
-| `ai_scans` / `recipes` | Current user | Scan history and recipe AI operations | `AIScan`, `Recipe`, route-level quota reservation |
 
 ## Create/read/update/delete flow
+
+### Identity, profile và weight goal
+
+1. `/auth/sync` verifies token subject against `supabase_uid`, then creates/merges the application user and ensures one profile plus one Free subscription.
+2. `/auth/onboarding`, `/profile/weight-goal` and qualifying `/profiles/me` updates call `create_weight_goal_snapshot()`.
+3. Before a new snapshot, previous active `weight_goals` rows for the user are deactivated. Calculated values are copied to `user_profiles` as the current read model.
+4. `GET /profile/weight-goal/active` may rebuild a missing active snapshot only when age, gender, height, weight, goal and activity are present.
+
+### Food, diary, scan và recipe
+
+1. Food search combines `foods` and active `food_database_vn`, de-duplicating VN mappings.
+2. A food diary row snapshots nutrients from food quantity. A recipe diary row references an owned recipe, uses `servings_logged`, snapshots recipe kcal and stores zero macro values because the final recipe schema has no macro columns.
+3. AI scan stores model/result metadata in `ai_scans`; confirm resolves/creates a `foods` row and optionally creates a diary row.
+4. Recipe AI returns a generated draft; only explicit CRUD save creates `recipes`. Pin/update/delete are user-owned operations; `/food-logs/from-recipe` links a saved recipe to diary.
 
 ### Quota and usage lifecycle
 
@@ -32,10 +53,16 @@
 
 ## Validation và consistency
 
+- Ordered migration chain is linear: `001 → 002 → 003 → 004 → 005 → 006 → 007 → 008 → 009 → 010 → 011 → 012`.
+- Migration `003` converts persisted timestamps across core tables to timezone-aware UTC. Diary daily reads translate the requested UTC+7 day to UTC; month aggregation uses `Asia/Ho_Chi_Minh`.
+- `user_profiles.user_id` and `subscriptions.user_id` are unique. User-owned core rows generally cascade on user delete; `foods.created_by` and `food_logs.recipe_id` use `SET NULL`.
+- `food_logs.ck_food_logs_source_xor` allows a food source, a recipe source, or the migration-defined fallback with both IDs null and `servings_logged` present.
+- Final recipe DB shape comes from `008`; transient `recipe_ingredients` and per-macro columns introduced by `007` are removed. `ck_recipes_source` permits `url` or `image`.
 - Policy source is single-owned by `QUOTA_POLICIES`; mobile presentation is generated into `mobile/constants/quotaPolicy.generated.ts` and is not enforcement.
 - `recipe_create` and `recipe_optimize` share the `recipe_ai` pool. Free uses `credit_cost`; premium plans use request count.
 - Reset windows are explicit: Free scan is UTC day; Free recipe is UTC calendar month; premium monthly uses billing-cycle month; annual/lifetime use UTC calendar month.
 - Reservation period has a database check `period_start < period_end`; amount must be positive. `UsageLog` is written only after completion.
+- Phone uniqueness is implemented by migration `011` as a partial unique index for non-null phone values; language-pack locale is unique.
 - Subscription product mapping is fail-closed. Do not infer premium from a localized product title or from missing expiry alone.
 - Auth identity remains tied to the JWT subject; `/auth/sync` rejects a body UID mismatch. Phone/email values are normalized/masked at API boundaries; secrets are not persisted in these entities.
 
@@ -57,6 +84,19 @@
 
 ### Migration evidence
 
-- `backend/alembic/versions/009_revenuecat_usage_limits.py` adds RevenueCat fields, enum types, `revenuecat_events` and `usage_logs`.
-- `backend/alembic/versions/012_atomic_ai_quota_reservations.py` adds reservation status enum, `current_period_start`, `quota_reservations` and indexes.
-- This page records repository schema intent only; `alembic upgrade head` and live DB inspection were not run in this sync.
+| Revision | Down | Effective upgrade intent | Current consequence |
+|---|---|---|---|
+| `001_initial_schema` | — | Creates users, profiles, foods/logs, recipes, subscriptions, scans and meal plans plus initial enums/indexes | Foundation only; several shapes are superseded below |
+| `002_final_schema` | `001` | Normalizes enums, dates/profile goals, VN food DB, nutrient snapshots, scan metadata and recipe metadata | Establishes most catalogue/scan/profile types |
+| `003_align_timestamp_timezones` | `002` | Converts core persisted timestamps to timezone-aware using UTC | Current models use `DateTime(timezone=True)` |
+| `004_add_food_scan_tracking` | `003` | Adds `foods.scan_count`, `last_scanned` | Food resolution can record scan activity |
+| `005_add_weight_goals` | `004` | Adds profile target date and `weight_goals` snapshots/indexes | Active/history calorie-goal model |
+| `006_add_user_age` | `005` | Adds `users.age`, backfills from DOB | Calculator can use stored age or DOB fallback |
+| `007_recipes_diary_integration` | `006` | Normalizes recipe nutrition/ingredients and links recipe-backed food logs with XOR check | Transitional recipe tables/columns; diary relation remains |
+| `008_recipes_redo_profile_optimization` | `007` | Replaces transitional recipe detail with compact `label/pinned/source/kcal/recipe_text/note`; removes ingredient table/macros | Final current recipe persistence |
+| `009_revenuecat_usage_limits` | `008` | Adds subscription statuses/store/product/period end, webhook events and completed usage logs | RevenueCat entitlement and usage accounting |
+| `010_activity_habit_details` | `009` | Adds activity type, sessions/week, minutes/session and workout style | Detailed TDEE/activity inputs |
+| `011_i18n_user_security` | `010` | Adds phone/verification/locale and `language_packs` | Identity security fields and remote i18n |
+| `012_atomic_ai_quota_reservations` | `011` | Adds recipe action enum values, subscription period start and checked/indexed reservations | Concurrent check-and-reserve lifecycle |
+
+This is repository schema intent at Alembic head `012`. P1 did not run `alembic upgrade head`, inspect a live database, or validate downgrade behavior; deployed schema state remains `UNKNOWN`.

@@ -1,12 +1,19 @@
 # Backend
 
-> 2026-07-29 · Status: TRIAGED · Scope: backend P0 quota/payment/usage/auth · Source: user-approved P0, current code/config/migrations/tests
+> 2026-07-29 · Status: TRIAGED · Scope: backend P0+P1 current services/routes/config · Source: user-approved P0/P1, current code/config/migrations/tests
 
 ## Services và responsibilities
 
-| Module | Trách nhiệm P0 | Evidence |
+| Module | Trách nhiệm | Evidence |
 |---|---|---|
 | `backend/app/core/security.py` | Verify Supabase token theo HS256 local, ES256/RS256 JWKS, rồi remote fallback khi cần | `verify_supabase_token`, `verify_supabase_token_with_jwks`, `verify_supabase_token_remotely` |
+| `backend/app/services/auth_service.py` | Create/merge Supabase-backed user, move stale references, ensure profile/subscription defaults, complete onboarding | `get_or_create_user`, `_merge_stale_email_user`, `complete_onboarding` |
+| `backend/app/services/calorie_calculator.py` | Deadline safety, BMR/TDEE, activity multiplier, weekly-rate clamp, calorie/macro calculation | `validate_deadline`, `calculate_weight_goal`, `estimate_tdee_change` |
+| `backend/app/services/weight_goal_service.py` | Build/deactivate goal snapshots and mirror current calculated goals to profile | `create_weight_goal_snapshot`, `deactivate_active_weight_goals` |
+| `backend/app/api/v1/foods.py`, `food_logs.py` | Authenticated catalogue search/creation and UTC+7 daily/month diary CRUD | Route handlers + Pydantic schemas |
+| `backend/app/api/v1/recipes.py` | Safe URL ingestion, image/name generation, optimize and owned recipe CRUD | URL validation/fetch, generated schemas, CRUD handlers |
+| `backend/app/services/ai_service.py`, `local_model_service.py` | GPT food analysis and optional local `.pth` classification | `analyze_food_image`, `LocalModelService` |
+| `backend/app/services/subscription_service.py` | Stripe web checkout/webhook update path | `create_checkout_session`, `handle_stripe_webhook` |
 | `backend/app/services/payment_service.py` | RevenueCat REST sync, product-plan mapping, entitlement và webhook state | `PRODUCT_PLAN_MAPPING`, `sync_revenuecat_subscriber`, `apply_revenuecat_event` |
 | `backend/app/services/usage_service.py` | Resolve plan, quota windows, atomic reservation, complete/refund và usage status | `QUOTA_POLICIES`, `reserve_quota`, `complete_quota_reservation`, `refund_quota_reservation` |
 | `backend/app/policies/quota_manifest.py` | Canonical quota policy dùng chung cho backend và generated mobile manifest | `POLICY_VERSION = "2026-07-29"` |
@@ -14,6 +21,8 @@
 | `backend/app/api/v1/payments.py` | Entitlement, usage metadata, RevenueCat sync/webhook | `GET /payments/entitlement`, `GET /payments/usage`, `POST /payments/sync` |
 | `backend/app/api/v1/ai_scan.py` | Reservation trước AI scan; complete với cost local `0.0` hoặc GPT `10.0`; refund khi lỗi | `quota_reservation`, `complete_quota_reservation` |
 | `backend/app/api/v1/recipes.py` | Reservation cho recipe create/identify/optimize và shared `recipe_ai` pool | `UsageActionType.RECIPE_CREATE`, `RECIPE_OPTIMIZE`, `IDENTIFY_DISH` |
+| `backend/app/api/v1/languages.py` | Bundled language discovery and active database translation packs | `list_languages`, `get_language_translations` |
+| `backend/app/main.py` | App lifespan, local-model load, CORS, API mount and health route | `lifespan`, `FastAPI`, `/health` |
 
 ## Endpoints
 
@@ -29,9 +38,21 @@
 | `POST` | `/api/v1/recipes/identify-dish` | Bearer | `recipes.identify_dish_from_image` | Local PTH không reserve; Free remote reserve credit; lỗi hoàn quota |
 | `POST` | `/api/v1/recipes/generate-from-name` | Bearer | `recipes.generate_recipe_from_name` | Shared `recipe_ai`, action `recipe_create` |
 | `POST` | `/api/v1/recipes/optimize` | Bearer | `recipes.optimize_recipe` | Shared `recipe_ai`, action `recipe_optimize`; lỗi hoàn quota |
+| `POST` | `/api/v1/profile/validate-deadline` | Bearer | `profile.validate_weight_goal_deadline` | Read-only safety result; no persistence |
+| `PUT/GET` | `/api/v1/profile/weight-goal*` | Bearer | `profile.py` + weight-goal service | Snapshot/update/active/history; invalid calculation `422` |
+| `GET/PUT` | `/api/v1/profiles/me` | Bearer | `profiles.py` | Profile read/update, conditional goal recalculation |
+| `GET/POST` | `/api/v1/foods/*`, `/food-logs/*` | Bearer | food/diary handlers | Search/catalogue, UTC+7 summary/calendar, food/recipe logs |
+| `POST/GET/PUT/PATCH/DELETE` | `/api/v1/recipes/*` | Bearer | `recipes.py` | Generated draft contracts plus owned recipe library |
+| `GET/POST` | `/api/v1/subscriptions/*` | Mixed | `subscriptions.py` | Stripe web read/checkout/webhook |
+| `GET` | `/api/v1/languages*` | Public | `languages.py` | Bundled options/active remote pack; missing pack `404` |
 
 ## Business rules
 
+- Deadline validation has two layers: mobile currently evaluates local helpers; backend endpoint exposes the authoritative service result, while onboarding/profile save always recalculates and snapshots backend values.
+- `create_weight_goal_snapshot()` requires age, gender, positive height/weight, goal and activity. It deactivates prior active goals, clamps unsafe weekly rate, stores feasibility/suggested date and mirrors calorie/macros into `user_profiles`.
+- Food-log nutrients are snapshots. Food entries scale per-100g values; recipe entries scale saved per-serving kcal and currently store zero protein/carbs/fat because final recipe persistence has no macro fields.
+- Recipe URL fetch accepts public HTTP(S) only, rejects private/loopback/link-local/multicast/reserved/unspecified addresses on initial URL and redirects, caps response bytes/text and returns controlled `422` errors.
+- Generated recipe responses are drafts. Only explicit recipe CRUD writes `recipes`; all owned CRUD filters by `current_user.id`.
 - `resolve_plan_key()` lấy `Subscription.product_id` qua `PRODUCT_PLAN_MAPPING`. Entitled product chưa map sẽ log diagnostic đã hash app-user ID và trả `503 Usage limits are temporarily unavailable`; không fallback âm thầm về quota premium/free.
 - `QUOTA_POLICIES` là nguồn enforcement:
 
@@ -50,6 +71,7 @@
 
 ## Configuration
 
+- Full code-confirmed backend/mobile env-name inventory and run commands are owned by [Project Overview](../01_PROJECT/OVERVIEW.md).
 - `backend/app/core/config.py` hiện có `SUPABASE_JWT_SECRET`, `SUPABASE_SERVICE_KEY`, `REVENUECAT_API_KEY`, `REVENUECAT_WEBHOOK_SECRET` và các RevenueCat product alias settings. Không còn `AI_SCAN_FREE_LIMIT_ENABLED` hoặc `AI_SCAN_DAILY_FREE_LIMIT`.
 - `LOCAL_MODEL_CONFIDENCE_THRESHOLD` và `AI_SCAN_OPENAI_FALLBACK_ENABLED` chỉ điều khiển đường local/GPT; quota enforcement do `quota_manifest.py`/`usage_service.py`.
 - Không ghi secret/token/key value vào wiki. Runtime configuration và live DB state chưa được xác minh trong phiên này.
@@ -60,7 +82,8 @@
 
 ## Mapping đến data, integration và test
 
-- Data: `backend/app/models/payment.py` (`RevenueCatEvent`, `UsageLog`, `QuotaReservation`), `backend/app/models/subscription.py`, migrations `009_revenuecat_usage_limits.py` và `012_atomic_ai_quota_reservations.py`.
+- Data: current models map the ordered Alembic chain `001`–`012`; effective tables/constraints and per-revision effects are owned by [DATA_FLOW](DATA_FLOW.md).
 - Integrations: Supabase Auth (`security.py`), RevenueCat REST/webhook (`payment_service.py`, `payments.py`), OpenAI/local PTH trong scan/recipes.
 - Backend evidence: `backend/tests/test_usage_service.py`, `backend/tests/test_payments.py`, `backend/tests/test_auth.py` có test source nhưng suite hiện `BLOCKED` trước collection vì local dependencies thiếu; xem [TEST_MATRIX](../04_QUALITY/TEST_MATRIX.md).
 - Mobile contract evidence: `npm.cmd run typecheck`, `i18n:check`, `ui:check`, `subscription:check`, `quota:check` đã pass trong phiên sync; đây là automated/static checks, không phải device/UAT evidence.
+- P1 additions are `CODE_CONFIRMED` by source inspection. No migration, backend test, provider request or runtime flow was executed for P1.
