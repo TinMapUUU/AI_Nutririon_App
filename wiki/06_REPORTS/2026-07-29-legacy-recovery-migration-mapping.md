@@ -313,3 +313,26 @@ Không có merge, archive, delete hay chỉnh sửa wiki hiện hữu nào đư�
 | `wiki/08-d1-redo-recipes-spec.md` | Historical design/checklist; không phải accepted Decision | [00_INDEX](../00_INDEX.md), [MODULE_WORKFLOWS](../03_WORKFLOWS/MODULE_WORKFLOWS.md) | `ARCHIVE` → `wiki/_archive/legacy/08-d1-redo-recipes-spec.md`, giữ nguyên nội dung |
 
 Mọi dòng `ARCHIVE` ở trên chỉ là đề xuất. Chưa thực hiện move/delete. Trước thao tác tương lai cần người dùng duyệt rõ, retarget toàn bộ backlink sang vị trí archive, xác nhận không còn dependent link và chạy lại strict audit.
+
+## Controlled-archive execution record — append-only
+
+> 2026-07-29 · Record: MIGRATION · Scope: controlled archive of 10 legacy root pages · Source: user-authorized archive, recovery mapping, current canonical owners, relative-link review and content hashes
+
+Điều kiện archive đã được kiểm tra lại theo từng section trong recovery mapping. Nội dung hiện hành nằm ở canonical owner; phần lịch sử còn lại có backlink/provenance rõ ràng. Mười file được `git mv` nguyên trạng sang `wiki/_archive/legacy-2026-07-29/`.
+
+| Legacy root page | Owner/provenance xác nhận | Kết quả |
+|---|---|---|
+| `wiki/README.md` | [00_INDEX](../00_INDEX.md), [OVERVIEW](../01_PROJECT/OVERVIEW.md) | `ARCHIVED` → [README](../_archive/legacy-2026-07-29/README.md) |
+| `wiki/00-overview.md` | [OVERVIEW](../01_PROJECT/OVERVIEW.md) | `ARCHIVED` → [00-overview](../_archive/legacy-2026-07-29/00-overview.md) |
+| `wiki/01-architecture.md` | [SYSTEM_MAP](../02_ARCHITECTURE/SYSTEM_MAP.md) | `ARCHIVED` → [01-architecture](../_archive/legacy-2026-07-29/01-architecture.md) |
+| `wiki/02-database.md` | [DATA_FLOW](../02_ARCHITECTURE/DATA_FLOW.md) | `ARCHIVED` → [02-database](../_archive/legacy-2026-07-29/02-database.md) |
+| `wiki/03-api.md` | [API_FLOW](../02_ARCHITECTURE/API_FLOW.md) | `ARCHIVED` → [03-api](../_archive/legacy-2026-07-29/03-api.md) |
+| `wiki/04-flows.md` | [USER_FLOWS](../03_WORKFLOWS/USER_FLOWS.md) | `ARCHIVED` → [04-flows](../_archive/legacy-2026-07-29/04-flows.md) |
+| `wiki/05-modules.md` | [MODULE_WORKFLOWS](../03_WORKFLOWS/MODULE_WORKFLOWS.md) | `ARCHIVED` → [05-modules](../_archive/legacy-2026-07-29/05-modules.md) |
+| `wiki/06-conventions.md` | [TEST_WORKFLOW](../03_WORKFLOWS/TEST_WORKFLOW.md) | `ARCHIVED` → [06-conventions](../_archive/legacy-2026-07-29/06-conventions.md) |
+| `wiki/07-changelog.md` | [00_INDEX](../00_INDEX.md), [OVERVIEW](../01_PROJECT/OVERVIEW.md) | `ARCHIVED` → [07-changelog](../_archive/legacy-2026-07-29/07-changelog.md) |
+| `wiki/08-d1-redo-recipes-spec.md` | [00_INDEX](../00_INDEX.md), [MODULE_WORKFLOWS](../03_WORKFLOWS/MODULE_WORKFLOWS.md) | `ARCHIVED` → [08-d1-redo-recipes-spec](../_archive/legacy-2026-07-29/08-d1-redo-recipes-spec.md) |
+
+- `BLOCKED`: không có.
+- Nội dung legacy không được sửa; SHA-256 của cả 10 file khớp trước và sau `git mv`.
+- Application code, Decision, Success và UAT không thuộc thay đổi này.

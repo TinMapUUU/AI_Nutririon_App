@@ -103,4 +103,4 @@ This is repository schema intent at Alembic head `012`. P1 did not run `alembic 
 
 ## Nguồn legacy được bảo toàn
 
-- [Legacy database reference](../02-database.md) là historical schema source. Chuỗi migration `001`–`012` và data ownership hiện hành do trang này sở hữu.
+- [Legacy database reference](../_archive/legacy-2026-07-29/02-database.md) là historical schema source. Chuỗi migration `001`–`012` và data ownership hiện hành do trang này sở hữu.

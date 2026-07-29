@@ -124,4 +124,4 @@ All AI route HTTP/error exits refund a live reservation. `RecipeGeneratedRespons
 
 ## Nguồn legacy được bảo toàn
 
-- [Legacy API reference](../03-api.md) được giữ để truy vết contract cũ. Route, schema và error contract hiện hành do trang này sở hữu.
+- [Legacy API reference](../_archive/legacy-2026-07-29/03-api.md) được giữ để truy vết contract cũ. Route, schema và error contract hiện hành do trang này sở hữu.

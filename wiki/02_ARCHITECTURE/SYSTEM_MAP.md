@@ -67,4 +67,4 @@ Mọi mapping trên là static/code-confirmed. Deployment topology, provider hea
 
 ## Nguồn legacy được bảo toàn
 
-- [Legacy architecture](../01-architecture.md) là provenance cho sơ đồ cũ. Boundary hiện hành và các điểm drift được sở hữu bởi trang này.
+- [Legacy architecture](../_archive/legacy-2026-07-29/01-architecture.md) là provenance cho sơ đồ cũ. Boundary hiện hành và các điểm drift được sở hữu bởi trang này.
