@@ -1,0 +1,78 @@
+# AI Nutrition App — Wiki Index
+
+> 2026-07-29 · Status: TRIAGED · Scope: project-wide migration/review · Source: code, config, migrations, tests, README, legacy wiki
+
+## Sơ đồ liên kết
+
+```mermaid
+flowchart TD
+  O[Project Overview] --> F[Features]
+  F --> FE[Frontend]
+  F --> BE[Backend]
+  F --> API[API Flow]
+  F --> DF[Data Flow]
+  F --> UF[User Flows]
+  F --> TM[Test Matrix]
+  F --> B[Bug]
+  B --> S[Success]
+  F --> D[Decisions]
+  F --> I[Ideas / Roadmap]
+```
+
+## Điều hướng
+
+### Project
+
+- [Overview](01_PROJECT/OVERVIEW.md)
+- [Features](01_PROJECT/FEATURES.md)
+- [Ideas backlog](01_PROJECT/IDEAS_BACKLOG.md)
+- [Roadmap](01_PROJECT/ROADMAP.md)
+- [Release status](01_PROJECT/RELEASE_STATUS.md)
+
+### Architecture
+
+- [System map](02_ARCHITECTURE/SYSTEM_MAP.md)
+- [Frontend](02_ARCHITECTURE/FRONTEND.md)
+- [Backend](02_ARCHITECTURE/BACKEND.md)
+- [API flow](02_ARCHITECTURE/API_FLOW.md)
+- [Data flow](02_ARCHITECTURE/DATA_FLOW.md)
+- [Integrations](02_ARCHITECTURE/INTEGRATIONS.md)
+
+### Workflows
+
+- [User flows](03_WORKFLOWS/USER_FLOWS.md)
+- [Agentic workflow](03_WORKFLOWS/AGENTIC_WORKFLOW.md)
+- [Module workflows](03_WORKFLOWS/MODULE_WORKFLOWS.md)
+- [Test workflow](03_WORKFLOWS/TEST_WORKFLOW.md)
+
+### Quality
+
+- [Bug và Success](04_QUALITY/BUGS.md)
+- [Success](04_QUALITY/SUCCESS.md)
+- [Test matrix](04_QUALITY/TEST_MATRIX.md)
+- [User acceptance](04_QUALITY/USER_ACCEPTANCE.md)
+- [Risks](04_QUALITY/RISKS.md)
+
+### Decisions và Reports
+
+- [Decisions](05_DECISIONS/DECISIONS.md)
+- [Change requests](05_DECISIONS/CHANGE_REQUESTS.md)
+- [Deprecated](05_DECISIONS/DEPRECATED.md)
+- [Reports](06_REPORTS/README.md)
+- [Archive](_archive/README.md)
+
+## Mapping chức năng
+
+| Feature | Frontend | Backend/API | Workflow | Test | Bug | Decision | Status |
+|---|---|---|---|---|---|---|---|
+| Auth & onboarding | `mobile/app/(auth)/*`, `mobile/stores/authStore.ts` | `backend/app/api/v1/auth.py`, `profiles.py` | `03_WORKFLOWS/USER_FLOWS.md` | `backend/tests/test_auth.py` | `04_QUALITY/BUGS.md` | `05_DECISIONS/DECISIONS.md` | IMPLEMENTED; runtime confirmation pending |
+| Food diary & nutrition | `mobile/app/(tabs)/diary.tsx`, `foodStore.ts` | `backend/app/api/v1/food_logs.py`, `foods.py` | `03_WORKFLOWS/MODULE_WORKFLOWS.md` | `backend/tests/test_foods.py` | `04_QUALITY/BUGS.md` | `05_DECISIONS/DECISIONS.md` | IMPLEMENTED |
+| AI scan & quota | `mobile/app/(tabs)/scan.tsx`, `lib/quota.ts` | `backend/app/api/v1/ai_scan.py`, `usage_service.py` | `03_WORKFLOWS/MODULE_WORKFLOWS.md` | `backend/tests/test_ai_scan.py`, `test_usage_service.py` | `04_QUALITY/BUGS.md` | `05_DECISIONS/DECISIONS.md` | IMPLEMENTED; device test pending |
+| Recipes | `mobile/app/(tabs)/recipes.tsx` | `backend/app/api/v1/recipes.py`, `recipe.py` | `03_WORKFLOWS/MODULE_WORKFLOWS.md` | `backend/tests/test_foods.py` (indirect) | `04_QUALITY/BUGS.md` | `08-d1-redo-recipes-spec.md` | IMPLEMENTED/legacy spec requires reconciliation |
+| Subscription & payments | `mobile/app/paywall.tsx`, `subscriptionStore.ts` | `backend/app/api/v1/payments.py`, `subscriptions.py` | `03_WORKFLOWS/USER_FLOWS.md` | `backend/tests/test_payments.py` | `04_QUALITY/BUGS.md` | `05_DECISIONS/DECISIONS.md` | IMPLEMENTED; store/device test pending |
+
+- [Wiki README](README.md)
+- [Migration inventory](06_REPORTS/2026-07-29-wiki-migration-inventory.md)
+
+- [Wiki README](README.md)
+- [Migration inventory](06_REPORTS/2026-07-29-wiki-migration-inventory.md)

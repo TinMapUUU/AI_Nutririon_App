@@ -1,39 +1,41 @@
-# Tham chiếu API
+> 2026-07-29 · Status: TRIAGED · Scope: legacy wiki page · Source: current repository review
+
+# Tham chiáº¿u API
 
 ## Base URL
 
-| Môi trường | Base URL |
+| MÃ´i trÆ°á»ng | Base URL |
 |---|---|
 | Backend local | `http://localhost:8000` |
 | API v1 | `http://localhost:8000/api/v1` |
 | Frontend env | `EXPO_PUBLIC_API_URL` |
 
-## i18n và ngôn ngữ
+## i18n vÃ  ngÃ´n ngá»¯
 
-Frontend gửi thêm header:
+Frontend gá»­i thÃªm header:
 
 ```text
 Accept-Language: vi|en|ja|ko|zh|th
 ```
 
-Các endpoint AI gọi GPT-4o đọc header này để yêu cầu output cùng ngôn ngữ: `/ai-scan/`, `/recipes/generate-from-url`, `/recipes/generate-from-image`, `/recipes/generate-from-name`, `/recipes/identify-dish`, `/recipes/optimize`.
+CÃ¡c endpoint AI gá»i GPT-4o Ä‘á»c header nÃ y Ä‘á»ƒ yÃªu cáº§u output cÃ¹ng ngÃ´n ngá»¯: `/ai-scan/`, `/recipes/generate-from-url`, `/recipes/generate-from-image`, `/recipes/generate-from-name`, `/recipes/identify-dish`, `/recipes/optimize`.
 
 Endpoint language pack:
 
-| Method | Path | Auth | Mô tả |
+| Method | Path | Auth | MÃ´ táº£ |
 |---|---|---:|---|
-| GET | `/api/v1/languages` | Có | Trả ngôn ngữ bundle `vi/en` và language pack active trong DB |
-| GET | `/api/v1/languages/{locale}/translations` | Có | Trả JSON translations của locale; response có `Cache-Control: max-age=3600` |
+| GET | `/api/v1/languages` | CÃ³ | Tráº£ ngÃ´n ngá»¯ bundle `vi/en` vÃ  language pack active trong DB |
+| GET | `/api/v1/languages/{locale}/translations` | CÃ³ | Tráº£ JSON translations cá»§a locale; response cÃ³ `Cache-Control: max-age=3600` |
 
-## Xác thực
+## XÃ¡c thá»±c
 
-Frontend đăng nhập qua Supabase trong `mobile/stores/authStore.ts`. Axios interceptor ở `mobile/lib/api.ts` lấy access token từ `supabase.auth.getSession()` và gửi:
+Frontend Ä‘Äƒng nháº­p qua Supabase trong `mobile/stores/authStore.ts`. Axios interceptor á»Ÿ `mobile/lib/api.ts` láº¥y access token tá»« `supabase.auth.getSession()` vÃ  gá»­i:
 
 ```text
 Authorization: Bearer <access_token>
 ```
 
-Backend verify token trong `backend/app/core/security.py` bằng cách gọi:
+Backend verify token trong `backend/app/core/security.py` báº±ng cÃ¡ch gá»i:
 
 ```text
 GET {SUPABASE_URL}/auth/v1/user
@@ -41,57 +43,57 @@ apikey: SUPABASE_SERVICE_KEY
 Authorization: Bearer <access_token>
 ```
 
-Sau khi Supabase login thành công, frontend gọi `POST /api/v1/auth/sync` để tạo/mirror user vào PostgreSQL.
+Sau khi Supabase login thÃ nh cÃ´ng, frontend gá»i `POST /api/v1/auth/sync` Ä‘á»ƒ táº¡o/mirror user vÃ o PostgreSQL.
 
-## Endpoint theo nhóm
+## Endpoint theo nhÃ³m
 
-| Method | Path | Auth | Mô tả |
+| Method | Path | Auth | MÃ´ táº£ |
 |---|---|---:|---|
-| GET | `/health` | Không | Health check |
-| GET | `/api/v1/languages` | Có | Danh sách ngôn ngữ khả dụng |
-| GET | `/api/v1/languages/{locale}/translations` | Có | JSON translations của language pack active |
-| POST | `/api/v1/auth/sync` | Có | Sync Supabase user sang PostgreSQL, tạo profile và free subscription nếu mới |
-| POST | `/api/v1/auth/onboarding` | Có | Cập nhật user/profile, set `onboarding_completed`, tính calorie/macro goal |
-| GET | `/api/v1/auth/me` | Có | Lấy current backend user |
-| GET | `/api/v1/profiles/me` | Có | Lấy profile hiện tại |
-| PUT | `/api/v1/profiles/me` | Có | Upsert profile fields; nhận `age` để cập nhật tuổi và tính lại active weight goal nếu đủ dữ liệu |
-| PUT | `/api/v1/profile/weight-goal` | Có | Tính lại mục tiêu cân nặng, calorie và macro; tạo snapshot active mới |
-| GET | `/api/v1/profile/weight-goal/active` | Có | Lấy snapshot mục tiêu cân nặng đang active |
-| GET | `/api/v1/profile/weight-goal/history` | Có | Lấy lịch sử snapshot mục tiêu cân nặng, mới nhất trước |
-| GET | `/api/v1/foods/search?q=&limit=` | Có | Search hợp nhất trong `foods` và `food_database_vn` |
-| GET | `/api/v1/foods/barcode/{barcode}` | Có | Lookup barcode |
-| GET | `/api/v1/foods/{food_id}` | Có | Lấy food |
-| POST | `/api/v1/foods/` | Có | Tạo food user/custom |
-| GET | `/api/v1/food-logs/daily?date=` | Có | Daily summary theo ngày; SUM trực tiếp các cột computed trong `food_logs` |
-| GET | `/api/v1/food-logs/dates-with-logs?month=` | Có | Danh sách ngày trong tháng có ít nhất một `food_log`, kèm calories/goal/ratio, tính theo timezone Việt Nam UTC+7 |
-| POST | `/api/v1/food-logs` | Có | Tạo food log thủ công; backend tự compute và lưu nutrition totals |
-| POST | `/api/v1/food-logs/from-recipe` | Có | Log recipe vào Diary theo số serving; backend nhân nutrition per serving |
-| DELETE | `/api/v1/food-logs/{log_id}` | Có | Xóa log của current user |
-| POST | `/api/v1/ai-scan/` | Có | Upload ảnh, thử local `.pth` trước, fallback GPT-4o/mock và nhận diện dinh dưỡng |
-| POST | `/api/v1/ai-scan/confirm` | Có | Confirm scan, tạo food/log nếu cần |
-| GET | `/api/v1/recipes?q=` | Có | List recipe cá nhân của current user, filter theo `label`, sort `pinned DESC, updated_at DESC` |
-| POST | `/api/v1/recipes/generate-from-url` | Có | Gọi GPT-4o để trích công thức từ URL |
-| POST | `/api/v1/recipes/identify-dish` | Có | Upload ảnh, phân loại food/not_food/ingredient và nhận diện tên món để mobile bắt buộc user xác nhận |
-| POST | `/api/v1/recipes/generate-from-image` | Có | Endpoint cũ tương thích: upload ảnh, nhận diện tên món rồi lookup công thức chuẩn |
-| POST | `/api/v1/recipes/generate-from-name` | Có | Tạo công thức chuẩn từ tên món do user xác nhận/sửa |
-| POST | `/api/v1/recipes/optimize` | Có | Tối ưu `recipe_text` theo profile và active weight goal |
-| POST | `/api/v1/recipes` | Có | Lưu recipe đã review vào DB |
-| GET | `/api/v1/recipes/{recipe_id}` | Có | Lấy recipe của current user |
-| PUT | `/api/v1/recipes/{recipe_id}` | Có | Full update recipe của owner |
-| PATCH | `/api/v1/recipes/{recipe_id}/pin` | Có | Owner toggle ghim recipe |
-| DELETE | `/api/v1/recipes/{recipe_id}` | Có | Xóa recipe; log cũ được giữ nhờ `ON DELETE SET NULL` |
-| GET | `/api/v1/subscriptions/me` | Có | Lấy subscription |
-| POST | `/api/v1/subscriptions/checkout` | Có | Tạo Stripe checkout URL |
-| POST | `/api/v1/subscriptions/webhook/stripe` | Không | Stripe webhook, verify signature |
-| GET | `/api/v1/payments/entitlement` | Có | Trả entitlement hiện tại từ subscription PostgreSQL |
-| POST | `/api/v1/payments/sync` | Có | Đọc RevenueCat subscriber và đồng bộ subscription; `revenueCatAppUserId` phải bằng current user ID |
-| POST | `/api/v1/payments/revenuecat/webhook` | RevenueCat secret | Nhận event RevenueCat, xử lý idempotent và trả `ok`/`duplicate` |
+| GET | `/health` | KhÃ´ng | Health check |
+| GET | `/api/v1/languages` | CÃ³ | Danh sÃ¡ch ngÃ´n ngá»¯ kháº£ dá»¥ng |
+| GET | `/api/v1/languages/{locale}/translations` | CÃ³ | JSON translations cá»§a language pack active |
+| POST | `/api/v1/auth/sync` | CÃ³ | Sync Supabase user sang PostgreSQL, táº¡o profile vÃ  free subscription náº¿u má»›i |
+| POST | `/api/v1/auth/onboarding` | CÃ³ | Cáº­p nháº­t user/profile, set `onboarding_completed`, tÃ­nh calorie/macro goal |
+| GET | `/api/v1/auth/me` | CÃ³ | Láº¥y current backend user |
+| GET | `/api/v1/profiles/me` | CÃ³ | Láº¥y profile hiá»‡n táº¡i |
+| PUT | `/api/v1/profiles/me` | CÃ³ | Upsert profile fields; nháº­n `age` Ä‘á»ƒ cáº­p nháº­t tuá»•i vÃ  tÃ­nh láº¡i active weight goal náº¿u Ä‘á»§ dá»¯ liá»‡u |
+| PUT | `/api/v1/profile/weight-goal` | CÃ³ | TÃ­nh láº¡i má»¥c tiÃªu cÃ¢n náº·ng, calorie vÃ  macro; táº¡o snapshot active má»›i |
+| GET | `/api/v1/profile/weight-goal/active` | CÃ³ | Láº¥y snapshot má»¥c tiÃªu cÃ¢n náº·ng Ä‘ang active |
+| GET | `/api/v1/profile/weight-goal/history` | CÃ³ | Láº¥y lá»‹ch sá»­ snapshot má»¥c tiÃªu cÃ¢n náº·ng, má»›i nháº¥t trÆ°á»›c |
+| GET | `/api/v1/foods/search?q=&limit=` | CÃ³ | Search há»£p nháº¥t trong `foods` vÃ  `food_database_vn` |
+| GET | `/api/v1/foods/barcode/{barcode}` | CÃ³ | Lookup barcode |
+| GET | `/api/v1/foods/{food_id}` | CÃ³ | Láº¥y food |
+| POST | `/api/v1/foods/` | CÃ³ | Táº¡o food user/custom |
+| GET | `/api/v1/food-logs/daily?date=` | CÃ³ | Daily summary theo ngÃ y; SUM trá»±c tiáº¿p cÃ¡c cá»™t computed trong `food_logs` |
+| GET | `/api/v1/food-logs/dates-with-logs?month=` | CÃ³ | Danh sÃ¡ch ngÃ y trong thÃ¡ng cÃ³ Ã­t nháº¥t má»™t `food_log`, kÃ¨m calories/goal/ratio, tÃ­nh theo timezone Viá»‡t Nam UTC+7 |
+| POST | `/api/v1/food-logs` | CÃ³ | Táº¡o food log thá»§ cÃ´ng; backend tá»± compute vÃ  lÆ°u nutrition totals |
+| POST | `/api/v1/food-logs/from-recipe` | CÃ³ | Log recipe vÃ o Diary theo sá»‘ serving; backend nhÃ¢n nutrition per serving |
+| DELETE | `/api/v1/food-logs/{log_id}` | CÃ³ | XÃ³a log cá»§a current user |
+| POST | `/api/v1/ai-scan/` | CÃ³ | Upload áº£nh, thá»­ local `.pth` trÆ°á»›c, fallback GPT-4o/mock vÃ  nháº­n diá»‡n dinh dÆ°á»¡ng |
+| POST | `/api/v1/ai-scan/confirm` | CÃ³ | Confirm scan, táº¡o food/log náº¿u cáº§n |
+| GET | `/api/v1/recipes?q=` | CÃ³ | List recipe cÃ¡ nhÃ¢n cá»§a current user, filter theo `label`, sort `pinned DESC, updated_at DESC` |
+| POST | `/api/v1/recipes/generate-from-url` | CÃ³ | Gá»i GPT-4o Ä‘á»ƒ trÃ­ch cÃ´ng thá»©c tá»« URL |
+| POST | `/api/v1/recipes/identify-dish` | CÃ³ | Upload áº£nh, phÃ¢n loáº¡i food/not_food/ingredient vÃ  nháº­n diá»‡n tÃªn mÃ³n Ä‘á»ƒ mobile báº¯t buá»™c user xÃ¡c nháº­n |
+| POST | `/api/v1/recipes/generate-from-image` | CÃ³ | Endpoint cÅ© tÆ°Æ¡ng thÃ­ch: upload áº£nh, nháº­n diá»‡n tÃªn mÃ³n rá»“i lookup cÃ´ng thá»©c chuáº©n |
+| POST | `/api/v1/recipes/generate-from-name` | CÃ³ | Táº¡o cÃ´ng thá»©c chuáº©n tá»« tÃªn mÃ³n do user xÃ¡c nháº­n/sá»­a |
+| POST | `/api/v1/recipes/optimize` | CÃ³ | Tá»‘i Æ°u `recipe_text` theo profile vÃ  active weight goal |
+| POST | `/api/v1/recipes` | CÃ³ | LÆ°u recipe Ä‘Ã£ review vÃ o DB |
+| GET | `/api/v1/recipes/{recipe_id}` | CÃ³ | Láº¥y recipe cá»§a current user |
+| PUT | `/api/v1/recipes/{recipe_id}` | CÃ³ | Full update recipe cá»§a owner |
+| PATCH | `/api/v1/recipes/{recipe_id}/pin` | CÃ³ | Owner toggle ghim recipe |
+| DELETE | `/api/v1/recipes/{recipe_id}` | CÃ³ | XÃ³a recipe; log cÅ© Ä‘Æ°á»£c giá»¯ nhá» `ON DELETE SET NULL` |
+| GET | `/api/v1/subscriptions/me` | CÃ³ | Láº¥y subscription |
+| POST | `/api/v1/subscriptions/checkout` | CÃ³ | Táº¡o Stripe checkout URL |
+| POST | `/api/v1/subscriptions/webhook/stripe` | KhÃ´ng | Stripe webhook, verify signature |
+| GET | `/api/v1/payments/entitlement` | CÃ³ | Tráº£ entitlement hiá»‡n táº¡i tá»« subscription PostgreSQL |
+| POST | `/api/v1/payments/sync` | CÃ³ | Äá»c RevenueCat subscriber vÃ  Ä‘á»“ng bá»™ subscription; `revenueCatAppUserId` pháº£i báº±ng current user ID |
+| POST | `/api/v1/payments/revenuecat/webhook` | RevenueCat secret | Nháº­n event RevenueCat, xá»­ lÃ½ idempotent vÃ  tráº£ `ok`/`duplicate` |
 
-## Request/response đáng chú ý
+## Request/response Ä‘Ã¡ng chÃº Ã½
 
-### RevenueCat entitlement và sync
+### RevenueCat entitlement vÃ  sync
 
-`GET /payments/entitlement` trả trạng thái backend hiện tại:
+`GET /payments/entitlement` tráº£ tráº¡ng thÃ¡i backend hiá»‡n táº¡i:
 
 ```json
 {
@@ -104,7 +106,7 @@ Sau khi Supabase login thành công, frontend gọi `POST /api/v1/auth/sync` đ�
 }
 ```
 
-Sau native purchase hoặc restore thành công, `subscriptionStore` gọi:
+Sau native purchase hoáº·c restore thÃ nh cÃ´ng, `subscriptionStore` gá»i:
 
 ```http
 POST /api/v1/payments/sync
@@ -113,7 +115,7 @@ Content-Type: application/json
 {"revenueCatAppUserId":"<current_user.id>"}
 ```
 
-Backend từ chối `403` nếu app user ID không khớp user đang đăng nhập; lỗi cấu hình RevenueCat trả `503`, lỗi upstream sync trả `502`. Mobile không hiển thị raw exception từ các lỗi này trên paywall.
+Backend tá»« chá»‘i `403` náº¿u app user ID khÃ´ng khá»›p user Ä‘ang Ä‘Äƒng nháº­p; lá»—i cáº¥u hÃ¬nh RevenueCat tráº£ `503`, lá»—i upstream sync tráº£ `502`. Mobile khÃ´ng hiá»ƒn thá»‹ raw exception tá»« cÃ¡c lá»—i nÃ y trÃªn paywall.
 
 ### `POST /auth/sync`
 
@@ -131,13 +133,13 @@ Body:
 }
 ```
 
-`phone` bắt đầu bằng `0` hoặc `+84`; backend bỏ khoảng trắng/dấu gạch và validate trước khi lưu. Response `UserResponse` trả `phone` dạng masked, kèm `phone_verified`, `email_verified`, `locale`.
+`phone` báº¯t Ä‘áº§u báº±ng `0` hoáº·c `+84`; backend bá» khoáº£ng tráº¯ng/dáº¥u gáº¡ch vÃ  validate trÆ°á»›c khi lÆ°u. Response `UserResponse` tráº£ `phone` dáº¡ng masked, kÃ¨m `phone_verified`, `email_verified`, `locale`.
 
-Ràng buộc: `supabase_uid` phải khớp với user id lấy từ Supabase token.
+RÃ ng buá»™c: `supabase_uid` pháº£i khá»›p vá»›i user id láº¥y tá»« Supabase token.
 
 ### `POST /auth/onboarding`
 
-Onboarding gửi thông tin cơ bản, mục tiêu và mức vận động. Backend cập nhật `users`, tạo/cập nhật `user_profiles`, set `onboarding_completed=true`, deactivate `weight_goals` cũ rồi tạo snapshot active mới:
+Onboarding gá»­i thÃ´ng tin cÆ¡ báº£n, má»¥c tiÃªu vÃ  má»©c váº­n Ä‘á»™ng. Backend cáº­p nháº­t `users`, táº¡o/cáº­p nháº­t `user_profiles`, set `onboarding_completed=true`, deactivate `weight_goals` cÅ© rá»“i táº¡o snapshot active má»›i:
 
 ```json
 {
@@ -154,15 +156,15 @@ Onboarding gửi thông tin cơ bản, mục tiêu và mức vận động. Back
 }
 ```
 
-Response là `UserResponse` kèm `profile` đã sync `daily_calorie_goal`, `daily_protein_goal_g`, `daily_carbs_goal_g`, `daily_fat_goal_g`. Nếu thiếu `age`, `gender`, `height_cm`, `weight_kg`, `goal` hoặc `activity_level`, API trả HTTP 422.
+Response lÃ  `UserResponse` kÃ¨m `profile` Ä‘Ã£ sync `daily_calorie_goal`, `daily_protein_goal_g`, `daily_carbs_goal_g`, `daily_fat_goal_g`. Náº¿u thiáº¿u `age`, `gender`, `height_cm`, `weight_kg`, `goal` hoáº·c `activity_level`, API tráº£ HTTP 422.
 
 ### `PUT /profiles/me`
 
-Ngoài các field profile, endpoint nhận `locale` để lưu vào `users.locale`; Settings gọi field này khi user đổi ngôn ngữ.
+NgoÃ i cÃ¡c field profile, endpoint nháº­n `locale` Ä‘á»ƒ lÆ°u vÃ o `users.locale`; Settings gá»i field nÃ y khi user Ä‘á»•i ngÃ´n ngá»¯.
 
-Endpoint này vẫn upsert các field trong `user_profiles`; riêng `age` được lưu vào `users.age`. Khi `age` thay đổi và profile đã đủ `height_cm`, `weight_kg`, `goal`, `activity_level`, backend tự tạo lại active `weight_goals` snapshot để lần gọi `GET /profile/weight-goal/active` kế tiếp trả BMR/TDEE/calorie/macro mới.
+Endpoint nÃ y váº«n upsert cÃ¡c field trong `user_profiles`; riÃªng `age` Ä‘Æ°á»£c lÆ°u vÃ o `users.age`. Khi `age` thay Ä‘á»•i vÃ  profile Ä‘Ã£ Ä‘á»§ `height_cm`, `weight_kg`, `goal`, `activity_level`, backend tá»± táº¡o láº¡i active `weight_goals` snapshot Ä‘á»ƒ láº§n gá»i `GET /profile/weight-goal/active` káº¿ tiáº¿p tráº£ BMR/TDEE/calorie/macro má»›i.
 
-Request sửa tuổi:
+Request sá»­a tuá»•i:
 
 ```json
 {
@@ -170,11 +172,11 @@ Request sửa tuổi:
 }
 ```
 
-Response vẫn là `UserProfileResponse`; mobile cập nhật `backendUser.age` trong store từ request đã lưu thành công.
+Response váº«n lÃ  `UserProfileResponse`; mobile cáº­p nháº­t `backendUser.age` trong store tá»« request Ä‘Ã£ lÆ°u thÃ nh cÃ´ng.
 
 ### `PUT /profile/weight-goal`
 
-Profile dùng endpoint này để sửa lại mục tiêu sau onboarding. Backend dùng Mifflin-St Jeor để tính BMR, nhân activity factor ra TDEE, clamp tốc độ giảm/tăng cân an toàn, rồi lưu snapshot mới vào `weight_goals`.
+Profile dÃ¹ng endpoint nÃ y Ä‘á»ƒ sá»­a láº¡i má»¥c tiÃªu sau onboarding. Backend dÃ¹ng Mifflin-St Jeor Ä‘á»ƒ tÃ­nh BMR, nhÃ¢n activity factor ra TDEE, clamp tá»‘c Ä‘á»™ giáº£m/tÄƒng cÃ¢n an toÃ n, rá»“i lÆ°u snapshot má»›i vÃ o `weight_goals`.
 
 Request:
 
@@ -215,38 +217,38 @@ Response:
 }
 ```
 
-Nếu `target_date` hoặc `weekly_goal_kg` yêu cầu tốc độ vượt ngưỡng an toàn, backend vẫn lưu nhưng trả `is_feasible=false`, clamp `weekly_rate_kg` về mức an toàn và set `suggested_target_date`.
+Náº¿u `target_date` hoáº·c `weekly_goal_kg` yÃªu cáº§u tá»‘c Ä‘á»™ vÆ°á»£t ngÆ°á»¡ng an toÃ n, backend váº«n lÆ°u nhÆ°ng tráº£ `is_feasible=false`, clamp `weekly_rate_kg` vá» má»©c an toÃ n vÃ  set `suggested_target_date`.
 
 ### `GET /profile/weight-goal/active`
 
-Trả snapshot `WeightGoalResponse` đang active của current user. Nếu chưa có snapshot, trả HTTP 404 `Active weight goal not found`.
+Tráº£ snapshot `WeightGoalResponse` Ä‘ang active cá»§a current user. Náº¿u chÆ°a cÃ³ snapshot, tráº£ HTTP 404 `Active weight goal not found`.
 
 ### `GET /profile/weight-goal/history`
 
-Trả mảng `WeightGoalResponse[]` của current user, order theo `calculated_at DESC`.
+Tráº£ máº£ng `WeightGoalResponse[]` cá»§a current user, order theo `calculated_at DESC`.
 
-### `GET /foods/search?q=<chuỗi>&limit=20`
+### `GET /foods/search?q=<chuá»—i>&limit=20`
 
-Endpoint tìm đồng thời trong:
+Endpoint tÃ¬m Ä‘á»“ng thá»i trong:
 
-| Bảng | Điều kiện |
+| Báº£ng | Äiá»u kiá»‡n |
 |---|---|
 | `foods` | `name ILIKE`, `name_vi ILIKE` |
 | `food_database_vn` | `name_vi ILIKE`, `name_en ILIKE`, `is_active=true` |
 
-Kết quả được gộp và dedup theo `vn_food_id`. Thứ tự ưu tiên:
+Káº¿t quáº£ Ä‘Æ°á»£c gá»™p vÃ  dedup theo `vn_food_id`. Thá»© tá»± Æ°u tiÃªn:
 
 1. `foods.source = "vn_database"`
-2. Các record `foods` còn lại
-3. Record chỉ có trong `food_database_vn`
+2. CÃ¡c record `foods` cÃ²n láº¡i
+3. Record chá»‰ cÃ³ trong `food_database_vn`
 
-`limit` mặc định 20, tối đa 50. Response mỗi item:
+`limit` máº·c Ä‘á»‹nh 20, tá»‘i Ä‘a 50. Response má»—i item:
 
 ```json
 {
   "id": "uuid-or-vn-123",
   "name": "Beef pho",
-  "name_vi": "Phở bò",
+  "name_vi": "Phá»Ÿ bÃ²",
   "calories_per_100g": 180.0,
   "protein_g": 12.0,
   "carbs_g": 24.0,
@@ -256,15 +258,15 @@ Kết quả được gộp và dedup theo `vn_food_id`. Thứ tự ưu tiên:
 }
 ```
 
-Nếu item chỉ tồn tại trong `food_database_vn`, `id` có dạng `vn-{id}` và `source` là `food_database_vn`.
+Náº¿u item chá»‰ tá»“n táº¡i trong `food_database_vn`, `id` cÃ³ dáº¡ng `vn-{id}` vÃ  `source` lÃ  `food_database_vn`.
 
-Nếu `food_database_vn` chưa có dữ liệu hoặc không có kết quả khớp, endpoint trả `[]` bình thường và không xem đó là lỗi.
+Náº¿u `food_database_vn` chÆ°a cÃ³ dá»¯ liá»‡u hoáº·c khÃ´ng cÃ³ káº¿t quáº£ khá»›p, endpoint tráº£ `[]` bÃ¬nh thÆ°á»ng vÃ  khÃ´ng xem Ä‘Ã³ lÃ  lá»—i.
 
 ### `GET /food-logs/daily?date=YYYY-MM-DD`
 
-Endpoint trả tổng dinh dưỡng trong ngày của current user. Backend không tính lại nutrition từ `foods`; tổng ngày được SUM trực tiếp từ các cột đã computed trong `food_logs`: `calories_total`, `protein_total_g`, `carbs_total_g`, `fat_total_g`.
+Endpoint tráº£ tá»•ng dinh dÆ°á»¡ng trong ngÃ y cá»§a current user. Backend khÃ´ng tÃ­nh láº¡i nutrition tá»« `foods`; tá»•ng ngÃ y Ä‘Æ°á»£c SUM trá»±c tiáº¿p tá»« cÃ¡c cá»™t Ä‘Ã£ computed trong `food_logs`: `calories_total`, `protein_total_g`, `carbs_total_g`, `fat_total_g`.
 
-`date=YYYY-MM-DD` được hiểu theo ngày Việt Nam UTC+7. Backend convert ranh giới ngày local sang UTC trước khi query `food_logs.logged_at`, tránh lỗi log lưu buổi tối theo UTC bị rơi sang ngày trước và không hiện trên Home/Diary.
+`date=YYYY-MM-DD` Ä‘Æ°á»£c hiá»ƒu theo ngÃ y Viá»‡t Nam UTC+7. Backend convert ranh giá»›i ngÃ y local sang UTC trÆ°á»›c khi query `food_logs.logged_at`, trÃ¡nh lá»—i log lÆ°u buá»•i tá»‘i theo UTC bá»‹ rÆ¡i sang ngÃ y trÆ°á»›c vÃ  khÃ´ng hiá»‡n trÃªn Home/Diary.
 
 Response:
 
@@ -319,7 +321,7 @@ Response:
 
 ### `GET /food-logs/dates-with-logs?month=YYYY-MM`
 
-Endpoint trả các ngày có ít nhất một log của current user trong tháng đã chọn, dùng ngày local Việt Nam khi nhóm log:
+Endpoint tráº£ cÃ¡c ngÃ y cÃ³ Ã­t nháº¥t má»™t log cá»§a current user trong thÃ¡ng Ä‘Ã£ chá»n, dÃ¹ng ngÃ y local Viá»‡t Nam khi nhÃ³m log:
 
 ```json
 {
@@ -334,7 +336,7 @@ Endpoint trả các ngày có ít nhất một log của current user trong thá
 }
 ```
 
-Backend lấy ngày bằng `DATE(logged_at AT TIME ZONE 'Asia/Ho_Chi_Minh')`, lọc tháng bằng `DATE_TRUNC('month', logged_at AT TIME ZONE 'Asia/Ho_Chi_Minh')`, `SUM(calories_total)` theo ngày và tính `ratio = total_calories / user_profiles.daily_calorie_goal`. Mobile dùng `ratio` để đánh dot lịch: `<0.80` thiếu, `0.80-1.10` vừa đủ, `>1.10` quá lượng.
+Backend láº¥y ngÃ y báº±ng `DATE(logged_at AT TIME ZONE 'Asia/Ho_Chi_Minh')`, lá»c thÃ¡ng báº±ng `DATE_TRUNC('month', logged_at AT TIME ZONE 'Asia/Ho_Chi_Minh')`, `SUM(calories_total)` theo ngÃ y vÃ  tÃ­nh `ratio = total_calories / user_profiles.daily_calorie_goal`. Mobile dÃ¹ng `ratio` Ä‘á»ƒ Ä‘Ã¡nh dot lá»‹ch: `<0.80` thiáº¿u, `0.80-1.10` vá»«a Ä‘á»§, `>1.10` quÃ¡ lÆ°á»£ng.
 
 ### `POST /food-logs`
 
@@ -349,7 +351,7 @@ Request body:
 }
 ```
 
-Backend query `foods` theo `food_id`, lấy `calories_per_100g`, `protein_g`, `carbs_g`, `fat_g`, rồi compute và lưu vào `food_logs`:
+Backend query `foods` theo `food_id`, láº¥y `calories_per_100g`, `protein_g`, `carbs_g`, `fat_g`, rá»“i compute vÃ  lÆ°u vÃ o `food_logs`:
 
 ```text
 calories_total = calories_per_100g * quantity_g / 100
@@ -358,11 +360,11 @@ carbs_total_g = carbs_g * quantity_g / 100
 fat_total_g = fat_g * quantity_g / 100
 ```
 
-Response trả `FoodLogResponse` đã insert, gồm đủ 4 computed fields, `food` khác null và `recipe=null`. Nếu `food_id` không tồn tại, API trả HTTP 404 `Food not found`.
+Response tráº£ `FoodLogResponse` Ä‘Ã£ insert, gá»“m Ä‘á»§ 4 computed fields, `food` khÃ¡c null vÃ  `recipe=null`. Náº¿u `food_id` khÃ´ng tá»“n táº¡i, API tráº£ HTTP 404 `Food not found`.
 
 ### `POST /food-logs/from-recipe`
 
-Endpoint riêng để log recipe theo serving, không thay đổi flow `POST /food-logs` cũ.
+Endpoint riÃªng Ä‘á»ƒ log recipe theo serving, khÃ´ng thay Ä‘á»•i flow `POST /food-logs` cÅ©.
 
 Request body:
 
@@ -376,7 +378,7 @@ Request body:
 }
 ```
 
-Backend chỉ cho log recipe thuộc current user. Schema recipe mới chỉ lưu `kcal`, nên log recipe nhân calories theo serving và đặt macro recipe bằng 0:
+Backend chá»‰ cho log recipe thuá»™c current user. Schema recipe má»›i chá»‰ lÆ°u `kcal`, nÃªn log recipe nhÃ¢n calories theo serving vÃ  Ä‘áº·t macro recipe báº±ng 0:
 
 ```text
 calories_total = recipe.kcal * servings_logged
@@ -385,7 +387,7 @@ carbs_total_g = 0
 fat_total_g = 0
 ```
 
-Response là `FoodLogResponse` với `food_id=null`, `food=null`, `recipe_id` có giá trị và `recipe` là summary `{ id, label, name, image_url }`. Nếu recipe đã bị xóa sau khi log, daily summary vẫn trả log cũ với calories giữ nguyên nhưng `recipe=null`, `food=null`; mobile hiển thị fallback "Recipe da xoa".
+Response lÃ  `FoodLogResponse` vá»›i `food_id=null`, `food=null`, `recipe_id` cÃ³ giÃ¡ trá»‹ vÃ  `recipe` lÃ  summary `{ id, label, name, image_url }`. Náº¿u recipe Ä‘Ã£ bá»‹ xÃ³a sau khi log, daily summary váº«n tráº£ log cÅ© vá»›i calories giá»¯ nguyÃªn nhÆ°ng `recipe=null`, `food=null`; mobile hiá»ƒn thá»‹ fallback "Recipe da xoa".
 
 ### `POST /ai-scan/`
 
@@ -395,14 +397,14 @@ Request multipart:
 file=<image/jpeg|image/png|image/webp|image/heic>
 ```
 
-Backend chạy hybrid routing. Quota free scan chỉ được kiểm tra khi `AI_SCAN_FREE_LIMIT_ENABLED=true`:
+Backend cháº¡y hybrid routing. Quota free scan chá»‰ Ä‘Æ°á»£c kiá»ƒm tra khi `AI_SCAN_FREE_LIMIT_ENABLED=true`:
 
-1. Đếm `ai_scans` của current user trong ngày.
-2. Nếu `AI_SCAN_FREE_LIMIT_ENABLED=true` và user free đã đạt `AI_SCAN_DAILY_FREE_LIMIT`, API trả HTTP 429 và không chạy local model/GPT.
-3. Thử `app.state.local_model.predict(image_bytes)` nếu local `.pth` model đã load.
-4. Nếu confidence `>= LOCAL_MODEL_CONFIDENCE_THRESHOLD`, map `pth_class_index` sang `food_database_vn`, trả nutrition từ DB và lưu `model_used="local_pth"`.
-5. Nếu local model chưa load, lỗi, confidence thấp, hoặc thiếu mapping DB, fallback GPT-4o.
-6. Trong `ENVIRONMENT=development`, GPT-4o fallback trả mock result và không gọi OpenAI thật.
+1. Äáº¿m `ai_scans` cá»§a current user trong ngÃ y.
+2. Náº¿u `AI_SCAN_FREE_LIMIT_ENABLED=true` vÃ  user free Ä‘Ã£ Ä‘áº¡t `AI_SCAN_DAILY_FREE_LIMIT`, API tráº£ HTTP 429 vÃ  khÃ´ng cháº¡y local model/GPT.
+3. Thá»­ `app.state.local_model.predict(image_bytes)` náº¿u local `.pth` model Ä‘Ã£ load.
+4. Náº¿u confidence `>= LOCAL_MODEL_CONFIDENCE_THRESHOLD`, map `pth_class_index` sang `food_database_vn`, tráº£ nutrition tá»« DB vÃ  lÆ°u `model_used="local_pth"`.
+5. Náº¿u local model chÆ°a load, lá»—i, confidence tháº¥p, hoáº·c thiáº¿u mapping DB, fallback GPT-4o.
+6. Trong `ENVIRONMENT=development`, GPT-4o fallback tráº£ mock result vÃ  khÃ´ng gá»i OpenAI tháº­t.
 
 Response:
 
@@ -413,8 +415,8 @@ Response:
   "model_used": "local_pth",
   "vn_food_id": 42,
   "result": {
-    "food_name": "Phở",
-    "food_name_vi": "Phở",
+    "food_name": "Phá»Ÿ",
+    "food_name_vi": "Phá»Ÿ",
     "confidence": 0.82,
     "estimated_quantity_g": 350.0,
     "calories_per_100g": 180.0,
@@ -429,13 +431,13 @@ Response:
 }
 ```
 
-Khi fallback GPT-4o/mock, `model_used="gpt4o"` và `vn_food_id=null`.
+Khi fallback GPT-4o/mock, `model_used="gpt4o"` vÃ  `vn_food_id=null`.
 
-Free-user quota error chỉ xuất hiện khi `AI_SCAN_FREE_LIMIT_ENABLED=true`:
+Free-user quota error chá»‰ xuáº¥t hiá»‡n khi `AI_SCAN_FREE_LIMIT_ENABLED=true`:
 
 ```json
 {
-  "detail": "Đã đạt giới hạn 5 lần scan/ngày. Nâng cấp Premium để scan không giới hạn.",
+  "detail": "ÄÃ£ Ä‘áº¡t giá»›i háº¡n 5 láº§n scan/ngÃ y. NÃ¢ng cáº¥p Premium Ä‘á»ƒ scan khÃ´ng giá»›i háº¡n.",
   "scans_used": 5,
   "scans_limit": 5,
   "upgrade_url": "/subscription"
@@ -457,16 +459,16 @@ Request body:
 }
 ```
 
-Backend xử lý:
+Backend xá»­ lÃ½:
 
-1. Lấy `ai_scans` theo `scan_id` và current user.
-2. Nếu request có `food_id`, backend dùng food đó.
-3. Nếu `food_id=null` và scan có `vn_food_id`, backend tìm `foods.vn_food_id`; nếu chưa có thì tạo `foods` từ `food_database_vn` với `source="vn_database"`, `is_verified=true`.
-4. Nếu `food_id=null` và scan là GPT-4o/mock, backend tìm food trùng tên bằng ILIKE; nếu chưa có thì tạo `foods` với `source="ai_generated"`, `is_verified=false`.
-5. Khi tạo hoặc tái dùng food từ scan, backend cập nhật `scan_count` và `last_scanned`.
-6. Backend cập nhật `ai_scans.confirmed_food_id`, `is_confirmed=true`.
-7. Nếu request có `logged_at`, backend dùng thời điểm đó cho `food_logs.logged_at`; nếu không có thì dùng thời điểm confirm.
-8. Nếu `create_log=true`, backend tạo `food_logs` và compute `calories_total`, `protein_total_g`, `carbs_total_g`, `fat_total_g` từ nutrition per 100g của food.
+1. Láº¥y `ai_scans` theo `scan_id` vÃ  current user.
+2. Náº¿u request cÃ³ `food_id`, backend dÃ¹ng food Ä‘Ã³.
+3. Náº¿u `food_id=null` vÃ  scan cÃ³ `vn_food_id`, backend tÃ¬m `foods.vn_food_id`; náº¿u chÆ°a cÃ³ thÃ¬ táº¡o `foods` tá»« `food_database_vn` vá»›i `source="vn_database"`, `is_verified=true`.
+4. Náº¿u `food_id=null` vÃ  scan lÃ  GPT-4o/mock, backend tÃ¬m food trÃ¹ng tÃªn báº±ng ILIKE; náº¿u chÆ°a cÃ³ thÃ¬ táº¡o `foods` vá»›i `source="ai_generated"`, `is_verified=false`.
+5. Khi táº¡o hoáº·c tÃ¡i dÃ¹ng food tá»« scan, backend cáº­p nháº­t `scan_count` vÃ  `last_scanned`.
+6. Backend cáº­p nháº­t `ai_scans.confirmed_food_id`, `is_confirmed=true`.
+7. Náº¿u request cÃ³ `logged_at`, backend dÃ¹ng thá»i Ä‘iá»ƒm Ä‘Ã³ cho `food_logs.logged_at`; náº¿u khÃ´ng cÃ³ thÃ¬ dÃ¹ng thá»i Ä‘iá»ƒm confirm.
+8. Náº¿u `create_log=true`, backend táº¡o `food_logs` vÃ  compute `calories_total`, `protein_total_g`, `carbs_total_g`, `fat_total_g` tá»« nutrition per 100g cá»§a food.
 
 Response:
 
@@ -475,15 +477,15 @@ Response:
   "food_id": "uuid",
   "food_log_id": "uuid-or-null",
   "logged_at": "2026-07-04T12:00:00+00:00",
-  "message": "Đã xác nhận và lưu vào nhật ký"
+  "message": "ÄÃ£ xÃ¡c nháº­n vÃ  lÆ°u vÃ o nháº­t kÃ½"
 }
 ```
 
 ### `/recipes`
 
-Recipe là dữ liệu cá nhân của current user. Nội dung nguyên liệu và bước nấu nằm chung trong `recipe_text`; `source` là `url` hoặc `image`. Backend chỉ trả/lưu recipe thuộc owner hiện tại.
+Recipe lÃ  dá»¯ liá»‡u cÃ¡ nhÃ¢n cá»§a current user. Ná»™i dung nguyÃªn liá»‡u vÃ  bÆ°á»›c náº¥u náº±m chung trong `recipe_text`; `source` lÃ  `url` hoáº·c `image`. Backend chá»‰ tráº£/lÆ°u recipe thuá»™c owner hiá»‡n táº¡i.
 
-Generate từ URL:
+Generate tá»« URL:
 
 ```json
 {
@@ -491,49 +493,49 @@ Generate từ URL:
 }
 ```
 
-Backend tự tải URL trước khi gọi GPT-4o: validate chỉ cho `http/https` public, chặn private/localhost IP, follow redirect giới hạn, trích JSON-LD `Recipe`, meta title/description/image, text trang rút gọn, YouTube oEmbed cho link YouTube/Shorts và caption TikTok cho `vm.tiktok.com`, `vt.tiktok.com`, `m.tiktok.com`, `www.tiktok.com/@user/video/{id}`. Link TikTok được resolve redirect, strip tracking params ở URL PC và trả lỗi rõ cho video đã xóa, private hoặc unavailable.
+Backend tá»± táº£i URL trÆ°á»›c khi gá»i GPT-4o: validate chá»‰ cho `http/https` public, cháº·n private/localhost IP, follow redirect giá»›i háº¡n, trÃ­ch JSON-LD `Recipe`, meta title/description/image, text trang rÃºt gá»n, YouTube oEmbed cho link YouTube/Shorts vÃ  caption TikTok cho `vm.tiktok.com`, `vt.tiktok.com`, `m.tiktok.com`, `www.tiktok.com/@user/video/{id}`. Link TikTok Ä‘Æ°á»£c resolve redirect, strip tracking params á»Ÿ URL PC vÃ  tráº£ lá»—i rÃµ cho video Ä‘Ã£ xÃ³a, private hoáº·c unavailable.
 
-`POST /recipes/generate-from-url` trả HTTP 200:
+`POST /recipes/generate-from-url` tráº£ HTTP 200:
 
 ```json
 {
-  "label": "Ức gà áp chảo",
+  "label": "á»¨c gÃ  Ã¡p cháº£o",
   "image_url": "https://example.com/image.jpg",
   "cook_time_minutes": 25,
   "servings": 2,
   "kcal": 420,
-  "recipe_text": "Nguyên liệu...\n\nCách làm...",
+  "recipe_text": "NguyÃªn liá»‡u...\n\nCÃ¡ch lÃ m...",
   "source_reliability": "high"
 }
 ```
 
-`source_reliability` cho biết mức tin cậy của nguồn generate:
+`source_reliability` cho biáº¿t má»©c tin cáº­y cá»§a nguá»“n generate:
 
-| Giá trị | Khi dùng |
+| GiÃ¡ trá»‹ | Khi dÃ¹ng |
 |---|---|
-| `high` | Web có JSON-LD `Recipe` hoặc YouTube có metadata/description đủ rõ |
-| `medium` | Web có nội dung/meta nhưng không có structured recipe |
-| `low` | TikTok chỉ đọc được caption hoặc generate từ ảnh |
+| `high` | Web cÃ³ JSON-LD `Recipe` hoáº·c YouTube cÃ³ metadata/description Ä‘á»§ rÃµ |
+| `medium` | Web cÃ³ ná»™i dung/meta nhÆ°ng khÃ´ng cÃ³ structured recipe |
+| `low` | TikTok chá»‰ Ä‘á»c Ä‘Æ°á»£c caption hoáº·c generate tá»« áº£nh |
 
-Nếu URL không chứa recipe, trả HTTP 422:
+Náº¿u URL khÃ´ng chá»©a recipe, tráº£ HTTP 422:
 
 ```json
-{"detail": "Không nhận diện được công thức từ đường dẫn này. Thử link khác."}
+{"detail": "KhÃ´ng nháº­n diá»‡n Ä‘Æ°á»£c cÃ´ng thá»©c tá»« Ä‘Æ°á»ng dáº«n nÃ y. Thá»­ link khÃ¡c."}
 ```
 
-Generate từ ảnh dùng pipeline D1.7: ảnh chỉ dùng để nhận diện loại thực phẩm và gợi ý tên món, mobile luôn dừng ở màn xác nhận tên món trước khi gọi lookup công thức. Nhánh URL không đổi.
+Generate tá»« áº£nh dÃ¹ng pipeline D1.7: áº£nh chá»‰ dÃ¹ng Ä‘á»ƒ nháº­n diá»‡n loáº¡i thá»±c pháº©m vÃ  gá»£i Ã½ tÃªn mÃ³n, mobile luÃ´n dá»«ng á»Ÿ mÃ n xÃ¡c nháº­n tÃªn mÃ³n trÆ°á»›c khi gá»i lookup cÃ´ng thá»©c. NhÃ¡nh URL khÃ´ng Ä‘á»•i.
 
-`POST /recipes/identify-dish` nhận multipart field `file`:
+`POST /recipes/identify-dish` nháº­n multipart field `file`:
 
-1. Food classifier bằng GPT-4o Vision: `meal`, `drink`, `ingredient`, `snack`, `not_food`.
-2. Identify tên món/đồ uống bằng GPT-4o Vision: `dish_name`, `dish_name_en`, `cuisine`, `category`, `confidence`, `alternatives`.
-3. Trả `image_data_url` để mobile dùng ảnh upload làm bìa màn confirm/review.
+1. Food classifier báº±ng GPT-4o Vision: `meal`, `drink`, `ingredient`, `snack`, `not_food`.
+2. Identify tÃªn mÃ³n/Ä‘á»“ uá»‘ng báº±ng GPT-4o Vision: `dish_name`, `dish_name_en`, `cuisine`, `category`, `confidence`, `alternatives`.
+3. Tráº£ `image_data_url` Ä‘á»ƒ mobile dÃ¹ng áº£nh upload lÃ m bÃ¬a mÃ n confirm/review.
 
 Response:
 
 ```json
 {
-  "dish_name": "Phở bò",
+  "dish_name": "Phá»Ÿ bÃ²",
   "dish_name_en": "Beef pho",
   "cuisine": "vietnamese",
   "category": "meal",
@@ -543,91 +545,91 @@ Response:
 }
 ```
 
-Nếu ảnh là nguyên liệu thô, API trả HTTP 422 để frontend hiện nút tìm công thức theo nguyên liệu:
+Náº¿u áº£nh lÃ  nguyÃªn liá»‡u thÃ´, API tráº£ HTTP 422 Ä‘á»ƒ frontend hiá»‡n nÃºt tÃ¬m cÃ´ng thá»©c theo nguyÃªn liá»‡u:
 
 ```json
 {
   "detail": {
-    "detail": "Đây là nguyên liệu chưa chế biến.",
-    "suggestion": "Bạn có muốn tìm công thức dùng cà chua không?",
-    "dish_name": "cà chua"
+    "detail": "ÄÃ¢y lÃ  nguyÃªn liá»‡u chÆ°a cháº¿ biáº¿n.",
+    "suggestion": "Báº¡n cÃ³ muá»‘n tÃ¬m cÃ´ng thá»©c dÃ¹ng cÃ  chua khÃ´ng?",
+    "dish_name": "cÃ  chua"
   }
 }
 ```
 
-Nếu ảnh không phải thực phẩm hoặc confidence classifier `<0.5`, trả HTTP 422:
+Náº¿u áº£nh khÃ´ng pháº£i thá»±c pháº©m hoáº·c confidence classifier `<0.5`, tráº£ HTTP 422:
 
 ```json
-{"detail": "Không nhận diện được món ăn trong ảnh. Thử ảnh khác."}
+{"detail": "KhÃ´ng nháº­n diá»‡n Ä‘Æ°á»£c mÃ³n Äƒn trong áº£nh. Thá»­ áº£nh khÃ¡c."}
 ```
 
-`POST /recipes/generate-from-image` vẫn tồn tại cho tương thích code cũ, nhưng mobile D1.7 không gọi trực tiếp nữa.
+`POST /recipes/generate-from-image` váº«n tá»“n táº¡i cho tÆ°Æ¡ng thÃ­ch code cÅ©, nhÆ°ng mobile D1.7 khÃ´ng gá»i trá»±c tiáº¿p ná»¯a.
 
-`POST /recipes/generate-from-name` tạo công thức chuẩn từ tên món:
+`POST /recipes/generate-from-name` táº¡o cÃ´ng thá»©c chuáº©n tá»« tÃªn mÃ³n:
 
 ```json
 {
-  "dish_name": "Canh chua cá",
+  "dish_name": "Canh chua cÃ¡",
   "cuisine": "vietnamese"
 }
 ```
 
-Response là `RecipeGeneratedResponse`; prompt khóa tên món user xác nhận, không tự đổi sang biến thể khác hoặc tự thêm nguyên liệu biến thể không có trong tên.
-Với `generate-from-name`, response có thêm `ingredients` để popup review nhóm nguyên liệu:
+Response lÃ  `RecipeGeneratedResponse`; prompt khÃ³a tÃªn mÃ³n user xÃ¡c nháº­n, khÃ´ng tá»± Ä‘á»•i sang biáº¿n thá»ƒ khÃ¡c hoáº·c tá»± thÃªm nguyÃªn liá»‡u biáº¿n thá»ƒ khÃ´ng cÃ³ trong tÃªn.
+Vá»›i `generate-from-name`, response cÃ³ thÃªm `ingredients` Ä‘á»ƒ popup review nhÃ³m nguyÃªn liá»‡u:
 
 ```json
 {
-  "label": "Canh chua cá",
+  "label": "Canh chua cÃ¡",
   "ingredients": [
-    { "name": "Cá", "amount": "300", "unit": "g", "is_required": true },
+    { "name": "CÃ¡", "amount": "300", "unit": "g", "is_required": true },
     { "name": "Me chua", "amount": "50", "unit": "g", "is_required": true },
-    { "name": "Đậu bắp", "amount": "100", "unit": "g", "is_required": false }
+    { "name": "Äáº­u báº¯p", "amount": "100", "unit": "g", "is_required": false }
   ],
-  "recipe_text": "Nguyên liệu...\n\nCách làm..."
+  "recipe_text": "NguyÃªn liá»‡u...\n\nCÃ¡ch lÃ m..."
 }
 ```
 
-`is_required=true` là nguyên liệu cốt lõi; `is_required=false` là nguyên liệu làm phong phú hơn, thiếu vẫn ra đúng món. Field này không bắt buộc với client cũ; nếu thiếu, mobile xem nguyên liệu là nhóm chính.
+`is_required=true` lÃ  nguyÃªn liá»‡u cá»‘t lÃµi; `is_required=false` lÃ  nguyÃªn liá»‡u lÃ m phong phÃº hÆ¡n, thiáº¿u váº«n ra Ä‘Ãºng mÃ³n. Field nÃ y khÃ´ng báº¯t buá»™c vá»›i client cÅ©; náº¿u thiáº¿u, mobile xem nguyÃªn liá»‡u lÃ  nhÃ³m chÃ­nh.
 
-Optimize theo hồ sơ:
+Optimize theo há»“ sÆ¡:
 
 ```json
 {
-  "recipe_text": "Nguyên liệu...\n\nCách làm...",
+  "recipe_text": "NguyÃªn liá»‡u...\n\nCÃ¡ch lÃ m...",
   "kcal": 420
 }
 ```
 
-Backend lấy `user_profiles` và active `weight_goals`, build prompt động rồi gọi GPT-4o. Profile gần trống vẫn được gửi với phần dữ liệu hiện có, không block. Response:
+Backend láº¥y `user_profiles` vÃ  active `weight_goals`, build prompt Ä‘á»™ng rá»“i gá»i GPT-4o. Profile gáº§n trá»‘ng váº«n Ä‘Æ°á»£c gá»­i vá»›i pháº§n dá»¯ liá»‡u hiá»‡n cÃ³, khÃ´ng block. Response:
 
 ```json
 {
-  "recipe_text": "Công thức đã tối ưu...",
+  "recipe_text": "CÃ´ng thá»©c Ä‘Ã£ tá»‘i Æ°u...",
   "kcal": 360,
   "changes": [
-    "Giảm lượng dầu để hạ kcal.",
-    "Tăng rau để no lâu hơn."
+    "Giáº£m lÆ°á»£ng dáº§u Ä‘á»ƒ háº¡ kcal.",
+    "TÄƒng rau Ä‘á»ƒ no lÃ¢u hÆ¡n."
   ]
 }
 ```
 
-Nếu không tối ưu được, trả:
+Náº¿u khÃ´ng tá»‘i Æ°u Ä‘Æ°á»£c, tráº£:
 
 ```json
-{"detail": "Không thể tối ưu công thức lúc này."}
+{"detail": "KhÃ´ng thá»ƒ tá»‘i Æ°u cÃ´ng thá»©c lÃºc nÃ y."}
 ```
 
 Create/update body:
 
 ```json
 {
-  "label": "Ức gà áp chảo",
+  "label": "á»¨c gÃ  Ã¡p cháº£o",
   "image_url": "https://example.com/image.jpg",
   "cook_time_minutes": 25,
   "servings": 2,
   "kcal": 420,
-  "recipe_text": "Nguyên liệu...\n\nCách làm...",
-  "note": "Ít cay",
+  "recipe_text": "NguyÃªn liá»‡u...\n\nCÃ¡ch lÃ m...",
+  "note": "Ãt cay",
   "source": "url",
   "pinned": false
 }
@@ -639,65 +641,66 @@ Response:
 {
   "id": "uuid",
   "user_id": "uuid",
-  "label": "Ức gà áp chảo",
-  "name": "Ức gà áp chảo",
+  "label": "á»¨c gÃ  Ã¡p cháº£o",
+  "name": "á»¨c gÃ  Ã¡p cháº£o",
   "pinned": false,
   "source": "url",
   "image_url": "https://example.com/image.jpg",
   "cook_time_minutes": 25,
   "servings": 2,
   "kcal": 420,
-  "recipe_text": "Nguyên liệu...\n\nCách làm...",
-  "note": "Ít cay",
+  "recipe_text": "NguyÃªn liá»‡u...\n\nCÃ¡ch lÃ m...",
+  "note": "Ãt cay",
   "created_at": "2026-07-07T12:00:00Z",
   "updated_at": "2026-07-07T12:00:00Z"
 }
 ```
 
-`PATCH /recipes/{recipe_id}/pin` body `{ "pinned": true }`, chỉ owner được pin. `GET /recipes?q=` lọc theo `Recipe.label ILIKE`, chỉ trả current user và luôn đưa recipe ghim lên đầu. `DELETE /recipes/{recipe_id}` xóa recipe nhưng không xóa Diary logs đã tạo từ recipe.
+`PATCH /recipes/{recipe_id}/pin` body `{ "pinned": true }`, chá»‰ owner Ä‘Æ°á»£c pin. `GET /recipes?q=` lá»c theo `Recipe.label ILIKE`, chá»‰ tráº£ current user vÃ  luÃ´n Ä‘Æ°a recipe ghim lÃªn Ä‘áº§u. `DELETE /recipes/{recipe_id}` xÃ³a recipe nhÆ°ng khÃ´ng xÃ³a Diary logs Ä‘Ã£ táº¡o tá»« recipe.
 
-## Lỗi chung
+## Lá»—i chung
 
-FastAPI trả lỗi dạng:
+FastAPI tráº£ lá»—i dáº¡ng:
 
 ```json
 {"detail": "message"}
 ```
 
-Mobile gom lỗi qua `getApiErrorMessage` trong `mobile/lib/api.ts`.
+Mobile gom lá»—i qua `getApiErrorMessage` trong `mobile/lib/api.ts`.
 
 ## Quota
 
-AI scan quota hiện tạm thời tắt mặc định bằng `AI_SCAN_FREE_LIMIT_ENABLED=false` để tiện demo/dev và test local `.pth`.
+AI scan quota hiá»‡n táº¡m thá»i táº¯t máº·c Ä‘á»‹nh báº±ng `AI_SCAN_FREE_LIMIT_ENABLED=false` Ä‘á»ƒ tiá»‡n demo/dev vÃ  test local `.pth`.
 
-| Trạng thái | Cấu hình | Hành vi |
+| Tráº¡ng thÃ¡i | Cáº¥u hÃ¬nh | HÃ nh vi |
 |---|---|
-| Không cần limit | `AI_SCAN_FREE_LIMIT_ENABLED=false` | Không trả HTTP 429; response dùng `daily_scans_limit=999` |
-| Cần limit free | `AI_SCAN_FREE_LIMIT_ENABLED=true` và `AI_SCAN_DAILY_FREE_LIMIT=5` | Free user bị chặn sau 5 scan/ngày |
-| Premium/Family active | `subscriptions.plan` là `premium` hoặc `family` | Không bị chặn; response dùng `daily_scans_limit=999` |
+| KhÃ´ng cáº§n limit | `AI_SCAN_FREE_LIMIT_ENABLED=false` | KhÃ´ng tráº£ HTTP 429; response dÃ¹ng `daily_scans_limit=999` |
+| Cáº§n limit free | `AI_SCAN_FREE_LIMIT_ENABLED=true` vÃ  `AI_SCAN_DAILY_FREE_LIMIT=5` | Free user bá»‹ cháº·n sau 5 scan/ngÃ y |
+| Premium/Family active | `subscriptions.plan` lÃ  `premium` hoáº·c `family` | KhÃ´ng bá»‹ cháº·n; response dÃ¹ng `daily_scans_limit=999` |
 
-Khi cần bật limit:
+Khi cáº§n báº­t limit:
 
 ```env
 AI_SCAN_FREE_LIMIT_ENABLED=true
 AI_SCAN_DAILY_FREE_LIMIT=5
 ```
 
-Khi không cần limit:
+Khi khÃ´ng cáº§n limit:
 
 ```env
 AI_SCAN_FREE_LIMIT_ENABLED=false
 ```
 
-Sau khi đổi `backend/.env`, restart backend để config được load lại.
+Sau khi Ä‘á»•i `backend/.env`, restart backend Ä‘á»ƒ config Ä‘Æ°á»£c load láº¡i.
 
-Nếu bật limit, vượt quota trả HTTP 429 trước khi chạy inference:
+Náº¿u báº­t limit, vÆ°á»£t quota tráº£ HTTP 429 trÆ°á»›c khi cháº¡y inference:
 
 ```json
 {
-  "detail": "Đã đạt giới hạn 5 lần scan/ngày. Nâng cấp Premium để scan không giới hạn.",
+  "detail": "ÄÃ£ Ä‘áº¡t giá»›i háº¡n 5 láº§n scan/ngÃ y. NÃ¢ng cáº¥p Premium Ä‘á»ƒ scan khÃ´ng giá»›i háº¡n.",
   "scans_used": 5,
   "scans_limit": 5,
   "upgrade_url": "/subscription"
 }
 ```
+

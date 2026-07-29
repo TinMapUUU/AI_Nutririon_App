@@ -1,4 +1,6 @@
-# Quy ước và pattern
+> 2026-07-29 · Status: TRIAGED · Scope: legacy wiki page · Source: current repository review
+
+# Quy Æ°á»›c vÃ  pattern
 
 ## Code style
 
@@ -6,32 +8,32 @@
 |---|---|
 | Backend | Async FastAPI, SQLAlchemy 2.0 `Mapped`, Pydantic v2 schemas |
 | Mobile | Functional components, Expo Router, Zustand, typed API contracts |
-| UI | Web dashboard ưu tiên panel rõ ràng, không nhồi card lồng card |
+| UI | Web dashboard Æ°u tiÃªn panel rÃµ rÃ ng, khÃ´ng nhá»“i card lá»“ng card |
 | Tests | Backend `pytest`; mobile `npm.cmd run typecheck` |
 
 ## Auth/security
 
-- Không dán secret vào code.
-- Frontend chỉ dùng Supabase anon/public hoặc publishable key.
-- Backend dùng `SUPABASE_SERVICE_KEY` để verify token qua Supabase Auth endpoint.
-- Không dùng `service_role` ở frontend.
-- Nếu Supabase báo `Invalid API key`, kiểm tra cặp `EXPO_PUBLIC_SUPABASE_URL` và `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
-- Nếu request backend trả 401, kiểm tra `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` và token browser.
+- KhÃ´ng dÃ¡n secret vÃ o code.
+- Frontend chá»‰ dÃ¹ng Supabase anon/public hoáº·c publishable key.
+- Backend dÃ¹ng `SUPABASE_SERVICE_KEY` Ä‘á»ƒ verify token qua Supabase Auth endpoint.
+- KhÃ´ng dÃ¹ng `service_role` á»Ÿ frontend.
+- Náº¿u Supabase bÃ¡o `Invalid API key`, kiá»ƒm tra cáº·p `EXPO_PUBLIC_SUPABASE_URL` vÃ  `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
+- Náº¿u request backend tráº£ 401, kiá»ƒm tra `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` vÃ  token browser.
 
 ## Database local
 
 Docker PostgreSQL:
 
-| Field | Giá trị |
+| Field | GiÃ¡ trá»‹ |
 |---|---|
 | Host | `localhost` |
 | Port | `5433` |
 | Database | `ai_nutrition` |
 | User | `postgres` |
 
-Nếu pgAdmin hiện schema cũ hoặc timestamp không timezone, kiểm tra lại connection port/database và refresh tab.
+Náº¿u pgAdmin hiá»‡n schema cÅ© hoáº·c timestamp khÃ´ng timezone, kiá»ƒm tra láº¡i connection port/database vÃ  refresh tab.
 
-## Chạy local
+## Cháº¡y local
 
 Backend:
 
@@ -47,19 +49,19 @@ cd "D:\Work\Do An\ai-nutrition-app\mobile"
 npm.cmd run web
 ```
 
-Clear Metro cache khi web load mãi:
+Clear Metro cache khi web load mÃ£i:
 
 ```powershell
 npm.cmd run web:clear
 ```
 
-`Networking has been disabled` là log bình thường do Expo chạy `--offline`; nó không tắt `localhost`.
+`Networking has been disabled` lÃ  log bÃ¬nh thÆ°á»ng do Expo cháº¡y `--offline`; nÃ³ khÃ´ng táº¯t `localhost`.
 
-## Thêm/sửa model và migration
+## ThÃªm/sá»­a model vÃ  migration
 
-1. Sửa model trong `backend/app/models`.
+1. Sá»­a model trong `backend/app/models`.
 2. Import model trong `backend/app/models/__init__.py`.
-3. Tạo migration:
+3. Táº¡o migration:
 
 ```powershell
 cd backend
@@ -68,40 +70,40 @@ alembic upgrade head
 alembic check
 ```
 
-4. Cập nhật `wiki/02-database.md` và `wiki/07-changelog.md`.
+4. Cáº­p nháº­t `wiki/02-database.md` vÃ  `wiki/07-changelog.md`.
 
-Với PostgreSQL enum, luôn kiểm tra tên enum DB có khớp model không.
+Vá»›i PostgreSQL enum, luÃ´n kiá»ƒm tra tÃªn enum DB cÃ³ khá»›p model khÃ´ng.
 
-## Thêm/sửa API
+## ThÃªm/sá»­a API
 
-1. Route nằm trong `backend/app/api/v1`.
-2. Router mới phải include trong `backend/app/api/router.py`.
-3. Endpoint cần user dùng `get_current_user`.
-4. Logic dùng lại đưa vào `backend/app/services`.
-5. Cập nhật schema trong `backend/app/schemas`.
-6. Nếu frontend dùng endpoint, cập nhật `mobile/types/api.ts` và store.
-7. Cập nhật `wiki/03-api.md`, `wiki/04-flows.md`, `wiki/07-changelog.md`.
+1. Route náº±m trong `backend/app/api/v1`.
+2. Router má»›i pháº£i include trong `backend/app/api/router.py`.
+3. Endpoint cáº§n user dÃ¹ng `get_current_user`.
+4. Logic dÃ¹ng láº¡i Ä‘Æ°a vÃ o `backend/app/services`.
+5. Cáº­p nháº­t schema trong `backend/app/schemas`.
+6. Náº¿u frontend dÃ¹ng endpoint, cáº­p nháº­t `mobile/types/api.ts` vÃ  store.
+7. Cáº­p nháº­t `wiki/03-api.md`, `wiki/04-flows.md`, `wiki/07-changelog.md`.
 
 ## UI/UX frontend
 
-- Web demo hiện ưu tiên layout dashboard panel.
-- Home nên hiển thị cùng lúc calories, macro, meals, recommendation, AI coach, weight progress.
-- Profile là nơi chỉnh thông tin/mục tiêu; Settings là nơi account/app/logout.
-- Text hiển thị hiện dùng tiếng Việt không dấu để giữ style ASCII trong code hiện tại.
-- Khi thêm màn mới trong `(tabs)` nhưng không muốn hiện bottom tab, khai báo `Tabs.Screen` với `href: null`.
+- Web demo hiá»‡n Æ°u tiÃªn layout dashboard panel.
+- Home nÃªn hiá»ƒn thá»‹ cÃ¹ng lÃºc calories, macro, meals, recommendation, AI coach, weight progress.
+- Profile lÃ  nÆ¡i chá»‰nh thÃ´ng tin/má»¥c tiÃªu; Settings lÃ  nÆ¡i account/app/logout.
+- Text hiá»ƒn thá»‹ hiá»‡n dÃ¹ng tiáº¿ng Viá»‡t khÃ´ng dáº¥u Ä‘á»ƒ giá»¯ style ASCII trong code hiá»‡n táº¡i.
+- Khi thÃªm mÃ n má»›i trong `(tabs)` nhÆ°ng khÃ´ng muá»‘n hiá»‡n bottom tab, khai bÃ¡o `Tabs.Screen` vá»›i `href: null`.
 
 ## Test/check
 
-| Lệnh | Mục đích |
+| Lá»‡nh | Má»¥c Ä‘Ã­ch |
 |---|---|
-| `npm.cmd run typecheck` trong `mobile` | Kiểm tra TypeScript |
+| `npm.cmd run typecheck` trong `mobile` | Kiá»ƒm tra TypeScript |
 | `docker compose run --rm backend pytest` | Test backend |
-| `docker compose run --rm backend alembic upgrade head` | Chạy migration |
-| `docker compose run --rm backend alembic check` | Kiểm tra model/migration drift |
+| `docker compose run --rm backend alembic upgrade head` | Cháº¡y migration |
+| `docker compose run --rm backend alembic check` | Kiá»ƒm tra model/migration drift |
 
-## Quy tắc đồng bộ wiki
+## Quy táº¯c Ä‘á»“ng bá»™ wiki
 
-| Thay đổi | Wiki cần cập nhật |
+| Thay Ä‘á»•i | Wiki cáº§n cáº­p nháº­t |
 |---|---|
 | New/modified endpoint | `03-api.md` |
 | New DB table/column/migration | `02-database.md` |
@@ -109,4 +111,5 @@ Với PostgreSQL enum, luôn kiểm tra tên enum DB có khớp model không.
 | New service/module/screen | `05-modules.md` |
 | New env var/run command/convention | `00-overview.md`, `06-conventions.md` |
 
-Sau mỗi lần cập nhật wiki, thêm một dòng vào `07-changelog.md`.
+Sau má»—i láº§n cáº­p nháº­t wiki, thÃªm má»™t dÃ²ng vÃ o `07-changelog.md`.
+
