@@ -14,6 +14,14 @@
 
 ## Handoff format
 
+## Evidence update · 2026-07-30
+
+> 2026-07-30 · Status: VERIFIED · Scope: P0 `/auth/sync` regression and backend test evidence · Source: executed pytest/compileall and user-provided scenario boundary
+
+- `BUG-2026-001` is `VERIFIED` with verification level `AUTOMATED_TESTED`: P0 regression `2 passed`, auth tests `10 passed`, full backend suite `38 passed`, `python -m compileall app/ -q` exit `0`.
+- Manual scenarios were verified through local ASGI/unit simulation only. No real Supabase, RevenueCat, device, production or user-acceptance evidence is claimed.
+- Mobile TypeScript was not run because the auth sync request/response contract did not change.
+
 ## Nguồn legacy được bảo toàn
 
 - [Legacy conventions](../_archive/legacy-2026-07-29/06-conventions.md) là historical workflow/runbook source. Wiki Gate và test evidence hiện hành phải theo owner pages, không theo mapping flat-wiki cũ.

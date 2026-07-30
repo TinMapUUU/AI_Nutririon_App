@@ -2,6 +2,8 @@
 
 > 2026-07-29 · Status: TRIAGED · Scope: data P0+P1 effective schema and migrations 001–012 · Source: user-approved P0/P1, ordered Alembic migrations, current models/services/routes
 
+> 2026-07-30 · Status: VERIFIED · Scope: P0 auth/sync identity-to-data boundary · Source: current services/models and automated regression evidence
+
 ## Entity và ownership
 
 | Entity | Owner/key | Purpose | Migration/model evidence |
@@ -24,7 +26,7 @@
 
 ### Identity, profile và weight goal
 
-1. `/auth/sync` verifies token subject against `supabase_uid`, then creates/merges the application user and ensures one profile plus one Free subscription.
+1. `/auth/sync` verifies the JWT and derives identity from its `sub`/`email`; it rejects body UID/email mismatch or email collision, then creates/updates only that JWT user and ensures one profile plus one Free subscription. No account merge is performed from client email.
 2. `/auth/onboarding`, `/profile/weight-goal` and qualifying `/profiles/me` updates call `create_weight_goal_snapshot()`.
 3. Before a new snapshot, previous active `weight_goals` rows for the user are deactivated. Calculated values are copied to `user_profiles` as the current read model.
 4. `GET /profile/weight-goal/active` may rebuild a missing active snapshot only when age, gender, height, weight, goal and activity are present.
@@ -64,7 +66,7 @@
 - Reservation period has a database check `period_start < period_end`; amount must be positive. `UsageLog` is written only after completion.
 - Phone uniqueness is implemented by migration `011` as a partial unique index for non-null phone values; language-pack locale is unique.
 - Subscription product mapping is fail-closed. Do not infer premium from a localized product title or from missing expiry alone.
-- Auth identity remains tied to the JWT subject; `/auth/sync` rejects a body UID mismatch. Phone/email values are normalized/masked at API boundaries; secrets are not persisted in these entities.
+- Auth identity remains tied to the verified JWT subject/email; `/auth/sync` rejects generic `403 Identity mismatch` for body UID/email mismatch or collision and does not merge accounts. Phone/email values are normalized/masked at API boundaries; secrets are not persisted in these entities.
 
 ## Retention/privacy
 

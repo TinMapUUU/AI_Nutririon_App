@@ -20,4 +20,5 @@ Báo cáo không thay thế các trang owner ổn định.
 | 2026-07-29 | Recovery review và mapping migration legacy wiki | `MAPPING` | Current recovery record; chứa execution record P0–P2 và đề xuất archive | [Mở](2026-07-29-legacy-recovery-migration-mapping.md) |
 | 2026-07-29 | Phân loại tài liệu — migration và project review | `REVIEW` | Superseded bởi recovery record; giữ historical | [Mở](2026-07-29-project-review-classification.md) |
 | 2026-07-29 | Inventory migration | `MIGRATION` | Superseded bởi recovery record; giữ historical | [Mở](2026-07-29-wiki-migration-inventory.md) |
+| 2026-07-30 | P0 `/auth/sync` security review | `REVIEW` | P0 fixed/verified by automated tests; production/provider boundary remains open | [Mở](2026-07-30-p0-auth-sync-security-review.md) |
 <!-- WIKIQA:REPORT_ROWS -->

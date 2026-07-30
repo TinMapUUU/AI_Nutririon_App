@@ -2,11 +2,13 @@
 
 > 2026-07-29 · Status: TRIAGED · Scope: P1 current user flows · Source: user-approved P1, current Expo routes/stores and FastAPI contracts
 
+> 2026-07-30 · Status: VERIFIED · Scope: auth session sync security boundary · Source: current auth flow and automated regression tests
+
 ## Luồng người dùng
 
 | Flow | Entry | Các bước chính | Code path khi hoàn tất | Failure/recovery | Feature/evidence |
 |---|---|---|---|---|---|
-| Đăng ký/đăng nhập | Register/Login | Supabase email/password hoặc Google → refresh session → `/auth/sync` với UID/token cùng user | Root guard có `backendUser`; user đã onboarding vào tabs, chưa onboarding vào wizard | Validation/auth/network error giữ ở auth; UID mismatch `403`; no session redirects login | Auth source; backend test source exists but local pytest remains blocked |
+| Đăng ký/đăng nhập | Register/Login | Supabase email/password hoặc Google → refresh session → `/auth/sync` với UID/token cùng user | Root guard có `backendUser`; user đã onboarding vào tabs, chưa onboarding vào wizard | Identity chỉ từ verified JWT; UID/email mismatch hoặc collision trả generic `403 Identity mismatch`; no session redirects login | P0 auth regression `AUTOMATED_TESTED`; ASGI/unit simulation, chưa production UAT |
 | Onboarding mục tiêu | Onboarding steps | Nhập identity/body/activity/goal → local deadline state → `/auth/onboarding` → backend snapshot/calorie/macros → review result | `onboarding_completed=true`, profile và active `weight_goals` được ghi; user bấm Done vào tabs | Danger deadline bị UI chặn; warning cần risk acceptance; backend thiếu age/gender/body/activity trả `422` | Static code confirmed; không phải UAT |
 | Cập nhật deadline/profile | Profile | Load active/history → edit body/activity/target date → local safety check → `PUT /profile/weight-goal` hoặc `/profiles/me` | Backend deactivates old goal, creates active snapshot and updates profile targets | Missing target/danger blocked in UI; backend validation `422`; reset/retry draft | Deadline/profile source only |
 | Xem và sửa nhật ký | Dashboard/Diary | Chọn ngày/tháng → load daily totals/calendar → add food, delete log hoặc log recipe | Daily summary refreshes; recipe log uses servings and recipe kcal | Request cancellation ignores stale response; missing food/recipe/log returns `404`; calendar refresh may retry | Food/diary source |

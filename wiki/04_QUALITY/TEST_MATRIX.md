@@ -2,6 +2,8 @@
 
 > 2026-07-29 · Status: BLOCKED · Scope: P0 auth/payment/quota test evidence · Source: current test files and executed commands; backend dependencies missing
 
+> 2026-07-30 · Status: TRIAGED · Scope: P0 auth security regression and backend evidence; historical 2026-07-29 blocked rows retained · Source: current test files and executed commands
+
 ## Ma trận
 
 | Feature/Bug | Scenario | Environment | Expected | Verification level | Result | Date |
@@ -19,10 +21,14 @@
 | Mobile subscription contract | `npm.cmd run subscription:check` | Local Node | Product alias/current plan/retry contract assertions pass | `AUTOMATED_TESTED` | PASS | 2026-07-29 |
 | Backend/mobile quota manifest | `npm.cmd run quota:check` | Local Node/Python script | Generated mobile manifest equals backend render | `AUTOMATED_TESTED` | PASS | 2026-07-29 |
 | Native payment/runtime | Purchase, restore, cancellation, webhook/provider behavior | Development Build/provider environment | End-to-end behavior confirmed | `IMPLEMENTED` | `UNKNOWN`: không chạy device/provider test; không tạo UAT/Success | 2026-07-29 |
+| `BUG-2026-001` P0 auth sync | JWT/body email và UID mismatch, email collision/no merge, legitimate account switch, new-user defaults | Local Python; ASGI/unit simulation | Identity chỉ từ verified JWT; mismatch `403`; không cross-account mutation | `AUTOMATED_TESTED` | `VERIFIED`: P0 regression 2 passed, auth 10 passed | 2026-07-30 |
+| Backend suite (verification update) | `python -m pytest` | Local backend environment | Full backend regression suite passes | `AUTOMATED_TESTED` | `PASS`: 38 passed, 158 warnings | 2026-07-30 |
+| Backend compile check | `python -m compileall app/ -q` | Local backend environment | No syntax/bytecode compilation errors | `STATIC_CHECKED` | `PASS`: exit code 0 | 2026-07-30 |
+| Mobile auth contract check | `tsc --noEmit` | Not run; API/schema contract unchanged | Mobile compile remains outside this patch evidence | `UNKNOWN` | `NOT_RUN` by scope decision | 2026-07-30 |
 
 ## Evidence rules áp dụng
 
 - File test tồn tại nhưng rỗng không phải coverage.
 - Test source được đọc nhưng suite không chạy chỉ là `STATIC_CHECKED`, không phải `AUTOMATED_TESTED`.
 - Mobile checks chỉ chứng minh command tương ứng exit 0 trong phiên này; không chứng minh runtime/device/production.
-- Không có User Acceptance, Success hoặc Decision được tạo từ bảng này.
+- P0 `BUG-2026-001` liên kết Bug/Success/Decision; không tạo UAT vì evidence chỉ là local ASGI/unit simulation, chưa có Supabase/RevenueCat production runtime.

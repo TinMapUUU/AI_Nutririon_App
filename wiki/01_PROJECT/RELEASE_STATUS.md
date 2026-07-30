@@ -4,13 +4,19 @@
 
 ## Tổng quan
 
+> 2026-07-30 · Record: REVIEW · Scope: project stage and P0 auth/security closeout · Source: current code/tests, user-provided verification evidence and strict wiki audit
+
+**Current stage:** Stabilization / Security Hardening.
+
+P0 `/auth/sync` cross-account identity trust is `FIXED` and `VERIFIED` by automated tests. This does not certify the whole security layer, production readiness, Supabase/RevenueCat runtime, or release acceptance.
+
 ## Gate phát hành
 
 | Area | Điều kiện | Evidence | Status |
 |---|---|---|---|
-| Core features | | | |
-| Critical/High bugs | | | |
-| Regression | | | |
-| User acceptance | | | |
-| Security/privacy | | | |
-| Deployment/rollback | | | |
+| Core features | Existing implementation remains in stabilization scope | Current code; no new feature acceptance in this review | `IN_PROGRESS` |
+| Critical/High bugs | P0 auth sync identity trust closed; other high risks remain open | `BUG-2026-001`, `RISKS.md` | `IN_PROGRESS` |
+| Regression | Backend auth/full suite and compile checks pass | 2 P0 tests, 10 auth tests, 38 backend tests, `compileall` exit 0 | `VERIFIED` |
+| User acceptance | Real Supabase/RevenueCat and device scenarios still required | ASGI/unit simulation only; no production runtime | `UNKNOWN` |
+| Security/privacy | JWT trust boundary fixed; rate limiting, upload limits and exception sanitization remain | `RISKS.md`, security review report | `IN_PROGRESS` |
+| Deployment/rollback | Production deployment and rollback evidence not supplied | Release infrastructure/runtime not verified in this review | `UNKNOWN` |

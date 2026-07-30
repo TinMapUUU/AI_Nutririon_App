@@ -2,12 +2,14 @@
 
 > 2026-07-29 · Status: TRIAGED · Scope: backend P0+P1 current services/routes/config · Source: user-approved P0/P1, current code/config/migrations/tests
 
+> 2026-07-30 · Status: VERIFIED · Scope: P0 auth/sync service trust boundary · Source: current backend code, regression tests and compile check
+
 ## Services và responsibilities
 
 | Module | Trách nhiệm | Evidence |
 |---|---|---|
 | `backend/app/core/security.py` | Verify Supabase token theo HS256 local, ES256/RS256 JWKS, rồi remote fallback khi cần | `verify_supabase_token`, `verify_supabase_token_with_jwks`, `verify_supabase_token_remotely` |
-| `backend/app/services/auth_service.py` | Create/merge Supabase-backed user, move stale references, ensure profile/subscription defaults, complete onboarding | `get_or_create_user`, `_merge_stale_email_user`, `complete_onboarding` |
+| `backend/app/services/auth_service.py` | Create/update user by verified JWT identity, reject email conflicts, ensure profile/subscription defaults, complete onboarding | `get_or_create_user`, `complete_onboarding`; legacy `_merge_stale_email_user` is currently unused |
 | `backend/app/services/calorie_calculator.py` | Deadline safety, BMR/TDEE, activity multiplier, weekly-rate clamp, calorie/macro calculation | `validate_deadline`, `calculate_weight_goal`, `estimate_tdee_change` |
 | `backend/app/services/weight_goal_service.py` | Build/deactivate goal snapshots and mirror current calculated goals to profile | `create_weight_goal_snapshot`, `deactivate_active_weight_goals` |
 | `backend/app/api/v1/foods.py`, `food_logs.py` | Authenticated catalogue search/creation and UTC+7 daily/month diary CRUD | Route handlers + Pydantic schemas |
@@ -84,6 +86,6 @@
 
 - Data: current models map the ordered Alembic chain `001`–`012`; effective tables/constraints and per-revision effects are owned by [DATA_FLOW](DATA_FLOW.md).
 - Integrations: Supabase Auth (`security.py`), RevenueCat REST/webhook (`payment_service.py`, `payments.py`), OpenAI/local PTH trong scan/recipes.
-- Backend evidence: `backend/tests/test_usage_service.py`, `backend/tests/test_payments.py`, `backend/tests/test_auth.py` có test source nhưng suite hiện `BLOCKED` trước collection vì local dependencies thiếu; xem [TEST_MATRIX](../04_QUALITY/TEST_MATRIX.md).
+- Backend evidence: `backend/tests/test_auth.py` P0/auth regression và `backend/tests/test_usage_service.py`/`test_payments.py` đều được thu trong full suite `38 passed`; xem [TEST_MATRIX](../04_QUALITY/TEST_MATRIX.md). Đây là local automated evidence, chưa phải production/provider evidence.
 - Mobile contract evidence: `npm.cmd run typecheck`, `i18n:check`, `ui:check`, `subscription:check`, `quota:check` đã pass trong phiên sync; đây là automated/static checks, không phải device/UAT evidence.
 - P1 additions are `CODE_CONFIRMED` by source inspection. No migration, backend test, provider request or runtime flow was executed for P1.
