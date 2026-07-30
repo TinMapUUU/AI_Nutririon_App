@@ -40,17 +40,29 @@ async def sync_user(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(e))
 
     if token_user_id != body.supabase_uid:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="UID mismatch")
-    user = await get_or_create_user(
-        db,
-        body.supabase_uid,
-        body.email,
-        body.name,
-        phone=body.phone,
-        phone_verified=body.phone_verified,
-        email_verified=body.email_verified,
-        locale=body.locale,
-    )
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Identity mismatch")
+
+    verified_email = payload.get("email")
+    if (
+        not isinstance(verified_email, str)
+        or not verified_email
+        or verified_email.casefold() != str(body.email).casefold()
+    ):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Identity mismatch")
+
+    try:
+        user = await get_or_create_user(
+            db,
+            token_user_id,
+            verified_email,
+            body.name,
+            phone=body.phone,
+            phone_verified=body.phone_verified,
+            email_verified=body.email_verified,
+            locale=body.locale,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Identity mismatch") from exc
     return user
 
 

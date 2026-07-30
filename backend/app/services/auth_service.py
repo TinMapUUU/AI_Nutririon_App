@@ -35,7 +35,7 @@ async def get_or_create_user(
 
     if existing_by_id:
         if existing_by_email and existing_by_email.id != existing_by_id.id:
-            return await _merge_stale_email_user(db, existing_by_email, user_id, email, name, existing_by_id)
+            raise ValueError("Identity mismatch")
 
         await _apply_user_identity(
             db,
@@ -52,17 +52,7 @@ async def get_or_create_user(
         return await _get_user_by_id(db, existing_by_id.id) or existing_by_id
 
     if existing_by_email:
-        return await _merge_stale_email_user(
-            db,
-            existing_by_email,
-            user_id,
-            email,
-            name,
-            phone=phone,
-            phone_verified=phone_verified,
-            email_verified=email_verified,
-            locale=locale,
-        )
+        raise ValueError("Identity mismatch")
 
     try:
         return await _insert_new_user(
@@ -139,7 +129,7 @@ async def _recover_user_after_integrity_error(
 
     if existing_by_id:
         if existing_by_email and existing_by_email.id != existing_by_id.id:
-            return await _merge_stale_email_user(db, existing_by_email, user_id, email, name, existing_by_id)
+            raise ValueError("Identity mismatch")
 
         await _apply_user_identity(
             db,
@@ -156,17 +146,7 @@ async def _recover_user_after_integrity_error(
         return await _get_user_by_id(db, existing_by_id.id) or existing_by_id
 
     if existing_by_email:
-        return await _merge_stale_email_user(
-            db,
-            existing_by_email,
-            user_id,
-            email,
-            name,
-            phone=phone,
-            phone_verified=phone_verified,
-            email_verified=email_verified,
-            locale=locale,
-        )
+        raise ValueError("Identity mismatch")
 
     return None
 

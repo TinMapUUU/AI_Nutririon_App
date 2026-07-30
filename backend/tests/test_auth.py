@@ -1,4 +1,6 @@
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from cryptography.hazmat.primitives import serialization
@@ -10,6 +12,8 @@ from jose.utils import base64url_encode
 from app.core import security
 from app.core.security import verify_supabase_token
 from app.main import app
+from app.api.v1 import auth as auth_api
+from app.services import auth_service
 
 
 @pytest.mark.asyncio
@@ -137,3 +141,129 @@ async def test_verify_supabase_token_uses_es256_jwks(monkeypatch):
 
     assert payload["sub"] == "user-es256"
     assert payload["email"] == "es256@example.com"
+
+
+@pytest.mark.asyncio
+async def test_sync_rejects_payload_email_different_from_verified_jwt(monkeypatch):
+    async def fake_verify_supabase_token(token: str) -> dict:
+        assert token == "valid-user-a-token"
+        return {"sub": "user-a", "email": "a@example.com"}
+
+    service_called = False
+
+    async def fake_get_or_create_user(*args, **kwargs):
+        nonlocal service_called
+        service_called = True
+        return {
+            "id": "user-a",
+            "email": "b@example.com",
+            "name": "Alice",
+            "created_at": datetime.now(timezone.utc),
+            "profile": None,
+        }
+
+    monkeypatch.setattr(auth_api, "verify_supabase_token", fake_verify_supabase_token)
+    monkeypatch.setattr(auth_api, "get_or_create_user", fake_get_or_create_user)
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.post(
+            "/api/v1/auth/sync",
+            headers={"Authorization": "Bearer valid-user-a-token"},
+            json={
+                "supabase_uid": "user-a",
+                "email": "b@example.com",
+                "name": "Alice",
+            },
+        )
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Identity mismatch"
+    assert service_called is False
+
+
+@pytest.mark.asyncio
+async def test_get_or_create_user_rejects_email_collision_without_merging(monkeypatch):
+    stale_user = SimpleNamespace(id="user-b", email="b@example.com")
+    merge_stale_email_user = AsyncMock()
+
+    monkeypatch.setattr(auth_service, "_get_user_by_id", AsyncMock(return_value=None))
+    monkeypatch.setattr(auth_service, "_get_user_by_email", AsyncMock(return_value=stale_user))
+    monkeypatch.setattr(auth_service, "_merge_stale_email_user", merge_stale_email_user)
+
+    with pytest.raises(ValueError, match="Identity mismatch"):
+        await auth_service.get_or_create_user(
+            AsyncMock(),
+            "user-a",
+            "b@example.com",
+            "Alice",
+        )
+
+    merge_stale_email_user.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_sync_uses_verified_identity_across_legitimate_account_switch(monkeypatch):
+    identities = {
+        "user-a-token": {"sub": "user-a", "email": "a@example.com"},
+        "user-b-token": {"sub": "user-b", "email": "b@example.com"},
+    }
+    synced_identities: list[tuple[str, str]] = []
+
+    async def fake_verify_supabase_token(token: str) -> dict:
+        return identities[token]
+
+    async def fake_get_or_create_user(db, user_id: str, email: str, name: str, **kwargs):
+        synced_identities.append((user_id, email))
+        return {
+            "id": user_id,
+            "email": email,
+            "name": name,
+            "created_at": datetime.now(timezone.utc),
+            "profile": None,
+        }
+
+    monkeypatch.setattr(auth_api, "verify_supabase_token", fake_verify_supabase_token)
+    monkeypatch.setattr(auth_api, "get_or_create_user", fake_get_or_create_user)
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response_a = await client.post(
+            "/api/v1/auth/sync",
+            headers={"Authorization": "Bearer user-a-token"},
+            json={"supabase_uid": "user-a", "email": "a@example.com", "name": "Alice"},
+        )
+        response_b = await client.post(
+            "/api/v1/auth/sync",
+            headers={"Authorization": "Bearer user-b-token"},
+            json={"supabase_uid": "user-b", "email": "b@example.com", "name": "Bob"},
+        )
+
+    assert response_a.status_code == 200
+    assert response_a.json()["id"] == "user-a"
+    assert response_b.status_code == 200
+    assert response_b.json()["id"] == "user-b"
+    assert synced_identities == [
+        ("user-a", "a@example.com"),
+        ("user-b", "b@example.com"),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_new_user_defaults_use_only_verified_identity(monkeypatch):
+    db = SimpleNamespace(add=MagicMock(), flush=AsyncMock())
+
+    monkeypatch.setattr(auth_service, "_get_user_by_id", AsyncMock(return_value=None))
+    monkeypatch.setattr(auth_service, "_get_user_by_email", AsyncMock(return_value=None))
+
+    user = await auth_service.get_or_create_user(
+        db,
+        "user-a",
+        "a@example.com",
+        "Alice",
+    )
+
+    assert user.id == "user-a"
+    assert user.email == "a@example.com"
+    assert user.profile is not None
+    assert user.profile.user_id == "user-a"
+    assert user.subscription is not None
+    assert user.subscription.user_id == "user-a"
