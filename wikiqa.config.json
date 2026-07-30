@@ -61,6 +61,11 @@
       "name": "configuration",
       "patterns": ["*.json", "*.toml", "*.yaml", "*.yml", ".env.example", "docker-compose.yml"],
       "wiki": ["01_PROJECT/OVERVIEW.md", "02_ARCHITECTURE/SYSTEM_MAP.md", "02_ARCHITECTURE/BACKEND.md", "02_ARCHITECTURE/FRONTEND.md"]
+    },
+    {
+      "name": "repository-governance",
+      "patterns": ["AGENTS.md"],
+      "wiki": ["03_WORKFLOWS/AGENTIC_WORKFLOW.md"]
     }
   ]
 }

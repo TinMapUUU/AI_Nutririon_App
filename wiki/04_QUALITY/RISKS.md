@@ -7,8 +7,8 @@
 ## Risk register
 
 | ID | Ngày | Risk | Area | Mức độ | Mitigation | Status | Link |
-|---|---|---|---|---|---|---|---|
-| RISK-2026-001 | 2026-07-29 | Backend pytest không collect được trong môi trường local vì thiếu `httpx`, `pydantic_settings`; pytest đồng thời cảnh báo `Unknown config option: asyncio_mode` | Quality/backend | High | Dependencies đã được bổ sung trong môi trường xác minh; tiếp tục giữ CI/Docker parity | `VERIFIED` (local mitigation) | [Test Matrix](TEST_MATRIX.md) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| RISK-2026-001 | 2026-07-29 | Backend pytest không collect được trong môi trường local vì thiếu `httpx`, `pydantic_settings`; pytest đồng thời cảnh báo `Unknown config option: asyncio_mode` | Quality/backend | High | Dependencies đã được bổ sung trong môi trường xác minh (local mitigation); tiếp tục giữ CI/Docker parity | `VERIFIED` | [Test Matrix](TEST_MATRIX.md) |
 | RISK-2026-002 | 2026-07-29 | `backend/tests/test_ai_scan.py` và `backend/tests/test_foods.py` là file rỗng; scan, food/diary và recipe không có coverage từ hai file này | Quality/core flows | High | Tạo test thực sự ở task riêng; không coi file tồn tại là evidence | `DETECTED` | [Test Matrix](TEST_MATRIX.md) |
 | RISK-2026-003 | 2026-07-29 | Entitled RevenueCat product chưa map làm quota/payment trả `503` theo fail-closed policy | Payment/quota | High | Giữ exact product/alias mapping ở backend, kiểm tra contract trước deploy, không fallback sang plan đoán | `DETECTED` | [Integrations](../02_ARCHITECTURE/INTEGRATIONS.md) |
 | RISK-2026-004 | 2026-07-29 | Không thấy worker/scheduler cleanup reservation; expired reservations được refund lazy khi có lần reserve sau | Quota/data | Medium | Theo dõi growth của `quota_reservations`; chỉ thêm cleanup job sau khi có yêu cầu/decision riêng | `DETECTED` | [Data Flow](../02_ARCHITECTURE/DATA_FLOW.md) |

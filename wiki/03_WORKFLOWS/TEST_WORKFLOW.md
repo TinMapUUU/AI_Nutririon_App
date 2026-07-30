@@ -6,11 +6,11 @@
 
 1. Agent xác định acceptance criteria.
 2. Developer/agent thay đổi và chạy kiểm tra tập trung.
-3. Trạng thái chuyển `PENDING_USER_TEST` nếu cần người dùng xác nhận.
+3. Bug giữ `OPEN` hoặc chuyển `IN_PROGRESS` nếu cần người dùng xác nhận; ghi `PENDING_USER_TEST` ở phần evidence, không dùng làm status.
 4. Người dùng trả kết quả và môi trường.
-5. Skill chuyển `VERIFIED` hoặc `REOPENED`.
+5. Skill chuyển `VERIFIED` khi pass hoặc `IN_PROGRESS` khi fail/cần xử lý tiếp.
 6. Skill đồng bộ đúng trang liên quan.
-7. Chỉ `CLOSED` sau audit tài liệu.
+7. Chỉ dùng `CLOSED` cho lifecycle page/report sau audit; bug giữ `VERIFIED` hoặc `WONT_FIX`.
 
 ## Handoff format
 
