@@ -34,10 +34,23 @@ class RedisTestContext:
         self.keys.add(value)
         return value
 
+    async def scan_keys(self, match: str) -> set[str]:
+        cursor = 0
+        keys: set[str] = set()
+        while True:
+            cursor, batch = await self.client.scan(
+                cursor=cursor,
+                match=match,
+                count=100,
+            )
+            keys.update(batch)
+            if cursor == 0:
+                return keys
+
     async def collect_keys(self) -> list[str]:
-        keys = [key async for key in self.client.scan_iter(match=f"{self.prefix}*")]
+        keys = await self.scan_keys(f"{self.prefix}*")
         self.keys.update(keys)
-        return keys
+        return sorted(keys)
 
 
 @pytest.fixture
@@ -319,12 +332,16 @@ class AuthDbResult:
 
 
 class AuthDb:
-    def __init__(self, user):
+    def __init__(self, user, calls: dict[str, int] | None = None):
         self.user = user
+        self.calls = calls
         self.execute_count = 0
 
     async def execute(self, _query):
         self.execute_count += 1
+        if self.calls is not None and self.execute_count > 1:
+            self.calls["business"] += 1
+            raise AssertionError("business database path must not run before 429")
         return AuthDbResult(self.user)
 
 
@@ -333,7 +350,7 @@ async def auth_db_factory(user_id: str):
 
 
 @pytest.mark.asyncio
-async def test_six_routes_rate_limit_before_quota(redis_context, monkeypatch):
+async def test_six_routes_rate_limit_before_quota(redis_context, monkeypatch, caplog):
     context = redis_context
     secret = "redis-integration-test-secret"
     supabase_url = "https://redis-integration-test.supabase.co"
@@ -355,40 +372,45 @@ async def test_six_routes_rate_limit_before_quota(redis_context, monkeypatch):
     monkeypatch.setattr(security.settings, "SUPABASE_URL", supabase_url)
     monkeypatch.setattr(main_app.state, "redis", redis_context.client, raising=False)
 
+    calls = {"quota": 0, "provider": 0, "business": 0}
+    auth_databases: list[AuthDb] = []
+
     async def fake_db():
-        yield AuthDb(SimpleNamespace(id=user_id, profile=None))
+        database = AuthDb(
+            SimpleNamespace(id=user_id, profile=None),
+            calls=calls,
+        )
+        auth_databases.append(database)
+        yield database
+
+    @asynccontextmanager
+    async def ai_quota_spy(*_args, **_kwargs):
+        calls["quota"] += 1
+        raise AssertionError("ai scan quota must not run before 429")
+        yield
+
+    async def recipe_quota_spy(*_args, **_kwargs):
+        calls["quota"] += 1
+        raise AssertionError("recipe quota must not run before 429")
+
+    async def provider_spy(*_args, **_kwargs):
+        calls["provider"] += 1
+        raise AssertionError("provider path must not run before 429")
+
+    async def business_spy(*_args, **_kwargs):
+        calls["business"] += 1
+        raise AssertionError("business path must not run before 429")
 
     main_app.dependency_overrides[get_db] = fake_db
-    monkeypatch.setattr(
-        ai_scan,
-        "quota_reservation",
-        lambda *_args, **_kwargs: (_ for _ in ()).throw(
-            AssertionError("ai scan quota must not run after 429")
-        ),
-    )
-    monkeypatch.setattr(
-        recipes,
-        "reserve_quota",
-        lambda *_args, **_kwargs: (_ for _ in ()).throw(
-            AssertionError("recipe quota must not run after 429")
-        ),
-    )
+    monkeypatch.setattr(ai_scan, "quota_reservation", ai_quota_spy)
+    monkeypatch.setattr(ai_scan, "_scan_food_impl", business_spy)
+    monkeypatch.setattr(recipes, "reserve_quota", recipe_quota_spy)
+    monkeypatch.setattr(recipes, "fetch_url_content", provider_spy)
+    monkeypatch.setattr(recipes, "lookup_recipe_from_name", provider_spy)
+    monkeypatch.setattr(recipes, "request_openai_json", provider_spy)
+    monkeypatch.setattr(recipes, "read_recipe_image", business_spy)
+    monkeypatch.setattr(recipes, "build_profile_context", business_spy)
 
-    current_window = int(rate_limit_module.time()) // 60
-    limits = {
-        "ai_scan": 10,
-        "ai_scan_confirm": 20,
-        "recipe_gen": 5,
-        "recipe_opt": 5,
-    }
-    for endpoint_key, limit in limits.items():
-        await redis_context.client.set(
-            context.key(endpoint_key, current_window),
-            limit,
-            ex=60,
-        )
-
-    headers = {"Authorization": f"Bearer {token}"}
     requests = [
         ("post", "/api/v1/ai-scan/", {"files": {"file": ("food.jpg", b"data", "image/jpeg")}, "data": {"locale": "vi"}}, "ai_scan"),
         (
@@ -410,6 +432,12 @@ async def test_six_routes_rate_limit_before_quota(redis_context, monkeypatch):
         ("post", "/api/v1/recipes/generate-from-name", {"json": {"dish_name": "pho", "locale": "vi"}}, "recipe_gen"),
         ("post", "/api/v1/recipes/optimize", {"json": {"recipe_text": "recipe", "kcal": 500, "servings": 1, "ingredients": [], "locale": "vi"}}, "recipe_opt"),
     ]
+    limits = {
+        "ai_scan": 10,
+        "ai_scan_confirm": 20,
+        "recipe_gen": 5,
+        "recipe_opt": 5,
+    }
 
     try:
         async with AsyncClient(
@@ -417,11 +445,63 @@ async def test_six_routes_rate_limit_before_quota(redis_context, monkeypatch):
             base_url="http://test",
         ) as client:
             for method, path, kwargs, _endpoint_key in requests:
+                keys_before = await context.scan_keys("rl:*")
+                calls_before = calls.copy()
+                databases_before = len(auth_databases)
+
+                response = await getattr(client, method)(path, **kwargs)
+
+                keys_after = await context.scan_keys("rl:*")
+                new_keys = keys_after - keys_before
+                context.keys.update(new_keys)
+                assert response.status_code == 403, (path, response.text)
+                assert response.status_code != 422
+                assert not new_keys, (path, len(new_keys))
+                assert calls == calls_before, (path, calls)
+                assert len(auth_databases) == databases_before
+
+                serialized = response.text
+                assert user_id not in serialized
+                assert "rl:" not in serialized
+                assert "redis://" not in serialized
+
+            current_window = int(rate_limit_module.time()) // 60
+            for endpoint_key, limit in limits.items():
+                await redis_context.client.set(
+                    context.key(endpoint_key, current_window),
+                    limit,
+                    ex=60,
+                )
+
+            headers = {"Authorization": f"Bearer {token}"}
+            for method, path, kwargs, endpoint_key in requests:
+                calls_before = calls.copy()
+                databases_before = len(auth_databases)
                 response = await getattr(client, method)(path, headers=headers, **kwargs)
                 assert response.status_code == 429, (path, response.text)
+                assert response.headers["content-type"].startswith("application/json")
+                detail = response.json()["detail"]
+                assert detail["code"] == "rate_limit_exceeded"
+                assert detail["limit"] == limits[endpoint_key]
+                assert detail["window_seconds"] == 60
+                assert detail["retry_after_seconds"] > 0
+                assert response.headers["Retry-After"] == str(
+                    detail["retry_after_seconds"]
+                )
+                assert calls == calls_before, (path, calls)
+                assert len(auth_databases) == databases_before + 1
+                assert auth_databases[-1].execute_count == 1
+
                 serialized = json.dumps(response.json())
                 assert user_id not in serialized
                 assert "rl:" not in serialized
+                assert "redis://" not in serialized
+                assert token not in serialized
+
+        assert user_id not in caplog.text
+        assert "rl:" not in caplog.text
+        assert "redis://" not in caplog.text
+        assert token not in caplog.text
     finally:
         main_app.dependency_overrides.pop(get_db, None)
 
