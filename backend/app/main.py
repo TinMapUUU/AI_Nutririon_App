@@ -3,6 +3,7 @@ import logging
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from redis.asyncio import Redis
 from app.core.config import settings
 from app.core.database import engine, Base
 from app.api.router import api_router
@@ -13,12 +14,16 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    app.state.redis = Redis.from_url(settings.REDIS_URL, decode_responses=True)
     app.state.local_model = LocalModelService()
     try:
         app.state.local_model.load()
     except Exception as exc:
         logger.warning("Local food classifier disabled: %s", exc)
-    yield
+    try:
+        yield
+    finally:
+        await app.state.redis.aclose()
 
 
 app = FastAPI(

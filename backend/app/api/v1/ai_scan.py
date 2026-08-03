@@ -12,6 +12,7 @@ from sqlalchemy import select, func, and_, or_
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.core.config import settings
+from app.core.rate_limit import get_rate_limiter
 from app.models.user import User
 from app.models.food import CuisineType, Food, FoodDatabaseVN, FoodSource
 from app.models.food_log import FoodLog, MealType
@@ -289,7 +290,12 @@ async def test_local_scan(request: Request, file: UploadFile = File(...)):
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Local prediction failed: {str(exc)}")
 
 
-@router.post("/", response_model=AIScanResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/",
+    response_model=AIScanResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(get_rate_limiter("ai_scan", 10, 60))],
+)
 async def scan_food(
     request: Request,
     file: UploadFile = File(...),
@@ -398,7 +404,11 @@ async def _scan_food_impl(
         )
 
 
-@router.post("/confirm", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/confirm",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(get_rate_limiter("ai_scan_confirm", 20, 60))],
+)
 async def confirm_scan(
     body: ConfirmScanRequest,
     current_user: User = Depends(get_current_user),

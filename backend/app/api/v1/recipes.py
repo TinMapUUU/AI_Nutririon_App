@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
+from app.core.rate_limit import get_rate_limiter
 from app.models.food import FoodDatabaseVN
 from app.models.payment import UsageActionType, UsagePoolType
 from app.models.recipe import Recipe
@@ -1349,7 +1350,11 @@ def apply_recipe_body(recipe: Recipe, body: RecipeCreate | RecipeUpdate) -> None
     recipe.pinned = body.pinned
 
 
-@router.post("/generate-from-url", response_model=RecipeGeneratedResponse)
+@router.post(
+    "/generate-from-url",
+    response_model=RecipeGeneratedResponse,
+    dependencies=[Depends(get_rate_limiter("recipe_gen", 5, 60))],
+)
 async def generate_recipe_from_url(
     body: RecipeGenerateFromUrlRequest,
     request: Request,
@@ -1549,7 +1554,11 @@ async def identify_dish_from_image(
         ) from exc
 
 
-@router.post("/generate-from-image", response_model=RecipeGeneratedResponse)
+@router.post(
+    "/generate-from-image",
+    response_model=RecipeGeneratedResponse,
+    dependencies=[Depends(get_rate_limiter("recipe_gen", 5, 60))],
+)
 async def generate_recipe_from_image(
     request: Request,
     file: UploadFile = File(...),
@@ -1665,7 +1674,11 @@ async def generate_recipe_from_image(
         ) from exc
 
 
-@router.post("/generate-from-name", response_model=RecipeGeneratedResponse)
+@router.post(
+    "/generate-from-name",
+    response_model=RecipeGeneratedResponse,
+    dependencies=[Depends(get_rate_limiter("recipe_gen", 5, 60))],
+)
 async def generate_recipe_from_name(
     body: RecipeGenerateFromNameRequest,
     request: Request,
@@ -1718,7 +1731,11 @@ async def generate_recipe_from_name(
         ) from exc
 
 
-@router.post("/optimize", response_model=RecipeOptimizeResponse)
+@router.post(
+    "/optimize",
+    response_model=RecipeOptimizeResponse,
+    dependencies=[Depends(get_rate_limiter("recipe_opt", 5, 60))],
+)
 async def optimize_recipe(
     body: RecipeOptimizeRequest,
     request: Request,
