@@ -22,6 +22,15 @@
 - Manual scenarios were verified through local ASGI/unit simulation only. No real Supabase, RevenueCat, device, production or user-acceptance evidence is claimed.
 - Mobile TypeScript was not run because the auth sync request/response contract did not change.
 
+## Evidence update · 2026-08-03
+
+> 2026-08-03 · Status: VERIFIED · Scope: RL-01/RL-03 rate-limit remediation and real-Redis regression protection · Source: executed backend/security closeout evidence
+
+- RL-01/RL-03 được ghi `VERIFIED` trong [Bug register](../04_QUALITY/BUGS.md); closeout report đã đồng bộ nên remediation lifecycle là `CLOSED`.
+- Evidence: fail-before `3 failed, 6 deselected`; unit `5 passed`; real Redis `9 passed, 0 skipped`; full backend `51 passed, 1 skipped`; clean-image targeted `14 passed, 0 skipped`.
+- Clean build exit `0`, clean runtime health HTTP `200`, graceful shutdown exit `0`, Redis cleanup 0 test keys và 0 temporary ACL users.
+- Skip duy nhất là mobile-manifest test ngoài real-Redis suite và ngoài remediation scope. Không có user UAT hoặc production GO được suy ra từ các kết quả này.
+
 ## Nguồn legacy được bảo toàn
 
 - [Legacy conventions](../_archive/legacy-2026-07-29/06-conventions.md) là historical workflow/runbook source. Wiki Gate và test evidence hiện hành phải theo owner pages, không theo mapping flat-wiki cũ.

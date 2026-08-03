@@ -11,7 +11,7 @@
 | OpenAI | Remote GPT-4o food scan and recipe AI | Backend only; mobile sends API request to backend | Scan maps AI exception to `502`; recipe routes refund reservation and return controlled `422` | AI scan/recipes | API key/availability/cost; no key values in wiki |
 | Local `.pth` model | Local food/recipe identification before remote AI | Backend app state loads model; mobile only sees response | Unavailable/low confidence falls through to remote path; local scan usage cost is `0.0` but still reserves request quota | AI scan/recipes | Calibration and model availability not runtime verified |
 | Stripe | Existing web checkout/webhook path | Backend `subscriptions.py` and Stripe secret boundary | Webhook signature validation; payment production state not checked in this sync | Web subscription | Parallel RevenueCat/Stripe states require reconciliation |
-| Redis | Compose service available at local infra | `docker-compose.yml`; no current app consumer identified | No application failure path found | Infrastructure | Deployed dependency without identified consumer; do not claim active cache/queue use |
+| Redis | Rate-limit counter/TTL cho AI routes | Backend `app.state.redis` và `backend/app/core/rate_limit.py` | Fail-open hiện hành khi operational error; RL-02 startup policy ngoài scope | AI resource control | Raw identity key, outage cost exposure và broader anti-automation là residual risks |
 
 ### Quota and payment boundary
 

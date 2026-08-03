@@ -21,6 +21,7 @@
 - Deadline UI currently uses local validators. `mobile/lib/api.ts::validateDeadline()` exposes `/profile/validate-deadline`, but no screen caller is present; create/update paths still recalculate on backend.
 - Food and recipe mutations refresh their primary state; calendar dots, usage and provider sync may retry independently.
 - Recipe create/optimize and nutrition scan reserve quota before external work, then complete or refund through `usage_service.py`.
+- RL-01/RL-03 rate-limit dependency chạy trước quota trên sáu AI routes; Redis counter/TTL atomicity đã `VERIFIED`, nhưng fail-open và multidimensional anti-automation vẫn là residual boundary.
 - Source inspection confirms wiring only. No row represents UAT, Success or production verification.
 
 ## Nguồn legacy được bảo toàn

@@ -15,7 +15,7 @@ flowchart LR
   API -->|subscriber REST| RC
   RC -->|webhook| API
   API --> ST[Stripe]
-  R[(Redis 7)] -. no current consumer .-> API
+  R[(Redis 7)] -->|fixed-window counters / TTL| API
   CI[Backend GitHub Actions] -->|migrate/test/lint| API
 ```
 
@@ -31,7 +31,7 @@ flowchart LR
 | OpenAI | Remote food analysis and recipe generation/optimization | User identity or quota accounting |
 | RevenueCat | Native product/customer state | Backend plan mapping and quota policy |
 | Stripe | Web checkout/webhook path | Native purchase/restore |
-| Redis | Declared Compose service only | No code-confirmed cache, queue or worker responsibility |
+| Redis | Shared fixed-window rate-limit counters và TTL cho AI routes | Không phải cache/queue/worker; startup policy và outage policy ngoài RL-01/RL-03 |
 
 ## Entry points
 
@@ -49,7 +49,7 @@ flowchart LR
 - Required for basic backend boot: a valid `DATABASE_URL`; provider paths additionally depend on their named configuration.
 - Supabase verification supports HS256, JWKS and remote fallback as documented in [API Flow](API_FLOW.md).
 - RevenueCat, Stripe and OpenAI failures are translated at API boundaries; no provider runtime success is asserted.
-- `ANTHROPIC_API_KEY`, S3 settings and Redis exist as config/infrastructure declarations without a current application consumer.
+- `ANTHROPIC_API_KEY` và S3 settings vẫn là declarations chưa có consumer; Redis có consumer là `backend/app/core/rate_limit.py`.
 
 ## Mapping đến feature
 

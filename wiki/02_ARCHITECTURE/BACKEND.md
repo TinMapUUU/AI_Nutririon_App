@@ -4,6 +4,8 @@
 
 > 2026-07-30 · Status: VERIFIED · Scope: P0 auth/sync service trust boundary · Source: current backend code, regression tests and compile check
 
+> 2026-08-03 · Status: VERIFIED · Scope: bounded RL-01/RL-03 Redis rate-limit remediation · Source: backend/security closeout, real-Redis suite, clean image and runtime evidence
+
 ## Services và responsibilities
 
 | Module | Trách nhiệm | Evidence |
@@ -47,6 +49,14 @@
 | `POST/GET/PUT/PATCH/DELETE` | `/api/v1/recipes/*` | Bearer | `recipes.py` | Generated draft contracts plus owned recipe library |
 | `GET/POST` | `/api/v1/subscriptions/*` | Mixed | `subscriptions.py` | Stripe web read/checkout/webhook |
 | `GET` | `/api/v1/languages*` | Public | `languages.py` | Bundled options/active remote pack; missing pack `404` |
+
+## AI rate-limit boundary (RL-01/RL-03)
+
+- `backend/app/core/rate_limit.py` tạo key fixed-window theo verified user identity, endpoint key và bucket; `INCR` và `EXPIRE` chạy trong cùng Redis transaction.
+- Kết quả expiry được kiểm tra để counter mới không tồn tại với TTL không hợp lệ. Legacy key `TTL=-1` được repair khi có request; không có startup cleanup trong scope này.
+- Rate-limit dependency chạy trước business handler/quota trên sáu route: `/api/v1/ai-scan/`, `/api/v1/ai-scan/confirm`, `generate-from-url`, `generate-from-image`, `generate-from-name`, `optimize`.
+- Redis failure vẫn fail-open theo policy hiện hành. Đây là bounded state-integrity/regression remediation, không phải xác nhận toàn bộ rate limiting hoặc anti-automation.
+- Evidence chi tiết nằm trong [RL-01/RL-03 closeout](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md) và [Test Matrix](../04_QUALITY/TEST_MATRIX.md).
 
 ## Business rules
 

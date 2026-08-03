@@ -10,6 +10,16 @@
 
 P0 `/auth/sync` cross-account identity trust is `FIXED` and `VERIFIED` by automated tests. This does not certify the whole security layer, production readiness, Supabase/RevenueCat runtime, or release acceptance.
 
+## Bounded remediation gate · RL-01/RL-03
+
+| Area | Evidence | Status |
+| --- | --- | --- |
+| Redis counter/TTL atomicity | Backend/security closeout `VERIFIED`; ACL fault state safe; legacy repair and concurrency pass | `GO` |
+| Persistent real-Redis regression protection | `9 passed, 0 skipped`; clean-image targeted `14 passed, 0 skipped` | `GO` |
+| Remediation boundary | Only RL-01/RL-03; no claim for full rate limiting, anti-automation or application security | `BOUNDED` |
+
+`GO` ở trên chỉ là remediation release decision cho RL-01/RL-03. Overall application release, production deployment/rollback, residual risks và user acceptance vẫn không được đóng bởi record này.
+
 ## Gate phát hành
 
 | Area | Điều kiện | Evidence | Status |

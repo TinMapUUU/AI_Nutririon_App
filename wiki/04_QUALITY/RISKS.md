@@ -4,6 +4,8 @@
 
 > 2026-07-30 · Status: TRIAGED · Scope: P0 auth closeout plus remaining security, integration and concurrency risks · Source: user-provided P0 evidence, current code/tests and explicit remaining-risk list
 
+> 2026-08-03 · Status: TRIAGED · Scope: RL-01/RL-03 remediation closeout and residual rate-limiting risks · Source: backend/security closeout evidence and current owner pages
+
 ## Risk register
 
 | ID | Ngày | Risk | Area | Mức độ | Mitigation | Status | Link |
@@ -20,6 +22,24 @@
 | RISK-2026-010 | 2026-07-30 | Upload/image payload limits và resource abuse boundary chưa được xác nhận đầy đủ | Upload/security | High | Chốt byte/pixel/content-type/time limits và test rejection trong task riêng | `DETECTED` | [Test Matrix](TEST_MATRIX.md) |
 | RISK-2026-011 | 2026-07-30 | Exception sanitization chưa được kiểm chứng end-to-end cho mọi auth/payment/AI path | API/security | High | Bổ sung error contract tests, bảo đảm không lộ stack trace/provider detail | `DETECTED` | [API Flow](../02_ARCHITECTURE/API_FLOW.md) |
 | RISK-2026-012 | 2026-07-30 | Chưa có đủ quota concurrency tests dưới tranh chấp request đồng thời | Quota/data | High | Bổ sung integration tests với PostgreSQL advisory lock và concurrent reservations | `DETECTED` | [Test Matrix](TEST_MATRIX.md) |
+
+## RL-01/RL-03 residual-risk records
+
+RL-01 và RL-03 đã `VERIFIED` trong remediation scope. Các record dưới đây vẫn `DETECTED`, không được coi là risk acceptance và cần task/decision riêng.
+
+RISK-2026-009 vẫn là broad risk về coverage/rate limiting ngoài bounded RL-01/RL-03; không dùng closeout này để chuyển toàn bộ risk đó thành `VERIFIED`.
+
+| ID | Ngày | Risk | Area | Mức độ | Mitigation | Status | Link |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| RISK-2026-013 | 2026-08-03 | RL-02: Docker startup policy và Redis dependency readiness chưa là remediation scope | Infrastructure/release | High | Task riêng cho startup/readiness policy; không thay đổi trong RL-01/RL-03 | `DETECTED` | [RL-01/RL-03 closeout](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md) |
+| RISK-2026-014 | 2026-08-03 | RL-04: broad `except Exception` có thể che lỗi logic ngoài operational Redis errors | Backend/security | Medium | Review/patch riêng; remediation này không thay đổi exception policy | `DETECTED` | [RL-01/RL-03 closeout](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md) |
+| RISK-2026-015 | 2026-08-03 | Account farming có thể vượt qua per-account limit | Anti-automation/AI cost | High | Account/device/risk-signal controls riêng; không claim full anti-automation | `DETECTED` | [RL-01/RL-03 closeout](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md) |
+| RISK-2026-016 | 2026-08-03 | Token sharing làm nhiều client dùng chung identity đã verify | Anti-automation/identity | High | Session/token sharing controls riêng; không thay đổi identity policy | `DETECTED` | [RL-01/RL-03 closeout](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md) |
+| RISK-2026-017 | 2026-08-03 | IP rotation làm suy yếu dimension IP khi account limit bị abuse | Anti-automation/network | Medium | Multidimensional throttling/risk detection riêng; không dùng IP-only claim | `DETECTED` | [RL-01/RL-03 closeout](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md) |
+| RISK-2026-018 | 2026-08-03 | Unauthenticated IP fallback không reachable trong flow hiện tại | API/anti-automation | Medium | Xác minh reachability và policy trong task riêng; không coi fallback là control đã có | `DETECTED` | [RL-01/RL-03 closeout](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md) |
+| RISK-2026-019 | 2026-08-03 | AI cost exposure khi Redis outage do fail-open | AI/cost/availability | High | Giữ nguyên fail-open policy; policy decision và cost fallback riêng | `DETECTED` | [Security closeout](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md) |
+| RISK-2026-020 | 2026-08-03 | Raw identity trong Redis key có thể tạo privacy/cardinality exposure | Backend/privacy | Medium | Key-format redesign/PII minimization riêng; không thay đổi trong RL-01/RL-03 | `DETECTED` | [Security closeout](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md) |
+| RISK-2026-021 | 2026-08-03 | Recipe logs ngoài limiter chưa được review redaction | Observability/privacy | Medium | Logging review riêng; không claim limiter patch xử lý recipe logs | `DETECTED` | [Security closeout](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md) |
 
 ## Evidence boundary
 

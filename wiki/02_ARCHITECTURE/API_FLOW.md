@@ -4,6 +4,8 @@
 
 > 2026-07-30 · Status: VERIFIED · Scope: P0 `/auth/sync` identity trust contract · Source: current route/service code and automated backend evidence
 
+> 2026-08-03 · Status: VERIFIED · Scope: bounded RL-01/RL-03 AI rate-limit guard and regression contract · Source: current route decorators, limiter tests, real Redis and clean runtime evidence
+
 ## Danh sách API
 
 | API | Caller | Handler | Service | Data/provider | Response/error | Feature |
@@ -124,6 +126,14 @@ All AI route HTTP/error exits refund a live reservation. `RecipeGeneratedRespons
 - `/languages` và `/languages/{locale}/translations` hiện không yêu cầu Bearer trong route; không giữ claim legacy `Auth: Có`.
 - `/ai-scan/test-local` also has no current-user dependency and is documented as a diagnostic route, not a production recommendation.
 - API contract được xác nhận bằng route/schema/source inspection; `/auth/sync` contract không đổi. Backend suite P0 hiện đã `AUTOMATED_TESTED`; device purchase/restore, payment/webhook runtime và production behavior vẫn `UNKNOWN`.
+
+### AI rate-limit guard (bounded RL-01/RL-03)
+
+- Sáu route AI được gắn limiter dependency trước business handler và quota reservation: `ai-scan/`, `ai-scan/confirm`, `recipes/generate-from-url`, `recipes/generate-from-image`, `recipes/generate-from-name`, `recipes/optimize`.
+- Counter dùng Redis fixed-window key; `INCR` + `EXPIRE` là một transaction và expiry result phải hợp lệ. Redis operational error vẫn fail-open theo policy hiện hành.
+- Request vượt limit trả HTTP 429 với `Retry-After` và structured detail hiện hành; integration test xác nhận 429 xảy ra trước quota consumption.
+- Scope này không đóng toàn bộ rate limiting, raw identity key risk, account/device abuse, IP rotation hoặc AI cost exposure khi Redis outage.
+- [RL-01/RL-03 closeout report](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md)
 
 ## Nguồn legacy được bảo toàn
 

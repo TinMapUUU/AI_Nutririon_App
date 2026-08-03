@@ -23,7 +23,7 @@
 ## Ngoài phạm vi
 
 - Không có code-confirmed coach/meal-plan API dù `ANTHROPIC_API_KEY`, package `anthropic` và bảng `meal_plans` tồn tại.
-- Không thấy consumer hiện hành cho Redis hoặc S3 settings; không mô tả chúng là cache/queue/storage đang hoạt động.
+- Redis hiện có consumer code-confirmed là fixed-window rate limiter của backend; S3 settings vẫn chưa có consumer, không mô tả chúng là storage đang hoạt động.
 - Production deployment, live provider state, app-store acceptance và user acceptance đều `UNKNOWN`.
 
 ## Công nghệ chính
@@ -36,7 +36,7 @@
 | Identity/i18n | Supabase JS 2.45, backend JWT verification, i18next/react-i18next | mobile dependencies, `security.py`, `mobile/lib/i18n.ts` |
 | AI | OpenAI client 1.30 + GPT-4o flows; Torch/Torchvision local `.pth` classifier | `ai_service.py`, `recipes.py`, `local_model_service.py`, requirements |
 | Payment | RevenueCat React Native SDK 10.4 + backend REST/webhook; Stripe 9.9 web path | mobile services/stores, `payment_service.py`, `subscription_service.py` |
-| Local infrastructure | Docker Compose: PostgreSQL, Redis, backend | `docker-compose.yml`; Redis has no identified application consumer |
+| Local infrastructure | Docker Compose: PostgreSQL, Redis, backend | `docker-compose.yml`; Redis phục vụ backend rate limiter |
 | CI | Non-empty backend GitHub Actions workflow: migration, pytest, Ruff | `.github/workflows/backend-ci.yml`; `mobile-ci.yml` is empty |
 
 ## Environment names

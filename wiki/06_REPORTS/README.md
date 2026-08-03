@@ -21,4 +21,5 @@ Báo cáo không thay thế các trang owner ổn định.
 | 2026-07-29 | Phân loại tài liệu — migration và project review | `REVIEW` | Superseded bởi recovery record; giữ historical | [Mở](2026-07-29-project-review-classification.md) |
 | 2026-07-29 | Inventory migration | `MIGRATION` | Superseded bởi recovery record; giữ historical | [Mở](2026-07-29-wiki-migration-inventory.md) |
 | 2026-07-30 | P0 `/auth/sync` security review | `REVIEW` | P0 fixed/verified by automated tests; production/provider boundary remains open | [Mở](2026-07-30-p0-auth-sync-security-review.md) |
+| 2026-08-03 | RL-01/RL-03 rate limiting closeout | `REVIEW` | Bounded Redis counter/TTL remediation and real-Redis regression protection; not whole-app GO | [Mở](2026-08-03-rate-limit-rl01-rl03-closeout.md) |
 <!-- WIKIQA:REPORT_ROWS -->
