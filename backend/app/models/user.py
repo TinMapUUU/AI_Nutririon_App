@@ -1,6 +1,7 @@
 import enum
 import uuid
 from datetime import date, datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import Boolean, Date, DateTime, Enum as SAEnum, Float, ForeignKey, Index, Integer, JSON, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
@@ -8,6 +9,14 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
+
+if TYPE_CHECKING:
+    from app.models.ai_scan import AIScan
+    from app.models.food_log import FoodLog
+    from app.models.meal_plan import MealPlan
+    from app.models.recipe import Recipe
+    from app.models.subscription import Subscription
+    from app.models.weight_goal import WeightGoal
 
 
 class Gender(str, enum.Enum):

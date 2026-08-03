@@ -21,7 +21,6 @@ from app.models.subscription import Subscription, SubscriptionPlan, Subscription
 from app.models.payment import UsageActionType, UsagePoolType
 from app.schemas.ai_scan import AIScanResponse, AIScanResult, ConfirmScanRequest
 from app.services.ai_service import analyze_food_image, encode_image_to_base64
-from app.services.payment_service import get_subscription_by_user_id, is_entitled
 from app.services.usage_service import complete_quota_reservation, quota_reservation
 
 router = APIRouter()

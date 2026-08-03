@@ -5,7 +5,6 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from redis.asyncio import Redis
 from app.core.config import settings
-from app.core.database import engine, Base
 from app.api.router import api_router
 from app.services.local_model_service import LocalModelService
 
