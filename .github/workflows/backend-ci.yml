@@ -2,15 +2,24 @@ name: Backend CI
 
 on:
   push:
-    branches: [main, develop]
-    paths: [backend/**]
+    branches: [master]
+    paths:
+      - backend/**
+      - docker-compose.yml
+      - .github/workflows/backend-ci.yml
   pull_request:
-    branches: [main]
-    paths: [backend/**]
+    branches: [master]
+    paths:
+      - backend/**
+      - docker-compose.yml
+      - .github/workflows/backend-ci.yml
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      REDIS_URL: redis://localhost:6379/0
+      TEST_REDIS_URL: redis://localhost:6379/15
 
     services:
       postgres:
@@ -24,6 +33,15 @@ jobs:
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
           --health-timeout 5s
           --health-retries 5
 
@@ -55,7 +73,21 @@ jobs:
           REVENUECAT_API_KEY: placeholder
         run: alembic upgrade head
 
-      - name: Run tests
+      - name: Run real-Redis integration tests
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql+asyncpg://postgres:password@localhost:5432/ai_nutrition_test
+          SUPABASE_URL: https://placeholder.supabase.co
+          SUPABASE_SERVICE_KEY: placeholder
+          SUPABASE_JWT_SECRET: placeholder-secret-at-least-32-chars-long
+          OPENAI_API_KEY: placeholder
+          ANTHROPIC_API_KEY: placeholder
+          STRIPE_SECRET_KEY: sk_test_placeholder
+          STRIPE_WEBHOOK_SECRET: whsec_placeholder
+          REVENUECAT_API_KEY: placeholder
+        run: pytest tests/test_rate_limit_redis.py -v
+
+      - name: Run full backend suite
         working-directory: backend
         env:
           DATABASE_URL: postgresql+asyncpg://postgres:password@localhost:5432/ai_nutrition_test
