@@ -1,10 +1,15 @@
 import uuid
 from datetime import datetime
+from typing import TYPE_CHECKING
 from sqlalchemy import Text, DateTime, ForeignKey, Boolean, Enum as SAEnum, Float, Index, Integer
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from app.core.database import Base
 import enum
+
+if TYPE_CHECKING:
+    from app.models.food import Food
+    from app.models.user import User
 
 
 class ScanModel(str, enum.Enum):

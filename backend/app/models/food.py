@@ -1,10 +1,14 @@
 import uuid
 from datetime import datetime
+from typing import TYPE_CHECKING
 from sqlalchemy import String, Float, Boolean, DateTime, Enum as SAEnum, ForeignKey, Index, Integer, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from app.core.database import Base
 import enum
+
+if TYPE_CHECKING:
+    from app.models.food_log import FoodLog
 
 
 class FoodSource(str, enum.Enum):

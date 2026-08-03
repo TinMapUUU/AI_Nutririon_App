@@ -1,10 +1,16 @@
 import uuid
 from datetime import datetime
+from typing import TYPE_CHECKING
 from sqlalchemy import CheckConstraint, DateTime, Enum as SAEnum, Float, ForeignKey, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import UUID
 from app.core.database import Base
 import enum
+
+if TYPE_CHECKING:
+    from app.models.food import Food
+    from app.models.recipe import Recipe
+    from app.models.user import User
 
 
 class MealType(str, enum.Enum):
