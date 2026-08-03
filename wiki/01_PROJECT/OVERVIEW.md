@@ -2,6 +2,8 @@
 
 > 2026-07-29 · Status: TRIAGED · Scope: P1 project stack/config/runbook · Source: user-approved P1, current code, dependency manifests, env examples, Docker/CI config and README
 
+> 2026-08-03 · Status: VERIFIED · Scope: merged backend CI baseline and Redis integration gate · Source: master merge commits `e21750e`/`a4f7f9f`, current workflow and user-provided hosted CI results
+
 ## Mục tiêu
 
 - Ứng dụng dinh dưỡng có tài khoản, hồ sơ mục tiêu, nhật ký món ăn, AI food scan, recipe AI và subscription/quota.
@@ -37,7 +39,7 @@
 | AI | OpenAI client 1.30 + GPT-4o flows; Torch/Torchvision local `.pth` classifier | `ai_service.py`, `recipes.py`, `local_model_service.py`, requirements |
 | Payment | RevenueCat React Native SDK 10.4 + backend REST/webhook; Stripe 9.9 web path | mobile services/stores, `payment_service.py`, `subscription_service.py` |
 | Local infrastructure | Docker Compose: PostgreSQL, Redis, backend | `docker-compose.yml`; Redis phục vụ backend rate limiter |
-| CI | Non-empty backend GitHub Actions workflow: migration, pytest, Ruff | `.github/workflows/backend-ci.yml`; `mobile-ci.yml` is empty |
+| CI | Backend GitHub Actions trên `master`: migration, real-Redis integration, full pytest, Ruff | `.github/workflows/backend-ci.yml`; hosted lint/test `PASSED`; `mobile-ci.yml` is empty |
 
 ## Environment names
 
@@ -62,7 +64,7 @@ Chỉ ghi tên biến; không ghi hoặc xác nhận giá trị secret.
 | Mobile dev | `cd mobile`, `npm run start`, `npm run android`, `npm run ios`, `npm run web` | `mobile/package.json` |
 | Development Build reset | `npx expo start --dev-client --clear` | README |
 | Repository checks | `npm run typecheck`, `npm run i18n:check`, `npm run ui:check`, `npm run api:check`, `npm run subscription:check`, `npm run quota:check` | package scripts; P1 does not claim a new execution |
-| Backend CI commands | `alembic upgrade head`, `pytest tests/ -v --tb=short`, `ruff check backend/app --select E,F,W --ignore E501` | backend workflow definition |
+| Backend CI commands | `alembic upgrade head`, `pytest tests/test_rate_limit_redis.py -v`, `pytest tests/ -v --tb=short`, `ruff check backend/app --select E,F,W --ignore E501` | Workflow hiện hành; hosted lint/test `PASSED` sau merge |
 
 ## Nguồn sự thật
 

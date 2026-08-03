@@ -31,6 +31,15 @@
 - Clean build exit `0`, clean runtime health HTTP `200`, graceful shutdown exit `0`, Redis cleanup 0 test keys và 0 temporary ACL users.
 - Skip duy nhất là mobile-manifest test ngoài real-Redis suite và ngoài remediation scope. Không có user UAT hoặc production GO được suy ra từ các kết quả này.
 
+## Post-merge evidence · 2026-08-03
+
+> 2026-08-03 · Status: VERIFIED · Scope: backend Ruff baseline and bounded Redis AI rate limiting after merge · Source: master merge commits and user-provided hosted GitHub Actions results
+
+- Ruff baseline đã `MERGED` tại `e21750e`; 22 lỗi (`F821` 17, `F401` 4, `W292` 1) đã được xử lý; hosted lint và backend tests `PASSED`.
+- Redis rate-limiting patch đã `MERGED` tại `a4f7f9f`; đúng sáu AI routes, thứ tự `verified authentication → rate limiter → quota/provider/business`, shared Redis lifecycle và fail-open behavior đều `VERIFIED`.
+- Real-Redis integration suite đạt `9 passed, 0 skipped`; hosted GitHub Actions lint và backend tests `PASSED`.
+- Evidence này đóng verification của hai patch, không đóng release gate của toàn ứng dụng và không tạo UAT/production evidence.
+
 ## Nguồn legacy được bảo toàn
 
 - [Legacy conventions](../_archive/legacy-2026-07-29/06-conventions.md) là historical workflow/runbook source. Wiki Gate và test evidence hiện hành phải theo owner pages, không theo mapping flat-wiki cũ.

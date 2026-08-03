@@ -6,6 +6,8 @@
 
 > 2026-08-03 · Status: TRIAGED · Scope: RL-01/RL-03 remediation closeout and residual rate-limiting risks · Source: backend/security closeout evidence and current owner pages
 
+> 2026-08-03 · Status: TRIAGED · Scope: post-merge residual risk boundary · Source: merge `a4f7f9f`, verified six-route coverage and hosted CI evidence
+
 ## Risk register
 
 | ID | Ngày | Risk | Area | Mức độ | Mitigation | Status | Link |
@@ -18,14 +20,14 @@
 | RISK-2026-006 | 2026-07-29 | Payment/webhook integration, native purchase/restore/cancellation và provider state chưa có runtime/device evidence trong phiên sync | Payment/release | High | Chưa tạo Success/UAT; giữ `UNKNOWN` cho đến khi có Development Build/provider test và evidence người dùng | `DETECTED` | [Test Matrix](TEST_MATRIX.md) |
 | RISK-2026-007 | 2026-07-30 | `email_verified` và `phone_verified` vẫn nhận từ request body; đây là claim không thuộc identity source JWT | Auth/security | High | Tách verification claims khỏi client payload hoặc xác minh server-side trong task riêng | `DETECTED` | [API Flow](../02_ARCHITECTURE/API_FLOW.md) |
 | RISK-2026-008 | 2026-07-30 | Legacy `_merge_stale_email_user` vẫn tồn tại nhưng hiện không được gọi bởi sync flow | Auth/maintenance | Medium | Xóa hoặc cô lập helper trong decision/task riêng; không dùng lại làm account recovery mặc định | `DETECTED` | [Backend](../02_ARCHITECTURE/BACKEND.md) |
-| RISK-2026-009 | 2026-07-30 | AI routes chưa có rate limiting độc lập ngoài quota/account controls hiện có | AI/security | High | Thiết kế rate limit theo user/IP/provider trước production hardening | `DETECTED` | [Risks](RISKS.md) |
+| RISK-2026-009 | 2026-07-30 | Rate limiting đã bảo vệ đúng 6 AI routes nhưng chưa chứng minh toàn bộ rate limiting hoặc multidimensional anti-automation | AI/security | High | Giữ bounded six-route limiter; xử lý coverage/user-IP-device/provider controls ở task riêng trước production hardening | `DETECTED` | [RL-01/RL-03 closeout](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md) |
 | RISK-2026-010 | 2026-07-30 | Upload/image payload limits và resource abuse boundary chưa được xác nhận đầy đủ | Upload/security | High | Chốt byte/pixel/content-type/time limits và test rejection trong task riêng | `DETECTED` | [Test Matrix](TEST_MATRIX.md) |
 | RISK-2026-011 | 2026-07-30 | Exception sanitization chưa được kiểm chứng end-to-end cho mọi auth/payment/AI path | API/security | High | Bổ sung error contract tests, bảo đảm không lộ stack trace/provider detail | `DETECTED` | [API Flow](../02_ARCHITECTURE/API_FLOW.md) |
 | RISK-2026-012 | 2026-07-30 | Chưa có đủ quota concurrency tests dưới tranh chấp request đồng thời | Quota/data | High | Bổ sung integration tests với PostgreSQL advisory lock và concurrent reservations | `DETECTED` | [Test Matrix](TEST_MATRIX.md) |
 
 ## RL-01/RL-03 residual-risk records
 
-RL-01 và RL-03 đã `VERIFIED` trong remediation scope. Các record dưới đây vẫn `DETECTED`, không được coi là risk acceptance và cần task/decision riêng.
+RL-01 và RL-03 đã `MERGED` tại `a4f7f9f`, `VERIFIED` trong remediation scope và có hosted GitHub Actions lint/test `PASSED`. Các record dưới đây vẫn `DETECTED`, không được coi là risk acceptance và cần task/decision riêng.
 
 RISK-2026-009 vẫn là broad risk về coverage/rate limiting ngoài bounded RL-01/RL-03; không dùng closeout này để chuyển toàn bộ risk đó thành `VERIFIED`.
 

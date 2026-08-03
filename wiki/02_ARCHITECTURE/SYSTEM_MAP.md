@@ -2,6 +2,8 @@
 
 > 2026-07-29 · Status: TRIAGED · Scope: P1 current system boundaries · Source: user-approved P1, current backend/mobile/config/migrations
 
+> 2026-08-03 · Status: VERIFIED · Scope: merged Redis rate-limit and backend CI boundaries · Source: current master, merge `a4f7f9f` and user-provided hosted GitHub Actions results
+
 ## Component map
 
 ```mermaid
@@ -16,7 +18,7 @@ flowchart LR
   RC -->|webhook| API
   API --> ST[Stripe]
   R[(Redis 7)] -->|fixed-window counters / TTL| API
-  CI[Backend GitHub Actions] -->|migrate/test/lint| API
+  CI[Backend GitHub Actions] -->|migrate/real-Redis/full test/lint| API
 ```
 
 ## Boundary và trách nhiệm
@@ -32,6 +34,7 @@ flowchart LR
 | RevenueCat | Native product/customer state | Backend plan mapping and quota policy |
 | Stripe | Web checkout/webhook path | Native purchase/restore |
 | Redis | Shared fixed-window rate-limit counters và TTL cho AI routes | Không phải cache/queue/worker; startup policy và outage policy ngoài RL-01/RL-03 |
+| Backend CI | Migration, Redis 7 integration suite, full backend tests và Ruff trên `master` | Không chứng minh device/provider runtime hoặc whole-app release readiness |
 
 ## Entry points
 

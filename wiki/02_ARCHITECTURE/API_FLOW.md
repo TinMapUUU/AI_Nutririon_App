@@ -4,7 +4,7 @@
 
 > 2026-07-30 · Status: VERIFIED · Scope: P0 `/auth/sync` identity trust contract · Source: current route/service code and automated backend evidence
 
-> 2026-08-03 · Status: VERIFIED · Scope: bounded RL-01/RL-03 AI rate-limit guard and regression contract · Source: current route decorators, limiter tests, real Redis and clean runtime evidence
+> 2026-08-03 · Status: VERIFIED · Scope: merged bounded RL-01/RL-03 AI rate-limit guard and regression contract · Source: merge `a4f7f9f`, current route dependencies, real Redis and user-provided hosted GitHub Actions results
 
 ## Danh sách API
 
@@ -129,9 +129,12 @@ All AI route HTTP/error exits refund a live reservation. `RecipeGeneratedRespons
 
 ### AI rate-limit guard (bounded RL-01/RL-03)
 
-- Sáu route AI được gắn limiter dependency trước business handler và quota reservation: `ai-scan/`, `ai-scan/confirm`, `recipes/generate-from-url`, `recipes/generate-from-image`, `recipes/generate-from-name`, `recipes/optimize`.
+- Đúng sáu route AI được bảo vệ: `ai-scan/`, `ai-scan/confirm`, `recipes/generate-from-url`, `recipes/generate-from-image`, `recipes/generate-from-name`, `recipes/optimize`.
+- Integration evidence xác nhận thứ tự `verified authentication → rate limiter → quota/provider/business`; request không xác thực bị chặn trước khi tạo Redis key, còn request đã xác thực vượt giới hạn trả 429 trước downstream work.
 - Counter dùng Redis fixed-window key; `INCR` + `EXPIRE` là một transaction và expiry result phải hợp lệ. Redis operational error vẫn fail-open theo policy hiện hành.
+- Redis client được chia sẻ qua app lifespan (`app.state.redis`) và đóng khi shutdown.
 - Request vượt limit trả HTTP 429 với `Retry-After` và structured detail hiện hành; integration test xác nhận 429 xảy ra trước quota consumption.
+- Patch đã `MERGED` tại `a4f7f9f`, verification `VERIFIED`, hosted GitHub Actions lint/test `PASSED`.
 - Scope này không đóng toàn bộ rate limiting, raw identity key risk, account/device abuse, IP rotation hoặc AI cost exposure khi Redis outage.
 - [RL-01/RL-03 closeout report](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md)
 

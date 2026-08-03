@@ -6,6 +6,8 @@
 
 > 2026-08-03 · Status: VERIFIED · Scope: RL-01/RL-03 Redis rate-limit atomicity and regression evidence · Source: executed backend/security closeout evidence and clean image
 
+> 2026-08-03 · Status: VERIFIED · Scope: post-merge Ruff baseline and Redis AI rate-limit hosted CI · Source: master merge commits and user-provided GitHub Actions results
+
 ## Ma trận
 
 | Feature/Bug | Scenario | Environment | Expected | Verification level | Result | Date |
@@ -27,12 +29,14 @@
 | Backend suite (verification update) | `python -m pytest` | Local backend environment | Full backend regression suite passes | `AUTOMATED_TESTED` | `PASS`: 38 passed, 158 warnings | 2026-07-30 |
 | Backend compile check | `python -m compileall app/ -q` | Local backend environment | No syntax/bytecode compilation errors | `STATIC_CHECKED` | `PASS`: exit code 0 | 2026-07-30 |
 | Mobile auth contract check | `tsc --noEmit` | Not run; API/schema contract unchanged | Mobile compile remains outside this patch evidence | `UNKNOWN` | `NOT_RUN` by scope decision | 2026-07-30 |
-
 | RL-01 fail-before | Real Redis ACL fault probe and focused integration subset | Redis thật, pre-fix | Counter không để lại TTL=-1 sau partial failure | `AUTOMATED_TESTED` | `FAIL-BEFORE`: 3 failed, 6 deselected | 2026-08-03 |
 | RL-01/RL-03 real Redis | `pytest tests/test_rate_limit_redis.py -v` | Redis thật, DB test riêng | TTL invariant, ACL recovery, legacy repair, concurrency, fixed-window, 429 ordering | `AUTOMATED_TESTED` | `PASS`: 9 passed, 0 skipped | 2026-08-03 |
 | Backend suite | `pytest -v` | Backend + Redis service | Full backend regression includes real-Redis file | `AUTOMATED_TESTED` | `PASS`: 51 passed, 1 skipped; mobile-manifest skip ngoài scope | 2026-08-03 |
 | Clean-image targeted | `pytest tests/test_rate_limit.py tests/test_rate_limit_redis.py -v` | Clean image `sha256:d8e4bba6d114b5b09f17854908f5e18c42c19a8d6643a5a0cb24b9a9ecdefebb` + Redis 7 | Artifact contains scoped source/tests | `AUTOMATED_TESTED` | `PASS`: 14 passed, 0 skipped | 2026-08-03 |
 | Clean runtime | `/health` và graceful shutdown | Clean image, local Docker runtime | Health and lifecycle complete without test residue | `RUNTIME_VERIFIED` | `PASS`: HTTP 200, exit 0, 0 keys/users left | 2026-08-03 |
+| Ruff baseline hosted CI | Ruff E/F/W lint và backend tests | GitHub Actions sau merge `e21750e` | Không còn 22 baseline errors; backend không regression | `AUTOMATED_TESTED` | `PASSED`: lint và backend tests; `F821` 17, `F401` 4, `W292` 1 đã xử lý | 2026-08-03 |
+| Rate-limit hosted integration | `pytest tests/test_rate_limit_redis.py -v` | GitHub Actions + Redis 7 sau merge `a4f7f9f` | Real-Redis suite bắt buộc, không skip | `AUTOMATED_TESTED` | `PASS`: 9 passed, 0 skipped | 2026-08-03 |
+| Rate-limit hosted CI gates | Ruff và full backend tests | GitHub Actions sau merge `a4f7f9f` | Lint/test workflow hoàn tất | `AUTOMATED_TESTED` | `PASSED`: lint và backend tests | 2026-08-03 |
 
 ## Evidence rules áp dụng
 

@@ -4,7 +4,7 @@
 
 > 2026-07-30 · Status: VERIFIED · Scope: P0 auth/sync service trust boundary · Source: current backend code, regression tests and compile check
 
-> 2026-08-03 · Status: VERIFIED · Scope: bounded RL-01/RL-03 Redis rate-limit remediation · Source: backend/security closeout, real-Redis suite, clean image and runtime evidence
+> 2026-08-03 · Status: VERIFIED · Scope: merged bounded RL-01/RL-03 Redis rate-limit remediation · Source: merge `a4f7f9f`, current master, real-Redis suite and user-provided hosted GitHub Actions results
 
 ## Services và responsibilities
 
@@ -26,7 +26,7 @@
 | `backend/app/api/v1/ai_scan.py` | Reservation trước AI scan; complete với cost local `0.0` hoặc GPT `10.0`; refund khi lỗi | `quota_reservation`, `complete_quota_reservation` |
 | `backend/app/api/v1/recipes.py` | Reservation cho recipe create/identify/optimize và shared `recipe_ai` pool | `UsageActionType.RECIPE_CREATE`, `RECIPE_OPTIMIZE`, `IDENTIFY_DISH` |
 | `backend/app/api/v1/languages.py` | Bundled language discovery and active database translation packs | `list_languages`, `get_language_translations` |
-| `backend/app/main.py` | App lifespan, local-model load, CORS, API mount and health route | `lifespan`, `FastAPI`, `/health` |
+| `backend/app/main.py` | App lifespan, shared Redis client create/close, local-model load, CORS, API mount and health route | `lifespan`, `app.state.redis`, `FastAPI`, `/health` |
 
 ## Endpoints
 
@@ -54,8 +54,10 @@
 
 - `backend/app/core/rate_limit.py` tạo key fixed-window theo verified user identity, endpoint key và bucket; `INCR` và `EXPIRE` chạy trong cùng Redis transaction.
 - Kết quả expiry được kiểm tra để counter mới không tồn tại với TTL không hợp lệ. Legacy key `TTL=-1` được repair khi có request; không có startup cleanup trong scope này.
-- Rate-limit dependency chạy trước business handler/quota trên sáu route: `/api/v1/ai-scan/`, `/api/v1/ai-scan/confirm`, `generate-from-url`, `generate-from-image`, `generate-from-name`, `optimize`.
-- Redis failure vẫn fail-open theo policy hiện hành. Đây là bounded state-integrity/regression remediation, không phải xác nhận toàn bộ rate limiting hoặc anti-automation.
+- Đúng sáu route được bảo vệ: `/api/v1/ai-scan/`, `/api/v1/ai-scan/confirm`, `generate-from-url`, `generate-from-image`, `generate-from-name`, `optimize`. Integration evidence xác nhận thứ tự `verified authentication → rate limiter → quota/provider/business`.
+- Limiter dùng shared Redis client do app lifespan tạo và đóng qua `app.state.redis`; không tạo client riêng theo request.
+- Redis failure vẫn fail-open theo policy hiện hành và đã được xác minh. Đây là bounded state-integrity/regression remediation, không phải xác nhận toàn bộ rate limiting hoặc anti-automation.
+- Implementation đã `MERGED` tại `a4f7f9f`; verification `VERIFIED`; hosted GitHub Actions lint và backend tests `PASSED`.
 - Evidence chi tiết nằm trong [RL-01/RL-03 closeout](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md) và [Test Matrix](../04_QUALITY/TEST_MATRIX.md).
 
 ## Business rules
