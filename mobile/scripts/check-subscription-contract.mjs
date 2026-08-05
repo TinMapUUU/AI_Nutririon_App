@@ -21,6 +21,58 @@ const {
   `data:text/javascript;base64,${Buffer.from(transpiledProductModule).toString("base64")}`
 );
 
+const purchasePolicySource = await readFile(
+  new URL("../lib/subscriptionPurchasePolicy.ts", import.meta.url),
+  "utf8",
+);
+const transpiledPurchasePolicy = ts.transpileModule(purchasePolicySource, {
+  compilerOptions: {
+    module: ts.ModuleKind.ESNext,
+    target: ts.ScriptTarget.ES2022,
+  },
+}).outputText;
+const { getSubscriptionPurchaseState } = await import(
+  `data:text/javascript;base64,${Buffer.from(transpiledPurchasePolicy).toString("base64")}`
+);
+
+assert.equal(
+  getSubscriptionPurchaseState({
+    error: null,
+    isInitialized: true,
+    isLoading: false,
+    isPremium: false,
+  }),
+  "eligible",
+);
+assert.equal(
+  getSubscriptionPurchaseState({
+    error: null,
+    isInitialized: true,
+    isLoading: true,
+    isPremium: false,
+  }),
+  "unknown",
+);
+assert.equal(
+  getSubscriptionPurchaseState({
+    error: "sync failed",
+    isInitialized: true,
+    isLoading: false,
+    isPremium: false,
+  }),
+  "unknown",
+);
+assert.equal(
+  getSubscriptionPurchaseState({
+    error: "stale error",
+    isInitialized: false,
+    isLoading: true,
+    isPremium: true,
+  }),
+  "active",
+  "Confirmed Premium must stay purchase-blocked while refresh state changes.",
+);
+
 const resolver = createPremiumProductResolver({
   premium_monthly: "test.monthly, play.monthly",
   premium_annual: ["test.annual", "appstore.annual"],
@@ -83,4 +135,47 @@ assert.match(
   "Subscription lifecycle must cancel pending sync retries.",
 );
 
-console.log("Subscription mapping and retry contract checks passed.");
+const activePurchaseGuardIndex = storeSource.indexOf(
+  'purchase_blocked_active_subscription',
+);
+const unknownStateGuardIndex = storeSource.indexOf(
+  'purchase_blocked_unknown_state',
+);
+const providerPurchaseIndex = storeSource.indexOf(
+  'await purchaseRevenueCatPackage',
+);
+assert.ok(
+  activePurchaseGuardIndex >= 0 &&
+    unknownStateGuardIndex >= 0 &&
+    providerPurchaseIndex >= 0 &&
+    activePurchaseGuardIndex < providerPurchaseIndex &&
+    unknownStateGuardIndex < providerPurchaseIndex,
+  "Active or unknown subscription state must be rejected before the RevenueCat purchase call.",
+);
+assert.match(
+  storeSource,
+  /existingSnapshot\.hasActiveEntitlement/,
+  "The store must re-check active entitlement state immediately before purchase.",
+);
+
+const paywallSource = await readFile(
+  new URL("../app/paywall.tsx", import.meta.url),
+  "utf8",
+);
+assert.doesNotMatch(
+  paywallSource,
+  /paywall\.switchPlan/,
+  "The MVP paywall must not advertise unsupported plan switching.",
+);
+assert.match(
+  paywallSource,
+  /const purchaseActionsLocked = subscriptionPurchaseState !== "eligible"/,
+  "The paywall must fail closed for active or unknown subscription state.",
+);
+assert.match(
+  paywallSource,
+  /isPremium \? handleManageSubscription\(\) : handleSubscribe\(\)/,
+  "Active Premium must route to plan management instead of purchase.",
+);
+
+console.log("Subscription mapping, retry and purchase-guard contract checks passed.");

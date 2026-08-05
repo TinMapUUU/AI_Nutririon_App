@@ -8,6 +8,10 @@
 
 > 2026-08-03 · Status: VERIFIED · Scope: post-merge Ruff baseline and Redis AI rate-limit hosted CI · Source: master merge commits and user-provided GitHub Actions results
 
+> 2026-08-05 · Status: VERIFIED · Scope: PAY-03 RevenueCat webhook/config closeout evidence · Source: owner-provided locked finding metadata and locked technical evidence
+
+> 2026-08-05 · Status: IN_PROGRESS · Scope: subscription lifecycle MVP mitigation · Source: current mobile implementation, executed local checks and owner-provided Test Store observations
+
 ## Ma trận
 
 | Feature/Bug | Scenario | Environment | Expected | Verification level | Result | Date |
@@ -37,6 +41,8 @@
 | Ruff baseline hosted CI | Ruff E/F/W lint và backend tests | GitHub Actions sau merge `e21750e` | Không còn 22 baseline errors; backend không regression | `AUTOMATED_TESTED` | `PASSED`: lint và backend tests; `F821` 17, `F401` 4, `W292` 1 đã xử lý | 2026-08-03 |
 | Rate-limit hosted integration | `pytest tests/test_rate_limit_redis.py -v` | GitHub Actions + Redis 7 sau merge `a4f7f9f` | Real-Redis suite bắt buộc, không skip | `AUTOMATED_TESTED` | `PASS`: 9 passed, 0 skipped | 2026-08-03 |
 | Rate-limit hosted CI gates | Ruff và full backend tests | GitHub Actions sau merge `a4f7f9f` | Lint/test workflow hoàn tất | `AUTOMATED_TESTED` | `PASSED`: lint và backend tests | 2026-08-03 |
+| PAY-03 RevenueCat webhook/config | Sandbox delivery qua public HTTPS, route, Authorization và secret boundary | RevenueCat Sandbox → public HTTPS → backend container | `POST /api/v1/payments/revenuecat/webhook` trả HTTP 200, không lộ secret | `RUNTIME_VERIFIED` | `PASS`: 8 request HTTP 200; Authorization probes pass; payment `3 passed`; secret không bị expose/track | 2026-08-05 |
+| Subscription lifecycle MVP mitigation | Active/unknown guard, pre-purchase entitlement re-check, manage CTA, renew/expiry/Lifetime copy | Local TypeScript/Node contract checks | Không external purchase khi active/unknown; không advertise switch-plan; locale/type contracts hợp lệ | `AUTOMATED_TESTED` | `PASS`: `typecheck`, `i18n:check`, `subscription:check`, `ui:check`; Development Build UAT pending | 2026-08-05 |
 
 ## Evidence rules áp dụng
 

@@ -4,6 +4,8 @@
 
 > 2026-07-30 · Status: VERIFIED · Scope: auth session sync security boundary · Source: current auth flow and automated regression tests
 
+> 2026-08-05 · Status: IN_PROGRESS · Scope: subscription lifecycle MVP mitigation · Source: owner Test Store observations, current mobile implementation and executed local checks
+
 ## Luồng người dùng
 
 | Flow | Entry | Các bước chính | Code path khi hoàn tất | Failure/recovery | Feature/evidence |
@@ -14,7 +16,7 @@
 | Xem và sửa nhật ký | Dashboard/Diary | Chọn ngày/tháng → load daily totals/calendar → add food, delete log hoặc log recipe | Daily summary refreshes; recipe log uses servings and recipe kcal | Request cancellation ignores stale response; missing food/recipe/log returns `404`; calendar refresh may retry | Food/diary source |
 | Scan và xác nhận món | Scan | Pick/capture image → reserve quota → local classifier or GPT → review quantity/meal/date → confirm | `ai_scans` confirmed; food resolved/created; optional `food_logs` row; diary refreshed | Unsupported/large image, AI error, invalid quantity/meal, `429` quota; quota UI opens paywall | Scan/quota source; no device result claimed |
 | Tạo và lưu recipe | Recipes | URL/image/name → reserve quota → generated structured recipe → optional optimize → save/pin/search | Owned `recipes` record may be logged to diary with servings | URL/image validation or AI `422`; structured quota `429` opens paywall; failed AI path refunds reservation | Recipe contract source |
-| Mua/khôi phục subscription | Paywall/Profile | RevenueCat offering → purchase/restore → local customer state → backend `/payments/sync` retry → refresh usage | UI reflects provider/backend state when returned; backend plan mapping controls quota | Cancel is separate from failure; unavailable native/store/config/sync has safe error and retry; unknown product fails closed | Static payment flow; no store/UAT claim |
+| Subscription lifecycle | Paywall/Profile | Verified free/expired state → purchase; active state → lock packages + manage plan; unknown state → lock + retry; restore giữ luồng riêng | Purchase không tới RevenueCat khi active/unknown; recurring hiển thị renew/expiry; Lifetime không cảnh báo expiry | Provider/backend uncertainty fail closed; switch-plan không hỗ trợ; manage unavailable có safe alert | Owner Test Store observations; local checks PASS; Development Build UAT pending, PAY-01 chưa đóng |
 | Đổi ngôn ngữ | Settings | Load bundled/remote options → update i18n locale → persist profile locale → send `Accept-Language` | Current UI resources and subsequent API locale change | Missing remote pack `404`; bundled `vi`/`en` remain local | i18n source |
 
 ## Deadline validation boundary

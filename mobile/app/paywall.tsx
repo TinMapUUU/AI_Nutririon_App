@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/Button";
 import { quotaPolicy } from "@/constants/quotaPolicy.generated";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import { openRevenueCatCheckout, type PremiumProductId } from "@/lib/payments";
+import { getSubscriptionPurchaseState } from "@/lib/subscriptionPurchasePolicy";
 import {
   getRevenueCatPackageForProductId,
   isRevenueCatExpoGoPreview,
@@ -122,6 +123,14 @@ function getStoreDisplayData(
   };
 }
 
+function formatSubscriptionDate(value: string, locale: string): string | null {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+  return new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(date);
+}
+
 export default function PaywallScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
@@ -132,13 +141,19 @@ export default function PaywallScreen() {
     clearError,
     currentOffering,
     currentPlanProductId,
+    error: subscriptionError,
+    expirationDate,
     initializeSubscription,
+    isInitialized,
     isLoading,
+    isPremium,
     loadOfferings,
+    openManageSubscription,
     purchaseProduct,
     refreshCustomerInfo,
     retryBackendSync,
     restorePurchases,
+    willRenew,
   } = useSubscriptionStore();
   const refreshUsage = useUsageStore((state) => state.refreshUsage);
   const [selectedProductId, setSelectedProductId] =
@@ -154,6 +169,14 @@ export default function PaywallScreen() {
   const isWide = width >= 900;
   const isBusy = isPurchasing || isRestoring;
   const selectedIsCurrent = currentPlanProductId === selectedProductId;
+  const subscriptionPurchaseState = getSubscriptionPurchaseState({
+    error: subscriptionError,
+    isInitialized,
+    isLoading,
+    isPremium,
+  });
+  const subscriptionStateUnknown = subscriptionPurchaseState === "unknown";
+  const purchaseActionsLocked = subscriptionPurchaseState !== "eligible";
 
   useEffect(() => {
     if (!backendUserId || Platform.OS === "web" || !nativeAvailable) {
@@ -217,6 +240,26 @@ export default function PaywallScreen() {
   const selectedIntroPrice = selectedProduct.store.introPrice;
   const selectedCycle = t(`paywall.packages.${selectedProduct.key}.billingCycle`);
   const selectedQuota = quotaPolicy.plans[selectedProduct.productId].pools;
+  const currentPlan = PAYWALL_PLANS.find(
+    (plan) => plan.productId === currentPlanProductId,
+  );
+  const currentPlanLabel = currentPlan
+    ? t(`paywall.packages.${currentPlan.key}.title`)
+    : t("paywall.premiumPlan");
+  const formattedExpirationDate = expirationDate
+    ? formatSubscriptionDate(
+        expirationDate,
+        i18n.resolvedLanguage ?? i18n.language ?? "vi",
+      )
+    : null;
+  const activeLifecycleMessage =
+    currentPlan?.key === "lifetime"
+      ? t("paywall.lifetimeActiveMessage")
+      : formattedExpirationDate
+        ? willRenew
+          ? t("paywall.renewsOn", { date: formattedExpirationDate })
+          : t("paywall.expiresOnWarning", { date: formattedExpirationDate })
+        : null;
 
   const selectedDetails = useMemo(() => {
     const details: PaywallDetail[] = [
@@ -298,10 +341,10 @@ export default function PaywallScreen() {
       : t("paywall.disclosures.pricePending");
   }, [selectedCycle, selectedIntroPrice, selectedProduct.key, selectedStorePrice, t]);
 
-  const purchaseCta = selectedIsCurrent
-    ? t("paywall.currentPlan")
-    : currentPlanProductId
-    ? t("paywall.switchPlan")
+  const purchaseCta = isPremium
+    ? t("paywall.managePlan")
+    : subscriptionStateUnknown
+    ? t("paywall.verifyingPlan")
     : selectedStorePrice
     ? selectedProduct.key === "monthly"
       ? t("paywall.subscribeMonthly", { price: selectedStorePrice })
@@ -326,7 +369,16 @@ export default function PaywallScreen() {
       return;
     }
 
-    if (selectedIsCurrent) {
+    if (isPremium) {
+      await handleManageSubscription();
+      return;
+    }
+
+    if (subscriptionStateUnknown) {
+      Alert.alert(
+        t("paywall.verificationUnavailableTitle"),
+        t("paywall.verificationUnavailableMessage"),
+      );
       return;
     }
 
@@ -410,6 +462,27 @@ export default function PaywallScreen() {
 
       if (outcome === "already_owned") {
         await refreshCustomerInfo();
+        Alert.alert(
+          t("paywall.activeSubscriptionTitle"),
+          t("paywall.switchUnavailable"),
+        );
+        return;
+      }
+
+      if (outcome === "blocked_active_subscription") {
+        await refreshCustomerInfo();
+        Alert.alert(
+          t("paywall.activeSubscriptionTitle"),
+          t("paywall.switchUnavailable"),
+        );
+        return;
+      }
+
+      if (outcome === "blocked_unknown_state") {
+        Alert.alert(
+          t("paywall.verificationUnavailableTitle"),
+          t("paywall.verificationUnavailableMessage"),
+        );
         return;
       }
 
@@ -443,6 +516,29 @@ export default function PaywallScreen() {
     if (__DEV__) {
       console.debug("[RevenueCat] paywall_close_completed");
     }
+  }
+
+  async function handleManageSubscription() {
+    const opened = await openManageSubscription();
+    if (!opened) {
+      Alert.alert(
+        t("paywall.manageUnavailableTitle"),
+        t("paywall.manageUnavailableMessage"),
+      );
+    }
+  }
+
+  async function retrySubscriptionVerification() {
+    if (!backendUserId || isLoading) {
+      return;
+    }
+
+    clearError();
+    if (!isInitialized) {
+      await initializeSubscription(backendUserId);
+      return;
+    }
+    await refreshCustomerInfo();
   }
 
   async function handleRestore() {
@@ -601,7 +697,11 @@ export default function PaywallScreen() {
                 return (
                   <Pressable
                     accessibilityRole="radio"
-                    accessibilityState={{ checked: selected }}
+                    accessibilityState={{
+                      checked: selected,
+                      disabled: purchaseActionsLocked,
+                    }}
+                    disabled={purchaseActionsLocked}
                     key={product.productId}
                     onPress={() => setSelectedProductId(product.productId)}
                     style={[
@@ -661,6 +761,29 @@ export default function PaywallScreen() {
           ))}
         </View>
 
+        {isPremium ? (
+          <View style={styles.syncBanner}>
+            <Text style={styles.syncText}>
+              {t("paywall.activePlanMessage", { plan: currentPlanLabel })}
+            </Text>
+            {activeLifecycleMessage ? (
+              <Text style={styles.syncText}>{activeLifecycleMessage}</Text>
+            ) : null}
+            <Text style={styles.syncText}>{t("paywall.switchUnavailable")}</Text>
+          </View>
+        ) : subscriptionStateUnknown ? (
+          <View style={styles.syncBanner}>
+            <Text style={styles.syncText}>{t("paywall.verifyingPlanMessage")}</Text>
+            <Pressable
+              accessibilityRole="button"
+              disabled={isLoading}
+              onPress={() => void retrySubscriptionVerification()}
+            >
+              <Text style={styles.syncRetry}>{t("paywall.retryVerification")}</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
         {backendSyncPending ? (
           <View style={styles.syncBanner}>
             <Text style={styles.syncText}>{t("paywall.syncingPlan")}</Text>
@@ -699,16 +822,24 @@ export default function PaywallScreen() {
         <Button
           disabled={
             isBusy ||
-            selectedIsCurrent ||
-            selectedPackageUnavailable ||
-            showPackageSkeleton
+            subscriptionStateUnknown ||
+            (!isPremium &&
+              (selectedIsCurrent ||
+                selectedPackageUnavailable ||
+                showPackageSkeleton))
           }
           loading={isPurchasing}
-          onPress={() => void handleSubscribe()}
+          onPress={() =>
+            void (isPremium ? handleManageSubscription() : handleSubscribe())
+          }
           title={purchaseCta}
         />
-        <Text style={styles.disclosure}>{disclosure}</Text>
-        <Text style={styles.agreement}>{t("paywall.agreementPrefix")}</Text>
+        {!purchaseActionsLocked ? (
+          <>
+            <Text style={styles.disclosure}>{disclosure}</Text>
+            <Text style={styles.agreement}>{t("paywall.agreementPrefix")}</Text>
+          </>
+        ) : null}
         <View style={styles.legalAgreementLinks}>
           <Pressable
             accessibilityRole="link"

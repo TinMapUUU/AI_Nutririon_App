@@ -65,7 +65,11 @@ const criticalPaywallPaths = [
   "paywall.recipeUsesPerMonth",
   "paywall.currentPlanBadge",
   "paywall.currentPlan",
-  "paywall.switchPlan",
+  "paywall.activePlanMessage",
+  "paywall.switchUnavailable",
+  "paywall.managePlan",
+  "paywall.verifyingPlanMessage",
+  "paywall.retryVerification",
   "paywall.syncingPlan",
 ] as const;
 

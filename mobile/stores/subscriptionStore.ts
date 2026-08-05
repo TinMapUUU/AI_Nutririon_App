@@ -9,6 +9,7 @@ import {
   type PremiumPlanKey,
   type PremiumProductId,
 } from "@/lib/payments";
+import { getSubscriptionPurchaseState } from "@/lib/subscriptionPurchasePolicy";
 import type { EntitlementResponse, Subscription } from "@/types/api";
 import {
   clearRevenueCatCustomerInfoListener,
@@ -43,6 +44,7 @@ type SubscriptionState = {
   currentOffering: PurchasesOffering | null;
   error: string | null;
   expirationDate: string | null;
+  hasActiveEntitlement: boolean;
   isInitialized: boolean;
   isLoading: boolean;
   isNativeAvailable: boolean;
@@ -62,6 +64,8 @@ type SubscriptionState = {
 
 export type PurchaseOutcome =
   | "already_owned"
+  | "blocked_active_subscription"
+  | "blocked_unknown_state"
   | "cancelled"
   | "failed"
   | "purchased"
@@ -72,6 +76,7 @@ type CustomerInfoSnapshot = {
   currentPlanKey: PremiumPlanKey | null;
   currentPlanProductId: PremiumProductId | null;
   expirationDate: string | null;
+  hasActiveEntitlement: boolean;
   isPremium: boolean;
   managementURL: string | null;
   willRenew: boolean;
@@ -79,6 +84,7 @@ type CustomerInfoSnapshot = {
 
 type BackendEntitlementSnapshot = {
   entitled: boolean;
+  hasActiveEntitlement: boolean;
   planKey: PremiumPlanKey | null;
   productId: PremiumProductId | null;
   subscription: Subscription | null;
@@ -105,6 +111,7 @@ function getCustomerInfoSnapshot(
     currentPlanProductId,
     expirationDate:
       entitlement?.expirationDate ?? customerInfo?.latestExpirationDate ?? null,
+    hasActiveEntitlement: Boolean(entitlement?.isActive),
     isPremium: Boolean(entitlement?.isActive && currentPlanProductId),
     managementURL: customerInfo?.managementURL ?? null,
     willRenew: entitlement?.willRenew ?? false,
@@ -122,6 +129,7 @@ function getBackendEntitlementSnapshot(
 
   return {
     entitled,
+    hasActiveEntitlement: response.entitled,
     planKey: getPremiumPlanKey(productId),
     productId,
     subscription: invalidActiveSubscription ? null : response.subscription,
@@ -221,6 +229,7 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => {
       : null;
     return {
       entitled: Boolean(state.backendEntitled && productId),
+      hasActiveEntitlement: state.backendEntitled,
       planKey: getPremiumPlanKey(productId),
       productId,
       subscription: state.backendSubscription,
@@ -439,6 +448,7 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => {
     currentOffering: null,
     error: null,
     expirationDate: null,
+    hasActiveEntitlement: false,
     isInitialized: false,
     isLoading: false,
     isNativeAvailable: isRevenueCatNativeAvailable(),
@@ -492,6 +502,7 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => {
           currentOffering: null,
           error: null,
           expirationDate: null,
+          hasActiveEntitlement: false,
           isInitialized: false,
           isLoading: true,
           isNativeAvailable: isRevenueCatNativeAvailable(),
@@ -558,6 +569,7 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => {
             ? getBackendEntitlementSnapshot(backendResult.value)
             : {
                 entitled: false,
+                hasActiveEntitlement: false,
                 planKey: null,
                 productId: null,
                 subscription: null,
@@ -567,6 +579,22 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => {
         const backendSyncPending =
           customerSnapshot.isPremium &&
           !isBackendPlanAligned(customerSnapshot, backendSnapshot);
+        const activePlanUnknown =
+          (customerSnapshot.hasActiveEntitlement && !customerSnapshot.isPremium) ||
+          (backendSnapshot.hasActiveEntitlement && !backendSnapshot.entitled);
+        const inactiveStateMissingEvidence =
+          !customerSnapshot.hasActiveEntitlement &&
+          !backendSnapshot.hasActiveEntitlement &&
+          (backendResult.status === "rejected" ||
+            (nativeAvailable && revenueCatResult.status === "rejected"));
+        const subscriptionStateUnknown =
+          activePlanUnknown || inactiveStateMissingEvidence;
+        const verificationError =
+          revenueCatResult.status === "rejected"
+            ? revenueCatResult.reason
+            : backendResult.status === "rejected"
+              ? backendResult.reason
+              : GENERIC_SUBSCRIPTION_ERROR;
 
         set({
           ...customerSnapshot,
@@ -580,11 +608,9 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => {
               : null,
           currentPlanKey: getPremiumPlanKey(currentPlanProductId),
           currentPlanProductId,
-          error:
-            revenueCatResult.status === "rejected" &&
-            backendResult.status === "rejected"
-              ? getSafeErrorMessage(revenueCatResult.reason)
-              : null,
+          error: subscriptionStateUnknown
+            ? getSafeErrorMessage(verificationError)
+            : null,
           isInitialized: true,
           isLoading: false,
           isNativeAvailable: nativeAvailable,
@@ -671,6 +697,7 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => {
           ? getBackendEntitlementSnapshot(backendResult.value)
           : {
               entitled: stateBeforeRefresh.backendEntitled,
+              hasActiveEntitlement: stateBeforeRefresh.backendEntitled,
               planKey: getPremiumPlanKey(
                 resolvePremiumProductId(
                   stateBeforeRefresh.backendSubscription?.product_id,
@@ -686,6 +713,22 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => {
       const backendSyncPending =
         customerSnapshot.isPremium &&
         !isBackendPlanAligned(customerSnapshot, backendSnapshot);
+      const activePlanUnknown =
+        (customerSnapshot.hasActiveEntitlement && !customerSnapshot.isPremium) ||
+        (backendSnapshot.hasActiveEntitlement && !backendSnapshot.entitled);
+      const inactiveStateMissingEvidence =
+        !customerSnapshot.hasActiveEntitlement &&
+        !backendSnapshot.hasActiveEntitlement &&
+        (backendResult.status === "rejected" ||
+          (isRevenueCatNativeAvailable() && revenueCatResult.status === "rejected"));
+      const subscriptionStateUnknown =
+        activePlanUnknown || inactiveStateMissingEvidence;
+      const verificationError =
+        revenueCatResult.status === "rejected"
+          ? revenueCatResult.reason
+          : backendResult.status === "rejected"
+            ? backendResult.reason
+            : GENERIC_SUBSCRIPTION_ERROR;
 
       set({
         ...customerSnapshot,
@@ -694,11 +737,9 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => {
         backendSyncPending,
         currentPlanKey: getPremiumPlanKey(currentPlanProductId),
         currentPlanProductId,
-        error:
-          revenueCatResult.status === "rejected" &&
-          backendResult.status === "rejected"
-            ? getSafeErrorMessage(revenueCatResult.reason)
-            : null,
+        error: subscriptionStateUnknown
+          ? getSafeErrorMessage(verificationError)
+          : null,
         isLoading: false,
         isPremium: customerSnapshot.isPremium || backendSnapshot.entitled,
       });
@@ -732,10 +773,31 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => {
     },
 
     purchaseProduct: async (productId) => {
-      const { appUserId } = get();
+      const initialState = get();
+      const { appUserId } = initialState;
       if (!appUserId || !isRevenueCatNativeAvailable()) {
         set({ error: GENERIC_SUBSCRIPTION_ERROR });
         return "failed";
+      }
+
+      const purchaseState = getSubscriptionPurchaseState(initialState);
+      if (purchaseState === "active") {
+        logSubscriptionEvent("purchase_blocked_active_subscription", {
+          current_product: initialState.currentPlanProductId,
+          requested_product: productId,
+        });
+        return initialState.currentPlanProductId === productId
+          ? "already_owned"
+          : "blocked_active_subscription";
+      }
+
+      if (purchaseState === "unknown") {
+        logSubscriptionEvent("purchase_blocked_unknown_state", {
+          initialized: initialState.isInitialized,
+          loading: initialState.isLoading,
+          requested_product: productId,
+        });
+        return "blocked_unknown_state";
       }
 
       const generation = lifecycleGeneration;
@@ -772,19 +834,23 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => {
       }
 
       const existingSnapshot = getCustomerInfoSnapshot(existingCustomerInfo);
-      if (
-        existingSnapshot.isPremium &&
-        existingSnapshot.currentPlanProductId === productId
-      ) {
+      if (existingSnapshot.hasActiveEntitlement) {
         if (isCurrentOperation(generation, appUserId)) {
           set({
             ...existingSnapshot,
-            error: null,
+            error: existingSnapshot.isPremium
+              ? null
+              : GENERIC_SUBSCRIPTION_ERROR,
             isLoading: false,
-            isPremium: true,
           });
         }
-        return "already_owned";
+        logSubscriptionEvent("purchase_blocked_active_subscription", {
+          current_product: existingSnapshot.currentPlanProductId,
+          requested_product: productId,
+        });
+        return existingSnapshot.currentPlanProductId === productId
+          ? "already_owned"
+          : "blocked_active_subscription";
       }
 
       logSubscriptionEvent("purchase_started", {
@@ -913,6 +979,7 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => {
         currentOffering: null,
         error: null,
         expirationDate: null,
+        hasActiveEntitlement: false,
         isInitialized: false,
         isLoading: false,
         isNativeAvailable: isRevenueCatNativeAvailable(),

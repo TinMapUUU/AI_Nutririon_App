@@ -40,6 +40,15 @@
 - Real-Redis integration suite đạt `9 passed, 0 skipped`; hosted GitHub Actions lint và backend tests `PASSED`.
 - Evidence này đóng verification của hai patch, không đóng release gate của toàn ứng dụng và không tạo UAT/production evidence.
 
+## Subscription lifecycle mitigation evidence · 2026-08-05
+
+> 2026-08-05 · Status: IN_PROGRESS · Scope: active/unknown subscription purchase guard and lifecycle UX · Source: current mobile implementation, executed local checks and owner-provided Test Store observations
+
+- `npm.cmd run typecheck`, `i18n:check`, `subscription:check` và `ui:check` đều PASS.
+- Contract check xác nhận active/unknown guards nằm trước `purchaseRevenueCatPackage`, active entitlement được re-check và paywall không còn `paywall.switchPlan`.
+- Evidence là `AUTOMATED_TESTED`, không phải RevenueCat/device runtime. Development Build cần test active Monthly/Annual/Lifetime, unknown state, manage/cancel, expiration unlock, first purchase và restore.
+- PAY-01 giữ runtime verification boundary chưa đóng; không tạo Success record.
+
 ## Nguồn legacy được bảo toàn
 
 - [Legacy conventions](../_archive/legacy-2026-07-29/06-conventions.md) là historical workflow/runbook source. Wiki Gate và test evidence hiện hành phải theo owner pages, không theo mapping flat-wiki cũ.

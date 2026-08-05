@@ -32,6 +32,7 @@ import {
 import { getApiErrorMessage, getEntitlement, syncRevenueCatEntitlement } from "@/lib/api";
 import { openRevenueCatCheckout, type PremiumProductId } from "@/lib/payments";
 import { formatResetDate } from "@/lib/quota";
+import { getSubscriptionPurchaseState } from "@/lib/subscriptionPurchasePolicy";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import { useAuthStore } from "@/stores/authStore";
 import { useSubscriptionStore } from "@/stores/subscriptionStore";
@@ -98,6 +99,7 @@ export default function ProfileScreen() {
     currentPlanProductId,
     error: subscriptionStoreError,
     initializeSubscription,
+    isInitialized: subscriptionStoreInitialized,
     isLoading: subscriptionStoreLoading,
     isNativeAvailable,
     isPremium,
@@ -481,6 +483,17 @@ export default function ProfileScreen() {
   async function handleUpgrade(productId: PremiumProductId) {
     if (!backendUser?.id) {
       Alert.alert(t("alerts.loginRequiredTitle"), t("alerts.loginRequiredMessage"));
+      return;
+    }
+
+    const purchaseState = getSubscriptionPurchaseState({
+      error: subscriptionStoreError,
+      isInitialized: subscriptionStoreInitialized,
+      isLoading: subscriptionStoreLoading,
+      isPremium,
+    });
+    if (purchaseState !== "eligible") {
+      router.push("/paywall");
       return;
     }
 

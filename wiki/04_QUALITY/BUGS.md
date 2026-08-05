@@ -4,6 +4,8 @@
 
 > 2026-08-03 · Status: VERIFIED · Scope: merged Ruff baseline and bounded Redis AI rate-limit findings · Source: master merge commits, real-Redis suite and user-provided hosted GitHub Actions results
 
+> 2026-08-05 · Status: VERIFIED · Scope: PAY-03 RevenueCat webhook/config documentation-only closeout · Source: owner-provided locked finding metadata and locked technical evidence
+
 ## Bug
 
 | Ngày xử lý | ID | Bug | Module | Severity | Plan | Status | User test | Kết quả test/report |
@@ -12,6 +14,7 @@
 | 2026-08-03 | BUG-2026-002 | Backend Ruff baseline có 22 lỗi: `F821` 17, `F401` 4, `W292` 1 | Backend/quality | Medium | Sửa forward-reference imports, unused imports và newline cuối file | `VERIFIED` | Không yêu cầu UAT; hosted CI | `MERGED` tại `e21750e`; hosted lint và backend tests `PASSED` |
 | 2026-08-03 | RL-01 | Rate-limit counter có thể tồn tại không có TTL sau partial Redis failure | Backend/AI security | High | Transactional `INCR` + `EXPIRE`; kiểm tra TTL và fault state trên Redis thật | `VERIFIED` | Không yêu cầu UAT; backend/security closeout | `MERGED` tại `a4f7f9f`; real Redis `9 passed, 0 skipped`; hosted lint/test `PASSED`; [Closeout](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md) |
 | 2026-08-03 | RL-03 | Thiếu persistent real-Redis regression protection cho rate-limit atomicity/concurrency | Backend/QA security | High | Lưu `test_rate_limit_redis.py`; integration mode fail khi Redis thiếu/không reachable | `VERIFIED` | Không yêu cầu UAT; real-Redis suite | `MERGED` tại `a4f7f9f`; `9 passed, 0 skipped`; hosted lint/test `PASSED`; [Closeout](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md) |
+| 2026-08-05 | PAY-03 | RevenueCat webhook/config: secret chưa cấu hình hoặc Authorization không khớp | Backend/payment security | HIGH | Cấu hình secret server không kèm `Bearer`; RevenueCat gửi `Bearer <token>` | `VERIFIED` | RevenueCat Sandbox qua public HTTPS | `RUNTIME_VERIFIED`: đúng route, Authorization pass, 8 request HTTP 200; payment `3 passed`; không lộ secret. [Chi tiết](#pay-03-revenuecat-webhookconfig) |
 <!-- WIKIQA:BUG_ROWS -->
 
 ## Success
@@ -22,4 +25,38 @@
 | 2026-08-03 | BUG-2026-002 | Backend Ruff baseline sạch trong hosted CI sau khi xử lý đúng 22 lỗi | `AUTOMATED_TESTED` | [Test Matrix](TEST_MATRIX.md) |
 | 2026-08-03 | RL-01 | Redis counter/TTL atomicity đã merge và verified | `AUTOMATED_TESTED` | [Closeout](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md) |
 | 2026-08-03 | RL-03 | Real-Redis regression suite persistent đạt `9 passed, 0 skipped` | `AUTOMATED_TESTED` | [Closeout](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md) |
+| 2026-08-05 | PAY-03 | RevenueCat Sandbox webhook vượt Authorization và trả HTTP 200 mà không lộ secret | `RUNTIME_VERIFIED` | [PAY-03 closeout](#pay-03-revenuecat-webhookconfig) |
 <!-- WIKIQA:SUCCESS_ROWS -->
+
+## PAY-03 RevenueCat webhook/config
+
+> 2026-08-05 · Status: VERIFIED · Scope: documentation-only closeout for RevenueCat webhook/config · Source: owner-provided locked finding metadata and locked technical evidence
+
+| Field | Value |
+| --- | --- |
+| ID | `PAY-03` |
+| Title | RevenueCat webhook/config |
+| Severity | HIGH |
+| Previous state | `OPEN` |
+| Final state | `VERIFIED` |
+
+### Original issue
+
+RevenueCat `POST` webhook trả lỗi do `REVENUECAT_WEBHOOK_SECRET` chưa được cấu hình hoặc `Authorization` không khớp.
+
+### Evidence
+
+- RevenueCat Sandbox delivery đã truy cập public HTTPS endpoint.
+- `POST /api/v1/payments/revenuecat/webhook` đã vượt Authorization validation; backend ghi nhận 8 request trả HTTP 200.
+- Backend container có webhook secret và giá trị không bắt đầu bằng `Bearer `.
+- Authorization probe từ chối missing config và invalid authorization; raw token và Bearer token hợp lệ đều pass.
+- `pytest -q tests/test_payments.py`: `3 passed` theo locked technical evidence.
+- Không có webhook secret hoặc Cloudflare tunnel token trong log, source, report hay Git-tracked files.
+
+### Residual security hardening
+
+Authorization comparison hiện dùng normal string inequality thay vì constant-time comparison. Đây là optional hardening, không chặn acceptance condition hay trạng thái `VERIFIED` của PAY-03.
+
+### Scope boundary
+
+PAY-01 was outside this documentation-only closeout and was not modified.

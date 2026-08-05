@@ -2,6 +2,8 @@
 
 > 2026-07-29 · Status: TRIAGED · Scope: frontend P0+P1 current screens/state/flows · Source: user-approved P0/P1, current Expo routes, stores, API/types and recorded checks
 
+> 2026-08-05 · Status: IN_PROGRESS · Scope: subscription lifecycle MVP mitigation · Source: current mobile implementation, owner decision and executed local checks
+
 ## Screens và entry points
 
 | Entry/screen | Responsibility | API/state boundary |
@@ -11,11 +13,11 @@
 | `mobile/app/(auth)/onboarding.tsx` | Multi-step identity/body/activity/goal/deadline form and result review | Local deadline helper → `/auth/onboarding` → active goal |
 | `mobile/app/(tabs)/index.tsx` | Current-day dashboard, calories/macros, recent diary entries and shortcuts | `foodStore.dailySummary`, current profile |
 | `mobile/app/(tabs)/diary.tsx` | Day/month selection, calendar indicators, grouped logs and deletion | `/food-logs/daily`, `/dates-with-logs`, delete |
-| `mobile/app/(tabs)/profile.tsx` | Hiển thị current plan và quota progress; refresh usage khi focus/retry | `useUsageStore`, `GET /usage/summary`, `subscriptionStore` |
+| `mobile/app/(tabs)/profile.tsx` | Hiển thị current plan/quota; active hoặc unknown subscription chuyển về safe paywall thay vì web checkout | `useUsageStore`, `GET /usage/summary`, `subscriptionStore` |
 | `mobile/app/(tabs)/scan.tsx` | Upload scan, parse structured quota error, refresh usage và route paywall | `getAIQuotaExhaustedDetail`, `PaywallModal` web hoặc `/paywall` native |
 | `mobile/app/(tabs)/recipes.tsx` | Generate/identify/optimize, parse quota error, refresh usage và route paywall | Shared `recipe_ai` pool; `useUsageStore` |
 | `mobile/app/(tabs)/settings.tsx` | Language, policy links and sign-out | `authStore.setLocale/signOut`, i18n |
-| `mobile/app/paywall.tsx` | Render current product, store price/intro và policy allowance; purchase/restore | RevenueCat store + generated `quotaPolicy` |
+| `mobile/app/paywall.tsx` | Render current product/lifecycle, lock active/unknown purchase, manage plan, purchase/restore khi eligible | RevenueCat store + generated `quotaPolicy` |
 | `mobile/app/(tabs)/_layout.tsx` | Tab-level auth/onboarding guard and visible/hidden tab configuration | Supabase session + backend user state |
 
 ## Component/module
@@ -26,8 +28,9 @@
 | `mobile/stores/foodStore.ts` | Daily/calendar cache, food search/log mutations, scan state and saved recipe list | Food/diary/scan/recipe APIs |
 | `mobile/stores/usageStore.ts` | Load/cache `UsageSummaryResponse`, silent refresh và expose loading/error | `refreshUsage()` |
 | `mobile/lib/quota.ts` | Parse structured `ai_quota_exhausted`, format reset date và identify premium plan | Client error/presentation helper |
+| `mobile/lib/subscriptionPurchasePolicy.ts` | Chuẩn hóa purchase state `active`/`eligible`/`unknown` để fail closed nhất quán | Paywall, Profile, subscription store |
 | `mobile/constants/quotaPolicy.generated.ts` | Presentation manifest generated từ backend; không phải enforcement | `policy_version = "2026-07-29"` |
-| `mobile/stores/subscriptionStore.ts` | RevenueCat init, current offering, purchase/restore, backend sync và safe error logging | Native payment orchestration |
+| `mobile/stores/subscriptionStore.ts` | RevenueCat init, current offering, fail-closed repurchase guard, purchase/restore, backend sync và safe error logging | Native payment orchestration |
 | `mobile/lib/api.ts`, `mobile/types/api.ts` | Typed API calls, Bearer + `Accept-Language`, base URL and normalized errors | Axios interceptor/contracts |
 | `mobile/lib/i18n.ts` | Bundled resources, remote pack loading and persisted language | i18next + `secureStorage` |
 
@@ -44,6 +47,7 @@
 | `usageSummary.quotas.recipe_ai` | Shared recipe allowance/remaining/reset | Profile/Recipes |
 | `usageStore.isLoading`, `usageStore.error` | Loading/retry state, not entitlement proof | Profile/Paywall |
 | `subscriptionStore.currentPlanProductId` | Canonical current RevenueCat product | Paywall selected card/current badge |
+| `subscriptionStore.isPremium`, `willRenew`, `expirationDate` | Active entitlement và recurring/Lifetime lifecycle copy | Paywall purchase lock, renewal/expiration warning |
 | `quotaPolicy.plans` | Presentation limits/reset semantics | Paywall copy only; backend remains source of truth |
 
 ## Navigation
@@ -61,6 +65,8 @@
 - `getAIQuotaExhaustedDetail()` reads structured `detail.code`, `feature`, `plan`, `limit`, `used`, `remaining`, `reset_at`; UI does not rely on a legacy string message.
 - Scan/Recipes show a paywall/upgrade action on `429 ai_quota_exhausted`, refresh usage after an action and keep non-quota errors separate.
 - Paywall suppresses raw RevenueCat/backend exception text and shows localized safe copy.
+- Active Premium không còn CTA switch-plan: package selection bị khóa và CTA chuyển sang `Quản lý gói`. Unknown/uninitialized/error state fail closed với retry verification.
+- Recurring Premium hiển thị renewal date hoặc expiration warning theo `willRenew`; Lifetime hiển thị copy riêng và không có expiration warning.
 - Profile renders loading skeleton, retry action and an error state when usage summary cannot load.
 - No device purchase/restore/cancellation result is claimed here; that evidence remains `UNKNOWN`.
 
@@ -81,7 +87,7 @@
 | Profile quota panel | `GET /api/v1/usage/summary` | Source + `npm.cmd run ui:check`; no device runtime |
 | Scan quota | `POST /api/v1/ai-scan/` structured 429 | Source + `ui:check`; `backend/tests/test_ai_scan.py` is empty |
 | Recipes quota | recipe AI routes, shared pool | Source + `ui:check`; no dedicated backend recipe test |
-| Paywall plan/allowance | generated manifest + RevenueCat offering | `subscription:check`, `quota:check`; purchase/restore device test pending |
+| Paywall plan/allowance/lifecycle | generated manifest + RevenueCat offering/customer state | `typecheck`, `i18n:check`, `subscription:check`, `ui:check` PASS; Development Build purchase/restore/guard UAT pending |
 | API language/auth headers | `mobile/lib/api.ts` | `npm.cmd run typecheck`, `i18n:check` |
 
 Các PASS nêu trên là P0 automated/static evidence đã ghi trong Test Matrix. P1 chỉ source-inspected và không chuyển thành `VERIFIED`, UAT hoặc production evidence.

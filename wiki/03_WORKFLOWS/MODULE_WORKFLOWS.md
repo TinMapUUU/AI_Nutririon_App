@@ -4,6 +4,8 @@
 
 > 2026-08-03 · Status: VERIFIED · Scope: merged six-route AI rate-limit ordering · Source: merge `a4f7f9f`, current route dependencies and real-Redis integration evidence
 
+> 2026-08-05 · Status: IN_PROGRESS · Scope: subscription lifecycle MVP mitigation · Source: owner decision, current mobile implementation and executed local checks
+
 ## Mapping module
 
 | Module | Entry | Biến/state | Function/service | Điều hướng/caller | API/data | Feature |
@@ -14,7 +16,7 @@
 | Food/diary | Dashboard, Diary, Scan confirm | selected date, daily summary, calendar dates, cached requests | `foodStore.fetchDailySummary/fetchDatesWithLogs/createFoodLog/deleteFoodLog` | Dashboard/Diary/Scan | `/foods/*`, `/food-logs/*`; foods/logs/profile calorie goal | Nutrition diary |
 | AI scan | `(tabs)/scan.tsx` | image, `scanResult`, quantity/meal/date, quota detail | `scanImage`, `_scan_food_impl`, local model/OpenAI, `quota_reservation`, `confirmScan` | Scan → confirm → diary or paywall | `/ai-scan/`, `/ai-scan/confirm`; scans/foods/logs/usage | Food recognition |
 | Recipe AI/library | `(tabs)/recipes.tsx` | source draft, identified dish, generated/optimized recipe, saved recipes | URL/image/name generators, optimize, CRUD/pin, `logFromRecipe` | Recipes → editor/save/log/paywall | `/recipes/*`, `/food-logs/from-recipe`; recipes/logs/usage | Recipe workflow |
-| Subscription/quota | Root, Paywall, Profile, Scan/Recipes | customer info, backend entitlement, current product, usage summary | `subscriptionStore`, `usageStore`, RevenueCat service, payment/usage services | Purchase/restore/manage/retry; quota exhaustion → paywall | `/payments/*`, `/usage/summary`; subscription/events/logs/reservations | Payment/quota |
+| Subscription/quota | Root, Paywall, Profile, Scan/Recipes | customer info, backend entitlement, current product, `isPremium`, `willRenew`, expiration, usage summary | `subscriptionStore`, `usageStore`, RevenueCat service, payment/usage services | Verified free → purchase; active → manage; unknown → retry; restore riêng; quota exhaustion → paywall | `/payments/*`, `/usage/summary`; subscription/events/logs/reservations | Payment/quota |
 | Localization | Root, Settings, API interceptor | current locale/resources | `waitForI18nReady`, `setAppLanguage`, `Accept-Language`, language routes | Settings changes locale; every API request carries language | `/languages`, translations; `users.locale`, `language_packs` | i18n |
 
 ## Cross-layer invariants
@@ -22,6 +24,7 @@
 - Mobile store state is presentation/cache state; backend JWT identity, entitlement and quota are authoritative.
 - Deadline UI currently uses local validators. `mobile/lib/api.ts::validateDeadline()` exposes `/profile/validate-deadline`, but no screen caller is present; create/update paths still recalculate on backend.
 - Food and recipe mutations refresh their primary state; calendar dots, usage and provider sync may retry independently.
+- Subscription purchase fail closed khi state active hoặc unknown; store re-check active RevenueCat entitlement trước external purchase call. MVP không hỗ trợ switch-plan, không thay đổi restore/backend/quota contract.
 - Recipe create/optimize and nutrition scan reserve quota before external work, then complete or refund through `usage_service.py`.
 - RL-01/RL-03 bảo vệ đúng sáu AI routes theo thứ tự đã xác minh `verified authentication → rate limiter → quota/provider/business`; shared Redis lifecycle, counter/TTL atomicity và fail-open behavior đều `VERIFIED`. Multidimensional anti-automation vẫn là residual boundary.
 - Source inspection confirms wiring only. No row represents UAT, Success or production verification.
