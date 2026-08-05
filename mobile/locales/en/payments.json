@@ -52,7 +52,7 @@
     "lifetimeActiveMessage": "Lifetime Premium does not renew automatically.",
     "renewsOn": "Your plan will renew automatically on {{date}}.",
     "expiresOnWarning": "Auto-renewal is off. Premium remains active until {{date}}.",
-    "switchUnavailable": "Plan switching is not supported yet.",
+    "manageSubscriptionHint": "To cancel, use the \"Manage Plan\" button below.",
     "managePlan": "Manage plan",
     "manageUnavailableTitle": "Plan management unavailable",
     "manageUnavailableMessage": "Open your App Store or Google Play account page to manage this plan.",

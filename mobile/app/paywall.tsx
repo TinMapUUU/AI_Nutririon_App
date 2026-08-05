@@ -464,7 +464,7 @@ export default function PaywallScreen() {
         await refreshCustomerInfo();
         Alert.alert(
           t("paywall.activeSubscriptionTitle"),
-          t("paywall.switchUnavailable"),
+          t("paywall.manageSubscriptionHint"),
         );
         return;
       }
@@ -473,7 +473,7 @@ export default function PaywallScreen() {
         await refreshCustomerInfo();
         Alert.alert(
           t("paywall.activeSubscriptionTitle"),
-          t("paywall.switchUnavailable"),
+          t("paywall.manageSubscriptionHint"),
         );
         return;
       }
@@ -769,7 +769,7 @@ export default function PaywallScreen() {
             {activeLifecycleMessage ? (
               <Text style={styles.syncText}>{activeLifecycleMessage}</Text>
             ) : null}
-            <Text style={styles.syncText}>{t("paywall.switchUnavailable")}</Text>
+            <Text style={styles.syncText}>{t("paywall.manageSubscriptionHint")}</Text>
           </View>
         ) : subscriptionStateUnknown ? (
           <View style={styles.syncBanner}>

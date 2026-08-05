@@ -66,7 +66,7 @@ const criticalPaywallPaths = [
   "paywall.currentPlanBadge",
   "paywall.currentPlan",
   "paywall.activePlanMessage",
-  "paywall.switchUnavailable",
+  "paywall.manageSubscriptionHint",
   "paywall.managePlan",
   "paywall.verifyingPlanMessage",
   "paywall.retryVerification",

@@ -52,7 +52,7 @@
     "lifetimeActiveMessage": "Premium trọn đời không tự động gia hạn.",
     "renewsOn": "Gói sẽ tự động gia hạn vào {{date}}.",
     "expiresOnWarning": "Tự động gia hạn đã tắt. Premium có hiệu lực đến {{date}}.",
-    "switchUnavailable": "Tính năng chuyển gói hiện chưa được hỗ trợ.",
+    "manageSubscriptionHint": "Hủy gia hạn: dùng nút \"Quản lý gói\" bên dưới.",
     "managePlan": "Quản lý gói",
     "manageUnavailableTitle": "Chưa thể mở quản lý gói",
     "manageUnavailableMessage": "Hãy mở trang tài khoản App Store hoặc Google Play để quản lý gói này.",
