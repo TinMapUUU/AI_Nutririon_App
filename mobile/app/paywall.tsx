@@ -728,7 +728,7 @@ export default function PaywallScreen() {
                         ) : null}
                       </View>
                       <View style={[styles.radio, selected ? styles.radioSelected : null]}>
-                        {selected ? <Check color={colors.surface} size={14} /> : null}
+                        {selected ? <Check color={colors.ctaText} size={14} /> : null}
                       </View>
                     </View>
                     <Text style={styles.price}>
@@ -932,8 +932,8 @@ const styles = StyleSheet.create({
   },
   testNotice: {
     alignItems: "center",
-    backgroundColor: "#FFF7E6",
-    borderColor: "#F8D08A",
+    backgroundColor: colors.warningBackground,
+    borderColor: colors.warningText,
     borderRadius: radius.md,
     borderWidth: 1,
     flexDirection: "row",
@@ -1067,9 +1067,9 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   badge: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primaryCTA,
     borderRadius: radius.pill,
-    color: colors.surface,
+    color: colors.ctaText,
     fontSize: typography.caption,
     flexShrink: 1,
     fontWeight: "900",
@@ -1098,8 +1098,8 @@ const styles = StyleSheet.create({
     width: 24,
   },
   radioSelected: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: colors.primaryCTA,
+    borderColor: colors.primaryCTA,
   },
   price: {
     color: colors.text,
@@ -1124,8 +1124,8 @@ const styles = StyleSheet.create({
     height: 156,
   },
   offeringError: {
-    backgroundColor: "#FFF1F1",
-    borderColor: "#F5B8B8",
+    backgroundColor: colors.surface,
+    borderColor: colors.error,
     borderRadius: radius.md,
     borderWidth: 1,
     gap: spacing.xs,
@@ -1181,8 +1181,8 @@ const styles = StyleSheet.create({
   },
   syncBanner: {
     alignItems: "center",
-    backgroundColor: "#FFF7E6",
-    borderColor: "#F8D08A",
+    backgroundColor: colors.warningBackground,
+    borderColor: colors.warningText,
     borderRadius: radius.md,
     borderWidth: 1,
     flexDirection: "row",

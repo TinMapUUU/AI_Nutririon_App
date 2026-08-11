@@ -46,7 +46,7 @@ export function Button({
       {...props}
     >
       {loading ? (
-        <ActivityIndicator color={variant === "primary" ? colors.surface : colors.primary} />
+        <ActivityIndicator color={variant === "primary" ? colors.ctaText : colors.primaryCTA} />
       ) : (
         <>
           {icon}
@@ -75,12 +75,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   primary: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primaryCTA,
   },
   secondary: {
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.primaryCTA,
   },
   ghost: {
     backgroundColor: "transparent",
@@ -95,11 +95,11 @@ const styles = StyleSheet.create({
     opacity: 0.55,
   },
   text: {
-    color: colors.surface,
+    color: colors.ctaText,
     fontSize: typography.body,
     fontWeight: "700",
   },
   textSecondary: {
-    color: colors.text,
+    color: colors.primaryCTA,
   },
 });

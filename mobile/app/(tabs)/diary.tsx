@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -13,7 +14,7 @@ import {
   View,
 } from "react-native";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
-import { BookOpen, Plus, Search, X } from "lucide-react-native";
+import { CalendarDays, Plus, Search, Utensils, X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/Button";
@@ -91,6 +92,16 @@ function formatNumber(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
 }
 
+function getMealEmoji(mealType: MealType): string {
+  const emoji: Record<MealType, string> = {
+    breakfast: "🌅",
+    lunch: "☀️",
+    dinner: "🌙",
+    snack: "🍎",
+  };
+  return emoji[mealType];
+}
+
 export default function DiaryScreen() {
   const { i18n, t } = useTranslation(["common", "diary"]);
   const {
@@ -135,6 +146,7 @@ export default function DiaryScreen() {
   const [deleteTarget, setDeleteTarget] = useState<FoodLogResponse | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const locale = (i18n.resolvedLanguage ?? i18n.language).startsWith("en") ? "en-US" : "vi-VN";
   const mealSections: Array<{ label: string; value: MealType }> = [
     { label: t("diary:meals.breakfast"), value: "breakfast" },
@@ -427,16 +439,14 @@ export default function DiaryScreen() {
         }
       >
         <View style={styles.header}>
-          <View>
-            <Text style={styles.eyebrow}>{t("diary:screen.eyebrow")}</Text>
-            <Text style={styles.title}>{t("diary:screen.title")}</Text>
-          </View>
-          <CalendarPicker
-            selectedDate={selectedDate}
-            onDateSelect={selectCalendarDate}
-            datesWithLogs={datesWithLogs}
-            onMonthChange={loadDatesWithLogs}
-          />
+          <Text style={styles.title}>{t("diary:screen.title")}</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setIsCalendarOpen(true)}
+            style={styles.calendarButton}
+          >
+            <CalendarDays color={colors.primaryCTA} size={24} />
+          </Pressable>
         </View>
 
         {errorMessage ? <Text style={styles.error}>{errorMessage}</Text> : null}
@@ -448,67 +458,64 @@ export default function DiaryScreen() {
           </Card>
         ) : null}
 
-        {logs.length === 0 && !isInitialLoading ? (
-          <Card style={styles.emptyCard}>
-            <Text style={styles.emptyTitle}>{t("diary:screen.emptyTitle")}</Text>
-            <Text style={styles.emptyText}>{t("diary:screen.emptyText")}</Text>
-          </Card>
-        ) : null}
-
         <View style={styles.mealList}>
           {mealSections.map((section) => {
             const sectionLogs = logs.filter((log) => log.meal_type === section.value);
             const sectionCalories = getMealTotal(sectionLogs);
 
             return (
-              <Card key={section.value} style={styles.mealCard}>
+              <View key={section.value} style={styles.mealSection}>
                 <View style={styles.mealHeader}>
-                  <View>
+                  <View style={styles.mealHeadingRow}>
+                    <Text style={styles.mealEmoji}>{getMealEmoji(section.value)}</Text>
                     <Text style={styles.mealTitle}>{section.label}</Text>
-                    <Text style={styles.mealMeta}>{Math.round(sectionCalories)} kcal</Text>
+                    {sectionLogs.length ? (
+                      <Text style={styles.mealTotal}>{Math.round(sectionCalories)} kcal</Text>
+                    ) : null}
                   </View>
-                  <Pressable
-                    accessibilityLabel={t("diary:accessibility.addFoodToMeal", { meal: section.label })}
-                    accessibilityRole="button"
-                    onPress={() => openAddSheet(section.value)}
-                    style={styles.addButton}
-                  >
-                    <Plus color={colors.primary} size={18} />
-                  </Pressable>
                 </View>
 
                 {sectionLogs.length ? (
                   <View style={styles.foodList}>
-                    {sectionLogs.map((log) => (
-                      <Pressable
-                        accessibilityHint={t("diary:accessibility.longPressDelete")}
-                        accessibilityRole="button"
-                        delayLongPress={450}
-                        key={log.id}
-                        onLongPress={() => confirmDeleteLog(log)}
-                        style={({ pressed }) => [styles.foodRow, pressed ? styles.foodRowPressed : null]}
-                      >
-                        {log.recipe || (!log.food && log.calories_total > 0) ? (
-                          <View style={styles.recipeIcon}>
-                            <BookOpen color={colors.primary} size={16} />
+                    {sectionLogs.map((log) => {
+                      const imageUrl = log.image_url ?? log.recipe?.image_url ?? log.food?.image_url;
+                      return (
+                        <Pressable
+                          accessibilityHint={t("diary:accessibility.longPressDelete")}
+                          accessibilityRole="button"
+                          delayLongPress={450}
+                          key={log.id}
+                          onLongPress={() => confirmDeleteLog(log)}
+                          style={({ pressed }) => [styles.foodRow, pressed ? styles.foodRowPressed : null]}
+                        >
+                          {imageUrl ? (
+                            <Image source={{ uri: imageUrl }} style={styles.foodImage} />
+                          ) : (
+                            <View style={styles.foodImageFallback}>
+                              <Utensils color={colors.primaryCTA} size={20} />
+                            </View>
+                          )}
+                          <View style={styles.foodText}>
+                            <Text style={styles.foodName}>{getFoodName(log, locale, deletedRecipeLabel)}</Text>
+                            <Text style={styles.foodMeta}>{getLogQuantityLabel(log, t("diary:units.serving"))}</Text>
                           </View>
-                        ) : null}
-                        <View style={styles.foodText}>
-                          <Text style={styles.foodName}>{getFoodName(log, locale, deletedRecipeLabel)}</Text>
-                          <Text style={styles.foodMeta}>
-                            {getLogSourceLabel(log, t("diary:source.recipe"), t("diary:source.food"))} ·{" "}
-                            {getLogQuantityLabel(log, t("diary:units.serving"))} ·{" "}
-                            {t("diary:screen.longPressDelete")}
-                          </Text>
-                        </View>
-                        <Text style={styles.foodCalories}>{Math.round(getLogCalories(log))} kcal</Text>
-                      </Pressable>
-                    ))}
+                          <Text style={styles.foodCalories}>{Math.round(getLogCalories(log))} kcal</Text>
+                        </Pressable>
+                      );
+                    })}
                   </View>
-                ) : (
-                  <Text style={styles.emptyMeal}>{t("diary:screen.emptyMeal")}</Text>
-                )}
-              </Card>
+                ) : null}
+
+                <Pressable
+                  accessibilityLabel={t("diary:accessibility.addFoodToMeal", { meal: section.label })}
+                  accessibilityRole="button"
+                  onPress={() => openAddSheet(section.value)}
+                  style={styles.addMealButton}
+                >
+                  <Plus color={colors.primaryCTA} size={20} />
+                  <Text style={styles.addMealText}>{t("diary:screen.addFood")}</Text>
+                </Pressable>
+              </View>
             );
           })}
         </View>
@@ -530,6 +537,34 @@ export default function DiaryScreen() {
       </ScrollView>
 
       <Modal
+        animationType="fade"
+        onRequestClose={() => setIsCalendarOpen(false)}
+        transparent
+        visible={isCalendarOpen}
+      >
+        <View style={styles.calendarModalRoot}>
+          <Pressable onPress={() => setIsCalendarOpen(false)} style={StyleSheet.absoluteFillObject} />
+          <Card style={styles.calendarModalCard}>
+            <View style={styles.calendarModalHeader}>
+              <Text style={styles.calendarModalTitle}>{t("common:calendar.pickMonthYear")}</Text>
+              <Pressable onPress={() => setIsCalendarOpen(false)} style={styles.closeButton}>
+                <X color={colors.text} size={18} />
+              </Pressable>
+            </View>
+            <CalendarPicker
+              selectedDate={selectedDate}
+              onDateSelect={(date) => {
+                selectCalendarDate(date);
+                setIsCalendarOpen(false);
+              }}
+              datesWithLogs={datesWithLogs}
+              onMonthChange={loadDatesWithLogs}
+            />
+          </Card>
+        </View>
+      </Modal>
+
+      <Modal
         animationType="slide"
         onRequestClose={closeAddSheet}
         onShow={() => {
@@ -544,8 +579,10 @@ export default function DiaryScreen() {
             <View style={styles.grabber} />
             <View style={styles.sheetHeader}>
               <View>
-                <Text style={styles.sheetEyebrow}>{t("diary:screen.addFood")}</Text>
-                <Text style={styles.sheetTitle}>{getMealLabel(activeMealType, mealSections)}</Text>
+                <Text style={styles.sheetTitle}>{t("diary:screen.addFood")}</Text>
+                <Text style={styles.sheetMeal}>
+                  {activeMealType ? getMealEmoji(activeMealType) : ""} {getMealLabel(activeMealType, mealSections)}
+                </Text>
               </View>
               <Pressable
                 accessibilityLabel={t("common:actions.close")}
@@ -838,26 +875,39 @@ export default function DiaryScreen() {
 
 const styles = StyleSheet.create({
   content: {
-    padding: spacing.xl,
-    gap: spacing.lg,
+    width: "100%",
+    maxWidth: 560,
+    alignSelf: "center",
+    paddingHorizontal: 20,
+    paddingTop: spacing.xl,
+    gap: 22,
     backgroundColor: colors.background,
-    paddingBottom: spacing.xxl,
+    paddingBottom: 112,
   },
   header: {
-    paddingTop: spacing.lg,
-    gap: spacing.md,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.lg,
   },
   eyebrow: {
-    color: colors.primary,
+    color: colors.primaryCTA,
     fontSize: typography.caption,
     fontWeight: "900",
     textTransform: "uppercase",
   },
   title: {
     color: colors.text,
-    fontSize: typography.title,
+    fontSize: 30,
     fontWeight: "900",
-    marginTop: spacing.xs,
+  },
+  calendarButton: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.pill,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surfaceMuted,
   },
   loadingCard: {
     minHeight: 96,
@@ -883,10 +933,10 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
   mealList: {
-    gap: spacing.md,
+    gap: 24,
   },
-  mealCard: {
-    gap: spacing.md,
+  mealSection: {
+    gap: 12,
   },
   mealHeader: {
     flexDirection: "row",
@@ -895,46 +945,45 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   mealTitle: {
-    color: colors.text,
-    fontSize: typography.subheading,
+    color: colors.textMuted,
+    fontSize: 17,
     fontWeight: "900",
   },
-  mealMeta: {
-    color: colors.textMuted,
-    fontSize: typography.caption,
-    marginTop: spacing.xs,
-  },
-  addButton: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceMuted,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  foodList: {
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  foodRow: {
-    minHeight: 58,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    paddingVertical: spacing.md,
+  mealHeadingRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.md,
+    gap: 7,
+  },
+  mealEmoji: { fontSize: 18 },
+  mealTotal: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: "900",
+  },
+  foodList: {
+    gap: 10,
+  },
+  foodRow: {
+    minHeight: 82,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    padding: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
   },
   foodRowPressed: {
     opacity: 0.72,
   },
-  recipeIcon: {
-    width: 30,
-    height: 30,
-    borderRadius: radius.pill,
+  foodImage: {
+    width: 56,
+    height: 56,
+    borderRadius: 11,
+  },
+  foodImageFallback: {
+    width: 56,
+    height: 56,
+    borderRadius: 11,
     backgroundColor: colors.surfaceMuted,
     alignItems: "center",
     justifyContent: "center",
@@ -944,8 +993,8 @@ const styles = StyleSheet.create({
   },
   foodName: {
     color: colors.text,
-    fontSize: typography.body,
-    fontWeight: "800",
+    fontSize: 17,
+    fontWeight: "900",
   },
   foodMeta: {
     color: colors.textMuted,
@@ -954,15 +1003,30 @@ const styles = StyleSheet.create({
   },
   foodCalories: {
     color: colors.text,
-    fontSize: typography.body,
+    fontSize: 16,
     fontWeight: "900",
   },
-  emptyMeal: {
-    color: colors.textMuted,
-    fontSize: typography.body,
+  addMealButton: {
+    minHeight: 62,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  addMealText: {
+    color: colors.primaryCTA,
+    fontSize: 16,
+    fontWeight: "900",
   },
   summaryCard: {
     gap: spacing.md,
+    borderWidth: 0,
+    marginTop: 4,
   },
   summaryHeader: {
     flexDirection: "row",
@@ -993,9 +1057,33 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   summaryMeta: {
-    color: colors.textMuted,
-    fontSize: typography.caption,
+    color: colors.success,
+    fontSize: typography.body,
+    fontWeight: "800",
     textAlign: "right",
+  },
+  calendarModalRoot: {
+    flex: 1,
+    justifyContent: "center",
+    padding: 20,
+    backgroundColor: "rgba(20, 35, 24, 0.42)",
+  },
+  calendarModalCard: {
+    width: "100%",
+    maxWidth: 520,
+    alignSelf: "center",
+    gap: spacing.lg,
+    padding: 18,
+  },
+  calendarModalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  calendarModalTitle: {
+    color: colors.text,
+    fontSize: typography.subheading,
+    fontWeight: "900",
   },
   error: {
     color: colors.danger,
@@ -1013,8 +1101,8 @@ const styles = StyleSheet.create({
     maxWidth: 720,
     maxHeight: "92%",
     alignSelf: "center",
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
     backgroundColor: colors.surface,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
@@ -1036,17 +1124,16 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: spacing.md,
   },
-  sheetEyebrow: {
-    color: colors.primary,
-    fontSize: typography.caption,
-    fontWeight: "900",
-    textTransform: "uppercase",
-  },
   sheetTitle: {
     color: colors.text,
-    fontSize: typography.heading,
+    fontSize: 28,
     fontWeight: "900",
-    marginTop: spacing.xs,
+  },
+  sheetMeal: {
+    color: colors.textMuted,
+    fontSize: 17,
+    fontWeight: "800",
+    marginTop: 5,
   },
   closeButton: {
     width: 40,
@@ -1160,7 +1247,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   pickText: {
-    color: colors.primary,
+    color: colors.primaryCTA,
     fontSize: typography.body,
     fontWeight: "900",
   },
@@ -1202,7 +1289,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   changeText: {
-    color: colors.primary,
+    color: colors.primaryCTA,
     fontSize: typography.caption,
     fontWeight: "900",
   },
@@ -1273,7 +1360,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: radius.pill,
-    backgroundColor: "#FEE2E2",
+    backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
   },

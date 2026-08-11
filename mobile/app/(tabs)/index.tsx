@@ -1,30 +1,30 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Animated,
+  ActivityIndicator,
+  Image,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
-  useWindowDimensions,
   View,
 } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import {
   Bot,
   Camera,
-  ChefHat,
+  Flag,
   Flame,
   Plus,
-  Scale,
   Sparkles,
   Target,
   Utensils,
 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
 
 import { Button } from "@/components/ui/Button";
-import { CalendarPicker } from "@/components/ui/CalendarPicker";
 import { Card } from "@/components/ui/Card";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import { getProfile } from "@/lib/api";
@@ -32,19 +32,15 @@ import { useAuthStore } from "@/stores/authStore";
 import { useFoodStore } from "@/stores/foodStore";
 import type { FoodLogResponse, UserProfile } from "@/types/api";
 
-const macroFatColor = "#EAB308";
-
 export default function DashboardScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { i18n, t } = useTranslation(["common", "diary"]);
-  const { width } = useWindowDimensions();
   const { backendUser } = useAuthStore();
   const {
     selectedDate,
-    datesWithLogs,
     dailySummary,
     fetchDailySummary,
-    fetchDatesWithLogs,
     setSelectedDate,
     isLoading,
     isRefreshing,
@@ -54,38 +50,15 @@ export default function DashboardScreen() {
   const summaryFetchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(backendUser?.profile ?? null);
   const [isProfileLoading, setIsProfileLoading] = useState(false);
-  const isWide = width >= 980;
-  const locale = (i18n.resolvedLanguage ?? i18n.language).startsWith("en") ? "en-US" : "vi-VN";
-  const localizedMealLabels: Record<FoodLogResponse["meal_type"], string> = {
-    breakfast: t("diary:mealTypes.breakfast"),
-    lunch: t("diary:mealTypes.lunch"),
-    dinner: t("diary:mealTypes.dinner"),
-    snack: t("diary:mealTypes.snack"),
-  };
-  const localizedRecommendations = [
-    {
-      title: t("diary:home.recommendations.panChicken.title"),
-      meta: t("diary:home.recommendations.panChicken.meta"),
-      kcal: 520,
-    },
-    {
-      title: t("diary:home.recommendations.shrimpRolls.title"),
-      meta: t("diary:home.recommendations.shrimpRolls.meta"),
-      kcal: 280,
-    },
-    {
-      title: t("diary:home.recommendations.beefNoodle.title"),
-      meta: t("diary:home.recommendations.beefNoodle.meta"),
-      kcal: 610,
-    },
-  ];
+  const language = (i18n.resolvedLanguage ?? i18n.language).startsWith("en") ? "en" : "vi";
+  const locale = language === "en" ? "en-US" : "vi-VN";
 
   const load = useCallback(async (force = false) => {
     if (force || shouldRefetchDailySummary(selectedDateRef.current)) {
       try {
         await fetchDailySummary(selectedDateRef.current);
       } catch {
-        // Error state is stored in foodStore and rendered by Expo without crashing.
+        // foodStore owns the inline error state.
       }
     }
 
@@ -101,279 +74,170 @@ export default function DashboardScreen() {
     }
   }, [backendUser?.profile, fetchDailySummary, profile, shouldRefetchDailySummary]);
 
-  const loadDatesWithLogs = useCallback(
-    async (month: string) => {
-      try {
-        await fetchDatesWithLogs(month);
-      } catch {
-        // Calendar dots are a secondary hint; daily summary remains usable.
-      }
-    },
-    [fetchDatesWithLogs]
-  );
-
-  const selectCalendarDate = useCallback(
-    (date: string) => {
-      selectedDateRef.current = date;
-      setSelectedDate(date);
-      if (summaryFetchDebounceRef.current) {
-        clearTimeout(summaryFetchDebounceRef.current);
-      }
-      summaryFetchDebounceRef.current = setTimeout(() => {
-        void fetchDailySummary(date);
-      }, 300);
-    },
-    [fetchDailySummary, setSelectedDate]
-  );
-
   useEffect(() => {
     selectedDateRef.current = selectedDate;
   }, [selectedDate]);
 
-  useEffect(() => {
-    return () => {
-      if (summaryFetchDebounceRef.current) {
-        clearTimeout(summaryFetchDebounceRef.current);
-      }
-    };
+  useEffect(() => () => {
+    if (summaryFetchDebounceRef.current) {
+      clearTimeout(summaryFetchDebounceRef.current);
+    }
   }, []);
 
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load])
-  );
+  useFocusEffect(useCallback(() => {
+    void load();
+  }, [load]));
 
-  const calorieGoal = dailySummary?.calorie_goal ?? profile?.daily_calorie_goal ?? null;
-  const hasCalorieGoal = calorieGoal !== null && calorieGoal > 0;
-  const displayCalorieGoal = calorieGoal ?? 0;
+  const calorieGoal = dailySummary?.calorie_goal ?? profile?.daily_calorie_goal ?? 0;
   const calories = dailySummary?.total_calories ?? 0;
-  const protein = dailySummary?.total_protein_g ?? 0;
-  const carbs = dailySummary?.total_carbs_g ?? 0;
-  const fat = dailySummary?.total_fat_g ?? 0;
-  const remaining = hasCalorieGoal ? Math.max(displayCalorieGoal - calories, 0) : 0;
+  const remaining = calorieGoal > 0 ? Math.max(calorieGoal - calories, 0) : 0;
   const mealCount = dailySummary?.logs.length ?? 0;
-  const proteinGoal = profile?.daily_protein_goal_g ?? 0;
-  const carbsGoal = profile?.daily_carbs_goal_g ?? 0;
-  const fatGoal = profile?.daily_fat_goal_g ?? 0;
-  const weight = profile?.weight_kg ?? null;
-  const targetWeight = profile?.target_weight_kg ?? null;
-  const isInitialSummaryLoading = (isLoading || isProfileLoading) && !dailySummary;
+  const completion = calorieGoal > 0 ? Math.min(calories / calorieGoal, 1) : 0;
+  const coachKey = getCoachSummaryKey(calories, calorieGoal, mealCount);
+
+  function selectDate(date: string) {
+    selectedDateRef.current = date;
+    setSelectedDate(date);
+    if (summaryFetchDebounceRef.current) {
+      clearTimeout(summaryFetchDebounceRef.current);
+    }
+    summaryFetchDebounceRef.current = setTimeout(() => {
+      void fetchDailySummary(date);
+    }, 250);
+  }
 
   function openManualDiary() {
     router.push({
       pathname: "/(tabs)/diary",
-      params: {
-        meal_type: "lunch",
-        mode: "manual",
-        open: Date.now().toString(),
-      },
+      params: { meal_type: "lunch", mode: "manual", open: Date.now().toString() },
     });
   }
 
   return (
     <ScrollView
-      contentContainerStyle={styles.page}
-      refreshControl={
+      contentContainerStyle={[styles.page, { paddingTop: Math.max(insets.top, spacing.lg) }]}
+      refreshControl={(
         <RefreshControl
           refreshing={isLoading || isRefreshing || isProfileLoading}
           onRefresh={() => void load(true)}
+          tintColor={colors.primaryCTA}
         />
-      }
+      )}
     >
       <View style={styles.content}>
-        <View style={[styles.header, isWide ? styles.headerWide : null]}>
-          <View style={styles.headerText}>
-            <Text style={styles.eyebrow}>AI Nutrition</Text>
-            <Text style={styles.greeting}>
+        <View style={styles.header}>
+          <View style={styles.headerCopy}>
+            <Text style={styles.greeting} numberOfLines={1}>
               {t("diary:home.greeting", { name: backendUser?.name ?? t("common:pronouns.you") })}
             </Text>
             <Text style={styles.subtitle}>
-              {hasCalorieGoal
-                ? t("diary:home.remainingGoal", { kcal: formatKcal(remaining, locale) })
+              {calorieGoal > 0
+                ? t("diary:home.remainingGoal", { kcal: formatNumber(remaining, locale) })
                 : t("diary:home.completeProfile")}
             </Text>
           </View>
-          <View style={[styles.headerActions, isWide ? styles.headerActionsWide : null]}>
-            <Button
-              icon={<Camera color={colors.surface} size={18} />}
-              onPress={() => router.push("/(tabs)/scan")}
-              title={t("diary:home.scanMeal")}
-              style={isWide ? styles.actionButtonWide : null}
-            />
-            <Button
-              icon={<Plus color={colors.text} size={18} />}
-              onPress={openManualDiary}
-              title={t("diary:home.addManual")}
-              variant="secondary"
-              style={isWide ? styles.actionButtonWide : null}
-            />
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{getInitial(backendUser?.name ?? backendUser?.email)}</Text>
           </View>
+        </View>
+
+        <View style={styles.actionRow}>
+          <Button
+            icon={<Camera color={colors.ctaText} size={18} />}
+            onPress={() => router.push("/(tabs)/scan")}
+            title={t("diary:home.scanMeal")}
+            style={styles.actionButton}
+          />
+          <Button
+            icon={<Plus color={colors.primaryCTA} size={18} />}
+            onPress={openManualDiary}
+            title={t("diary:home.addManual")}
+            variant="secondary"
+            style={styles.actionButton}
+          />
         </View>
 
         <View style={styles.metricGrid}>
           <MetricCard
-            icon={<Target color={colors.primary} size={20} />}
+            icon={<Target color={colors.primary} size={17} />}
             label={t("diary:home.metrics.remainingCalories")}
-            value={hasCalorieGoal ? formatKcal(remaining, locale) : "--"}
-            width={isWide ? "23.5%" : "48%"}
+            value={calorieGoal > 0 ? formatNumber(remaining, locale) : "--"}
+            unit="kcal"
           />
           <MetricCard
-            icon={<Flame color={colors.accent} size={20} />}
+            icon={<Flame color={colors.accent} size={17} />}
             label={t("diary:home.metrics.consumed")}
-            value={formatKcal(calories, locale)}
-            width={isWide ? "23.5%" : "48%"}
+            value={formatNumber(calories, locale)}
+            unit="kcal"
           />
           <MetricCard
-            icon={<Utensils color={colors.protein} size={20} />}
+            icon={<Utensils color={colors.primary} size={17} />}
             label={t("diary:home.metrics.mealsToday")}
-            value={`${mealCount}`}
-            width={isWide ? "23.5%" : "48%"}
+            value={String(mealCount)}
+            unit={language === "en" ? "meals" : "bữa"}
           />
           <MetricCard
-            icon={<Scale color={colors.fat} size={20} />}
+            icon={<Flag color={colors.accent} size={17} />}
             label={t("diary:home.metrics.dailyGoal")}
-            value={hasCalorieGoal ? formatKcal(displayCalorieGoal, locale) : "--"}
-            width={isWide ? "23.5%" : "48%"}
+            value={calorieGoal > 0 ? formatNumber(calorieGoal, locale) : "--"}
+            unit="kcal"
           />
         </View>
 
-        <View style={[styles.dashboardGrid, isWide ? styles.dashboardGridWide : null]}>
-          <Card style={[styles.caloriePanel, isWide ? styles.mainPanel : null]}>
-            <View style={styles.panelHeader}>
-              <View>
-                <Text style={styles.sectionTitle}>{t("diary:home.dailyOverview")}</Text>
-                <Text style={styles.sectionSubtitle}>{dailySummary?.date ?? t("diary:home.today")}</Text>
-              </View>
-              {hasCalorieGoal ? (
-                <View style={styles.statusPill}>
-                  <Text style={styles.statusPillText}>{Math.round(progressOf(calories, displayCalorieGoal) * 100)}%</Text>
-                </View>
-              ) : null}
+        <Card style={styles.overviewCard}>
+          <Text style={styles.sectionTitle}>{t("diary:home.dailyOverview")}</Text>
+          <WeekStrip selectedDate={selectedDate} locale={locale} onSelect={selectDate} />
+          {isLoading && !dailySummary ? (
+            <View style={styles.loadingArea}>
+              <ActivityIndicator color={colors.primaryCTA} size="large" />
             </View>
-            <CalendarPicker
-              selectedDate={selectedDate}
-              onDateSelect={selectCalendarDate}
-              datesWithLogs={datesWithLogs}
-              onMonthChange={loadDatesWithLogs}
-            />
+          ) : (
+            <CompletionRing completion={completion} />
+          )}
+        </Card>
 
-            {isInitialSummaryLoading ? (
-              <HomeSkeleton />
-            ) : hasCalorieGoal ? (
-              <View style={[styles.calorieBody, isWide ? styles.calorieBodyWide : null]}>
-                <CalorieRing
-                  calories={calories}
-                  goal={displayCalorieGoal}
-                  locale={locale}
-                  remaining={remaining}
-                  remainingLabel={t("diary:home.remaining")}
-                  size={isWide ? 220 : 188}
-                />
-                <View style={styles.macroStack}>
-                  <MacroBar label="Protein" value={protein} goal={proteinGoal} color={colors.protein} />
-                  <MacroBar label="Carbs" value={carbs} goal={carbsGoal} color={colors.carbs} />
-                  <MacroBar label="Fat" value={fat} goal={fatGoal} color={macroFatColor} />
-                </View>
-              </View>
-            ) : (
-              <View style={styles.goalMissing}>
-                <Text style={styles.goalMissingTitle}>{t("diary:home.completeProfileTitle")}</Text>
-                <Text style={styles.goalMissingText}>{t("diary:home.completeProfileDescription")}</Text>
-              </View>
-            )}
-          </Card>
-
-          <View style={[styles.sideColumn, isWide ? styles.sideColumnWide : null]}>
-            <Card style={styles.sidePanel}>
-              <View style={styles.iconTitleRow}>
-                <Bot color={colors.primary} size={20} />
-                <Text style={styles.sectionTitle}>AI coach</Text>
-              </View>
-              <Text style={styles.coachText}>
-                {t(`diary:home.coach.${getCoachSummaryKey(calories, displayCalorieGoal, mealCount)}`)}
-              </Text>
-              <Button
-                icon={<Sparkles color={colors.text} size={18} />}
-                onPress={() => router.push("/(tabs)/recipes")}
-                title={t("diary:home.viewSuggestions")}
-                variant="secondary"
-              />
-            </Card>
-
-            <Card style={styles.sidePanel}>
-              <View style={styles.iconTitleRow}>
-                <Scale color={colors.primary} size={20} />
-                <Text style={styles.sectionTitle}>{t("diary:home.weightProgress")}</Text>
-              </View>
-              <View style={styles.weightRow}>
-                <Text style={styles.weightValue}>{weight ? `${weight}kg` : "--"}</Text>
-                <Text style={styles.weightArrow}>{t("diary:home.to")}</Text>
-                <Text style={styles.weightValue}>{targetWeight ? `${targetWeight}kg` : "--"}</Text>
-              </View>
-              <Text style={styles.sectionSubtitle}>
-                {profile?.weekly_goal_kg
-                  ? t("diary:home.weeklyGoal", { value: profile.weekly_goal_kg })
-                  : t("diary:home.updateProfileProgress")}
-              </Text>
-            </Card>
+        <Card style={styles.coachCard}>
+          <View style={styles.aiBadge}>
+            <Sparkles color={colors.lavenderText} size={14} />
+            <Text style={styles.aiBadgeText}>AI Coach</Text>
           </View>
+          <Bot color={colors.accentLavender} size={72} strokeWidth={1.5} style={styles.coachMark} />
+          <Text style={styles.coachText}>“{t(`diary:home.coach.${coachKey}`)}”</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push("/(tabs)/recipes")}
+            style={styles.coachAction}
+          >
+            <Text style={styles.coachActionText}>{t("diary:home.viewSuggestions")}</Text>
+          </Pressable>
+        </Card>
+
+        <View style={styles.mealsHeader}>
+          <Text style={styles.sectionTitle}>{t("diary:home.mealsToday")}</Text>
         </View>
-
-        <View style={[styles.lowerGrid, isWide ? styles.lowerGridWide : null]}>
-          <Card style={[styles.lowerPanel, isWide ? styles.lowerPanelWide : null]}>
-            <View style={styles.panelHeader}>
-              <View>
-                <Text style={styles.sectionTitle}>{t("diary:home.mealsToday")}</Text>
-                <Text style={styles.sectionSubtitle}>{t("diary:home.loggedCount", { count: mealCount })}</Text>
-              </View>
-              <Button
-                icon={<Plus color={colors.text} size={18} />}
-                onPress={openManualDiary}
-                title={t("common:actions.add")}
-                variant="ghost"
+        <View style={styles.mealList}>
+          {dailySummary?.logs.length ? (
+            dailySummary.logs.slice(0, 4).map((log) => (
+              <MealRow
+                key={log.id}
+                log={log}
+                locale={locale}
+                fallback={t("diary:home.deletedRecipe")}
+                mealLabel={t(`diary:mealTypes.${log.meal_type}`)}
               />
-            </View>
-
-            <View style={styles.list}>
-              {dailySummary?.logs.length ? (
-                dailySummary.logs.slice(0, 5).map((log) => (
-                  <MealRow
-                    deletedRecipeLabel={t("diary:home.deletedRecipe")}
-                    key={log.id}
-                    locale={locale}
-                    log={log}
-                    mealLabel={localizedMealLabels[log.meal_type]}
-                  />
-                ))
-              ) : (
-                <EmptyState
-                  title={t("diary:home.emptyTitle")}
-                  description={t("diary:home.emptyDescription")}
-                />
-              )}
-            </View>
-          </Card>
-
-          <Card style={[styles.lowerPanel, isWide ? styles.lowerPanelWide : null]}>
-            <View style={styles.iconTitleRow}>
-              <ChefHat color={colors.primary} size={20} />
-              <Text style={styles.sectionTitle}>{t("diary:home.foodSuggestions")}</Text>
-            </View>
-            <View style={styles.list}>
-              {localizedRecommendations.map((item) => (
-                <View key={item.title} style={styles.recommendationRow}>
-                  <View style={styles.recommendationText}>
-                    <Text style={styles.rowTitle}>{item.title}</Text>
-                    <Text style={styles.rowMeta}>{item.meta}</Text>
-                  </View>
-                  <Text style={styles.rowKcal}>{formatKcal(item.kcal, locale)}</Text>
-                </View>
-              ))}
-            </View>
-          </Card>
+            ))
+          ) : (
+            <Card style={styles.emptyMeals}>
+              <Text style={styles.emptyTitle}>{t("diary:home.emptyTitle")}</Text>
+              <Text style={styles.emptyText}>{t("diary:home.emptyDescription")}</Text>
+            </Card>
+          )}
         </View>
       </View>
+
+      <Pressable accessibilityRole="button" onPress={openManualDiary} style={styles.fab}>
+        <Plus color={colors.ctaText} size={28} />
+      </Pressable>
     </ScrollView>
   );
 }
@@ -381,593 +245,266 @@ export default function DashboardScreen() {
 function MetricCard({
   icon,
   label,
+  unit,
   value,
-  width,
 }: {
   icon: React.ReactNode;
   label: string;
+  unit: string;
   value: string;
-  width: `${number}%`;
 }) {
   return (
-    <Card style={[styles.metricCard, { width }]}>
-      <View style={styles.metricIcon}>{icon}</View>
-      <Text style={styles.metricValue}>{value}</Text>
-      <Text style={styles.metricLabel}>{label}</Text>
+    <Card style={styles.metricCard}>
+      <View style={styles.metricLabelRow}>
+        {icon}
+        <Text style={styles.metricLabel} numberOfLines={2}>{label}</Text>
+      </View>
+      <View style={styles.metricValueRow}>
+        <Text style={styles.metricValue}>{value}</Text>
+        <Text style={styles.metricUnit}>{unit}</Text>
+      </View>
     </Card>
   );
 }
 
-function CalorieRing({
-  calories,
-  goal,
+function WeekStrip({
   locale,
-  remaining,
-  remainingLabel,
-  size,
+  onSelect,
+  selectedDate,
 }: {
-  calories: number;
-  goal: number;
   locale: string;
-  remaining: number;
-  remainingLabel: string;
-  size: number;
+  onSelect: (date: string) => void;
+  selectedDate: string;
 }) {
-  const strokeWidth = 16;
-  const radiusValue = (size - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radiusValue;
-  const rawProgress = goal > 0 ? calories / goal : 0;
-  const progress = Math.min(rawProgress, 1);
-  const strokeDashoffset = circumference * (1 - progress);
-  const ringColor = rawProgress > 1 ? colors.danger : rawProgress >= 0.9 ? colors.accent : colors.primary;
-
+  const dates = getNearbyDates(selectedDate);
   return (
-    <View style={styles.ringColumn}>
-      <View style={[styles.ringContainer, { width: size, height: size }]}>
-        <Svg width={size} height={size}>
-          <Circle
-            cx={size / 2}
-            cy={size / 2}
-            fill="transparent"
-            r={radiusValue}
-            stroke={colors.surfaceMuted}
-            strokeWidth={strokeWidth}
-          />
-          <Circle
-            cx={size / 2}
-            cy={size / 2}
-            fill="transparent"
-            origin={`${size / 2}, ${size / 2}`}
-            r={radiusValue}
-            rotation="-90"
-            stroke={ringColor}
-            strokeDasharray={`${circumference} ${circumference}`}
-            strokeDashoffset={strokeDashoffset}
-            strokeLinecap="round"
-            strokeWidth={strokeWidth}
-          />
-        </Svg>
-        <View style={styles.ringCenter}>
-          <Text style={styles.ringCalories}>{formatNumber(calories, locale)}</Text>
-          <Text style={styles.ringGoal}>/ {formatKcal(goal, locale)}</Text>
-        </View>
-      </View>
-      <Text style={styles.remainingText}>{remainingLabel} {formatKcal(remaining, locale)}</Text>
+    <View style={styles.weekRow}>
+      {dates.map((date) => {
+        const key = formatDateKey(date);
+        const selected = key === selectedDate;
+        return (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
+            key={key}
+            onPress={() => onSelect(key)}
+            style={styles.dayItem}
+          >
+            <Text style={[styles.dayName, selected ? styles.dayNameSelected : null]}>
+              {new Intl.DateTimeFormat(locale, { weekday: "short" }).format(date)}
+            </Text>
+            <View style={[styles.dayCircle, selected ? styles.dayCircleSelected : null]}>
+              <Text style={[styles.dayNumber, selected ? styles.dayNumberSelected : null]}>
+                {date.getDate()}
+              </Text>
+            </View>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
 
-function MacroBar({
-  label,
-  value,
-  goal,
-  color,
-}: {
-  label: string;
-  value: number;
-  goal: number;
-  color: string;
-}) {
-  const progress = progressOf(value, goal);
-
+function CompletionRing({ completion }: { completion: number }) {
+  const size = 150;
+  const strokeWidth = 12;
+  const radiusValue = (size - strokeWidth) / 2;
+  const circumference = Math.PI * 2 * radiusValue;
+  const percent = Math.round(completion * 100);
   return (
-    <View style={styles.macroBarRow}>
-      <Text style={styles.macroBarLabel}>{label}</Text>
-      <View style={styles.macroBarTrack}>
-        <View style={[styles.macroBarFill, { width: `${Math.round(progress * 100)}%`, backgroundColor: color }]} />
+    <View style={styles.ringWrap}>
+      <Svg height={size} width={size}>
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          fill="transparent"
+          r={radiusValue}
+          stroke={colors.surfaceMuted}
+          strokeWidth={strokeWidth}
+        />
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          fill="transparent"
+          origin={`${size / 2}, ${size / 2}`}
+          r={radiusValue}
+          rotation="-90"
+          stroke={colors.primary}
+          strokeDasharray={`${circumference} ${circumference}`}
+          strokeDashoffset={circumference * (1 - completion)}
+          strokeLinecap="round"
+          strokeWidth={strokeWidth}
+        />
+      </Svg>
+      <View style={styles.ringCenter}>
+        <Text style={styles.ringValue}>{percent}%</Text>
+        <Text style={styles.ringLabel}>{percent === 100 ? "hoàn tất" : "hoàn thành"}</Text>
       </View>
-      <Text style={styles.macroBarValue}>
-        {value.toFixed(1)}g / {Math.round(goal)}g
-      </Text>
     </View>
   );
 }
 
 function MealRow({
-  deletedRecipeLabel,
+  fallback,
   locale,
   log,
   mealLabel,
 }: {
-  deletedRecipeLabel: string;
+  fallback: string;
   locale: string;
   log: FoodLogResponse;
   mealLabel: string;
 }) {
-  const foodName = locale.startsWith("en") ? log.food?.name ?? log.food?.name_vi : log.food?.name_vi ?? log.food?.name;
-  const name = log.recipe?.label ?? log.recipe?.name ?? foodName ?? deletedRecipeLabel;
-  const quantityLabel = log.recipe || log.servings_logged
-    ? `${log.servings_logged ?? 1} serving`
-    : `${Math.round(log.quantity_g)}g`;
-
+  const imageUrl = log.image_url ?? log.recipe?.image_url ?? log.food?.image_url;
+  const localizedFoodName = locale.startsWith("en")
+    ? log.food?.name ?? log.food?.name_vi
+    : log.food?.name_vi ?? log.food?.name;
+  const name = log.recipe?.label ?? log.recipe?.name ?? localizedFoodName ?? fallback;
+  const time = new Date(log.logged_at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
   return (
-    <View style={styles.mealRow}>
-      <View style={styles.mealBadge}>
-        <Text style={styles.mealBadgeText}>{mealLabel}</Text>
+    <Card style={styles.mealCard}>
+      {imageUrl ? (
+        <Image source={{ uri: imageUrl }} style={styles.mealImage} />
+      ) : (
+        <View style={styles.mealImageFallback}>
+          <Utensils color={colors.primaryCTA} size={22} />
+        </View>
+      )}
+      <View style={styles.mealCopy}>
+        <Text numberOfLines={1} style={styles.mealName}>{name}</Text>
+        <Text style={styles.mealMeta}>{mealLabel} · {time}</Text>
       </View>
-      <View style={styles.mealContent}>
-        <Text style={styles.rowTitle}>{name}</Text>
-        <Text style={styles.rowMeta}>{quantityLabel}</Text>
+      <View style={styles.mealKcalWrap}>
+        <Text style={styles.mealKcal}>{Math.round(log.calories_total)}</Text>
+        <Text style={styles.mealKcalUnit}>kcal</Text>
       </View>
-      <Text style={styles.rowKcal}>{Math.round(log.calories_total)} kcal</Text>
-    </View>
+    </Card>
   );
 }
 
-function EmptyState({ title, description }: { title: string; description: string }) {
-  return (
-    <View style={styles.emptyState}>
-      <Text style={styles.emptyTitle}>{title}</Text>
-      <Text style={styles.emptyText}>{description}</Text>
-    </View>
-  );
+function getNearbyDates(value: string): Date[] {
+  const selected = new Date(`${value}T12:00:00`);
+  return Array.from({ length: 5 }, (_, index) => {
+    const date = new Date(selected);
+    date.setDate(selected.getDate() + index - 2);
+    return date;
+  });
 }
 
-function HomeSkeleton() {
-  const opacity = useRef(new Animated.Value(0.4)).current;
-
-  useEffect(() => {
-    const animation = Animated.loop(
-      Animated.sequence([
-        Animated.timing(opacity, {
-          toValue: 0.8,
-          duration: 650,
-          useNativeDriver: true,
-        }),
-        Animated.timing(opacity, {
-          toValue: 0.4,
-          duration: 650,
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-
-    animation.start();
-    return () => animation.stop();
-  }, [opacity]);
-
-  return (
-    <Animated.View style={[styles.skeletonPanel, { opacity }]}>
-      <View style={styles.skeletonRing} />
-      <View style={styles.skeletonStack}>
-        <View style={styles.skeletonLineWide} />
-        <View style={styles.skeletonLine} />
-        <View style={styles.skeletonLineWide} />
-      </View>
-    </Animated.View>
-  );
-}
-
-function progressOf(value: number, goal: number): number {
-  if (goal <= 0) {
-    return 0;
-  }
-  return Math.max(0, Math.min(value / goal, 1));
+function formatDateKey(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 function formatNumber(value: number, locale: string): string {
   return Math.round(value).toLocaleString(locale);
 }
 
-function formatKcal(value: number, locale: string): string {
-  return `${formatNumber(value, locale)} kcal`;
+function getInitial(value: string | null | undefined): string {
+  return value?.trim().charAt(0).toUpperCase() || "M";
 }
 
 function getCoachSummaryKey(calories: number, goal: number, mealCount: number): string {
-  if (mealCount === 0) {
-    return "noMeals";
-  }
-
+  if (mealCount === 0) return "noMeals";
   const remaining = goal - calories;
-  if (remaining > 600) {
-    return "manyCaloriesLeft";
-  }
-  if (remaining < 0) {
-    return "overGoal";
-  }
+  if (remaining > 600) return "manyCaloriesLeft";
+  if (remaining < 0) return "overGoal";
   return "onTrack";
 }
 
 const styles = StyleSheet.create({
   page: {
+    minHeight: "100%",
     backgroundColor: colors.background,
-    padding: spacing.xl,
-    paddingBottom: 96,
+    paddingHorizontal: 20,
+    paddingBottom: 116,
   },
   content: {
     width: "100%",
-    maxWidth: 1280,
+    maxWidth: 560,
     alignSelf: "center",
-    gap: spacing.lg,
+    gap: 22,
   },
   header: {
-    gap: spacing.md,
-    paddingTop: spacing.lg,
-  },
-  headerWide: {
     flexDirection: "row",
-    alignItems: "flex-end",
-    justifyContent: "space-between",
+    alignItems: "center",
+    gap: spacing.lg,
   },
-  headerText: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  eyebrow: {
-    color: colors.primary,
-    fontSize: typography.caption,
-    fontWeight: "900",
-    textTransform: "uppercase",
-  },
+  headerCopy: { flex: 1, gap: 4 },
   greeting: {
-    color: colors.text,
-    fontSize: typography.title,
+    color: colors.primaryCTA,
+    fontSize: 28,
+    lineHeight: 34,
     fontWeight: "900",
   },
-  subtitle: {
-    color: colors.textMuted,
-    fontSize: typography.body,
+  subtitle: { color: colors.textMuted, fontSize: 15, lineHeight: 21 },
+  avatar: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.pill,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surfaceMuted,
   },
-  headerActions: {
-    gap: spacing.sm,
-  },
-  headerActionsWide: {
-    width: 360,
-  },
-  actionButtonWide: {
-    width: "100%",
-  },
-  metricGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.md,
-  },
+  avatarText: { color: colors.primaryCTA, fontSize: 20, fontWeight: "900" },
+  actionRow: { flexDirection: "row", gap: 12 },
+  actionButton: { flex: 1, paddingHorizontal: 10 },
+  metricGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   metricCard: {
-    minHeight: 124,
-    gap: spacing.sm,
-  },
-  metricIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.surfaceMuted,
-  },
-  metricValue: {
-    color: colors.text,
-    fontSize: typography.heading,
-    fontWeight: "900",
-  },
-  metricLabel: {
-    color: colors.textMuted,
-    fontSize: typography.caption,
-    fontWeight: "700",
-  },
-  dashboardGrid: {
-    gap: spacing.lg,
-  },
-  dashboardGridWide: {
-    flexDirection: "row",
-    alignItems: "stretch",
-  },
-  mainPanel: {
-    flex: 1.45,
-  },
-  caloriePanel: {
-    gap: spacing.lg,
-  },
-  panelHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.md,
-  },
-  sectionTitle: {
-    color: colors.text,
-    fontSize: typography.subheading,
-    fontWeight: "900",
-  },
-  sectionSubtitle: {
-    color: colors.textMuted,
-    fontSize: typography.caption,
-    fontWeight: "600",
-    marginTop: spacing.xs,
-  },
-  statusPill: {
-    minWidth: 56,
-    minHeight: 32,
-    borderRadius: radius.pill,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.surfaceMuted,
-    paddingHorizontal: spacing.md,
-  },
-  statusPillText: {
-    color: colors.primaryDark,
-    fontSize: typography.caption,
-    fontWeight: "900",
-  },
-  calorieBody: {
-    gap: spacing.xl,
-    alignItems: "center",
-  },
-  calorieBodyWide: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  loadingPanel: {
-    minHeight: 260,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
-  },
-  loadingText: {
-    color: colors.textMuted,
-    fontSize: typography.body,
-    fontWeight: "700",
-  },
-  skeletonPanel: {
-    minHeight: 260,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.xl,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceMuted,
-    padding: spacing.xl,
-  },
-  skeletonRing: {
-    width: 168,
-    height: 168,
-    borderRadius: 84,
-    backgroundColor: colors.border,
-  },
-  skeletonStack: {
-    flex: 1,
-    minWidth: 180,
-    gap: spacing.lg,
-  },
-  skeletonLine: {
-    height: 16,
-    width: "72%",
-    borderRadius: radius.pill,
-    backgroundColor: colors.border,
-  },
-  skeletonLineWide: {
-    height: 16,
-    width: "100%",
-    borderRadius: radius.pill,
-    backgroundColor: colors.border,
-  },
-  goalMissing: {
-    minHeight: 240,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceMuted,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: spacing.xl,
-    gap: spacing.sm,
-  },
-  goalMissingTitle: {
-    color: colors.text,
-    fontSize: typography.subheading,
-    fontWeight: "900",
-    textAlign: "center",
-  },
-  goalMissingText: {
-    color: colors.textMuted,
-    fontSize: typography.body,
-    lineHeight: 22,
-    textAlign: "center",
-  },
-  ringColumn: {
-    alignItems: "center",
-    gap: spacing.md,
-  },
-  ringContainer: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  ringCenter: {
-    position: "absolute",
-    alignItems: "center",
-  },
-  ringCalories: {
-    color: colors.text,
-    fontSize: 40,
-    fontWeight: "900",
-  },
-  ringGoal: {
-    color: colors.textMuted,
-    fontSize: typography.caption,
-    fontWeight: "700",
-  },
-  remainingText: {
-    color: colors.text,
-    fontSize: typography.body,
-    fontWeight: "900",
-  },
-  macroStack: {
-    flex: 1,
-    width: "100%",
-    gap: spacing.lg,
-  },
-  macroBarRow: {
-    minHeight: 42,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-  },
-  macroBarLabel: {
-    width: 70,
-    color: colors.text,
-    fontSize: typography.body,
-    fontWeight: "800",
-  },
-  macroBarTrack: {
-    flex: 1,
-    height: 12,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceMuted,
-    overflow: "hidden",
-  },
-  macroBarFill: {
-    height: "100%",
-    borderRadius: radius.pill,
-  },
-  macroBarValue: {
-    width: 112,
-    color: colors.textMuted,
-    fontSize: typography.caption,
-    fontWeight: "800",
-    textAlign: "right",
-  },
-  sideColumn: {
-    gap: spacing.lg,
-  },
-  sideColumnWide: {
-    flex: 1,
-  },
-  sidePanel: {
-    flex: 1,
-    gap: spacing.md,
-  },
-  iconTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  coachText: {
-    color: colors.textMuted,
-    fontSize: typography.body,
-    lineHeight: 22,
-  },
-  weightRow: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    gap: spacing.md,
-  },
-  weightValue: {
-    color: colors.text,
-    fontSize: typography.heading,
-    fontWeight: "900",
-  },
-  weightArrow: {
-    color: colors.textMuted,
-    fontSize: typography.caption,
-    fontWeight: "800",
-  },
-  lowerGrid: {
-    gap: spacing.lg,
-  },
-  lowerGridWide: {
-    flexDirection: "row",
-  },
-  lowerPanel: {
-    gap: spacing.md,
-  },
-  lowerPanelWide: {
-    flex: 1,
-  },
-  list: {
-    gap: spacing.sm,
-  },
-  mealRow: {
-    minHeight: 64,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingTop: spacing.sm,
-  },
-  mealBadge: {
-    minWidth: 48,
-    minHeight: 32,
-    borderRadius: radius.pill,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.surfaceMuted,
-    paddingHorizontal: spacing.sm,
-  },
-  mealBadgeText: {
-    color: colors.primaryDark,
-    fontSize: typography.caption,
-    fontWeight: "900",
-  },
-  mealContent: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  rowTitle: {
-    color: colors.text,
-    fontSize: typography.body,
-    fontWeight: "800",
-  },
-  rowMeta: {
-    color: colors.textMuted,
-    fontSize: typography.caption,
-    fontWeight: "600",
-  },
-  rowKcal: {
-    color: colors.text,
-    fontSize: typography.caption,
-    fontWeight: "900",
-  },
-  recommendationRow: {
-    minHeight: 64,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingTop: spacing.sm,
-  },
-  recommendationText: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  emptyState: {
+    width: "48%",
     minHeight: 132,
-    borderRadius: radius.md,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
-    backgroundColor: colors.surfaceMuted,
-    padding: spacing.lg,
+    justifyContent: "space-between",
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 16,
+    elevation: 1,
+    shadowColor: colors.text,
+    shadowOpacity: 0.04,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
   },
-  emptyTitle: {
-    color: colors.text,
-    fontSize: typography.body,
-    fontWeight: "900",
-  },
-  emptyText: {
-    color: colors.textMuted,
-    fontSize: typography.caption,
-    lineHeight: 18,
-    textAlign: "center",
-  },
+  metricLabelRow: { flexDirection: "row", alignItems: "flex-start", gap: 7 },
+  metricLabel: { flex: 1, color: colors.textMuted, fontSize: 13, lineHeight: 18, fontWeight: "700" },
+  metricValueRow: { flexDirection: "row", alignItems: "baseline", gap: 4 },
+  metricValue: { color: colors.primaryCTA, fontSize: 28, fontWeight: "900" },
+  metricUnit: { color: colors.textMuted, fontSize: 12, fontWeight: "700" },
+  overviewCard: { gap: 18, borderWidth: 1, borderColor: colors.border, padding: 20 },
+  sectionTitle: { color: colors.primaryCTA, fontSize: 22, lineHeight: 28, fontWeight: "900" },
+  weekRow: { flexDirection: "row", justifyContent: "space-between" },
+  dayItem: { alignItems: "center", gap: 8, minWidth: 48 },
+  dayName: { color: colors.textMuted, fontSize: 12, textTransform: "uppercase", fontWeight: "700" },
+  dayNameSelected: { color: colors.primaryCTA, fontWeight: "900" },
+  dayCircle: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center" },
+  dayCircleSelected: { backgroundColor: colors.primaryCTA },
+  dayNumber: { color: colors.textMuted, fontSize: 14, fontWeight: "800" },
+  dayNumberSelected: { color: colors.ctaText },
+  loadingArea: { minHeight: 174, alignItems: "center", justifyContent: "center" },
+  ringWrap: { width: 150, height: 150, alignSelf: "center", alignItems: "center", justifyContent: "center", marginVertical: 8 },
+  ringCenter: { position: "absolute", alignItems: "center" },
+  ringValue: { color: colors.primaryCTA, fontSize: 29, fontWeight: "900" },
+  ringLabel: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
+  coachCard: { minHeight: 188, borderColor: colors.accentLavender, borderWidth: 1.5, gap: 16, overflow: "hidden", padding: 20 },
+  aiBadge: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 5, borderRadius: radius.pill, backgroundColor: colors.accentLavender, paddingHorizontal: 11, paddingVertical: 6 },
+  aiBadgeText: { color: colors.lavenderText, fontSize: 12, fontWeight: "900" },
+  coachMark: { position: "absolute", right: 18, top: 8, opacity: 0.22 },
+  coachText: { color: colors.text, fontSize: 16, lineHeight: 25, paddingRight: 10 },
+  coachAction: { alignSelf: "flex-start", minHeight: 40, justifyContent: "center", borderRadius: radius.pill, borderWidth: 1, borderColor: colors.accentLavender, paddingHorizontal: 14 },
+  coachActionText: { color: colors.primaryCTA, fontSize: 12, fontWeight: "800" },
+  mealsHeader: { marginTop: 2 },
+  mealList: { gap: 10 },
+  mealCard: { minHeight: 78, flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderColor: colors.border, padding: 12 },
+  mealImage: { width: 54, height: 54, borderRadius: 10 },
+  mealImageFallback: { width: 54, height: 54, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: colors.surfaceMuted },
+  mealCopy: { flex: 1, gap: 4 },
+  mealName: { color: colors.text, fontSize: 16, fontWeight: "900" },
+  mealMeta: { color: colors.textMuted, fontSize: 12 },
+  mealKcalWrap: { alignItems: "flex-end", gap: 2 },
+  mealKcal: { color: colors.primaryCTA, fontSize: 18, fontWeight: "900" },
+  mealKcalUnit: { color: colors.textMuted, fontSize: 11 },
+  emptyMeals: { minHeight: 110, alignItems: "center", justifyContent: "center", gap: 6, borderStyle: "dashed" },
+  emptyTitle: { color: colors.text, fontSize: 15, fontWeight: "900" },
+  emptyText: { color: colors.textMuted, fontSize: 12, textAlign: "center" },
+  fab: { position: "absolute", right: 24, bottom: 92, width: 58, height: 58, borderRadius: 29, backgroundColor: colors.primaryCTA, alignItems: "center", justifyContent: "center", elevation: 6, shadowColor: colors.text, shadowOpacity: 0.2, shadowRadius: 10, shadowOffset: { width: 0, height: 5 } },
 });

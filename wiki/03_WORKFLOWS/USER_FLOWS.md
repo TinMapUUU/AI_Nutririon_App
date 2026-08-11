@@ -8,6 +8,10 @@
 
 > 2026-08-10 · Status: PENDING_USER_TEST · Scope: email confirmation and forgot/reset password flows · Source: current mobile routes/store and executed TypeScript/i18n checks
 
+> 2026-08-11 · Status: PENDING_USER_TEST · Scope: global appearance and canonical tab navigation · Source: current mobile routes/theme store and executed local checks
+
+> 2026-08-11 · Status: PENDING_USER_TEST · Scope: owner-reference Home, Diary, Scan and Recipe layouts · Source: current mobile implementation and executed static/runtime checks
+
 ## Luồng người dùng
 
 | Flow | Entry | Các bước chính | Code path khi hoàn tất | Failure/recovery | Feature/evidence |
@@ -17,10 +21,11 @@
 | Onboarding mục tiêu | Onboarding steps | Nhập identity/body/activity/goal → local deadline state → `/auth/onboarding` → backend snapshot/calorie/macros → review result | `onboarding_completed=true`, profile và active `weight_goals` được ghi; user bấm Done vào tabs | Danger deadline bị UI chặn; warning cần risk acceptance; backend thiếu age/gender/body/activity trả `422` | Static code confirmed; không phải UAT |
 | Cập nhật deadline/profile | Profile | Load active/history → edit body/activity/target date → local safety check → `PUT /profile/weight-goal` hoặc `/profiles/me` | Backend deactivates old goal, creates active snapshot and updates profile targets | Missing target/danger blocked in UI; backend validation `422`; reset/retry draft | Deadline/profile source only |
 | Xem và sửa nhật ký | Dashboard/Diary | Chọn ngày/tháng → load daily totals/calendar → add food, delete log hoặc log recipe | Daily summary refreshes; recipe log uses servings and recipe kcal | Request cancellation ignores stale response; missing food/recipe/log returns `404`; calendar refresh may retry | Food/diary source |
-| Scan và xác nhận món | Scan | Pick/capture image → reserve quota → local classifier or GPT → review quantity/meal/date → confirm | `ai_scans` confirmed; food resolved/created; optional `food_logs` row; diary refreshed | Unsupported/large image, AI error, invalid quantity/meal, `429` quota; quota UI opens paywall | Scan/quota source; no device result claimed |
-| Tạo và lưu recipe | Recipes | URL/image/name → reserve quota → generated structured recipe → optional optimize → save/pin/search | Owned `recipes` record may be logged to diary with servings | URL/image validation or AI `422`; structured quota `429` opens paywall; failed AI path refunds reservation | Recipe contract source |
+| Scan và xác nhận món | Scan | Empty camera/library state → reserve quota → AI hero result → choose serving/meal → confirm → saved-success page | `ai_scans` confirmed; food resolved/created; optional `food_logs` row; Diary/scan-again actions available | Unsupported/large image, AI error, invalid quantity/meal, `429` quota; quota UI opens paywall | Layout implemented; authenticated device result UAT pending |
+| Tạo và lưu recipe | Recipes | Image-card list → create by URL/image → confirm dish → generated detail → optional optimize → save/pin/search | Owned `recipes` record returns to list and may be logged to diary with servings | URL/image validation or AI `422`; structured quota `429` opens paywall; failed AI path refunds reservation | Layout implemented; generate/detail device UAT pending |
 | Subscription lifecycle | Paywall/Profile | Verified free/expired state → purchase; active state → lock packages + manage plan; unknown state → lock + retry; restore giữ luồng riêng | Purchase không tới RevenueCat khi active/unknown; recurring hiển thị renew/expiry; Lifetime không cảnh báo expiry | Provider/backend uncertainty fail closed; switch-plan không hỗ trợ; manage unavailable có safe alert | Owner Test Store observations; local checks PASS; Development Build UAT pending, PAY-01 chưa đóng |
 | Đổi ngôn ngữ | Settings | Load bundled/remote options → update i18n locale → persist profile locale → send `Accept-Language` | Current UI resources and subsequent API locale change | Missing remote pack `404`; bundled `vi`/`en` remain local | i18n source |
+| Đổi giao diện | Profile → Settings | Chọn Sáng/Tối → cập nhật `Appearance` toàn cục → persist `ai_nutrition.theme` → đồng bộ status/navigation bar | Toàn bộ screen dùng semantic token tương ứng; lần mở sau khôi phục lựa chọn | Persist lỗi có safe alert; first-run mặc định Sáng; device visual UAT pending | `typecheck`, Expo config và Android resource compile PASS |
 
 ## Deadline validation boundary
 

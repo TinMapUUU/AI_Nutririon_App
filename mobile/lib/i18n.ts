@@ -1,4 +1,3 @@
-import * as Localization from "expo-localization";
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 
@@ -93,11 +92,6 @@ export function normalizeLanguage(value: string | null | undefined): AppLanguage
   return normalized && /^[a-z]{2}$/.test(normalized) ? normalized : null;
 }
 
-function getDeviceLanguageHint(): AppLanguage | null {
-  const locale = Localization.getLocales()[0]?.languageCode;
-  return normalizeLanguage(locale);
-}
-
 export async function loadSavedLanguage(): Promise<AppLanguage | null> {
   return normalizeLanguage(await secureStorage.getItem(LANGUAGE_STORAGE_KEY));
 }
@@ -131,7 +125,7 @@ if (!i18n.isInitialized) {
   void i18n.use(initReactI18next).init({
     compatibilityJSON: "v4",
     defaultNS: "common",
-    fallbackLng: "en",
+    fallbackLng: "vi",
     initAsync: false,
     interpolation: {
       escapeValue: false,
@@ -161,7 +155,7 @@ if (!i18n.isInitialized) {
 
   languageReadyPromise = loadSavedLanguage()
     .then(async (language) => {
-      const nextLanguage = language ?? getDeviceLanguageHint() ?? "vi";
+      const nextLanguage = language ?? "vi";
       if (i18n.language !== nextLanguage) {
         await i18n.changeLanguage(nextLanguage);
       }

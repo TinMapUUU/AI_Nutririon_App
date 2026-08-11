@@ -222,7 +222,7 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   labelSelected: {
-    color: colors.primary,
+    color: colors.primaryCTA,
   },
   checkBadge: {
     position: "absolute",
@@ -233,10 +233,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primaryCTA,
   },
   checkText: {
-    color: colors.surface,
+    color: colors.ctaText,
     fontSize: 11,
     fontWeight: "900",
   },
@@ -262,8 +262,8 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   subChipSelected: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primary,
+    borderColor: colors.primaryCTA,
+    backgroundColor: colors.primaryCTA,
   },
   subChipText: {
     color: colors.text,
@@ -271,7 +271,7 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   subChipTextSelected: {
-    color: colors.surface,
+    color: colors.ctaText,
   },
   subCheck: {
     color: colors.surface,

@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   eyebrow: {
-    color: colors.primary,
+    color: colors.primaryCTA,
     fontSize: typography.caption,
     fontWeight: "800",
     textTransform: "uppercase",
@@ -150,12 +150,12 @@ const styles = StyleSheet.create({
     fontSize: typography.body,
   },
   link: {
-    color: colors.primary,
+    color: colors.primaryCTA,
     fontWeight: "800",
   },
   forgotPasswordLink: {
     alignSelf: "flex-end",
-    color: colors.primary,
+    color: colors.primaryCTA,
     fontSize: typography.caption,
     fontWeight: "800",
   },

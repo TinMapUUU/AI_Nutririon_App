@@ -5,7 +5,7 @@
     "scheme": "ainutrition",
     "version": "1.0.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "assetBundlePatterns": [
       "**/*"
     ],
@@ -15,9 +15,10 @@
     },
     "android": {
       "package": "com.ainutrition.app",
+      "versionCode": 2,
       "usesCleartextTraffic": true,
       "adaptiveIcon": {
-        "backgroundColor": "#F7FBF7"
+        "backgroundColor": "#FAF7F5"
       }
     },
     "plugins": [

@@ -32,14 +32,14 @@ export default function TabsLayout() {
         animation: "fade",
         headerShown: false,
         lazy: true,
-        tabBarActiveTintColor: colors.primary,
+        tabBarActiveTintColor: colors.primaryCTA,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
-          height: 62,
-          paddingBottom: 8,
-          paddingTop: 8,
+          height: 72,
+          paddingBottom: 10,
+          paddingTop: 10,
         },
         tabBarLabelStyle: {
           fontSize: 11,
@@ -55,17 +55,17 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="scan"
-        options={{
-          title: t("tabs.scan"),
-          tabBarIcon: ({ color, size }) => <Camera color={color} size={size} />,
-        }}
-      />
-      <Tabs.Screen
         name="diary"
         options={{
           title: t("tabs.diary"),
           tabBarIcon: ({ color, size }) => <CalendarDays color={color} size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="scan"
+        options={{
+          title: t("tabs.scan"),
+          tabBarIcon: ({ color, size }) => <Camera color={color} size={size} />,
         }}
       />
       <Tabs.Screen

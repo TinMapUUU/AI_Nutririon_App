@@ -8,10 +8,14 @@ import { waitForI18nReady } from "@/lib/i18n";
 import { colors } from "@/constants/theme";
 import { useAuthStore } from "@/stores/authStore";
 import { useSubscriptionStore } from "@/stores/subscriptionStore";
+import { useThemeStore } from "@/stores/themeStore";
 
 export default function RootLayout() {
   const router = useRouter();
   const [i18nReady, setI18nReady] = useState(false);
+  const themeInitialized = useThemeStore((state) => state.initialized);
+  const themeMode = useThemeStore((state) => state.mode);
+  const initializeTheme = useThemeStore((state) => state.initializeTheme);
 
   // Chỉ gọi useSegments một lần ở cấp cao nhất của component.
   const segments = useSegments() as readonly string[];
@@ -42,6 +46,10 @@ export default function RootLayout() {
       mounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    void initializeTheme();
+  }, [initializeTheme]);
 
   useEffect(() => {
     void initialize();
@@ -120,7 +128,7 @@ export default function RootLayout() {
     session,
   ]);
 
-  if (!initialized || !i18nReady) {
+  if (!initialized || !i18nReady || !themeInitialized) {
     return (
       <SafeAreaProvider>
         <View style={styles.loading}>
@@ -132,7 +140,7 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
+      <StatusBar style={themeMode === "dark" ? "light" : "dark"} />
 
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(auth)" />

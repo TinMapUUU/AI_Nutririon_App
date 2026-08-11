@@ -13,6 +13,12 @@
     "loading": "\u0110ang t\u1ea3i ng\u00f4n ng\u1eef...",
     "server": "T\u1eeb server"
   },
+  "theme": {
+    "label": "Giao di\u1ec7n",
+    "light": "S\u00e1ng",
+    "dark": "T\u1ed1i",
+    "saveFailed": "Kh\u00f4ng th\u1ec3 l\u01b0u ch\u1ebf \u0111\u1ed9 giao di\u1ec7n. Vui l\u00f2ng th\u1eed l\u1ea1i."
+  },
   "rows": {
     "units": "\u0110\u01a1n v\u1ecb",
     "webDemo": "Web demo",

@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
     fontSize: typography.body,
   },
   link: {
-    color: colors.primary,
+    color: colors.primaryCTA,
     fontWeight: "800",
   },
 });

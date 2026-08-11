@@ -1024,8 +1024,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   progressDotActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: colors.primaryCTA,
+    borderColor: colors.primaryCTA,
   },
   progressNumber: {
     color: colors.textMuted,
@@ -1042,7 +1042,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   progressLabelActive: {
-    color: colors.primary,
+    color: colors.primaryCTA,
   },
   form: {
     gap: spacing.md,
@@ -1152,11 +1152,11 @@ const styles = StyleSheet.create({
   },
   deadlineBoxDanger: {
     borderColor: colors.danger,
-    backgroundColor: "#FEE2E2",
+    backgroundColor: colors.surface,
   },
   deadlineBoxWarning: {
     borderColor: colors.accent,
-    backgroundColor: "#FFF7E6",
+    backgroundColor: colors.warningBackground,
   },
   deadlineBoxSafe: {
     borderColor: colors.primary,
@@ -1174,7 +1174,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   deadlineMeta: {
-    color: colors.primary,
+    color: colors.primaryCTA,
     fontSize: typography.caption,
     fontWeight: "800",
   },
@@ -1195,8 +1195,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   checkboxChecked: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primary,
+    borderColor: colors.primaryCTA,
+    backgroundColor: colors.primaryCTA,
   },
   checkboxText: {
     color: colors.surface,
@@ -1248,7 +1248,7 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   diffNewValue: {
-    color: colors.primary,
+    color: colors.primaryCTA,
     fontSize: typography.body,
     fontWeight: "900",
   },
@@ -1274,8 +1274,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   segmentActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: colors.primaryCTA,
+    borderColor: colors.primaryCTA,
   },
   segmentText: {
     color: colors.text,
@@ -1283,7 +1283,7 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   segmentTextActive: {
-    color: colors.surface,
+    color: colors.ctaText,
   },
   buttonRow: {
     flexDirection: "row",
@@ -1363,7 +1363,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.accent,
-    backgroundColor: "#FFF7E6",
+    backgroundColor: colors.warningBackground,
     padding: spacing.md,
     gap: spacing.sm,
   },

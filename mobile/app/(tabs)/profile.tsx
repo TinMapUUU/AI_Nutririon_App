@@ -785,7 +785,7 @@ export default function ProfileScreen() {
               {activeWeightGoal && !activeWeightGoal.is_feasible ? <Text style={styles.error}>{t("warnings.goalTooFastMessage")}</Text> : null}
               <View style={styles.profileActions}>
                 <Button disabled={authLoading} onPress={() => { resetProfileDrafts(); setEditSection(null); }} title={t("dashboard.cancel")} variant="secondary" style={styles.profileActionButton} />
-                <Button disabled={!canSave || !hasProfileChanges} icon={<Save color={colors.surface} size={18} />} loading={authLoading} onPress={handleSaveProfile} title={t("dashboard.saveChanges")} style={styles.profileActionButton} />
+                <Button disabled={!canSave || !hasProfileChanges} icon={<Save color={colors.ctaText} size={18} />} loading={authLoading} onPress={handleSaveProfile} title={t("dashboard.saveChanges")} style={styles.profileActionButton} />
               </View>
             </ScrollView>
           </View>
@@ -1257,7 +1257,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   eyebrow: {
-    color: colors.primary,
+    color: colors.primaryCTA,
     fontSize: typography.caption,
     fontWeight: "900",
     textTransform: "uppercase",
@@ -1538,7 +1538,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   staticInfoNoteSuccess: {
-    color: colors.primary,
+    color: colors.success,
     fontWeight: "800",
   },
   measurementEditor: {
@@ -1600,8 +1600,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   segmentActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: colors.primaryCTA,
+    borderColor: colors.primaryCTA,
   },
   segmentText: {
     color: colors.text,
@@ -1609,7 +1609,7 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   segmentTextActive: {
-    color: colors.surface,
+    color: colors.ctaText,
   },
   infoRow: {
     minHeight: 36,
@@ -1647,7 +1647,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.accent,
-    backgroundColor: "#FFF7E6",
+    backgroundColor: colors.warningBackground,
     padding: spacing.md,
     gap: spacing.sm,
   },
@@ -1671,11 +1671,11 @@ const styles = StyleSheet.create({
   },
   deadlineBoxSafe: {
     borderColor: colors.primary,
-    backgroundColor: "#EAF7F0",
+    backgroundColor: colors.surfaceMuted,
   },
   deadlineBoxDanger: {
     borderColor: colors.danger,
-    backgroundColor: "#FEECEC",
+    backgroundColor: colors.surface,
   },
   deadlineTitle: {
     color: colors.text,
@@ -1683,7 +1683,7 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   deadlineSafeTitle: {
-    color: colors.primary,
+    color: colors.success,
     fontSize: typography.caption,
     fontWeight: "900",
   },
@@ -1708,7 +1708,7 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   success: {
-    color: colors.primary,
+    color: colors.success,
     fontSize: typography.caption,
     fontWeight: "800",
   },

@@ -38,7 +38,7 @@ type MarkedDate = {
 
 type MarkedDates = Record<string, MarkedDate>;
 
-const SELECTED_COLOR = "#10B981";
+const SELECTED_COLOR = colors.primaryCTA;
 const YEAR_RANGE = 10;
 const MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
 

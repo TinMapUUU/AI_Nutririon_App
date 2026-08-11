@@ -1,4 +1,5 @@
 {
+  "title": "Recipes",
   "accessibility": {
     "openRecipe": "Open recipe {{name}}",
     "pin": "Pin recipe",

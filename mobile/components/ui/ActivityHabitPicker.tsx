@@ -506,8 +506,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
   },
   optionActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primary,
+    borderColor: colors.primaryCTA,
+    backgroundColor: colors.primaryCTA,
   },
   optionText: {
     color: colors.text,
@@ -515,7 +515,7 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   optionTextActive: {
-    color: colors.surface,
+    color: colors.ctaText,
   },
   intensityList: {
     gap: spacing.sm,
@@ -530,8 +530,8 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   intensityCardActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primary,
+    borderColor: colors.primaryCTA,
+    backgroundColor: colors.primaryCTA,
   },
   intensityHeader: {
     flexDirection: "row",
@@ -559,7 +559,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   intensityTextActive: {
-    color: colors.surface,
+    color: colors.ctaText,
   },
   previewCard: {
     borderRadius: radius.md,
@@ -580,7 +580,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   previewValue: {
-    color: colors.primary,
+    color: colors.primaryCTA,
     fontSize: typography.body,
     fontWeight: "900",
   },
@@ -592,11 +592,11 @@ const styles = StyleSheet.create({
   },
   noticeIncrease: {
     borderColor: colors.primary,
-    backgroundColor: "#EAF7F0",
+    backgroundColor: colors.surfaceMuted,
   },
   noticeDecrease: {
     borderColor: colors.accent,
-    backgroundColor: "#FFF7E6",
+    backgroundColor: colors.warningBackground,
   },
   noticeNeutral: {
     borderColor: colors.border,

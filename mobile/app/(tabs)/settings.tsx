@@ -14,9 +14,11 @@ import {
   KeyRound,
   LogOut,
   Mail,
+  Moon,
   Phone,
   ShieldCheck,
   SlidersHorizontal,
+  Sun,
 } from "lucide-react-native";
 
 import { Button } from "@/components/ui/Button";
@@ -24,11 +26,14 @@ import { Card } from "@/components/ui/Card";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import { supportedLanguages } from "@/lib/i18n";
 import { useAuthStore } from "@/stores/authStore";
+import { type ThemeMode, useThemeStore } from "@/stores/themeStore";
 
 export default function SettingsScreen() {
   const router = useRouter();
   const { i18n, t } = useTranslation(["common", "settings", "errors"]);
   const { backendUser, signOut, isLoading, setLocale } = useAuthStore();
+  const themeMode = useThemeStore((state) => state.mode);
+  const setThemeMode = useThemeStore((state) => state.setThemeMode);
   const activeLanguage = (i18n.resolvedLanguage ?? i18n.language).slice(0, 2);
   const languageOptions = supportedLanguages.filter((language) => ["vi", "en"].includes(language.code));
 
@@ -49,6 +54,18 @@ export default function SettingsScreen() {
       await setLocale(locale);
     } catch {
       Alert.alert(t("errors:default", { defaultValue: "Something went wrong. Please try again." }));
+    }
+  }
+
+  async function handleThemeChange(mode: ThemeMode) {
+    if (mode === themeMode) {
+      return;
+    }
+
+    try {
+      await setThemeMode(mode);
+    } catch {
+      Alert.alert(t("settings:theme.saveFailed"));
     }
   }
 
@@ -95,6 +112,28 @@ export default function SettingsScreen() {
               );
             })}
           </View>
+          <Text style={styles.rowLabel}>{t("settings:theme.label")}</Text>
+          <View style={styles.languageSegment}>
+            {(["light", "dark"] as const).map((mode) => {
+              const selected = themeMode === mode;
+              const Icon = mode === "light" ? Sun : Moon;
+
+              return (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  key={mode}
+                  onPress={() => void handleThemeChange(mode)}
+                  style={[styles.languageSegmentOption, selected ? styles.languageSegmentOptionActive : null]}
+                >
+                  <Icon color={selected ? colors.ctaText : colors.textMuted} size={18} />
+                  <Text style={[styles.languageSegmentLabel, selected ? styles.languageSegmentLabelActive : null]}>
+                    {t(`settings:theme.${mode}`)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
           <SettingRow label={t("settings:rows.units")} value={t("common:units.metric")} />
           <SettingRow label={t("settings:rows.webDemo")} value="localhost:3000" />
         </Card>
@@ -131,7 +170,7 @@ export default function SettingsScreen() {
           <Text style={styles.sectionTitle}>{t("settings:dangerZone")}</Text>
           <Text style={styles.meta}>{t("settings:signOutNote")}</Text>
           <Button
-            icon={<LogOut color={colors.surface} size={18} />}
+            icon={<LogOut color={colors.ctaText} size={18} />}
             loading={isLoading}
             onPress={handleSignOut}
             title={t("common:actions.signOut")}
@@ -236,7 +275,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
   },
   eyebrow: {
-    color: colors.primary,
+    color: colors.primaryCTA,
     fontSize: typography.caption,
     fontWeight: "900",
     textTransform: "uppercase",
@@ -308,7 +347,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   languageSegmentOptionActive: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primaryCTA,
   },
   languageFlag: {
     fontSize: 22,
@@ -319,7 +358,7 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   languageSegmentLabelActive: {
-    color: colors.surface,
+    color: colors.ctaText,
     fontWeight: "900",
   },
   securityRow: {
@@ -336,7 +375,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#E8F6EE",
+    backgroundColor: colors.surfaceMuted,
   },
   securityBody: {
     flex: 1,
@@ -367,12 +406,12 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   badgeVerified: {
-    backgroundColor: "#E8F6EE",
-    color: colors.primary,
+    backgroundColor: colors.surfaceMuted,
+    color: colors.primaryCTA,
   },
   badgeUnverified: {
-    backgroundColor: "#FEF3C7",
-    color: "#92400E",
+    backgroundColor: colors.warningBackground,
+    color: colors.warningText,
   },
   badgeMuted: {
     backgroundColor: colors.surfaceMuted,

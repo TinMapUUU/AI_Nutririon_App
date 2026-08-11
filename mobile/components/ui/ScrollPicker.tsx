@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   optionActive: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primaryCTA,
   },
   optionText: {
     color: colors.text,
@@ -134,6 +134,6 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   optionTextActive: {
-    color: colors.surface,
+    color: colors.ctaText,
   },
 });

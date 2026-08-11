@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, type ColorValue } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { Card } from "@/components/ui/Card";
@@ -36,7 +36,7 @@ function Macro({
   label: string;
   value: string;
   unit: string;
-  color: string;
+  color: ColorValue;
 }) {
   return (
     <View style={styles.macro}>

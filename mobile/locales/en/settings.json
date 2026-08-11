@@ -13,6 +13,12 @@
     "loading": "Loading language...",
     "server": "From server"
   },
+  "theme": {
+    "label": "Appearance",
+    "light": "Light",
+    "dark": "Dark",
+    "saveFailed": "Could not save the appearance setting. Please try again."
+  },
   "rows": {
     "units": "Units",
     "webDemo": "Web demo",

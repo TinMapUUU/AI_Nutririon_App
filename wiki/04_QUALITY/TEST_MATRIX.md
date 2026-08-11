@@ -18,6 +18,10 @@
 
 > 2026-08-11 · Status: PENDING_USER_TEST · Scope: Expo Go iOS LAN/API timeout remediation · Source: current mobile scripts/config and executed LAN connectivity checks
 
+> 2026-08-11 · Status: PENDING_USER_TEST · Scope: Teal–Coral–Lavender UI rollout, canonical navigation and global dark mode · Source: current mobile code/config and executed local checks
+
+> 2026-08-11 · Status: PENDING_USER_TEST · Scope: ten-state owner-reference mobile layout redesign · Source: current mobile code, executed contract checks and Android emulator launch
+
 ## Ma trận
 
 | Feature/Bug | Scenario | Environment | Expected | Verification level | Result | Date |
@@ -50,6 +54,9 @@
 | PAY-03 RevenueCat webhook/config | Sandbox delivery qua public HTTPS, route, Authorization và secret boundary | RevenueCat Sandbox → public HTTPS → backend container | `POST /api/v1/payments/revenuecat/webhook` trả HTTP 200, không lộ secret | `RUNTIME_VERIFIED` | `PASS`: 8 request HTTP 200; Authorization probes pass; payment `3 passed`; secret không bị expose/track | 2026-08-05 |
 | Subscription lifecycle MVP mitigation | Active/unknown guard, pre-purchase entitlement re-check, manage CTA, renew/expiry/Lifetime copy | Local TypeScript/Node contract checks | Không external purchase khi active/unknown; không advertise switch-plan; locale/type contracts hợp lệ | `AUTOMATED_TESTED` | `PASS`: `typecheck`, `i18n:check`, `subscription:check`, `ui:check`; Development Build UAT pending | 2026-08-05 |
 | `BUG-2026-003` Expo Go iOS timeout | Metro LAN entry, physical-device API URL và backend LAN health | Windows host + Docker backend + mobile tooling | Không dùng Web-only start hoặc Android-emulator host cho iPhone | `AUTOMATED_TESTED` | `PASS`: `api:check:device`, `typecheck`, Expo config; LAN `/health` HTTP 200. iPhone UAT pending | 2026-08-11 |
+| Mobile design system/dark mode | Semantic tokens, persisted light/dark setting, canonical tab order, Vietnamese fallback and native color resources | Local Node/Expo/Android Gradle | Type/i18n/quota/subscription contracts không regression; Android resources hợp lệ | `AUTOMATED_TESTED` | `PASS`: `typecheck`, `i18n:check`, `ui:check`, `subscription:check`, `quota:check`, Expo config, `:app:processDebugResources`; visual/device UAT pending | 2026-08-11 |
+| `BUG-2026-004` adaptive color compatibility | JS bundle mới chạy trên Android development build chưa chứa `theme_*` resources | Source contract + local Node/Android Gradle | Mỗi adaptive token có fallback resource resolvable; binary mới vẫn có light/dark resources đầy đủ | `AUTOMATED_TESTED` | `PASS`: `theme:check` xác nhận 18 resources; `typecheck`, `i18n:check`, `ui:check`; `:app:processDebugResources` BUILD SUCCESSFUL. Device Reload pending | 2026-08-11 |
+| Owner-reference mobile layouts | Home, Add Food, Diary, Scan empty/result/success, Recipe list/create/confirm/detail | Source review + Android bundle/emulator | Hierarchy/layout matches reference without changing API/quota/payment behavior | `STATIC_CHECKED` | Code, six contract checks and Expo Android export PASS; emulator launch has no `ColorPropConverter` crash but authenticated visual/pixel UAT is pending; full APK build stopped by host JVM memory exhaustion | 2026-08-11 |
 
 ## Evidence rules áp dụng
 

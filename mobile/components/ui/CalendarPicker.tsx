@@ -46,10 +46,10 @@ type MarkedDate = {
 type MarkedDates = Record<string, MarkedDate>;
 
 const START_YEAR = 2020;
-const SELECTED_COLOR = "#3B82F6";
-const LOW_COLOR = "#F59E0B";
-const OK_COLOR = "#10B981";
-const HIGH_COLOR = "#EF4444";
+const SELECTED_COLOR = colors.primaryCTA;
+const LOW_COLOR = colors.warningText;
+const OK_COLOR = colors.success;
+const HIGH_COLOR = colors.accent;
 const MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
 
 export function CalendarPicker({

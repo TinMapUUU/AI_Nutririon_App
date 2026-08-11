@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   success: {
-    color: colors.primary,
+    color: colors.success,
     fontSize: typography.caption,
     fontWeight: "800",
   },
@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   link: {
-    color: colors.primary,
+    color: colors.primaryCTA,
     fontSize: typography.body,
     fontWeight: "800",
     textAlign: "center",

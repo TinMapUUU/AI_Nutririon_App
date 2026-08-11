@@ -9,11 +9,12 @@ import {
   StyleSheet,
   Text,
   View,
+  type ColorValue,
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import type { ImagePickerAsset } from "expo-image-picker";
 import { useRouter } from "expo-router";
-import { Camera, ChevronDown, ChevronUp, ImagePlus } from "lucide-react-native";
+import { ArrowLeft, Camera, Check, ChevronDown, ChevronUp, ImagePlus, Sparkles, Utensils } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/Button";
@@ -33,11 +34,18 @@ import type {
   MealType,
 } from "@/types/api";
 
-const CONFIDENCE_WARNING_COLOR = "#F59E0B";
+const CONFIDENCE_WARNING_COLOR = colors.warningText;
 
 type ScanLimitPayload = {
   scansUsed: number;
   scansLimit: number;
+};
+
+type SavedScanSummary = {
+  calories: number;
+  imageUri: string | null;
+  mealLabel: string;
+  name: string;
 };
 
 function getErrorMessage(error: unknown, fallbackMessage: string): string {
@@ -97,7 +105,7 @@ function getFoodDisplayName(result: AIScanResult, locale: string): string {
   return locale === "en" ? result.food_name || result.food_name_vi || "" : result.food_name_vi || result.food_name;
 }
 
-function getConfidenceColor(confidence: number): string {
+function getConfidenceColor(confidence: number): ColorValue {
   if (confidence >= 0.7) {
     return colors.primary;
   }
@@ -176,7 +184,7 @@ export default function ScanScreen() {
   const [manualQuantity, setManualQuantity] = useState("");
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
   const [mealType, setMealType] = useState<MealType>("lunch");
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [savedSummary, setSavedSummary] = useState<SavedScanSummary | null>(null);
   const [scanCounter, setScanCounter] = useState<ScanLimitPayload | null>(null);
   const [quotaExhausted, setQuotaExhausted] = useState<AIQuotaExhaustedDetail | null>(null);
   const errorMessage =
@@ -256,7 +264,7 @@ export default function ScanScreen() {
 
   async function pickImage(source: "camera" | "library") {
     try {
-      setSuccessMessage(null);
+      setSavedSummary(null);
       clearError();
 
       const permission =
@@ -297,7 +305,7 @@ export default function ScanScreen() {
   }
 
   async function handleRetry() {
-    setSuccessMessage(null);
+    setSavedSummary(null);
     clearError();
 
     if (!selectedAsset) {
@@ -308,7 +316,7 @@ export default function ScanScreen() {
     await scanSelectedAsset(selectedAsset);
   }
 
-  function handleReset() {
+  function resetDraft() {
     resetScan();
     clearError();
     setImageUri(null);
@@ -318,7 +326,11 @@ export default function ScanScreen() {
     setManualQuantity("");
     setIsAdvancedOpen(false);
     setMealType("lunch");
-    setSuccessMessage(null);
+  }
+
+  function handleReset() {
+    resetDraft();
+    setSavedSummary(null);
   }
 
   function handleClosePaywall() {
@@ -343,246 +355,182 @@ export default function ScanScreen() {
     }
 
     try {
+      const summary: SavedScanSummary = {
+        calories: Math.round(nutritionPreview?.calories ?? 0),
+        imageUri,
+        mealLabel: mealOptions.find((option) => option.value === mealType)?.label ?? "",
+        name: selectedResult ? getFoodDisplayName(selectedResult, activeLanguage) : "",
+      };
       await confirmScan({
         scan_id: scanResult.scan_id,
         quantity_g: quantityValue,
         meal_type: mealType,
         logged_at: getTodayLoggedAt(),
       });
-      handleReset();
-      setSuccessMessage(t("diary:scan.saved"));
-      setTimeout(() => setSuccessMessage(null), 2000);
+      resetDraft();
+      setSavedSummary(summary);
     } catch {
       // foodStore exposes confirm errors for inline rendering.
     }
   }
 
-  return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <View>
-        <Text style={styles.title}>{t("diary:scan.title")}</Text>
-        <Text style={styles.subtitle}>{t("diary:scan.subtitle")}</Text>
-        {showScanCounter ? (
-          <Text style={styles.scanCounter}>{t("diary:scan.remainingScans", { count: remainingScans })}</Text>
-        ) : null}
-      </View>
-
-      {successMessage ? (
-        <Card style={styles.successCard}>
-          <Text style={styles.successText}>{successMessage}</Text>
-        </Card>
-      ) : null}
-
-      <Card style={styles.previewCard}>
-        {imageUri ? (
-          <Image source={{ uri: imageUri }} style={styles.preview} />
-        ) : (
-          <View style={styles.placeholder}>
-            <Camera color={colors.primary} size={42} />
-            <Text style={styles.placeholderText}>{t("diary:scan.noImage")}</Text>
-          </View>
-        )}
-
-        {showScanLoading ? (
-          <View style={styles.scanLoading}>
-            <ActivityIndicator color={colors.primary} />
-            <Text style={styles.scanLoadingText}>{t("diary:scan.identifying")}</Text>
-          </View>
-        ) : null}
-
-        <View style={styles.buttonRow}>
-          <Button
-            icon={<Camera color={colors.surface} size={18} />}
-            loading={isLoading}
-            onPress={() => pickImage("camera")}
-            title={t("diary:scan.camera")}
-            style={styles.rowButton}
-          />
-          <Button
-            icon={<ImagePlus color={colors.text} size={18} />}
-            loading={isLoading}
-            onPress={() => pickImage("library")}
-            title={t("diary:scan.library")}
-            variant="secondary"
-            style={styles.rowButton}
-          />
+  if (savedSummary) {
+    return (
+      <ScrollView contentContainerStyle={[styles.content, styles.successContent]}>
+        <View style={styles.successIcon}>
+          <Check color={colors.primaryCTA} size={36} strokeWidth={3} />
         </View>
-      </Card>
+        <Text style={styles.successTitle}>{activeLanguage === "en" ? "Saved successfully!" : "Lưu thành công!"}</Text>
+        <Text style={styles.successDescription}>
+          {activeLanguage === "en" ? "The food was added to your diary." : "Món ăn đã được thêm vào nhật ký của bạn."}
+        </Text>
+        <View style={styles.savedFoodCard}>
+          {savedSummary.imageUri ? <Image source={{ uri: savedSummary.imageUri }} style={styles.savedFoodImage} /> : null}
+          <View style={styles.savedFoodCopy}>
+            <Text style={styles.savedFoodName}>{savedSummary.name}</Text>
+            <Text style={styles.savedFoodMeta}>{savedSummary.calories} kcal · {savedSummary.mealLabel}</Text>
+          </View>
+        </View>
+        <View style={styles.successActions}>
+          <Button onPress={() => router.push("/(tabs)/diary")} title={activeLanguage === "en" ? "Go to diary" : "Về nhật ký"} />
+          <Button onPress={() => setSavedSummary(null)} title={activeLanguage === "en" ? "Scan again" : "Quét tiếp"} variant="secondary" />
+        </View>
+      </ScrollView>
+    );
+  }
 
-      {errorMessage && !scanResult ? (
-        <Card style={styles.errorCard}>
-          <Text style={styles.error}>{errorMessage}</Text>
-          <Button loading={isLoading} onPress={handleRetry} title={t("common:actions.retry")} variant="secondary" />
-        </Card>
-      ) : null}
+  const hasResult = Boolean(scanResult?.result && selectedResult);
 
-      {scanResult?.result && selectedResult ? (
-        <Card style={styles.resultCard}>
-          <View style={styles.resultHeader}>
-            <View style={styles.resultTitleGroup}>
-              <Text style={styles.resultTitle}>{getFoodDisplayName(selectedResult, activeLanguage)}</Text>
-              <Text style={styles.resultSubtitle}>
-                {t("diary:scan.servingSize", { grams: formatGramValue(servingSizeG) })}
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.modelBadge,
-                scanResult.model_used === "local_pth" ? styles.modelBadgeLocal : styles.modelBadgeAi,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.modelBadgeText,
-                  scanResult.model_used === "local_pth" ? styles.modelBadgeTextLocal : styles.modelBadgeTextAi,
-                ]}
-              >
+  return (
+    <ScrollView contentContainerStyle={[styles.content, hasResult ? styles.resultContent : null]}>
+      {hasResult && selectedResult && scanResult?.result ? (
+        <>
+          <View style={styles.resultTopBar}>
+            <Pressable accessibilityRole="button" onPress={handleReset} style={styles.backButton}>
+              <ArrowLeft color={colors.text} size={26} />
+            </Pressable>
+            <Text style={styles.resultScreenTitle}>{activeLanguage === "en" ? "AI Result" : "Kết quả AI"}</Text>
+            <View style={styles.headerSpacer} />
+          </View>
+          <View style={styles.heroImageWrap}>
+            {imageUri ? <Image source={{ uri: imageUri }} style={styles.heroImage} /> : null}
+            <View style={[styles.modelBadge, styles.heroBadge, scanResult.model_used === "local_pth" ? styles.modelBadgeLocal : styles.modelBadgeAi]}>
+              <Sparkles color={scanResult.model_used === "local_pth" ? colors.primaryCTA : colors.lavenderText} size={16} />
+              <Text style={[styles.modelBadgeText, scanResult.model_used === "local_pth" ? styles.modelBadgeTextLocal : styles.modelBadgeTextAi]}>
                 {scanResult.model_used === "local_pth" ? t("diary:scan.localModel") : t("diary:scan.aiModel")}
               </Text>
             </View>
           </View>
-
-          <View style={styles.confidenceBlock}>
-            <View style={styles.confidenceHeader}>
-              <Text style={styles.confidenceLabel}>{t("diary:scan.confidence")}</Text>
-              <Text style={[styles.confidenceValue, { color: confidenceColor }]}>{confidencePercent}%</Text>
+          <View style={styles.resultCard}>
+            <View style={styles.resultTitleGroup}>
+              <Text style={styles.resultTitle}>{getFoodDisplayName(selectedResult, activeLanguage)}</Text>
+              <Text style={styles.resultSubtitle}>{t("diary:scan.servingSize", { grams: formatGramValue(servingSizeG) })}</Text>
             </View>
-            <View style={styles.confidenceTrack}>
-              <View
-                style={[
-                  styles.confidenceFill,
-                  { width: `${confidencePercent}%` as `${number}%`, backgroundColor: confidenceColor },
-                ]}
-              />
+            <View style={styles.confidenceBlock}>
+              <View style={styles.confidenceHeader}>
+                <Text style={styles.confidenceLabel}>{t("diary:scan.confidence")}</Text>
+                <Text style={[styles.confidenceValue, { color: confidenceColor }]}>{confidencePercent}%</Text>
+              </View>
+              <View style={styles.confidenceTrack}>
+                <View style={[styles.confidenceFill, { width: `${confidencePercent}%` as `${number}%`, backgroundColor: confidenceColor }]} />
+              </View>
             </View>
           </View>
 
-          {nutritionPreview ? (
-            <View style={styles.nutritionPreview}>
-              <Text style={styles.nutritionPreviewTitle}>{t("diary:scan.nutritionByServing")}</Text>
-              <Text style={styles.nutritionPreviewText}>
-                {Math.round(nutritionPreview.calories)} kcal | {nutritionPreview.protein.toFixed(1)}g protein |{" "}
-                {nutritionPreview.carbs.toFixed(1)}g carbs | {nutritionPreview.fat.toFixed(1)}g fat
-              </Text>
-            </View>
-          ) : null}
+          <View style={styles.resultBody}>
+            {nutritionPreview ? (
+              <View style={styles.per100Block}>
+                <Text style={styles.sectionLabel}>{t("diary:scan.nutritionByServing")}</Text>
+                <View style={styles.macroRow}>
+                  <Macro label="kcal" value={`${Math.round(nutritionPreview.calories)}`} />
+                  <Macro label={t("common:nutrition.protein")} value={`${nutritionPreview.protein.toFixed(0)}g`} />
+                  <Macro label={t("common:nutrition.carbs")} value={`${nutritionPreview.carbs.toFixed(0)}g`} />
+                  <Macro label={t("common:nutrition.fat")} value={`${nutritionPreview.fat.toFixed(0)}g`} />
+                </View>
+              </View>
+            ) : null}
 
-          {alternatives.length ? (
-            <View style={styles.alternativesBlock}>
-              <Text style={styles.label}>{t("diary:scan.alternatives")}</Text>
-              <View style={styles.alternativeList}>
-                {alternatives.map((alternative, index) => (
-                  <Pressable
-                    accessibilityRole="button"
-                    key={`${getAlternativeName(alternative, activeLanguage, t("diary:scan.alternativeFallback"))}-${index}`}
-                    onPress={() => setSelectedResult(mergeAlternativeResult(scanResult.result!, alternative))}
-                    style={styles.alternativeChip}
-                  >
-                    <Text style={styles.alternativeName}>
-                      {getAlternativeName(alternative, activeLanguage, t("diary:scan.alternativeFallback"))}
-                    </Text>
-                    <Text style={styles.alternativeConfidence}>
-                      {Math.round(getAlternativeConfidence(alternative) * 100)}%
-                    </Text>
+            {alternatives.length ? (
+              <View style={styles.alternativesBlock}>
+                <Text style={styles.sectionLabel}>{t("diary:scan.alternatives")}</Text>
+                <View style={styles.alternativeList}>
+                  {alternatives.map((alternative, index) => (
+                    <Pressable
+                      accessibilityRole="button"
+                      key={`${getAlternativeName(alternative, activeLanguage, t("diary:scan.alternativeFallback"))}-${index}`}
+                      onPress={() => setSelectedResult(mergeAlternativeResult(scanResult.result!, alternative))}
+                      style={styles.alternativeChip}
+                    >
+                      <Text style={styles.alternativeName}>{getAlternativeName(alternative, activeLanguage, t("diary:scan.alternativeFallback"))}</Text>
+                      <Text style={styles.alternativeConfidence}>{Math.round(getAlternativeConfidence(alternative) * 100)}%</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            <View style={styles.selectionCard}>
+              <View style={styles.quantityBlock}>
+                <Text style={styles.label}>{t("diary:scan.serving")}</Text>
+                <View style={styles.servingSelector}>
+                  {servingOptions.map((option) => (
+                    <Pressable
+                      accessibilityRole="button"
+                      key={option.value}
+                      onPress={() => { setServingMultiplier(option.value); setManualQuantity(""); }}
+                      style={[styles.servingOption, servingMultiplier === option.value ? styles.servingOptionActive : null]}
+                    >
+                      <Text style={[styles.servingOptionText, servingMultiplier === option.value ? styles.servingOptionTextActive : null]}>{option.label}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <Text style={styles.servingConversion}>= {formatGramValue(quantityValue)}g</Text>
+                <Pressable accessibilityRole="button" onPress={() => setIsAdvancedOpen((current) => !current)} style={styles.advancedToggle}>
+                  <Text style={styles.advancedToggleText}>{t("diary:scan.advanced")}</Text>
+                  {isAdvancedOpen ? <ChevronUp color={colors.textMuted} size={18} /> : <ChevronDown color={colors.textMuted} size={18} />}
+                </Pressable>
+                {isAdvancedOpen ? (
+                  <Input keyboardType="decimal-pad" label={t("diary:scan.manualGram")} onChangeText={(value) => { setManualQuantity(value); setServingMultiplier(null); }} value={manualQuantity} />
+                ) : null}
+              </View>
+              <Text style={styles.label}>{t("diary:scan.meal")}</Text>
+              <View style={styles.segmented}>
+                {mealOptions.map((item) => (
+                  <Pressable accessibilityRole="button" key={item.value} onPress={() => setMealType(item.value)} style={[styles.segment, mealType === item.value ? styles.segmentActive : null]}>
+                    <Text style={[styles.segmentText, mealType === item.value ? styles.segmentTextActive : null]}>{item.label}</Text>
                   </Pressable>
                 ))}
               </View>
             </View>
+            {errorMessage ? <Text style={styles.error}>{errorMessage}</Text> : null}
+            <Button disabled={!canConfirm} loading={isLoading} onPress={handleConfirm} title={t("diary:scan.confirmAndSave")} />
+            <Button onPress={handleReset} title={t("diary:scan.clearResult")} variant="ghost" />
+          </View>
+        </>
+      ) : (
+        <View style={styles.emptyScreen}>
+          <Text style={styles.title}>{t("diary:scan.title")}</Text>
+          {showScanCounter ? (
+            <View style={styles.scanCounter}><Text style={styles.scanCounterText}>⚡ {t("diary:scan.remainingScans", { count: remainingScans })}</Text></View>
           ) : null}
-
-          <View style={styles.per100Block}>
-            <Text style={styles.label}>{t("diary:scan.nutritionPer100g")}</Text>
-            <View style={styles.macroRow}>
-              <Macro label={t("common:nutrition.calories")} value={`${selectedResult.calories_per_100g.toFixed(0)} kcal`} />
-              <Macro label={t("common:nutrition.protein")} value={`${selectedResult.protein_g.toFixed(1)}g`} />
-              <Macro label={t("common:nutrition.carbs")} value={`${selectedResult.carbs_g.toFixed(1)}g`} />
-              <Macro label={t("common:nutrition.fat")} value={`${selectedResult.fat_g.toFixed(1)}g`} />
-            </View>
+          <View style={styles.placeholder}>
+            {imageUri ? <Image source={{ uri: imageUri }} style={styles.preview} /> : (
+              <>
+                <View style={styles.placeholderIcon}><Utensils color={colors.primaryCTA} size={42} /></View>
+                <Text style={styles.placeholderTitle}>{t("diary:scan.noImage")}</Text>
+                <Text style={styles.placeholderText}>{activeLanguage === "en" ? "Take or upload a meal photo for AI nutrition analysis." : "Chụp hoặc tải ảnh lên để AI phân tích dinh dưỡng."}</Text>
+              </>
+            )}
+            {showScanLoading ? <View style={styles.scanLoading}><ActivityIndicator color={colors.primary} /><Text style={styles.scanLoadingText}>{t("diary:scan.identifying")}</Text></View> : null}
           </View>
-
-          <View style={styles.quantityBlock}>
-            <Text style={styles.label}>{t("diary:scan.serving")}</Text>
-            <View style={styles.servingSelector}>
-              {servingOptions.map((option) => (
-                <Pressable
-                  accessibilityRole="button"
-                  key={option.value}
-                  onPress={() => {
-                    setServingMultiplier(option.value);
-                    setManualQuantity("");
-                  }}
-                  style={[
-                    styles.servingOption,
-                    servingMultiplier === option.value ? styles.servingOptionActive : null,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.servingOptionText,
-                      servingMultiplier === option.value ? styles.servingOptionTextActive : null,
-                    ]}
-                  >
-                    {option.label}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <Text style={styles.servingConversion}>
-              {t("diary:scan.servingConversion", {
-                quantity: formatGramValue(quantityValue),
-                serving: formatGramValue(servingSizeG),
-              })}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setIsAdvancedOpen((current) => !current)}
-              style={styles.advancedToggle}
-            >
-              <Text style={styles.advancedToggleText}>{t("diary:scan.advanced")}</Text>
-              {isAdvancedOpen ? (
-                <ChevronUp color={colors.textMuted} size={18} />
-              ) : (
-                <ChevronDown color={colors.textMuted} size={18} />
-              )}
-            </Pressable>
-            {isAdvancedOpen ? (
-              <Input
-                keyboardType="decimal-pad"
-                label={t("diary:scan.manualGram")}
-                onChangeText={(value) => {
-                  setManualQuantity(value);
-                  setServingMultiplier(null);
-                }}
-                value={manualQuantity}
-              />
-            ) : null}
+          {errorMessage ? <View style={styles.errorCard}><Text style={styles.error}>{errorMessage}</Text><Button loading={isLoading} onPress={handleRetry} title={t("common:actions.retry")} variant="secondary" /></View> : null}
+          <View style={styles.emptyActions}>
+            <Button icon={<Camera color={colors.ctaText} size={22} />} loading={isLoading} onPress={() => pickImage("camera")} title={t("diary:scan.camera")} />
+            <Button icon={<ImagePlus color={colors.primaryCTA} size={22} />} loading={isLoading} onPress={() => pickImage("library")} title={t("diary:scan.library")} variant="secondary" />
           </View>
-          <Text style={styles.label}>{t("diary:scan.meal")}</Text>
-          <View style={styles.segmented}>
-            {mealOptions.map((item) => (
-              <Pressable
-                accessibilityRole="button"
-                key={item.value}
-                onPress={() => setMealType(item.value)}
-                style={[styles.segment, mealType === item.value ? styles.segmentActive : null]}
-              >
-                <Text style={[styles.segmentText, mealType === item.value ? styles.segmentTextActive : null]}>
-                  {item.label}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-          {errorMessage ? <Text style={styles.error}>{errorMessage}</Text> : null}
-          <Button disabled={!canConfirm} loading={isLoading} onPress={handleConfirm} title={t("diary:scan.confirmAndSave")} />
-          <Button onPress={handleReset} title={t("diary:scan.clearResult")} variant="ghost" />
-        </Card>
-      ) : null}
-      <PaywallModal
-        visible={quotaExhausted !== null}
-        quota={quotaExhausted}
-        onClose={handleClosePaywall}
-        onUpgrade={handleUpgrade}
-      />
+        </View>
+      )}
+      <PaywallModal visible={quotaExhausted !== null} quota={quotaExhausted} onClose={handleClosePaywall} onUpgrade={handleUpgrade} />
     </ScrollView>
   );
 }
@@ -598,15 +546,23 @@ function Macro({ label, value }: { label: string; value: string }) {
 
 const styles = StyleSheet.create({
   content: {
+    width: "100%",
+    maxWidth: 560,
+    alignSelf: "center",
     padding: spacing.xl,
+    paddingBottom: 120,
     gap: spacing.lg,
     backgroundColor: colors.background,
   },
+  emptyScreen: {
+    gap: spacing.xl,
+  },
   title: {
-    color: colors.text,
-    fontSize: typography.title,
+    color: colors.primaryCTA,
+    fontSize: 30,
     fontWeight: "900",
     paddingTop: spacing.lg,
+    textAlign: "center",
   },
   subtitle: {
     color: colors.textMuted,
@@ -617,33 +573,55 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     borderRadius: radius.pill,
     backgroundColor: colors.surfaceMuted,
-    color: colors.primaryDark,
-    fontSize: typography.caption,
-    fontWeight: "900",
-    marginTop: spacing.sm,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
+    marginHorizontal: "auto",
+  },
+  scanCounterText: {
+    color: colors.primaryCTA,
+    fontSize: typography.caption,
+    fontWeight: "900",
   },
   previewCard: {
     gap: spacing.md,
   },
   preview: {
     width: "100%",
-    aspectRatio: 4 / 3,
-    borderRadius: radius.md,
+    height: "100%",
+    borderRadius: radius.lg,
   },
   placeholder: {
     width: "100%",
-    aspectRatio: 4 / 3,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceMuted,
+    minHeight: 460,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
-    gap: spacing.sm,
+    gap: spacing.md,
+    overflow: "hidden",
+    padding: spacing.xl,
+  },
+  placeholderIcon: {
+    width: 92,
+    height: 92,
+    borderRadius: 46,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surfaceMuted,
+  },
+  placeholderTitle: {
+    color: colors.text,
+    fontSize: typography.heading,
+    fontWeight: "800",
   },
   placeholderText: {
     color: colors.textMuted,
-    fontWeight: "700",
+    fontSize: typography.body,
+    lineHeight: 24,
+    textAlign: "center",
+    maxWidth: 330,
   },
   scanLoading: {
     minHeight: 48,
@@ -666,12 +644,15 @@ const styles = StyleSheet.create({
   rowButton: {
     flex: 1,
   },
+  emptyActions: {
+    gap: spacing.md,
+  },
   successCard: {
     backgroundColor: colors.surfaceMuted,
     borderColor: colors.primary,
   },
   successText: {
-    color: colors.primary,
+    color: colors.primaryCTA,
     fontSize: typography.body,
     fontWeight: "900",
   },
@@ -680,6 +661,15 @@ const styles = StyleSheet.create({
   },
   resultCard: {
     gap: spacing.md,
+    marginTop: -36,
+    marginHorizontal: spacing.md,
+    padding: spacing.xl,
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+    borderBottomLeftRadius: radius.lg,
+    borderBottomRightRadius: radius.lg,
+    backgroundColor: colors.surface,
+    zIndex: 2,
   },
   resultHeader: {
     flexDirection: "row",
@@ -704,6 +694,8 @@ const styles = StyleSheet.create({
   modelBadge: {
     minHeight: 32,
     borderRadius: radius.pill,
+    flexDirection: "row",
+    gap: spacing.xs,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: spacing.md,
@@ -714,19 +706,19 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   modelBadgeAi: {
-    backgroundColor: "#F3E8FF",
+    backgroundColor: colors.accentLavender,
     borderWidth: 1,
-    borderColor: "#A855F7",
+    borderColor: colors.accentLavender,
   },
   modelBadgeText: {
     fontSize: typography.caption,
     fontWeight: "900",
   },
   modelBadgeTextLocal: {
-    color: colors.primary,
+    color: colors.primaryCTA,
   },
   modelBadgeTextAi: {
-    color: "#7E22CE",
+    color: colors.lavenderText,
   },
   confidence: {
     color: colors.textMuted,
@@ -812,14 +804,20 @@ const styles = StyleSheet.create({
   },
   macroRow: {
     flexDirection: "row",
-    gap: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    overflow: "hidden",
   },
   macro: {
     flex: 1,
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radius.sm,
-    padding: spacing.sm,
+    minHeight: 92,
+    padding: spacing.md,
     alignItems: "center",
+    justifyContent: "center",
+    borderRightWidth: 1,
+    borderRightColor: colors.border,
   },
   macroValue: {
     color: colors.text,
@@ -857,8 +855,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
   },
   servingOptionActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: colors.primaryCTA,
+    borderColor: colors.primaryCTA,
   },
   servingOptionText: {
     color: colors.text,
@@ -866,7 +864,7 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   servingOptionTextActive: {
-    color: colors.surface,
+    color: colors.ctaText,
   },
   servingConversion: {
     color: colors.textMuted,
@@ -901,8 +899,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   segmentActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: colors.primaryCTA,
+    borderColor: colors.primaryCTA,
   },
   segmentText: {
     color: colors.text,
@@ -910,11 +908,132 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   segmentTextActive: {
-    color: colors.surface,
+    color: colors.ctaText,
   },
   error: {
     color: colors.danger,
     fontSize: typography.caption,
     fontWeight: "700",
+  },
+  resultContent: {
+    maxWidth: 560,
+    padding: 0,
+    gap: 0,
+  },
+  resultTopBar: {
+    minHeight: 78,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    backgroundColor: colors.background,
+  },
+  backButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  resultScreenTitle: {
+    color: colors.primaryCTA,
+    fontSize: typography.heading,
+    fontWeight: "900",
+  },
+  headerSpacer: {
+    width: 48,
+  },
+  heroImageWrap: {
+    width: "100%",
+    aspectRatio: 4 / 3,
+    backgroundColor: colors.surfaceMuted,
+  },
+  heroImage: {
+    width: "100%",
+    height: "100%",
+  },
+  heroBadge: {
+    position: "absolute",
+    top: spacing.md,
+    left: spacing.md,
+  },
+  resultBody: {
+    gap: spacing.xl,
+    padding: spacing.xl,
+  },
+  sectionLabel: {
+    color: colors.textMuted,
+    fontSize: typography.body,
+    fontWeight: "800",
+    textTransform: "uppercase",
+  },
+  selectionCard: {
+    gap: spacing.lg,
+    padding: spacing.lg,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+  },
+  successContent: {
+    minHeight: 760,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: spacing.xl,
+  },
+  successIcon: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surfaceMuted,
+    marginBottom: spacing.lg,
+  },
+  successTitle: {
+    color: colors.text,
+    fontSize: 32,
+    fontWeight: "900",
+    textAlign: "center",
+  },
+  successDescription: {
+    color: colors.textMuted,
+    fontSize: typography.body,
+    textAlign: "center",
+    marginBottom: spacing.xl,
+  },
+  savedFoodCard: {
+    width: "100%",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  savedFoodImage: {
+    width: 72,
+    height: 72,
+    borderRadius: radius.md,
+  },
+  savedFoodCopy: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  savedFoodName: {
+    color: colors.text,
+    fontSize: typography.body,
+    fontWeight: "900",
+  },
+  savedFoodMeta: {
+    color: colors.primaryCTA,
+    fontSize: typography.caption,
+    fontWeight: "800",
+  },
+  successActions: {
+    width: "100%",
+    gap: spacing.md,
+    marginTop: spacing.xl,
   },
 });

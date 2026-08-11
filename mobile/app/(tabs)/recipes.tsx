@@ -18,14 +18,23 @@ import * as ImagePicker from "expo-image-picker";
 import type { ImagePickerAsset } from "expo-image-picker";
 import { useFocusEffect, useRouter } from "expo-router";
 import {
+  ArrowLeft,
+  Bookmark,
+  BookOpen,
   Camera,
   Check,
+  CheckCircle2,
+  Clock,
+  Flame,
   ImagePlus,
   Link,
   Pencil,
-  Pin,
+  Plus,
   Search,
+  SlidersHorizontal,
+  Sparkles,
   Upload,
+  Users,
   X,
 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
@@ -768,32 +777,23 @@ export default function RecipesScreen() {
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={isLoading} onRefresh={load} />}
       >
-        <View style={styles.header}>
-          <View style={styles.searchBox}>
-            <Search color={colors.textMuted} size={18} />
-            <TextInput
-              autoCapitalize="none"
-              onChangeText={setQuery}
-              onSubmitEditing={load}
-              placeholder={t("recipes:searchPlaceholder")}
-              placeholderTextColor={colors.textMuted}
-              style={styles.searchInput}
-              value={query}
-            />
-          </View>
-          <Button onPress={load} title={t("recipes:actions.search")} variant="secondary" />
-          <Button onPress={() => setIsCreateOpen((current) => !current)} title={t("recipes:actions.create")} />
-        </View>
-
         {isCreateOpen ? (
-          <View style={styles.createPanel}>
+          <>
+            <View style={styles.createHeader}>
+              <Pressable accessibilityRole="button" onPress={() => setIsCreateOpen(false)} style={styles.backButton}>
+                <ArrowLeft color={colors.text} size={26} />
+              </Pressable>
+              <Text style={styles.createTitle}>{t("recipes:actions.create")}</Text>
+              <View style={styles.headerSpacer} />
+            </View>
+            <View style={styles.createPanel}>
             <View style={styles.tabs}>
               <Pressable
                 accessibilityRole="button"
                 onPress={() => setActiveTab("url")}
                 style={[styles.tab, activeTab === "url" ? styles.tabActive : null]}
               >
-                <Link color={activeTab === "url" ? colors.surface : colors.text} size={16} />
+                <Link color={activeTab === "url" ? colors.primaryCTA : colors.text} size={16} />
                 <Text style={[styles.tabText, activeTab === "url" ? styles.tabTextActive : null]}>
                   {t("recipes:create.tabs.url")}
                 </Text>
@@ -803,7 +803,7 @@ export default function RecipesScreen() {
                 onPress={() => setActiveTab("image")}
                 style={[styles.tab, activeTab === "image" ? styles.tabActive : null]}
               >
-                <ImagePlus color={activeTab === "image" ? colors.surface : colors.text} size={16} />
+                <ImagePlus color={activeTab === "image" ? colors.primaryCTA : colors.text} size={16} />
                 <Text style={[styles.tabText, activeTab === "image" ? styles.tabTextActive : null]}>
                   {t("recipes:create.tabs.image")}
                 </Text>
@@ -812,16 +812,11 @@ export default function RecipesScreen() {
 
             {activeTab === "url" ? (
               <View style={styles.panelBody}>
-                <Text style={styles.inputLabel}>{t("recipes:create.urlLabel")}</Text>
-                <TextInput
-                  autoCapitalize="none"
-                  keyboardType="url"
-                  onChangeText={setUrl}
-                  placeholder={t("recipes:create.urlPlaceholder")}
-                  placeholderTextColor={colors.textMuted}
-                  style={[styles.textInput, urlError ? styles.inputError : null]}
-                  value={url}
-                />
+                <Text style={styles.createSectionTitle}>{t("recipes:create.urlLabel")}</Text>
+                <View style={[styles.urlInputWrap, urlError ? styles.inputError : null]}>
+                  <Link color={colors.textMuted} size={20} />
+                  <TextInput autoCapitalize="none" keyboardType="url" onChangeText={setUrl} placeholder={t("recipes:create.urlPlaceholder")} placeholderTextColor={colors.textMuted} style={styles.urlInput} value={url} />
+                </View>
                 {urlError ? <Text style={styles.error}>{urlError}</Text> : null}
                 <Pressable
                   accessibilityRole="button"
@@ -831,13 +826,17 @@ export default function RecipesScreen() {
                 >
                   {isGeneratingUrl ? (
                     <>
-                      <ActivityIndicator color={colors.surface} />
+                      <ActivityIndicator color={colors.ctaText} />
                       <Text style={styles.fullActionText}>{t("recipes:create.generating")}</Text>
                     </>
                   ) : (
-                    <Text style={styles.fullActionText}>{"\u2728"} {t("recipes:create.generate")}</Text>
+                    <><Sparkles color={colors.ctaText} size={18} /><Text style={styles.fullActionText}>{t("recipes:create.generate")}</Text></>
                   )}
                 </Pressable>
+                <View style={styles.aiInfoBox}>
+                  <Sparkles color={colors.accentLavender} size={22} />
+                  <Text style={styles.aiInfoText}>{i18n.resolvedLanguage?.startsWith("en") ? "AI analyzes the source and extracts ingredients, steps and calories for you." : "AI sẽ tự động phân tích đường dẫn và trích xuất nguyên liệu, các bước cùng lượng calo cho bạn."}</Text>
+                </View>
               </View>
             ) : (
               <View style={styles.panelBody}>
@@ -877,7 +876,7 @@ export default function RecipesScreen() {
                 >
                   {imageStatus === "identifying" || imageStatus === "generating" ? (
                     <>
-                      <ActivityIndicator color={colors.surface} />
+                      <ActivityIndicator color={colors.ctaText} />
                       <Text style={styles.fullActionText}>
                         {imageStatus === "generating"
                           ? t("recipes:create.generatingFromDb")
@@ -890,65 +889,55 @@ export default function RecipesScreen() {
                 </Pressable>
               </View>
             )}
-          </View>
-        ) : null}
-
-        {screenError || storeError ? <Text style={styles.error}>{screenError || storeError}</Text> : null}
-
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>{t("recipes:saved.title")}</Text>
-          {isLoading ? <ActivityIndicator color={colors.primary} /> : null}
-        </View>
-
-        <View style={styles.grid}>
-          {displayedRecipes.length ? (
-            displayedRecipes.map((recipe) => (
-              <View
-                key={recipe.id}
-                style={[styles.recipeCard, { width: cardWidth }]}
-              >
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t("recipes:accessibility.openRecipe", { name: recipeLabel(recipe) })}
-                  onPress={() => handleOpenEdit(recipe)}
-                  style={styles.cardTapTarget}
-                >
-                  {recipe.image_url ? (
-                    <Image source={{ uri: recipe.image_url }} style={styles.cardImage} />
-                  ) : (
-                    <View style={styles.cardImageFallback} />
-                  )}
-                  <View style={styles.cardShade} />
-                  <View style={styles.cardText}>
-                    <Text numberOfLines={2} style={styles.cardTitle}>{recipeLabel(recipe)}</Text>
-                    <Text numberOfLines={1} style={styles.cardMeta}>
-                      {formatMeta(toDraftFromRecipe(recipe), t)}
-                    </Text>
-                  </View>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={recipe.pinned ? t("recipes:accessibility.unpin") : t("recipes:accessibility.pin")}
-                  onPress={() => handleTogglePin(recipe)}
-                  style={styles.pinButton}
-                >
-                  <Pin
-                    color={recipe.pinned ? colors.accent : colors.surface}
-                    fill={recipe.pinned ? colors.accent : "transparent"}
-                    size={18}
-                  />
-                </Pressable>
-              </View>
-            ))
-          ) : (
-            !isLoading && (
-              <View style={styles.emptyState}>
+            </View>
+            <View style={styles.currentListDivider}>
+              <View style={styles.dividerLine} /><Text style={styles.dividerText}>{i18n.resolvedLanguage?.startsWith("en") ? "CURRENT LIST" : "DANH SÁCH HIỆN TẠI"}</Text><View style={styles.dividerLine} />
+            </View>
+            {!displayedRecipes.length ? (
+              <View style={styles.createEmptyState}>
+                <View style={styles.emptyIllustration}><Sparkles color={colors.accentLavender} size={52} /></View>
                 <Text style={styles.emptyTitle}>{t("recipes:saved.emptyTitle")}</Text>
                 <Text style={styles.emptyText}>{t("recipes:saved.emptyText")}</Text>
               </View>
-            )
-          )}
-        </View>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <Text style={styles.pageTitle}>{t("recipes:title")}</Text>
+            <View style={styles.searchBox}>
+              <Search color={colors.textMuted} size={22} />
+              <TextInput autoCapitalize="none" onChangeText={setQuery} onSubmitEditing={load} placeholder={t("recipes:searchPlaceholder")} placeholderTextColor={colors.textMuted} style={styles.searchInput} value={query} />
+            </View>
+            {screenError || storeError ? <Text style={styles.error}>{screenError || storeError}</Text> : null}
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>{t("recipes:saved.title")}</Text>
+              {isLoading ? <ActivityIndicator color={colors.primary} /> : null}
+            </View>
+            <View style={styles.grid}>
+              {displayedRecipes.length ? displayedRecipes.map((recipe) => (
+                <View key={recipe.id} style={styles.recipeCard}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={t("recipes:accessibility.openRecipe", { name: recipeLabel(recipe) })} onPress={() => handleOpenEdit(recipe)} style={styles.cardTapTarget}>
+                    {recipe.image_url ? <Image source={{ uri: recipe.image_url }} style={styles.cardImage} /> : <View style={styles.cardImageFallback}><ImagePlus color={colors.primary} size={42} /></View>}
+                    <View style={styles.cardText}>
+                      <Text numberOfLines={2} style={styles.cardTitle}>{recipeLabel(recipe)}</Text>
+                      <View style={styles.cardMetaRow}>
+                        <View style={styles.cardMetaItem}><Clock color={colors.textMuted} size={15} /><Text style={styles.cardMeta}>{recipe.cook_time_minutes ?? 0} {t("recipes:review.minutes")}</Text></View>
+                        <View style={styles.cardMetaItem}><Users color={colors.textMuted} size={15} /><Text style={styles.cardMeta}>{recipe.servings}</Text></View>
+                        <View style={[styles.cardMetaItem, styles.cardCaloriesItem]}><Flame color={colors.primaryCTA} size={15} /><Text style={styles.cardCalories}>{Math.round(recipe.kcal)} kcal</Text></View>
+                      </View>
+                    </View>
+                  </Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel={recipe.pinned ? t("recipes:accessibility.unpin") : t("recipes:accessibility.pin")} onPress={() => handleTogglePin(recipe)} style={styles.pinButton}>
+                    <Bookmark color={colors.primaryCTA} fill={recipe.pinned ? colors.primaryCTA : "transparent"} size={22} />
+                  </Pressable>
+                </View>
+              )) : !isLoading ? (
+                <View style={styles.emptyState}><Text style={styles.emptyTitle}>{t("recipes:saved.emptyTitle")}</Text><Text style={styles.emptyText}>{t("recipes:saved.emptyText")}</Text></View>
+              ) : null}
+            </View>
+            <Pressable accessibilityRole="button" onPress={() => setIsCreateOpen(true)} style={styles.fab}><Plus color={colors.ctaText} size={30} /></Pressable>
+          </>
+        )}
       </ScrollView>
 
       {nameConfirmation ? (
@@ -1039,23 +1028,27 @@ function DishNameConfirmModal({
           </View>
 
           <ScrollView contentContainerStyle={styles.modalContent} keyboardShouldPersistTaps="handled">
-            <View style={styles.confirmBox}>
-              {data.imageUrl ? (
+            {data.imageUrl ? (
+              <View style={styles.confirmHero}>
                 <Image source={{ uri: data.imageUrl }} style={styles.confirmImage} />
-              ) : null}
-              <Text style={styles.confirmPrompt}>{t("recipes:confirmDish.prompt")}</Text>
-              <View style={styles.confirmInputWrap}>
-                <TextInput
-                  autoFocus
-                  onChangeText={onChangeDishName}
-                  onSubmitEditing={onConfirm}
-                  placeholder={t("recipes:confirmDish.placeholder")}
-                  placeholderTextColor={colors.textMuted}
-                  style={[styles.textInput, styles.confirmNameInput]}
-                  value={data.dishName}
-                />
-                <Pencil color={colors.textMuted} size={18} />
+                <View style={styles.confirmAiBadge}><Sparkles color={colors.lavenderText} size={14} /><Text style={styles.confirmAiBadgeText}>AI {t("recipes:create.identifying")}</Text></View>
               </View>
+            ) : null}
+            <View style={styles.confirmBox}>
+              <Text style={styles.confirmMainPrompt}>{t("recipes:confirmDish.prompt")}</Text>
+              <Text style={styles.confirmPrompt}>{t("recipes:confirmDish.placeholder")}</Text>
+            </View>
+            <View style={styles.confirmInputWrap}>
+              <TextInput
+                autoFocus
+                onChangeText={onChangeDishName}
+                onSubmitEditing={onConfirm}
+                placeholder={t("recipes:confirmDish.placeholder")}
+                placeholderTextColor={colors.textMuted}
+                style={[styles.textInput, styles.confirmNameInput]}
+                value={data.dishName}
+              />
+              <Pencil color={colors.textMuted} size={20} />
             </View>
 
             {data.alternatives.length ? (
@@ -1122,7 +1115,7 @@ function IngredientSuggestionModal({
               <Text style={styles.confirmDishName}>{data.suggestion}</Text>
             </View>
             <Button
-              icon={<Check color={colors.surface} size={18} />}
+              icon={<Check color={colors.ctaText} size={18} />}
               loading={isLoading}
               onPress={onConfirm}
               title={t("recipes:ingredientSuggestion.findRecipe")}
@@ -1331,6 +1324,73 @@ function RecipeReviewModal({
     );
   }
 
+  if (mode === "edit") {
+    const language = (i18n.resolvedLanguage ?? i18n.language).slice(0, 2);
+    const steps = recipeText
+      .split(/\r?\n/)
+      .map((step) => step.replace(/^\s*(?:\d+[.)]|[-*])\s*/, "").trim())
+      .filter(Boolean)
+      .slice(0, 10);
+
+    return (
+      <Modal animationType="slide" onRequestClose={onClose} transparent visible>
+        <View style={[styles.modalRoot, styles.detailModalRoot]}>
+          <View style={[styles.modalSheet, styles.detailSheet]}>
+            <ScrollView contentContainerStyle={styles.detailContent}>
+              <View style={styles.detailHero}>
+                {imageUrl ? <Image source={{ uri: imageUrl }} style={styles.detailImage} /> : <View style={styles.reviewImageFallback} />}
+                <Pressable accessibilityRole="button" onPress={onClose} style={[styles.detailCircleButton, styles.detailBack]}>
+                  <ArrowLeft color={colors.text} size={24} />
+                </Pressable>
+              </View>
+              <View style={styles.detailSummary}>
+                <View style={styles.detailBadges}>
+                  <View style={styles.aiRecipeBadge}><Sparkles color={colors.lavenderText} size={14} /><Text style={styles.aiRecipeBadgeText}>{language === "en" ? "AI recipe" : "Công thức từ AI"}</Text></View>
+                  <View style={styles.healthBadge}><Text style={styles.healthBadgeText}>High Protein</Text></View>
+                </View>
+                <Text style={styles.detailTitle}>{label}</Text>
+                <Text style={styles.detailSubtitle}>{Math.round(parseNumber(kcal))} kcal / serving</Text>
+                <View style={styles.detailMetaRow}>
+                  <View style={styles.detailMetaItem}><Clock color={colors.primaryCTA} size={21} /><Text style={styles.detailMetaValue}>{cookTime || 0} {language === "en" ? "min" : "phút"}</Text></View>
+                  <View style={styles.detailMetaItem}><Users color={colors.primaryCTA} size={21} /><Text style={styles.detailMetaValue}>{servings} {language === "en" ? "people" : "người"}</Text></View>
+                  <View style={styles.detailMetaItem}><Flame color={colors.primaryCTA} size={21} /><Text style={styles.detailMetaValue}>{Math.round(parseNumber(kcal))} kcal</Text></View>
+                </View>
+              </View>
+
+              <Pressable accessibilityRole="button" disabled={isOptimizing} onPress={handleOptimize} style={styles.detailOptimizeButton}>
+                {isOptimizing ? <ActivityIndicator color={colors.primaryCTA} /> : <SlidersHorizontal color={colors.primaryCTA} size={20} />}
+                <Text style={styles.detailOptimizeText}>{language === "en" ? "Optimize for my profile" : "Tối ưu theo hồ sơ của tôi"}</Text>
+              </Pressable>
+
+              {hasStructuredIngredients ? (
+                <View style={styles.detailSection}>
+                  <View style={styles.detailSectionHeading}><CheckCircle2 color={colors.primaryCTA} size={23} /><Text style={styles.detailSectionTitle}>{language === "en" ? "Ingredients" : "Nguyên liệu"}</Text></View>
+                  <View style={styles.detailWhiteCard}>
+                    {renderIngredientSection(language === "en" ? "Main ingredients" : "Nguyên liệu chính", groupedIngredients.required)}
+                    {renderIngredientSection(language === "en" ? "Optional ingredients" : "Nguyên liệu tùy chọn", groupedIngredients.optional, true)}
+                  </View>
+                </View>
+              ) : null}
+
+              <View style={styles.detailSection}>
+                <View style={styles.detailSectionHeading}><BookOpen color={colors.primaryCTA} size={23} /><Text style={styles.detailSectionTitle}>{language === "en" ? "Method" : "Công thức"}</Text></View>
+                {(steps.length ? steps : [recipeText]).map((step, index) => (
+                  <View key={`${index}-${step.slice(0, 20)}`} style={styles.stepCard}>
+                    <View style={styles.stepNumber}><Text style={styles.stepNumberText}>{index + 1}</Text></View>
+                    <View style={styles.stepCopy}><Text style={styles.stepTitle}>{language === "en" ? `Step ${index + 1}` : `Bước ${index + 1}`}</Text><Text style={styles.stepText}>{step}</Text></View>
+                  </View>
+                ))}
+              </View>
+              {optimizeError ? <Text style={styles.error}>{optimizeError}</Text> : null}
+              {error ? <Text style={styles.error}>{error}</Text> : null}
+              <Button icon={<Bookmark color={colors.ctaText} size={18} />} loading={isSaving} onPress={handleSave} title={language === "en" ? "Save recipe" : "Lưu recipe"} />
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+    );
+  }
+
   return (
     <Modal animationType="fade" onRequestClose={onClose} transparent visible>
       <View style={styles.modalRoot}>
@@ -1483,13 +1543,24 @@ function RecipeReviewModal({
 
 const styles = StyleSheet.create({
   content: {
+    width: "100%",
+    maxWidth: 560,
+    alignSelf: "center",
     padding: spacing.xl,
+    paddingBottom: 128,
     gap: spacing.lg,
     backgroundColor: colors.background,
   },
-  header: {
+  pageTitle: {
+    color: colors.primaryCTA,
+    fontSize: typography.title,
+    fontWeight: "900",
     paddingTop: spacing.lg,
+    textAlign: "center",
+  },
+  header: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: spacing.sm,
   },
@@ -1499,11 +1570,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.lg,
   },
   searchInput: {
     flex: 1,
@@ -1512,32 +1583,26 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   createPanel: {
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    padding: spacing.md,
-    gap: spacing.md,
+    gap: spacing.lg,
   },
   tabs: {
     flexDirection: "row",
-    gap: spacing.sm,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surfaceMuted,
+    padding: spacing.xs,
   },
   tab: {
-    minHeight: 42,
+    minHeight: 52,
     flex: 1,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: "transparent",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: spacing.sm,
   },
   tabActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.surface,
   },
   tabText: {
     color: colors.text,
@@ -1545,9 +1610,12 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   tabTextActive: {
-    color: colors.surface,
+    color: colors.primaryCTA,
   },
   panelBody: {
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    padding: spacing.lg,
     gap: spacing.md,
   },
   inputLabel: {
@@ -1571,7 +1639,7 @@ const styles = StyleSheet.create({
   fullAction: {
     minHeight: 48,
     borderRadius: radius.md,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primaryCTA,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -1579,7 +1647,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   fullActionText: {
-    color: colors.surface,
+    color: colors.ctaText,
     fontSize: typography.body,
     fontWeight: "900",
   },
@@ -1631,68 +1699,177 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     color: colors.text,
-    fontSize: typography.subheading,
+    fontSize: typography.heading,
     fontWeight: "900",
   },
   grid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.md,
+    gap: spacing.lg,
   },
   recipeCard: {
-    height: 210,
-    borderRadius: 12,
+    width: "100%",
+    borderRadius: radius.lg,
     overflow: "hidden",
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.surface,
   },
   cardTapTarget: {
-    flex: 1,
+    width: "100%",
   },
   cardImage: {
-    ...StyleSheet.absoluteFillObject,
     width: "100%",
-    height: "100%",
+    height: 230,
   },
   cardImageFallback: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: colors.primaryDark,
-  },
-  cardShade: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0,0,0,0.18)",
+    width: "100%",
+    height: 230,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surfaceMuted,
   },
   pinButton: {
     position: "absolute",
     top: spacing.sm,
     right: spacing.sm,
-    width: 34,
-    height: 34,
+    width: 48,
+    height: 48,
     borderRadius: radius.pill,
-    backgroundColor: "rgba(0,0,0,0.38)",
+    backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
   },
   cardText: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    minHeight: 82,
-    justifyContent: "flex-end",
+    minHeight: 96,
     gap: spacing.xs,
-    padding: spacing.md,
-    backgroundColor: "rgba(0,0,0,0.46)",
+    padding: spacing.lg,
   },
   cardTitle: {
-    color: colors.surface,
-    fontSize: typography.body,
+    color: colors.text,
+    fontSize: typography.heading,
     fontWeight: "900",
     lineHeight: 20,
   },
   cardMeta: {
-    color: "rgba(255,255,255,0.82)",
+    color: colors.textMuted,
     fontSize: typography.caption,
     fontWeight: "700",
+  },
+  cardMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+  },
+  cardMetaItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+  },
+  cardCaloriesItem: {
+    marginLeft: "auto",
+  },
+  cardCalories: {
+    color: colors.primaryCTA,
+    fontSize: typography.caption,
+    fontWeight: "900",
+  },
+  createHeader: {
+    minHeight: 64,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingTop: spacing.sm,
+  },
+  backButton: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.pill,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  createTitle: {
+    color: colors.text,
+    fontSize: typography.title,
+    fontWeight: "900",
+  },
+  headerSpacer: {
+    width: 48,
+  },
+  createSectionTitle: {
+    color: colors.text,
+    fontSize: typography.subheading,
+    fontWeight: "900",
+  },
+  urlInputWrap: {
+    minHeight: 58,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+  },
+  urlInput: {
+    flex: 1,
+    minWidth: 0,
+    color: colors.text,
+    fontSize: typography.body,
+  },
+  aiInfoBox: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: spacing.md,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceMuted,
+  },
+  aiInfoText: {
+    flex: 1,
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    lineHeight: 20,
+  },
+  currentListDivider: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    marginTop: spacing.xl,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: colors.border,
+  },
+  dividerText: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    fontWeight: "800",
+  },
+  createEmptyState: {
+    minHeight: 380,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.md,
+  },
+  emptyIllustration: {
+    width: 170,
+    height: 170,
+    borderRadius: 85,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surfaceMuted,
+  },
+  fab: {
+    position: "absolute",
+    right: spacing.xl,
+    bottom: 100,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.primaryCTA,
   },
   emptyState: {
     width: "100%",
@@ -1728,7 +1905,7 @@ const styles = StyleSheet.create({
   },
   modalSheet: {
     width: "100%",
-    maxWidth: 720,
+    maxWidth: 560,
     maxHeight: "92%",
     alignSelf: "center",
     borderRadius: radius.lg,
@@ -1736,7 +1913,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   modalHeader: {
-    minHeight: 56,
+    minHeight: 72,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -1747,7 +1924,7 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     color: colors.text,
-    fontSize: typography.subheading,
+    fontSize: typography.heading,
     fontWeight: "900",
   },
   closeButton: {
@@ -1810,19 +1987,19 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   sourceBadgeHigh: {
-    backgroundColor: "#E6F6EC",
+    backgroundColor: colors.surfaceMuted,
     borderWidth: 1,
-    borderColor: "#A6DDB8",
+    borderColor: colors.primary,
   },
   sourceBadgeMedium: {
-    backgroundColor: "#EAF2FF",
+    backgroundColor: colors.surfaceMuted,
     borderWidth: 1,
-    borderColor: "#B8D4FF",
+    borderColor: colors.protein,
   },
   sourceBadgeWarning: {
-    backgroundColor: "#FFF7D6",
+    backgroundColor: colors.warningBackground,
     borderWidth: 1,
-    borderColor: "#F8DE86",
+    borderColor: colors.warningText,
   },
   sourceBadgeText: {
     color: colors.text,
@@ -1893,34 +2070,64 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   confirmBox: {
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceMuted,
-    padding: spacing.lg,
+    alignItems: "center",
     gap: spacing.sm,
   },
+  confirmHero: {
+    width: "100%",
+    aspectRatio: 1.4,
+    borderRadius: radius.lg,
+    overflow: "hidden",
+    backgroundColor: colors.surfaceMuted,
+  },
   confirmImage: {
-    width: 120,
-    height: 120,
-    borderRadius: radius.md,
-    alignSelf: "center",
+    width: "100%",
+    height: "100%",
     backgroundColor: colors.border,
+  },
+  confirmAiBadge: {
+    position: "absolute",
+    left: spacing.md,
+    top: spacing.md,
+    minHeight: 34,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    backgroundColor: colors.accentLavender,
+  },
+  confirmAiBadgeText: {
+    color: colors.lavenderText,
+    fontSize: typography.caption,
+    fontWeight: "800",
+  },
+  confirmMainPrompt: {
+    color: colors.text,
+    fontSize: typography.heading,
+    fontWeight: "900",
+    textAlign: "center",
   },
   confirmPrompt: {
     color: colors.textMuted,
     fontSize: typography.body,
-    fontWeight: "800",
     lineHeight: 22,
+    textAlign: "center",
   },
   confirmInputWrap: {
+    minHeight: 58,
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingRight: spacing.md,
   },
   confirmNameInput: {
     flex: 1,
     minWidth: 0,
+    borderWidth: 0,
   },
   confirmDishName: {
     color: colors.text,
@@ -1974,7 +2181,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   optimizeText: {
-    color: colors.primary,
+    color: colors.primaryCTA,
     fontSize: typography.caption,
     fontWeight: "900",
   },
@@ -1995,5 +2202,182 @@ const styles = StyleSheet.create({
     minHeight: 76,
     paddingTop: spacing.md,
     paddingBottom: spacing.md,
+  },
+  detailModalRoot: {
+    padding: 0,
+    backgroundColor: colors.background,
+  },
+  detailSheet: {
+    flex: 1,
+    maxWidth: 560,
+    maxHeight: "100%",
+    borderRadius: 0,
+    backgroundColor: colors.background,
+  },
+  detailContent: {
+    paddingBottom: spacing.xl,
+    gap: spacing.xl,
+  },
+  detailHero: {
+    width: "100%",
+    aspectRatio: 1.35,
+    backgroundColor: colors.surfaceMuted,
+  },
+  detailImage: {
+    width: "100%",
+    height: "100%",
+  },
+  detailCircleButton: {
+    position: "absolute",
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surface,
+  },
+  detailBack: {
+    left: spacing.lg,
+    top: spacing.lg,
+  },
+  detailSummary: {
+    marginTop: -52,
+    marginHorizontal: spacing.lg,
+    padding: spacing.lg,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    gap: spacing.sm,
+  },
+  detailBadges: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+  },
+  aiRecipeBadge: {
+    minHeight: 30,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.pill,
+    backgroundColor: colors.accentLavender,
+  },
+  aiRecipeBadgeText: {
+    color: colors.lavenderText,
+    fontSize: typography.caption,
+    fontWeight: "800",
+  },
+  healthBadge: {
+    minHeight: 30,
+    justifyContent: "center",
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceMuted,
+  },
+  healthBadgeText: {
+    color: colors.primaryCTA,
+    fontSize: typography.caption,
+    fontWeight: "800",
+  },
+  detailTitle: {
+    color: colors.text,
+    fontSize: 30,
+    fontWeight: "900",
+  },
+  detailSubtitle: {
+    color: colors.textMuted,
+    fontSize: typography.body,
+  },
+  detailMetaRow: {
+    minHeight: 68,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-around",
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    marginTop: spacing.sm,
+    paddingTop: spacing.md,
+  },
+  detailMetaItem: {
+    flex: 1,
+    alignItems: "center",
+    gap: spacing.xs,
+  },
+  detailMetaValue: {
+    color: colors.text,
+    fontSize: typography.caption,
+    fontWeight: "800",
+  },
+  detailOptimizeButton: {
+    minHeight: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+    marginHorizontal: spacing.lg,
+    borderWidth: 1,
+    borderColor: colors.primaryCTA,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceMuted,
+  },
+  detailOptimizeText: {
+    color: colors.primaryCTA,
+    fontSize: typography.caption,
+    fontWeight: "900",
+  },
+  detailSection: {
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+  },
+  detailSectionHeading: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  detailSectionTitle: {
+    color: colors.text,
+    fontSize: typography.heading,
+    fontWeight: "900",
+  },
+  detailWhiteCard: {
+    gap: spacing.lg,
+    padding: spacing.lg,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+  },
+  stepCard: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+  },
+  stepNumber: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surfaceMuted,
+  },
+  stepNumberText: {
+    color: colors.primaryCTA,
+    fontSize: typography.caption,
+    fontWeight: "900",
+  },
+  stepCopy: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  stepTitle: {
+    color: colors.text,
+    fontSize: typography.body,
+    fontWeight: "900",
+  },
+  stepText: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    lineHeight: 20,
   },
 });

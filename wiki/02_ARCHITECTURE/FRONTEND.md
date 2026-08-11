@@ -8,6 +8,10 @@
 
 > 2026-08-11 · Status: PENDING_USER_TEST · Scope: Expo Go iOS LAN/API development connectivity · Source: current mobile scripts/config and executed LAN connectivity checks
 
+> 2026-08-11 · Status: PENDING_USER_TEST · Scope: mobile design-system rollout and global light/dark theme · Source: current Expo implementation, local contract checks and Android resource compilation
+
+> 2026-08-11 · Status: PENDING_USER_TEST · Scope: full mobile layout redesign for ten owner reference states · Source: owner screenshots, current Expo implementation and executed static/runtime checks
+
 ## Screens và entry points
 
 | Entry/screen | Responsibility | API/state boundary |
@@ -16,12 +20,12 @@
 | `mobile/app/(auth)/login.tsx`, `register.tsx`, `verify-email.tsx` | Supabase email/password, Google, phone validation, unverified-email guard and confirmation resend | `authStore`; backend sync happens only after a normal verified session |
 | `mobile/app/(auth)/forgot-password.tsx`, `reset-password.tsx` | Send reset email, establish recovery session from deep link, update password and sign out locally | Supabase `resetPasswordForEmail`, callback code/token, `updateUser` |
 | `mobile/app/(auth)/onboarding.tsx` | Multi-step identity/body/activity/goal/deadline form and result review | Local deadline helper → `/auth/onboarding` → active goal |
-| `mobile/app/(tabs)/index.tsx` | Current-day dashboard, calories/macros, recent diary entries and shortcuts | `foodStore.dailySummary`, current profile |
-| `mobile/app/(tabs)/diary.tsx` | Day/month selection, calendar indicators, grouped logs and deletion | `/food-logs/daily`, `/dates-with-logs`, delete |
+| `mobile/app/(tabs)/index.tsx` | Mobile dashboard with greeting, paired CTA, four metrics, week/progress, AI Coach, meal card and FAB | `foodStore.dailySummary`, current profile |
+| `mobile/app/(tabs)/diary.tsx` | Meal journal with calendar action, meal sections, food cards, daily summary and Add Food bottom sheet | `/food-logs/daily`, `/dates-with-logs`, search/create/delete |
 | `mobile/app/(tabs)/profile.tsx` | Hiển thị current plan/quota; active hoặc unknown subscription chuyển về safe paywall thay vì web checkout | `useUsageStore`, `GET /usage/summary`, `subscriptionStore` |
-| `mobile/app/(tabs)/scan.tsx` | Upload scan, parse structured quota error, refresh usage và route paywall | `getAIQuotaExhaustedDetail`, `PaywallModal` web hoặc `/paywall` native |
-| `mobile/app/(tabs)/recipes.tsx` | Generate/identify/optimize, parse quota error, refresh usage và route paywall | Shared `recipe_ai` pool; `useUsageStore` |
-| `mobile/app/(tabs)/settings.tsx` | Language, policy links and sign-out | `authStore.setLocale/signOut`, i18n |
+| `mobile/app/(tabs)/scan.tsx` | Empty scan, hero result sheet and saved-success states; preserves quota/paywall/confirm behavior | `getAIQuotaExhaustedDetail`, `PaywallModal` web hoặc `/paywall` native |
+| `mobile/app/(tabs)/recipes.tsx` | Image-card list, create screen, dish confirmation and structured recipe detail; preserves generate/optimize/save/pin | Shared `recipe_ai` pool; `useUsageStore` |
+| `mobile/app/(tabs)/settings.tsx` | Language, global light/dark appearance, policy links and sign-out | `authStore.setLocale/signOut`, `themeStore`, i18n |
 | `mobile/app/paywall.tsx` | Render current product/lifecycle, lock active/unknown purchase, manage plan, purchase/restore khi eligible | RevenueCat store + generated `quotaPolicy` |
 | `mobile/app/(tabs)/_layout.tsx` | Tab-level auth/onboarding guard and visible/hidden tab configuration | Supabase session + backend user state |
 
@@ -32,6 +36,7 @@
 | `mobile/stores/authStore.ts` | Session/backend user, email confirmation resend, password recovery, active/history goals, onboarding/profile updates and locale | Supabase + auth/profile APIs |
 | `mobile/stores/foodStore.ts` | Daily/calendar cache, food search/log mutations, scan state and saved recipe list | Food/diary/scan/recipe APIs |
 | `mobile/stores/usageStore.ts` | Load/cache `UsageSummaryResponse`, silent refresh và expose loading/error | `refreshUsage()` |
+| `mobile/stores/themeStore.ts`, `mobile/constants/theme.ts` | Persist global light/dark mode and expose adaptive Teal–Coral–Lavender semantic tokens on iOS, Android and web | `secureStorage`, React Native `Appearance`, native color resources |
 | `mobile/lib/quota.ts` | Parse structured `ai_quota_exhausted`, format reset date và identify premium plan | Client error/presentation helper |
 | `mobile/lib/subscriptionPurchasePolicy.ts` | Chuẩn hóa purchase state `active`/`eligible`/`unknown` để fail closed nhất quán | Paywall, Profile, subscription store |
 | `mobile/constants/quotaPolicy.generated.ts` | Presentation manifest generated từ backend; không phải enforcement | `policy_version = "2026-07-29"` |
@@ -58,10 +63,25 @@
 ## Navigation
 
 - No session allows Login/Register, email verification and password-recovery entry routes. Recovery session stays on Reset Password; other sessions without completed backend profile go to Onboarding, and onboarded auth routes redirect to tabs.
-- Main tabs own Dashboard, Diary, Scan, Recipes and Profile. Settings is hidden from tab bar but reachable from Profile; Paywall is a root modal route.
+- Main tabs follow the fixed order Home → Diary → Scan → Recipe → Profile. Settings is hidden from tab bar but reachable from Profile; Paywall is a root modal route.
 - Native Scan/Recipes quota exhaustion opens `/paywall`; web Scan keeps `PaywallModal` and directs to Profile/checkout behavior.
 - Profile and Paywall can retry `refreshUsage`; purchase/restore refreshes usage after backend sync.
 - Settings remains a hidden tab route and is unrelated to quota enforcement.
+- Root tab screens do not render a fake Back action; sub/detail screens use Back, while modal sheets retain their close interaction.
+
+## Theme và localization baseline
+
+- Vietnamese is the first-run default and fallback language; a previously saved explicit language remains authoritative.
+- Settings persists `light` or `dark` globally. Root layout waits for theme initialization and synchronizes status-bar appearance before rendering application routes.
+- Light and dark semantic tokens are centralized in `mobile/constants/theme.ts`; Android mirrors them in `values/colors.xml` and `values-night/colors.xml`.
+- Android adaptive colors resolve the app resource first and a built-in/native resource second, preventing a newer Metro bundle from crashing an older installed development binary before it is rebuilt.
+- Small teal copy and filled controls use `primaryCTA`; AI/Premium surfaces use Lavender with contrast-safe text. Device visual/UAT evidence is still pending.
+
+## Layout baseline
+
+- The owner screenshots define component hierarchy and spacing, not only palette. Implemented states are Home, Add Food sheet, Diary, Scan empty/result/success, Recipe list/create/dish confirmation/detail.
+- Screen content is constrained to a phone-first column; dashboard metrics use a two-column grid, food/recipe records use large white cards, and primary actions remain full-width or floating where shown in the reference.
+- API payloads, quota reservation/refund, paywall routing, scan confirmation, diary mutations and recipe persistence are unchanged. Pixel comparison on authenticated light/dark device screens remains pending.
 
 ## Error/loading/empty states
 
@@ -96,5 +116,6 @@
 | Paywall plan/allowance/lifecycle | generated manifest + RevenueCat offering/customer state | `typecheck`, `i18n:check`, `subscription:check`, `ui:check` PASS; Development Build purchase/restore/guard UAT pending |
 | API language/auth headers | `mobile/lib/api.ts` | `npm.cmd run typecheck`, `i18n:check` |
 | Expo Go development connectivity | Metro LAN + backend `/health` qua native API URL | `api:check:device`, `typecheck` PASS; iPhone UAT pending |
+| Global mobile theme/navigation | No backend contract change | `typecheck`, `i18n:check`, `ui:check`, `subscription:check`, `quota:check` PASS; Android `:app:processDebugResources` PASS; device visual UAT pending |
 
 Các PASS nêu trên là P0 automated/static evidence đã ghi trong Test Matrix. P1 chỉ source-inspected và không chuyển thành `VERIFIED`, UAT hoặc production evidence.

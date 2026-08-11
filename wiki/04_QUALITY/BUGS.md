@@ -14,6 +14,8 @@
 
 > 2026-08-11 · Status: PENDING_USER_TEST · Scope: Expo Go iOS LAN/API timeout remediation · Source: current mobile scripts/config and executed LAN connectivity checks
 
+> 2026-08-11 · Status: PENDING_USER_TEST · Scope: Android development-build adaptive color resource crash · Source: owner screenshot, React Native `ColorPropConverter` stack and current mobile patch/checks
+
 ## Bug
 
 | Ngày xử lý | ID | Bug | Module | Severity | Plan | Status | User test | Kết quả test/report |
@@ -26,6 +28,7 @@
 | 2026-08-09 | AUTH-02 | `/auth/sync` tin cờ `email_verified`/`phone_verified` do client gửi | Auth/security | Medium | Derive identity/verification state từ verified JWT; body UID/email chỉ đối chiếu; thêm regression tests | `VERIFIED` | Không yêu cầu UAT; backend auth contract | `AUTOMATED_TESTED`: auth 12 passed; Docker backend 53 passed, 1 skipped; UID mismatch trả 403, valid sync trả 200. [Rescan](../06_REPORTS/2026-08-09-pre-ui-repository-bug-rescan.md#new-finding-auth-02) |
 | 2026-08-09 | SEC-01 | API/log/error paths expose identifier hoặc dữ liệu nội bộ không cần thiết | Security/privacy | Medium | Generic non-payment errors; log suffix-only; xử lý payment/schema và SQL echo ở scope riêng | `IN_PROGRESS` | Không cần UAT cho bounded backend contract | `AUTOMATED_TESTED`: focused 16 passed; Docker 57 passed, 1 skipped. Payment/Stripe response-schema exposure ngoài scope còn mở. [Rescan](../06_REPORTS/2026-08-09-pre-ui-repository-bug-rescan.md#current-findings) |
 | 2026-08-11 | BUG-2026-003 | Expo Go iOS timeout vì entry `npm start` chạy Web và native API dùng địa chỉ Android-emulator | Mobile/development | Medium | Khởi động Metro bằng LAN; dùng host LAN cho physical device; thêm device connectivity gate | `FIXED` | iPhone Expo Go `PENDING_USER_TEST` | `AUTOMATED_TESTED`: `api:check:device`, `typecheck` PASS; LAN `/health` HTTP 200; Expo config SDK 54 hợp lệ |
+| 2026-08-11 | BUG-2026-004 | Android development build crash khi JS bundle gọi `theme_*` color resources chưa tồn tại trong binary đã cài | Mobile/theme | High | Thêm fallback resource native có sẵn cho mọi adaptive token; vẫn ưu tiên token chính khi binary mới có resource | `FIXED` | Mở/reload development build và vào Home: `PENDING_USER_TEST` | `RUNTIME_VERIFIED` giới hạn: development build cũ nạp bundle mới trên emulator, không còn `ColorPropConverter`/fatal log; dừng ở auth/backend initialization. Contract checks và Android resource compile PASS |
 <!-- WIKIQA:BUG_ROWS -->
 
 ## Success
