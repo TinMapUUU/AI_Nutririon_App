@@ -10,7 +10,7 @@
 
 > 2026-08-11 · Status: PENDING_USER_TEST · Scope: mobile design-system rollout and global light/dark theme · Source: current Expo implementation, local contract checks and Android resource compilation
 
-> 2026-08-11 · Status: PENDING_USER_TEST · Scope: full mobile layout redesign for ten owner reference states · Source: owner screenshots, current Expo implementation and executed static/runtime checks
+> 2026-08-11 · Status: PENDING_USER_TEST · Scope: Daily Overview card redesign (270° arc progress gauge, weekday strip T2–T6, macro bars for Protein/Carb/Fat) · Source: current Expo implementation, TypeScript static checks
 
 ## Screens và entry points
 
@@ -20,7 +20,7 @@
 | `mobile/app/(auth)/login.tsx`, `register.tsx`, `verify-email.tsx` | Supabase email/password, Google, phone validation, unverified-email guard and confirmation resend | `authStore`; backend sync happens only after a normal verified session |
 | `mobile/app/(auth)/forgot-password.tsx`, `reset-password.tsx` | Send reset email, establish recovery session from deep link, update password and sign out locally | Supabase `resetPasswordForEmail`, callback code/token, `updateUser` |
 | `mobile/app/(auth)/onboarding.tsx` | Multi-step identity/body/activity/goal/deadline form and result review | Local deadline helper → `/auth/onboarding` → active goal |
-| `mobile/app/(tabs)/index.tsx` | Mobile dashboard with greeting, paired CTA, four metrics, week/progress, AI Coach, meal card and FAB | `foodStore.dailySummary`, current profile |
+| `mobile/app/(tabs)/index.tsx` | Mobile dashboard with greeting, paired CTA, 4 metrics, Daily Overview (Arc gauge, T2-T6 date strip, Macro bars), AI Coach, meal card and FAB | `foodStore.dailySummary`, current profile |
 | `mobile/app/(tabs)/diary.tsx` | Meal journal with calendar action, meal sections, food cards, daily summary and Add Food bottom sheet | `/food-logs/daily`, `/dates-with-logs`, search/create/delete |
 | `mobile/app/(tabs)/profile.tsx` | Hiển thị current plan/quota; active hoặc unknown subscription chuyển về safe paywall thay vì web checkout | `useUsageStore`, `GET /usage/summary`, `subscriptionStore` |
 | `mobile/app/(tabs)/scan.tsx` | Empty scan, hero result sheet and saved-success states; preserves quota/paywall/confirm behavior | `getAIQuotaExhaustedDetail`, `PaywallModal` web hoặc `/paywall` native |

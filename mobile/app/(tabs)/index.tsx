@@ -92,7 +92,15 @@ export default function DashboardScreen() {
   const calories = dailySummary?.total_calories ?? 0;
   const remaining = calorieGoal > 0 ? Math.max(calorieGoal - calories, 0) : 0;
   const mealCount = dailySummary?.logs.length ?? 0;
-  const completion = calorieGoal > 0 ? Math.min(calories / calorieGoal, 1) : 0;
+
+  const protein = dailySummary?.total_protein_g ?? 0;
+  const carbs = dailySummary?.total_carbs_g ?? 0;
+  const fat = dailySummary?.total_fat_g ?? 0;
+
+  const proteinGoal = profile?.daily_protein_goal_g ?? (calorieGoal > 0 ? Math.round((calorieGoal * 0.3) / 4) : 150);
+  const carbsGoal = profile?.daily_carbs_goal_g ?? (calorieGoal > 0 ? Math.round((calorieGoal * 0.5) / 4) : 200);
+  const fatGoal = profile?.daily_fat_goal_g ?? (calorieGoal > 0 ? Math.round((calorieGoal * 0.2) / 9) : 65);
+
   const coachKey = getCoachSummaryKey(calories, calorieGoal, mealCount);
 
   function selectDate(date: string) {
@@ -186,13 +194,29 @@ export default function DashboardScreen() {
 
         <Card style={styles.overviewCard}>
           <Text style={styles.sectionTitle}>{t("diary:home.dailyOverview")}</Text>
-          <WeekStrip selectedDate={selectedDate} locale={locale} onSelect={selectDate} />
+          <WeekStrip locale={locale} onSelect={selectDate} selectedDate={selectedDate} />
           {isLoading && !dailySummary ? (
             <View style={styles.loadingArea}>
               <ActivityIndicator color={colors.primaryCTA} size="large" />
             </View>
           ) : (
-            <CompletionRing completion={completion} />
+            <>
+              <CompletionArc
+                calorieGoal={calorieGoal}
+                calories={calories}
+                locale={locale}
+                remaining={remaining}
+              />
+              <View style={styles.macroDivider} />
+              <MacroProgressBars
+                carbs={carbs}
+                carbsGoal={carbsGoal}
+                fat={fat}
+                fatGoal={fatGoal}
+                protein={protein}
+                proteinGoal={proteinGoal}
+              />
+            </>
           )}
         </Card>
 
@@ -267,6 +291,15 @@ function MetricCard({
   );
 }
 
+function formatDayName(date: Date, locale: string): string {
+  if (locale.startsWith("vi")) {
+    const day = date.getDay();
+    if (day === 0) return "CN";
+    return `T${day + 1}`;
+  }
+  return new Intl.DateTimeFormat(locale, { weekday: "short" }).format(date);
+}
+
 function WeekStrip({
   locale,
   onSelect,
@@ -291,7 +324,7 @@ function WeekStrip({
             style={styles.dayItem}
           >
             <Text style={[styles.dayName, selected ? styles.dayNameSelected : null]}>
-              {new Intl.DateTimeFormat(locale, { weekday: "short" }).format(date)}
+              {formatDayName(date, locale)}
             </Text>
             <View style={[styles.dayCircle, selected ? styles.dayCircleSelected : null]}>
               <Text style={[styles.dayNumber, selected ? styles.dayNumberSelected : null]}>
@@ -305,12 +338,27 @@ function WeekStrip({
   );
 }
 
-function CompletionRing({ completion }: { completion: number }) {
-  const size = 150;
-  const strokeWidth = 12;
-  const radiusValue = (size - strokeWidth) / 2;
-  const circumference = Math.PI * 2 * radiusValue;
-  const percent = Math.round(completion * 100);
+function CompletionArc({
+  calorieGoal,
+  calories,
+  locale,
+  remaining,
+}: {
+  calorieGoal: number;
+  calories: number;
+  locale: string;
+  remaining: number;
+}) {
+  const size = 160;
+  const strokeWidth = 14;
+  const radiusValue = (size - strokeWidth) / 2 - 2;
+  const circumference = 2 * Math.PI * radiusValue;
+
+  const arcAngle = 270;
+  const arcLength = circumference * (arcAngle / 360);
+  const completion = calorieGoal > 0 ? Math.min(calories / calorieGoal, 1) : 0;
+  const progressLength = arcLength * completion;
+
   return (
     <View style={styles.ringWrap}>
       <Svg height={size} width={size}>
@@ -320,25 +368,96 @@ function CompletionRing({ completion }: { completion: number }) {
           fill="transparent"
           r={radiusValue}
           stroke={colors.surfaceMuted}
-          strokeWidth={strokeWidth}
-        />
-        <Circle
-          cx={size / 2}
-          cy={size / 2}
-          fill="transparent"
-          origin={`${size / 2}, ${size / 2}`}
-          r={radiusValue}
-          rotation="-90"
-          stroke={colors.primary}
-          strokeDasharray={`${circumference} ${circumference}`}
-          strokeDashoffset={circumference * (1 - completion)}
+          strokeDasharray={`${arcLength} ${circumference}`}
           strokeLinecap="round"
           strokeWidth={strokeWidth}
+          rotation="135"
+          origin={`${size / 2}, ${size / 2}`}
         />
+        {progressLength > 0 ? (
+          <Circle
+            cx={size / 2}
+            cy={size / 2}
+            fill="transparent"
+            r={radiusValue}
+            stroke={colors.primaryCTA}
+            strokeDasharray={`${progressLength} ${circumference}`}
+            strokeLinecap="round"
+            strokeWidth={strokeWidth}
+            rotation="135"
+            origin={`${size / 2}, ${size / 2}`}
+          />
+        ) : null}
       </Svg>
       <View style={styles.ringCenter}>
-        <Text style={styles.ringValue}>{percent}%</Text>
-        <Text style={styles.ringLabel}>{percent === 100 ? "hoàn tất" : "hoàn thành"}</Text>
+        <Text style={styles.ringSubLabel}>
+          {locale.startsWith("vi") ? "Calories còn lại" : "Remaining calories"}
+        </Text>
+        <Text style={styles.ringValue}>{calorieGoal > 0 ? Math.round(remaining) : "--"}</Text>
+        <Text style={styles.ringUnit}>kcal</Text>
+      </View>
+    </View>
+  );
+}
+
+function MacroProgressBars({
+  carbs,
+  carbsGoal,
+  fat,
+  fatGoal,
+  protein,
+  proteinGoal,
+}: {
+  carbs: number;
+  carbsGoal: number;
+  fat: number;
+  fatGoal: number;
+  protein: number;
+  proteinGoal: number;
+}) {
+  const proteinProgress = proteinGoal > 0 ? Math.min(protein / proteinGoal, 1) : 0;
+  const carbsProgress = carbsGoal > 0 ? Math.min(carbs / carbsGoal, 1) : 0;
+  const fatProgress = fatGoal > 0 ? Math.min(fat / fatGoal, 1) : 0;
+
+  return (
+    <View style={styles.macroRow}>
+      <View style={styles.macroItem}>
+        <View style={styles.macroTrack}>
+          <View
+            style={[
+              styles.macroFill,
+              { width: `${Math.max(Math.round(proteinProgress * 100), protein > 0 ? 6 : 0)}%`, backgroundColor: colors.protein },
+            ]}
+          />
+        </View>
+        <Text style={styles.macroLabel}>PROTEIN</Text>
+        <Text style={styles.macroValue}>{Math.round(protein)}g</Text>
+      </View>
+
+      <View style={styles.macroItem}>
+        <View style={styles.macroTrack}>
+          <View
+            style={[
+              styles.macroFill,
+              { width: `${Math.max(Math.round(carbsProgress * 100), carbs > 0 ? 6 : 0)}%`, backgroundColor: colors.carbs },
+            ]}
+          />
+        </View>
+        <Text style={styles.macroLabel}>CARB</Text>
+        <Text style={styles.macroValue}>{Math.round(carbs)}g</Text>
+      </View>
+
+      <View style={styles.macroItem}>
+        <View style={styles.macroTrack}>
+          <View
+            style={[
+              styles.macroFill,
+              { width: `${Math.max(Math.round(fatProgress * 100), fat > 0 ? 6 : 0)}%`, backgroundColor: colors.fat },
+            ]}
+          />
+        </View>
+        <Text style={styles.macroLabel}>FAT</Text>
+        <Text style={styles.macroValue}>{Math.round(fat)}g</Text>
       </View>
     </View>
   );
@@ -470,21 +589,29 @@ const styles = StyleSheet.create({
   metricValueRow: { flexDirection: "row", alignItems: "baseline", gap: 4 },
   metricValue: { color: colors.primaryCTA, fontSize: 28, fontWeight: "900" },
   metricUnit: { color: colors.textMuted, fontSize: 12, fontWeight: "700" },
-  overviewCard: { gap: 18, borderWidth: 1, borderColor: colors.border, padding: 20 },
+  overviewCard: { gap: 16, borderWidth: 1, borderColor: colors.border, padding: 20 },
   sectionTitle: { color: colors.primaryCTA, fontSize: 22, lineHeight: 28, fontWeight: "900" },
   weekRow: { flexDirection: "row", justifyContent: "space-between" },
-  dayItem: { alignItems: "center", gap: 8, minWidth: 48 },
+  dayItem: { alignItems: "center", gap: 6, minWidth: 44 },
   dayName: { color: colors.textMuted, fontSize: 12, textTransform: "uppercase", fontWeight: "700" },
   dayNameSelected: { color: colors.primaryCTA, fontWeight: "900" },
   dayCircle: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center" },
   dayCircleSelected: { backgroundColor: colors.primaryCTA },
   dayNumber: { color: colors.textMuted, fontSize: 14, fontWeight: "800" },
-  dayNumberSelected: { color: colors.ctaText },
+  dayNumberSelected: { color: colors.ctaText, fontWeight: "900" },
   loadingArea: { minHeight: 174, alignItems: "center", justifyContent: "center" },
-  ringWrap: { width: 150, height: 150, alignSelf: "center", alignItems: "center", justifyContent: "center", marginVertical: 8 },
-  ringCenter: { position: "absolute", alignItems: "center" },
-  ringValue: { color: colors.primaryCTA, fontSize: 29, fontWeight: "900" },
-  ringLabel: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
+  ringWrap: { width: 160, height: 160, alignSelf: "center", alignItems: "center", justifyContent: "center", marginVertical: 4 },
+  ringCenter: { position: "absolute", alignItems: "center", justifyContent: "center" },
+  ringSubLabel: { color: colors.textMuted, fontSize: 12, fontWeight: "700" },
+  ringValue: { color: colors.primaryCTA, fontSize: 32, fontWeight: "900", marginVertical: 1 },
+  ringUnit: { color: colors.textMuted, fontSize: 12, fontWeight: "700" },
+  macroDivider: { height: 1, backgroundColor: colors.border, marginVertical: 4 },
+  macroRow: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingTop: 4 },
+  macroItem: { flex: 1, gap: 6 },
+  macroTrack: { height: 8, borderRadius: 4, backgroundColor: colors.surfaceMuted, overflow: "hidden" },
+  macroFill: { height: "100%", borderRadius: 4 },
+  macroLabel: { color: colors.textMuted, fontSize: 11, fontWeight: "800", letterSpacing: 0.5 },
+  macroValue: { color: colors.primaryCTA, fontSize: 18, fontWeight: "900" },
   coachCard: { minHeight: 188, borderColor: colors.accentLavender, borderWidth: 1.5, gap: 16, overflow: "hidden", padding: 20 },
   aiBadge: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 5, borderRadius: radius.pill, backgroundColor: colors.accentLavender, paddingHorizontal: 11, paddingVertical: 6 },
   aiBadgeText: { color: colors.lavenderText, fontSize: 12, fontWeight: "900" },
