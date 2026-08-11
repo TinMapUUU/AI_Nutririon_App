@@ -182,6 +182,106 @@ async def test_sync_rejects_payload_email_different_from_verified_jwt(monkeypatc
 
 
 @pytest.mark.asyncio
+async def test_sync_authentication_failure_does_not_expose_internal_detail(monkeypatch):
+    async def fake_verify_supabase_token(token: str) -> dict:
+        raise ValueError("Could not verify token through https://internal-auth.example")
+
+    monkeypatch.setattr(auth_api, "verify_supabase_token", fake_verify_supabase_token)
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.post(
+            "/api/v1/auth/sync",
+            headers={"Authorization": "Bearer invalid-token"},
+            json={
+                "supabase_uid": "user-a",
+                "email": "a@example.com",
+                "name": "Alice",
+            },
+        )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "authentication_failed"
+
+
+@pytest.mark.asyncio
+async def test_sync_rejects_body_user_id_different_from_verified_jwt(monkeypatch):
+    async def fake_verify_supabase_token(token: str) -> dict:
+        assert token == "valid-user-a-token"
+        return {"sub": "user-a", "email": "a@example.com"}
+
+    get_or_create_user = AsyncMock()
+    monkeypatch.setattr(auth_api, "verify_supabase_token", fake_verify_supabase_token)
+    monkeypatch.setattr(auth_api, "get_or_create_user", get_or_create_user)
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.post(
+            "/api/v1/auth/sync",
+            headers={"Authorization": "Bearer valid-user-a-token"},
+            json={
+                "supabase_uid": "user-b",
+                "email": "a@example.com",
+                "name": "Alice",
+            },
+        )
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Identity mismatch"
+    get_or_create_user.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_sync_uses_verified_jwt_identity_and_flags(monkeypatch):
+    async def fake_verify_supabase_token(token: str) -> dict:
+        assert token == "valid-user-a-token"
+        return {
+            "sub": "user-a",
+            "email": "a@example.com",
+            "phone": "+84912345678",
+            "user_metadata": {
+                "email_verified": True,
+                "phone_verified": False,
+            },
+        }
+
+    synced: dict = {}
+
+    async def fake_get_or_create_user(db, user_id: str, email: str, name: str, **kwargs):
+        synced.update(user_id=user_id, email=email, name=name, **kwargs)
+        return {
+            "id": user_id,
+            "email": email,
+            "name": name,
+            "phone_verified": kwargs["phone_verified"],
+            "email_verified": kwargs["email_verified"],
+            "created_at": datetime.now(timezone.utc),
+            "profile": None,
+        }
+
+    monkeypatch.setattr(auth_api, "verify_supabase_token", fake_verify_supabase_token)
+    monkeypatch.setattr(auth_api, "get_or_create_user", fake_get_or_create_user)
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.post(
+            "/api/v1/auth/sync",
+            headers={"Authorization": "Bearer valid-user-a-token"},
+            json={
+                "supabase_uid": "user-a",
+                "email": "a@example.com",
+                "name": "Alice",
+                "phone": "+84912345678",
+                "phone_verified": True,
+                "email_verified": False,
+            },
+        )
+
+    assert response.status_code == 200
+    assert synced["user_id"] == "user-a"
+    assert synced["email"] == "a@example.com"
+    assert synced["phone_verified"] is False
+    assert synced["email_verified"] is True
+
+
+@pytest.mark.asyncio
 async def test_get_or_create_user_rejects_email_collision_without_merging(monkeypatch):
     stale_user = SimpleNamespace(id="user-b", email="b@example.com")
     merge_stale_email_user = AsyncMock()

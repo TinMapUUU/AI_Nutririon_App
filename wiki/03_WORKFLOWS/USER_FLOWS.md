@@ -6,11 +6,14 @@
 
 > 2026-08-05 · Status: IN_PROGRESS · Scope: subscription lifecycle MVP mitigation · Source: owner Test Store observations, current mobile implementation and executed local checks
 
+> 2026-08-10 · Status: PENDING_USER_TEST · Scope: email confirmation and forgot/reset password flows · Source: current mobile routes/store and executed TypeScript/i18n checks
+
 ## Luồng người dùng
 
 | Flow | Entry | Các bước chính | Code path khi hoàn tất | Failure/recovery | Feature/evidence |
 |---|---|---|---|---|---|
-| Đăng ký/đăng nhập | Register/Login | Supabase email/password hoặc Google → refresh session → `/auth/sync` với UID/token cùng user | Root guard có `backendUser`; user đã onboarding vào tabs, chưa onboarding vào wizard | Identity chỉ từ verified JWT; UID/email mismatch hoặc collision trả generic `403 Identity mismatch`; no session redirects login | P0 auth regression `AUTOMATED_TESTED`; ASGI/unit simulation, chưa production UAT |
+| Đăng ký/đăng nhập/xác nhận email | Register/Login/Verify Email | Supabase signup gửi email confirm; no-session signup vào màn kiểm tra email; login chưa xác nhận vào cùng màn; resend dùng `type=signup`; verified session mới tiếp tục `/auth/sync` | Root guard có `backendUser`; user đã onboarding vào tabs, chưa onboarding vào wizard | UID/email mismatch vẫn trả generic `403`; resend lỗi có safe feedback; backend JWT/sync không đổi | `typecheck`, `i18n:check` PASS; real email/provider/device UAT pending |
+| Quên/đặt lại mật khẩu | Login → Forgot Password → email deep link → Reset Password | Gửi reset email với custom-scheme redirect → đổi callback code/token thành recovery session → `updateUser({ password })` → local sign-out | Người dùng quay lại Login và đăng nhập bằng mật khẩu mới | Link thiếu/sai/hết hạn bị từ chối và có nút yêu cầu link mới; recovery route không bị root guard đẩy sang tabs | `IMPLEMENTED` + local type/i18n gates; email/deep-link/device runtime pending |
 | Onboarding mục tiêu | Onboarding steps | Nhập identity/body/activity/goal → local deadline state → `/auth/onboarding` → backend snapshot/calorie/macros → review result | `onboarding_completed=true`, profile và active `weight_goals` được ghi; user bấm Done vào tabs | Danger deadline bị UI chặn; warning cần risk acceptance; backend thiếu age/gender/body/activity trả `422` | Static code confirmed; không phải UAT |
 | Cập nhật deadline/profile | Profile | Load active/history → edit body/activity/target date → local safety check → `PUT /profile/weight-goal` hoặc `/profiles/me` | Backend deactivates old goal, creates active snapshot and updates profile targets | Missing target/danger blocked in UI; backend validation `422`; reset/retry draft | Deadline/profile source only |
 | Xem và sửa nhật ký | Dashboard/Diary | Chọn ngày/tháng → load daily totals/calendar → add food, delete log hoặc log recipe | Daily summary refreshes; recipe log uses servings and recipe kcal | Request cancellation ignores stale response; missing food/recipe/log returns `404`; calendar refresh may retry | Food/diary source |

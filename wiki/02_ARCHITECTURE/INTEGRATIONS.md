@@ -2,11 +2,13 @@
 
 > 2026-07-29 · Status: TRIAGED · Scope: integrations P0 Supabase/RevenueCat/OpenAI · Source: user-approved P0, current code/config/migrations/checks
 
+> 2026-08-10 · Status: PENDING_USER_TEST · Scope: Supabase email confirmation, resend and password recovery redirect · Source: current mobile implementation and executed local checks
+
 ## Dịch vụ ngoài
 
 | Integration | Mục đích | Client/server boundary | Failure handling | Feature | Risk |
 |---|---|---|---|---|---|
-| Supabase Auth | Identity, session và token source | Mobile Supabase client; backend `security.py` verifies token | HS256 local nếu secret có; ES256/RS256 JWKS; remote `/auth/v1/user` fallback; invalid token `401` at API boundary | Auth/onboarding | Wrong issuer/audience/JWKS/service configuration; runtime not verified |
+| Supabase Auth | Identity, session, email confirmation and password recovery | Mobile sign-up/sign-in/resend/reset/update; recovery callback uses `ainutrition://reset-password`; backend `security.py` verification unchanged | Unverified login routes to confirmation screen; invalid/expired recovery link shows safe retry; backend invalid token remains `401` | Auth/onboarding | Supabase redirect allow-list and real email/device deep link require provider UAT; runtime not verified |
 | RevenueCat | Native purchase/restore, subscriber sync, webhook | Mobile SDK → backend `/payments/sync`; RevenueCat → webhook | `403` app-user mismatch; `503` missing/unknown mapping/config; `502` upstream; webhook `401`; event idempotency | Subscription/payments/quota | Exact product mapping required; no fallback to guessed plan |
 | OpenAI | Remote GPT-4o food scan and recipe AI | Backend only; mobile sends API request to backend | Scan maps AI exception to `502`; recipe routes refund reservation and return controlled `422` | AI scan/recipes | API key/availability/cost; no key values in wiki |
 | Local `.pth` model | Local food/recipe identification before remote AI | Backend app state loads model; mobile only sees response | Unavailable/low confidence falls through to remote path; local scan usage cost is `0.0` but still reserves request quota | AI scan/recipes | Calibration and model availability not runtime verified |
@@ -20,8 +22,14 @@
 - RevenueCat product aliases are server configuration. Unknown entitled product fails closed with `503`; no product identifier is invented or silently mapped.
 - Web/native checkout paths are distinct. Native purchase/restore requires a Development Build; Expo Go/device/production success is not asserted from static source.
 
+### Supabase email recovery boundary
+
+- Registration without a session routes to `verify-email`; resend uses Supabase signup confirmation and does not expose tokens.
+- Password reset email redirects to the existing custom scheme route. The app accepts a recovery `code` or access/refresh token fragment, creates the Supabase recovery session, calls `updateUser({ password })`, then clears the local session.
+- `ainutrition://reset-password` must be allowed in the Supabase project redirect configuration. This repository change does not prove email delivery, provider configuration or device handling.
+
 ### Evidence boundary
 
 - Code/config/migration evidence: `backend/app/core/security.py`, `backend/app/services/payment_service.py`, `backend/app/services/usage_service.py`, migrations `009` and `012`, `mobile/services/revenueCatService.ts`, `mobile/stores/subscriptionStore.ts`.
-- Mobile contract checks passed in this sync: `typecheck`, `i18n:check`, `ui:check`, `subscription:check`, `quota:check`.
+- Mobile contract checks for the auth change: `typecheck` and `i18n:check` PASS. Prior `ui:check`, `subscription:check` and `quota:check` evidence is retained but was not rerun for this bounded change.
 - Backend pytest collection is `BLOCKED` by missing local dependencies; integration/runtime/provider verification remains `UNKNOWN`.

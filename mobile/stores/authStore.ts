@@ -17,6 +17,7 @@ import { getCurrentAppLanguage, setAppLanguage } from "@/lib/i18n";
 import {
   assertSupabaseConfigured,
   clearSupabaseSessionLocally,
+  establishPasswordRecoverySession,
   getFreshSupabaseSession,
   isSupabaseConfigured,
   refreshSupabaseSession,
@@ -29,6 +30,7 @@ WebBrowser.maybeCompleteAuthSession();
 let authStateListenerRegistered = false;
 let backendSyncPromise: Promise<{ session: Session; user: UserResponse }> | null = null;
 let backendSyncUserId: string | null = null;
+let passwordRecoveryAuthEventInProgress = false;
 
 type AuthState = {
   session: Session | null;
@@ -44,6 +46,10 @@ type AuthState = {
   initialize: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, name: string, phone: string) => Promise<boolean>;
+  resendSignUpConfirmation: (email: string) => Promise<void>;
+  requestPasswordReset: (email: string) => Promise<void>;
+  preparePasswordRecovery: (url: string | null) => Promise<void>;
+  updatePassword: (password: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   syncBackend: (session: Session) => Promise<UserResponse>;
@@ -196,7 +202,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             };
           });
 
-          if (nextSession) {
+          const shouldSyncBackend =
+            event !== "PASSWORD_RECOVERY" && !passwordRecoveryAuthEventInProgress;
+
+          if (nextSession && shouldSyncBackend) {
             // Supabase holds an internal auth lock while notifying this callback.
             // Defer API work until the callback has returned to avoid a deadlock.
             setTimeout(() => {
@@ -286,6 +295,77 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({ error: getApiErrorMessage(error) });
       throw error;
     } finally {
+      set({ isLoading: false });
+    }
+  },
+
+  resendSignUpConfirmation: async (email) => {
+    set({ isLoading: true, error: null });
+    try {
+      assertSupabaseConfigured();
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: email.trim(),
+      });
+      if (error) {
+        throw error;
+      }
+    } finally {
+      set({ isLoading: false });
+    }
+  },
+
+  requestPasswordReset: async (email) => {
+    set({ isLoading: true, error: null });
+    try {
+      assertSupabaseConfigured();
+      const redirectTo = Linking.createURL("reset-password");
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo,
+      });
+      if (error) {
+        throw error;
+      }
+    } finally {
+      set({ isLoading: false });
+    }
+  },
+
+  preparePasswordRecovery: async (url) => {
+    assertSupabaseConfigured();
+    passwordRecoveryAuthEventInProgress = true;
+    try {
+      const session = await establishPasswordRecoverySession(url);
+      set({
+        session,
+        supabaseUser: session.user,
+      });
+    } finally {
+      passwordRecoveryAuthEventInProgress = false;
+    }
+  },
+
+  updatePassword: async (password) => {
+    set({ isLoading: true, error: null });
+    passwordRecoveryAuthEventInProgress = true;
+    try {
+      assertSupabaseConfigured();
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) {
+        throw error;
+      }
+
+      await clearSupabaseSessionLocally();
+      set({
+        session: null,
+        supabaseUser: null,
+        backendUser: null,
+        activeWeightGoal: null,
+        weightGoalHistory: [],
+        isOnboarded: false,
+      });
+    } finally {
+      passwordRecoveryAuthEventInProgress = false;
       set({ isLoading: false });
     }
   },

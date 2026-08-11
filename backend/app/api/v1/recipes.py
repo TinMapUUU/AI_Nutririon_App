@@ -75,6 +75,10 @@ URL_FETCH_HEADERS = {
 }
 
 
+def _user_id_suffix(user_id: str) -> str:
+    return user_id[-8:]
+
+
 LANGUAGE_NAMES = {
     "vi": "Vietnamese",
     "en": "English",
@@ -1009,15 +1013,20 @@ async def try_identify_recipe_with_local_model(
     try:
         prediction = local_model.predict(image_bytes)
     except Exception as exc:
-        logger.warning("Recipe local model prediction failed; falling back to GPT-4o: %s", exc)
+        logger.warning(
+            "recipe_local_prediction_failed",
+            extra={"error_type": type(exc).__name__},
+        )
         return None
 
     confidence = float(prediction.get("confidence", 0.0))
     if confidence < settings.LOCAL_MODEL_CONFIDENCE_THRESHOLD:
         logger.info(
-            "Recipe local model confidence %.4f below threshold %.4f; falling back to GPT-4o",
-            confidence,
-            settings.LOCAL_MODEL_CONFIDENCE_THRESHOLD,
+            "recipe_local_prediction_below_threshold",
+            extra={
+                "confidence": confidence,
+                "threshold": settings.LOCAL_MODEL_CONFIDENCE_THRESHOLD,
+            },
         )
         return None
 
@@ -1040,8 +1049,8 @@ async def try_identify_recipe_with_local_model(
     food_vn = foods_by_class_index.get(int(prediction["class_index"]))
     if not food_vn:
         logger.warning(
-            "Recipe local model predicted class_index=%s but food_database_vn row was not found",
-            prediction.get("class_index"),
+            "recipe_local_prediction_mapping_missing",
+            extra={"class_index": prediction.get("class_index")},
         )
         return None
 
@@ -1463,10 +1472,9 @@ async def identify_dish_from_image(
             logger.info(
                 "recipe_identify_dish_local_pth",
                 extra={
-                    "dish_name": food_vn.name_vi,
                     "confidence": confidence,
                     "inference_time_ms": inference_time_ms,
-                    "user_id": current_user.id,
+                    "user_id_suffix": _user_id_suffix(current_user.id),
                 },
             )
             display_name = food_vn.name_en if response_locale == "en" and food_vn.name_en else food_vn.name_vi
@@ -1517,11 +1525,10 @@ async def identify_dish_from_image(
         logger.info(
             "recipe_identify_dish",
             extra={
-                "dish_name": dish_name,
                 "category": category,
                 "category_confidence": category_confidence,
                 "dish_confidence": identified["confidence"],
-                "user_id": current_user.id,
+                "user_id_suffix": _user_id_suffix(current_user.id),
             },
         )
         if reservation is not None:
@@ -1593,10 +1600,9 @@ async def generate_recipe_from_image(
             logger.info(
                 "recipe_image_lookup_pipeline_local_pth",
                 extra={
-                    "label": generated.label,
                     "confidence": confidence,
                     "inference_time_ms": inference_time_ms,
-                    "user_id": current_user.id,
+                    "user_id_suffix": _user_id_suffix(current_user.id),
                 },
             )
             await complete_quota_reservation(
@@ -1647,11 +1653,10 @@ async def generate_recipe_from_image(
         logger.info(
             "recipe_image_lookup_pipeline",
             extra={
-                "label": generated.label,
                 "category": category,
                 "category_confidence": category_confidence,
                 "dish_confidence": identified["confidence"],
-                "user_id": current_user.id,
+                "user_id_suffix": _user_id_suffix(current_user.id),
             },
         )
         await complete_quota_reservation(
@@ -1709,7 +1714,7 @@ async def generate_recipe_from_name(
         )
         logger.info(
             "recipe_name_lookup_pipeline",
-            extra={"label": generated.label, "user_id": current_user.id},
+            extra={"user_id_suffix": _user_id_suffix(current_user.id)},
         )
         await complete_quota_reservation(
             db,
@@ -1862,11 +1867,10 @@ async def create_recipe(
         logger.info(
             "recipe_image_final_review",
             extra={
-                "label": body.label,
                 "ingredient_edits_count": body.ingredient_edits_count,
                 "recipe_text_edited": body.recipe_text_edited,
                 "recipe_text_delta_chars": body.recipe_text_delta_chars,
-                "user_id": current_user.id,
+                "user_id_suffix": _user_id_suffix(current_user.id),
             },
         )
 

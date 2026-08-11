@@ -60,6 +60,7 @@ flowchart TD
 - [Change requests](05_DECISIONS/CHANGE_REQUESTS.md)
 - [Deprecated](05_DECISIONS/DEPRECATED.md)
 - [Reports](06_REPORTS/README.md)
+- [Changelog](07-changelog.md)
 - [RL-01/RL-03 rate limiting closeout](06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md)
 - [Recovery review, mapping và P0–P2 execution record](06_REPORTS/2026-07-29-legacy-recovery-migration-mapping.md)
 - [Archive](_archive/README.md)

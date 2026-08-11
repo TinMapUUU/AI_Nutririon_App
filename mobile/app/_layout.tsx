@@ -69,7 +69,13 @@ export default function RootLayout() {
 
     const isAuthRoute = group === "(auth)";
     const isPublicAuthRoute =
-      isAuthRoute && (route === "login" || route === "register");
+      isAuthRoute &&
+      (route === "login" ||
+        route === "register" ||
+        route === "verify-email" ||
+        route === "forgot-password" ||
+        route === "reset-password");
+    const isPasswordRecoveryRoute = isAuthRoute && route === "reset-password";
 
     // Chưa đăng nhập: chỉ cho phép login/register.
     // Onboarding yêu cầu phải có session.
@@ -78,6 +84,10 @@ export default function RootLayout() {
         router.replace("/(auth)/login");
       }
 
+      return;
+    }
+
+    if (isPasswordRecoveryRoute) {
       return;
     }
 

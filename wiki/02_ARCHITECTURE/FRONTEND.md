@@ -4,12 +4,17 @@
 
 > 2026-08-05 · Status: IN_PROGRESS · Scope: subscription lifecycle MVP mitigation · Source: current mobile implementation, owner decision and executed local checks
 
+> 2026-08-10 · Status: PENDING_USER_TEST · Scope: Supabase email verification and forgot/reset password UI · Source: current mobile implementation and executed TypeScript/i18n checks
+
+> 2026-08-11 · Status: PENDING_USER_TEST · Scope: Expo Go iOS LAN/API development connectivity · Source: current mobile scripts/config and executed LAN connectivity checks
+
 ## Screens và entry points
 
 | Entry/screen | Responsibility | API/state boundary |
 |---|---|---|
 | `mobile/app/_layout.tsx` | Wait for i18n/auth, initialize subscription and guard login/onboarding/tabs | `authStore`, `subscriptionStore`, Expo Router segments |
-| `mobile/app/(auth)/login.tsx`, `register.tsx` | Supabase email/password, Google, phone validation and session handoff | `authStore`; backend sync happens after session |
+| `mobile/app/(auth)/login.tsx`, `register.tsx`, `verify-email.tsx` | Supabase email/password, Google, phone validation, unverified-email guard and confirmation resend | `authStore`; backend sync happens only after a normal verified session |
+| `mobile/app/(auth)/forgot-password.tsx`, `reset-password.tsx` | Send reset email, establish recovery session from deep link, update password and sign out locally | Supabase `resetPasswordForEmail`, callback code/token, `updateUser` |
 | `mobile/app/(auth)/onboarding.tsx` | Multi-step identity/body/activity/goal/deadline form and result review | Local deadline helper → `/auth/onboarding` → active goal |
 | `mobile/app/(tabs)/index.tsx` | Current-day dashboard, calories/macros, recent diary entries and shortcuts | `foodStore.dailySummary`, current profile |
 | `mobile/app/(tabs)/diary.tsx` | Day/month selection, calendar indicators, grouped logs and deletion | `/food-logs/daily`, `/dates-with-logs`, delete |
@@ -24,7 +29,7 @@
 
 | Module | Responsibility | Source |
 |---|---|---|
-| `mobile/stores/authStore.ts` | Session/backend user, active/history goals, onboarding/profile updates and locale | Supabase + auth/profile APIs |
+| `mobile/stores/authStore.ts` | Session/backend user, email confirmation resend, password recovery, active/history goals, onboarding/profile updates and locale | Supabase + auth/profile APIs |
 | `mobile/stores/foodStore.ts` | Daily/calendar cache, food search/log mutations, scan state and saved recipe list | Food/diary/scan/recipe APIs |
 | `mobile/stores/usageStore.ts` | Load/cache `UsageSummaryResponse`, silent refresh và expose loading/error | `refreshUsage()` |
 | `mobile/lib/quota.ts` | Parse structured `ai_quota_exhausted`, format reset date và identify premium plan | Client error/presentation helper |
@@ -52,7 +57,7 @@
 
 ## Navigation
 
-- No session allows only Login/Register; a session without completed backend profile is routed to Onboarding; onboarded auth routes redirect to tabs.
+- No session allows Login/Register, email verification and password-recovery entry routes. Recovery session stays on Reset Password; other sessions without completed backend profile go to Onboarding, and onboarded auth routes redirect to tabs.
 - Main tabs own Dashboard, Diary, Scan, Recipes and Profile. Settings is hidden from tab bar but reachable from Profile; Paywall is a root modal route.
 - Native Scan/Recipes quota exhaustion opens `/paywall`; web Scan keeps `PaywallModal` and directs to Profile/checkout behavior.
 - Profile and Paywall can retry `refreshUsage`; purchase/restore refreshes usage after backend sync.
@@ -60,6 +65,7 @@
 
 ## Error/loading/empty states
 
+- Development entry `npm start` chạy Expo Go Metro ở LAN mode; `start:clear` giữ cùng target/mode khi cần xóa Metro cache. Physical iOS/Android dùng `EXPO_PUBLIC_API_URL_NATIVE` với LAN IP của máy, không dùng `localhost` hoặc Android-only `10.0.2.2`.
 - API base URL prefers `EXPO_PUBLIC_API_URL_NATIVE` or detected Expo LAN host on native; web/default falls back to `EXPO_PUBLIC_API_URL` or localhost.
 - `getApiErrorMessage()` normalizes nested FastAPI/Axios errors and distinguishes network failures; stale/cancelled diary requests do not replace newer state.
 - `getAIQuotaExhaustedDetail()` reads structured `detail.code`, `feature`, `plan`, `limit`, `used`, `remaining`, `reset_at`; UI does not rely on a legacy string message.
@@ -81,7 +87,7 @@
 
 | UI area | Backend contract | Evidence |
 |---|---|---|
-| Root/Auth/Onboarding | Supabase + `/auth/sync`, `/auth/onboarding`, active goal | Source inspection; no auth runtime in P1 |
+| Root/Auth/Onboarding | Supabase confirmation/resend/recovery + `/auth/sync`, `/auth/onboarding`, active goal | `typecheck`/`i18n:check` PASS; real email, provider redirect and device deep-link UAT pending |
 | Dashboard/Diary | food search and `/food-logs/*` daily/calendar/mutations | Source inspection; empty `test_foods.py` remains no coverage |
 | Profile goal/deadline | `/profiles/me`, `/profile/weight-goal*`; exposed deadline endpoint not currently called | Source inspection |
 | Profile quota panel | `GET /api/v1/usage/summary` | Source + `npm.cmd run ui:check`; no device runtime |
@@ -89,5 +95,6 @@
 | Recipes quota | recipe AI routes, shared pool | Source + `ui:check`; no dedicated backend recipe test |
 | Paywall plan/allowance/lifecycle | generated manifest + RevenueCat offering/customer state | `typecheck`, `i18n:check`, `subscription:check`, `ui:check` PASS; Development Build purchase/restore/guard UAT pending |
 | API language/auth headers | `mobile/lib/api.ts` | `npm.cmd run typecheck`, `i18n:check` |
+| Expo Go development connectivity | Metro LAN + backend `/health` qua native API URL | `api:check:device`, `typecheck` PASS; iPhone UAT pending |
 
 Các PASS nêu trên là P0 automated/static evidence đã ghi trong Test Matrix. P1 chỉ source-inspected và không chuyển thành `VERIFIED`, UAT hoặc production evidence.

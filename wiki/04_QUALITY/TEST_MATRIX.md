@@ -12,6 +12,12 @@
 
 > 2026-08-05 · Status: IN_PROGRESS · Scope: subscription lifecycle MVP mitigation · Source: current mobile implementation, executed local checks and owner-provided Test Store observations
 
+> 2026-08-10 · Status: PENDING_USER_TEST · Scope: Supabase email verification and password recovery mobile flow · Source: current source and executed TypeScript/i18n checks
+
+> 2026-08-10 · Status: PENDING_USER_TEST · Scope: Supabase account state and stale backend identity remediation · Source: user runtime result, Supabase Admin API and PostgreSQL verification
+
+> 2026-08-11 · Status: PENDING_USER_TEST · Scope: Expo Go iOS LAN/API timeout remediation · Source: current mobile scripts/config and executed LAN connectivity checks
+
 ## Ma trận
 
 | Feature/Bug | Scenario | Environment | Expected | Verification level | Result | Date |
@@ -43,6 +49,7 @@
 | Rate-limit hosted CI gates | Ruff và full backend tests | GitHub Actions sau merge `a4f7f9f` | Lint/test workflow hoàn tất | `AUTOMATED_TESTED` | `PASSED`: lint và backend tests | 2026-08-03 |
 | PAY-03 RevenueCat webhook/config | Sandbox delivery qua public HTTPS, route, Authorization và secret boundary | RevenueCat Sandbox → public HTTPS → backend container | `POST /api/v1/payments/revenuecat/webhook` trả HTTP 200, không lộ secret | `RUNTIME_VERIFIED` | `PASS`: 8 request HTTP 200; Authorization probes pass; payment `3 passed`; secret không bị expose/track | 2026-08-05 |
 | Subscription lifecycle MVP mitigation | Active/unknown guard, pre-purchase entitlement re-check, manage CTA, renew/expiry/Lifetime copy | Local TypeScript/Node contract checks | Không external purchase khi active/unknown; không advertise switch-plan; locale/type contracts hợp lệ | `AUTOMATED_TESTED` | `PASS`: `typecheck`, `i18n:check`, `subscription:check`, `ui:check`; Development Build UAT pending | 2026-08-05 |
+| `BUG-2026-003` Expo Go iOS timeout | Metro LAN entry, physical-device API URL và backend LAN health | Windows host + Docker backend + mobile tooling | Không dùng Web-only start hoặc Android-emulator host cho iPhone | `AUTOMATED_TESTED` | `PASS`: `api:check:device`, `typecheck`, Expo config; LAN `/health` HTTP 200. iPhone UAT pending | 2026-08-11 |
 
 ## Evidence rules áp dụng
 
@@ -50,3 +57,47 @@
 - Test source được đọc nhưng suite không chạy chỉ là `STATIC_CHECKED`, không phải `AUTOMATED_TESTED`.
 - Mobile checks chỉ chứng minh command tương ứng exit 0 trong phiên này; không chứng minh runtime/device/production.
 - P0 `BUG-2026-001` liên kết Bug/Success/Decision; không tạo UAT vì evidence chỉ là local ASGI/unit simulation, chưa có Supabase/RevenueCat production runtime.
+
+## Pre-UI regression evidence · 2026-08-09
+
+> 2026-08-09 · Status: VERIFIED · Scope: verification-only repository-wide automated regression checks · Source: commands executed against current `master` at `6518a9a`
+
+| Feature/Bug | Command | Environment | Verification level | Result | Limitation |
+| --- | --- | --- | --- | --- | --- |
+| AUTH-01 regression | `python -m pytest tests/test_auth.py -q` | Local backend | `AUTOMATED_TESTED` | PASS: 10 | Không phải Supabase production UAT |
+| PAY-03 regression | `python -m pytest tests/test_payments.py -q` | Local backend | `AUTOMATED_TESTED` | PASS: 3 | Locked Sandbox HTTP 200 evidence retained; không resend webhook |
+| QUO-01 regression | `python -m pytest tests/test_usage_service.py -q` | Local backend | `AUTOMATED_TESTED` | PASS: 21 | Contract/unit evidence |
+| RL-01/RL-03 regression | `python -m pytest tests/test_rate_limit.py tests/test_rate_limit_redis.py -q` | Local Redis 7 | `AUTOMATED_TESTED` | PASS: 14 | Local real-Redis evidence |
+| Backend full suite | `python -m pytest -q` | Local backend + Redis | `AUTOMATED_TESTED` | PASS: 52 | 239 warnings; recipe/AI placeholder files still contain 0 tests |
+| Mobile/API contracts | `typecheck`, `i18n:check`, `subscription:check`, `quota:check`, `ui:check`, `api:check` | Local Node; backend health available | `AUTOMATED_TESTED` | PASS: 6 commands | Không phải Development Build/device/store evidence |
+
+## AUTH-02 verification · 2026-08-10
+
+> 2026-08-10 · Status: VERIFIED · Scope: `/auth/sync` verified JWT identity and verification flags · Source: executed local focused tests and Docker Compose full suite
+
+| Check | Command | Environment | Verification level | Result | Limitation |
+| --- | --- | --- | --- | --- | --- |
+| Focused auth | `python -m pytest tests/test_auth.py -q` | Local Python | `AUTOMATED_TESTED` | PASS: 12 | ASGI simulation; không phải Supabase production |
+| Required Docker suite | `docker compose run --rm backend pytest tests/ -v --tb=short` | Compose one-off backend | `BLOCKED` | 44 passed, 1 skipped, 9 setup errors vì thiếu `TEST_REDIS_URL` | Không phải AUTH failure |
+| Docker suite with required Redis test env | `docker compose run --rm -e TEST_REDIS_URL=redis://redis:6379/15 backend pytest tests/ -v --tb=short` | Compose backend + Redis 7 | `AUTOMATED_TESTED` | PASS: 53, skipped: 1 | Generated mobile-manifest test skipped trong container |
+
+## SEC-01 bounded verification · 2026-08-10
+
+> 2026-08-10 · Status: IN_PROGRESS · Scope: non-payment error responses and recipe logging · Source: executed source grep, focused regressions and Docker Compose backend suite
+
+| Check | Command | Environment | Verification level | Result | Limitation |
+| --- | --- | --- | --- | --- | --- |
+| Focused SEC-01 | `python -m pytest tests/test_auth.py tests/test_security_errors.py -q` | Local Python/ASGI | `AUTOMATED_TESTED` | PASS: 16 | Không phải production logging/runtime |
+| Required Docker command | `docker compose run --rm backend pytest tests/ -v` | Compose one-off backend | `BLOCKED` | 48 passed, 1 skipped, 9 setup errors do thiếu `TEST_REDIS_URL` | Không phải SEC-01 failure |
+| Docker with required Redis env | `docker compose run --rm -e TEST_REDIS_URL=redis://redis:6379/15 backend pytest tests/ -v` | Compose backend + Redis 7 | `AUTOMATED_TESTED` | PASS: 57, skipped: 1 | Mobile manifest skipped trong backend container |
+| Post-patch grep | API `HTTPException/detail` và logging patterns | Current source | `STATIC_CHECKED` | Full UUID/label/base64 absent from non-payment API logger calls; generic auth/AI error codes present | Payment/Stripe paths excluded |
+
+## Email verification/password recovery · 2026-08-10
+
+| Check | Command/scenario | Environment | Verification level | Result | Limitation |
+| --- | --- | --- | --- | --- | --- |
+| Mobile TypeScript | `npm.cmd run typecheck` | Local Node/TypeScript | `AUTOMATED_TESTED` | PASS | Không phải Supabase/device runtime |
+| Auth localization | `npm.cmd run i18n:check` | Local Node, `vi`/`en` resources | `AUTOMATED_TESTED` | PASS | Chỉ kiểm tra UTF-8/key parity và required auth keys |
+| Supabase method/deep-link contract | Source inspection: resend, reset email, callback session, update password, local sign-out | Current mobile source | `STATIC_CHECKED` | PASS | Provider redirect/email delivery chưa chạy |
+| Email/deep-link UAT | Signup confirm, unverified login, resend, forgot email, Android/iOS reset link, new-password login | Supabase project + Development Build/device | `IMPLEMENTED` | `PENDING_USER_TEST` | Cần allow-list `ainutrition://reset-password` và email thật |
+| Account/sync runtime diagnosis | Supabase user state, backend UID collision và cleanup dependents | Supabase Admin API + PostgreSQL Compose | `RUNTIME_VERIFIED` | Current Supabase account HTTP 200 và đã confirmed; stale backend mirror cùng profile/subscription/weight goal đã xóa, hậu kiểm 0 row | Fresh sign-in và `/auth/sync` HTTP 200 vẫn `PENDING_USER_TEST`; onboarding phải tạo lại |

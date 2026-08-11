@@ -8,6 +8,10 @@
 
 > 2026-08-03 · Status: TRIAGED · Scope: post-merge residual risk boundary · Source: merge `a4f7f9f`, verified six-route coverage and hosted CI evidence
 
+> 2026-08-10 · Status: VERIFIED · Scope: RISK-2026-007/AUTH-02 client verification-claim boundary · Source: current auth route, focused regression and Docker Compose full suite
+
+> 2026-08-10 · Status: IN_PROGRESS · Scope: bounded SEC-01 error/log exposure remediation · Source: API/log grep, current patch and executed regressions
+
 ## Risk register
 
 | ID | Ngày | Risk | Area | Mức độ | Mitigation | Status | Link |
@@ -18,11 +22,11 @@
 | RISK-2026-004 | 2026-07-29 | Không thấy worker/scheduler cleanup reservation; expired reservations được refund lazy khi có lần reserve sau | Quota/data | Medium | Theo dõi growth của `quota_reservations`; chỉ thêm cleanup job sau khi có yêu cầu/decision riêng | `DETECTED` | [Data Flow](../02_ARCHITECTURE/DATA_FLOW.md) |
 | RISK-2026-005 | 2026-07-29 | Auth remote fallback phụ thuộc `SUPABASE_URL` và `SUPABASE_SERVICE_KEY`; JWKS/issuer/audience sai có thể làm request auth thất bại | Auth/security | High | Giữ HS256/JWKS/remote paths có test, validate environment không lộ secret, chạy backend suite trong môi trường đủ dependency | `DETECTED` | [API Flow](../02_ARCHITECTURE/API_FLOW.md) |
 | RISK-2026-006 | 2026-07-29 | Payment/webhook integration, native purchase/restore/cancellation và provider state chưa có runtime/device evidence trong phiên sync | Payment/release | High | Chưa tạo Success/UAT; giữ `UNKNOWN` cho đến khi có Development Build/provider test và evidence người dùng | `DETECTED` | [Test Matrix](TEST_MATRIX.md) |
-| RISK-2026-007 | 2026-07-30 | `email_verified` và `phone_verified` vẫn nhận từ request body; đây là claim không thuộc identity source JWT | Auth/security | High | Tách verification claims khỏi client payload hoặc xác minh server-side trong task riêng | `DETECTED` | [API Flow](../02_ARCHITECTURE/API_FLOW.md) |
+| RISK-2026-007 | 2026-07-30 | `email_verified` và `phone_verified` nhận từ request body thay vì verified JWT | Auth/security | High | Route bỏ qua body flags, lấy claims từ verified JWT; phone verified còn yêu cầu phone claim khớp | `VERIFIED` | [API Flow](../02_ARCHITECTURE/API_FLOW.md) |
 | RISK-2026-008 | 2026-07-30 | Legacy `_merge_stale_email_user` vẫn tồn tại nhưng hiện không được gọi bởi sync flow | Auth/maintenance | Medium | Xóa hoặc cô lập helper trong decision/task riêng; không dùng lại làm account recovery mặc định | `DETECTED` | [Backend](../02_ARCHITECTURE/BACKEND.md) |
 | RISK-2026-009 | 2026-07-30 | Rate limiting đã bảo vệ đúng 6 AI routes nhưng chưa chứng minh toàn bộ rate limiting hoặc multidimensional anti-automation | AI/security | High | Giữ bounded six-route limiter; xử lý coverage/user-IP-device/provider controls ở task riêng trước production hardening | `DETECTED` | [RL-01/RL-03 closeout](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md) |
 | RISK-2026-010 | 2026-07-30 | Upload/image payload limits và resource abuse boundary chưa được xác nhận đầy đủ | Upload/security | High | Chốt byte/pixel/content-type/time limits và test rejection trong task riêng | `DETECTED` | [Test Matrix](TEST_MATRIX.md) |
-| RISK-2026-011 | 2026-07-30 | Exception sanitization chưa được kiểm chứng end-to-end cho mọi auth/payment/AI path | API/security | High | Bổ sung error contract tests, bảo đảm không lộ stack trace/provider detail | `DETECTED` | [API Flow](../02_ARCHITECTURE/API_FLOW.md) |
+| RISK-2026-011 | 2026-07-30 | Exception sanitization chưa được kiểm chứng end-to-end cho mọi auth/payment/AI path | API/security | High | Auth/non-payment AI đã dùng generic codes; payment/Stripe paths cần task riêng | `IN_PROGRESS` | [API Flow](../02_ARCHITECTURE/API_FLOW.md) |
 | RISK-2026-012 | 2026-07-30 | Chưa có đủ quota concurrency tests dưới tranh chấp request đồng thời | Quota/data | High | Bổ sung integration tests với PostgreSQL advisory lock và concurrent reservations | `DETECTED` | [Test Matrix](TEST_MATRIX.md) |
 
 ## RL-01/RL-03 residual-risk records
@@ -41,7 +45,7 @@ RISK-2026-009 vẫn là broad risk về coverage/rate limiting ngoài bounded RL
 | RISK-2026-018 | 2026-08-03 | Unauthenticated IP fallback không reachable trong flow hiện tại | API/anti-automation | Medium | Xác minh reachability và policy trong task riêng; không coi fallback là control đã có | `DETECTED` | [RL-01/RL-03 closeout](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md) |
 | RISK-2026-019 | 2026-08-03 | AI cost exposure khi Redis outage do fail-open | AI/cost/availability | High | Giữ nguyên fail-open policy; policy decision và cost fallback riêng | `DETECTED` | [Security closeout](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md) |
 | RISK-2026-020 | 2026-08-03 | Raw identity trong Redis key có thể tạo privacy/cardinality exposure | Backend/privacy | Medium | Key-format redesign/PII minimization riêng; không thay đổi trong RL-01/RL-03 | `DETECTED` | [Security closeout](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md) |
-| RISK-2026-021 | 2026-08-03 | Recipe logs ngoài limiter chưa được review redaction | Observability/privacy | Medium | Logging review riêng; không claim limiter patch xử lý recipe logs | `DETECTED` | [Security closeout](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md) |
+| RISK-2026-021 | 2026-08-03 | Recipe logs ngoài limiter chưa được review redaction | Observability/privacy | Medium | Recipe logs dùng `user_id_suffix`, bỏ label/dish name và không log image/base64 | `VERIFIED` | [Test Matrix](TEST_MATRIX.md#sec-01-bounded-verification--2026-08-10) |
 
 ## Evidence boundary
 

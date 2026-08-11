@@ -28,6 +28,16 @@ async function main() {
   }
 
   const nativeUrl = new URL(configuredUrl);
+  const isPhysicalDeviceCheck = process.argv.includes("--physical");
+  if (
+    isPhysicalDeviceCheck &&
+    ["localhost", "127.0.0.1", "0.0.0.0", "10.0.2.2"].includes(nativeUrl.hostname)
+  ) {
+    throw new Error(
+      `Physical-device API URL must use the computer LAN IP, not ${nativeUrl.hostname}`,
+    );
+  }
+
   const hostCheckUrl = new URL(nativeUrl);
   if (hostCheckUrl.hostname === "10.0.2.2") {
     hostCheckUrl.hostname = "localhost";
@@ -41,9 +51,12 @@ async function main() {
   }
 
   console.log(`Backend health OK: ${hostCheckUrl}`);
-  console.log(`Android API URL: ${nativeUrl}`);
+  console.log(`Native API URL: ${nativeUrl}`);
+  if (isPhysicalDeviceCheck) {
+    console.log("Target: Expo Go or another physical device on the same LAN.");
+  }
   if (nativeUrl.hostname === "10.0.2.2") {
-    console.log("Target: Android emulator. For a physical device, replace 10.0.2.2 with the computer LAN IP.");
+    console.log("Target: Android emulator only. For Expo Go on iOS or another physical device, replace 10.0.2.2 with the computer LAN IP.");
   }
 }
 

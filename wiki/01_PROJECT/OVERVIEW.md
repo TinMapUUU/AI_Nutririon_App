@@ -4,6 +4,8 @@
 
 > 2026-08-03 · Status: VERIFIED · Scope: merged backend CI baseline and Redis integration gate · Source: master merge commits `e21750e`/`a4f7f9f`, current workflow and user-provided hosted CI results
 
+> 2026-08-10 · Status: PENDING_USER_TEST · Scope: Supabase email confirmation and password recovery · Source: current mobile routes/store and executed TypeScript/i18n checks
+
 ## Mục tiêu
 
 - Ứng dụng dinh dưỡng có tài khoản, hồ sơ mục tiêu, nhật ký món ăn, AI food scan, recipe AI và subscription/quota.
@@ -16,7 +18,7 @@
 
 ## Phạm vi hiện tại
 
-- Auth email/password và Google qua Supabase; backend sync/onboarding.
+- Auth email/password và Google qua Supabase; email confirmation/resend, forgot/reset password qua deep link; backend sync/onboarding giữ nguyên.
 - Profile, deadline/weight-goal calculation, calorie/macro target và activity details.
 - Food search, daily diary, scan/confirm, recipe create/optimize/save/pin/log-to-diary.
 - Stripe web subscription path; RevenueCat native purchase/restore/sync; server-side usage/quota.

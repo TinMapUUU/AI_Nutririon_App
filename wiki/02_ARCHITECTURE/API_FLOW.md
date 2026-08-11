@@ -6,12 +6,16 @@
 
 > 2026-08-03 · Status: VERIFIED · Scope: merged bounded RL-01/RL-03 AI rate-limit guard and regression contract · Source: merge `a4f7f9f`, current route dependencies, real Redis and user-provided hosted GitHub Actions results
 
+> 2026-08-10 · Status: VERIFIED · Scope: AUTH-02 `/auth/sync` JWT identity and verification-claim boundary · Source: current route and executed auth/Docker regression tests
+
+> 2026-08-10 · Status: IN_PROGRESS · Scope: SEC-01 non-payment error-response and logging boundary · Source: API/security source grep and executed focused/Docker tests
+
 ## Danh sách API
 
 | API | Caller | Handler | Service | Data/provider | Response/error | Feature |
 |---|---|---|---|---|---|---|
 | `GET /health` | Health/operator | `main.health` | — | `ENVIRONMENT` | `{status, environment}`; outside `/api/v1` | Runtime probe |
-| `POST /api/v1/auth/sync` | `authStore` | `auth.sync_user` | verified JWT identity + `get_or_create_user` | Supabase, users/profile/subscription | `UserResponse`; `401` token, generic `403 Identity mismatch` for UID/email mismatch or collision | Auth/security |
+| `POST /api/v1/auth/sync` | `authStore` | `auth.sync_user` | JWT `sub`/email/verification claims + `get_or_create_user` | Supabase, users/profile/subscription | `UserResponse`; `401` token, generic `403 Identity mismatch` for UID/email mismatch or collision | Auth/security |
 | `POST /api/v1/auth/onboarding` | Onboarding | `auth.onboarding` | `complete_onboarding` → weight-goal snapshot | User/profile/goals | `UserResponse`; validation/calculation `422` | Onboarding |
 | `GET /api/v1/auth/me` | Auth store | `auth.get_me` | current-user dependency | `users` | Current `UserResponse` | Auth |
 | `GET/PUT /api/v1/profiles/me` | Profile/auth store | `profiles.py` | profile update/recalculation | profile + goal snapshot | `UserProfileResponse`; missing GET `404`, calculation `422` | Profile |
@@ -71,7 +75,7 @@
 4. `ES256`/`RS256` được verify bằng Supabase JWKS (`/auth/v1/.well-known/jwks.json`) với cache; key không hợp lệ có một lần refresh.
 5. Nếu local/JWKS không thành công và có đủ `SUPABASE_URL` + `SUPABASE_SERVICE_KEY`, backend fallback đến `GET {SUPABASE_URL}/auth/v1/user`.
 6. Payload phải có `sub`; local/asymmetric path kiểm tra audience `authenticated` và issuer phù hợp.
-7. `/auth/sync` lấy account identity từ verified JWT `sub`/`email`; body `supabase_uid` và `email` chỉ được đối chiếu. Mismatch hoặc email collision trả generic `403 Identity mismatch`; service không merge account theo client email.
+7. `/auth/sync` lấy account identity và verification flags từ verified JWT. Body `supabase_uid`/`email` chỉ được đối chiếu; body verification flags bị bỏ qua. `phone_verified=true` còn yêu cầu phone claim khớp số đã chuẩn hóa. Mismatch hoặc email collision trả generic `403 Identity mismatch`; service không merge account theo client email.
 
 Đây là source-confirmed flow từ `backend/app/core/security.py`, `auth.py` và `auth_service.py`. Automated evidence của P0 nằm trong [TEST_MATRIX](../04_QUALITY/TEST_MATRIX.md); chỉ có ASGI/unit simulation, chưa có Supabase/production runtime verification.
 
@@ -125,7 +129,14 @@ All AI route HTTP/error exits refund a live reservation. `RecipeGeneratedRespons
 
 - `/languages` và `/languages/{locale}/translations` hiện không yêu cầu Bearer trong route; không giữ claim legacy `Auth: Có`.
 - `/ai-scan/test-local` also has no current-user dependency and is documented as a diagnostic route, not a production recommendation.
-- API contract được xác nhận bằng route/schema/source inspection; `/auth/sync` contract không đổi. Backend suite P0 hiện đã `AUTOMATED_TESTED`; device purchase/restore, payment/webhook runtime và production behavior vẫn `UNKNOWN`.
+- `/auth/sync` AUTH-02 được `AUTOMATED_TESTED`: auth 12 passed và Docker backend 53 passed, 1 skipped. Device/provider/production behavior vẫn ngoài phạm vi evidence này.
+
+### SEC-01 non-payment error/log boundary
+
+- Auth verification failures trả `401 authentication_failed`; current-user lookup giữ `404` nhưng trả `Tài khoản không tồn tại`.
+- Unexpected AI/scan failures giữ status hiện hành và trả generic codes như `internal_error`, `prediction_unavailable`, `analysis_unavailable`.
+- Recipe structured logs chỉ ghi `user_id_suffix` 8 ký tự; không ghi full UUID, label/dish name hoặc image/base64.
+- Legacy Stripe/payment error responses và entitlement response identifiers không thay đổi trong scope này; SEC-01 vì vậy vẫn `IN_PROGRESS`.
 
 ### AI rate-limit guard (bounded RL-01/RL-03)
 

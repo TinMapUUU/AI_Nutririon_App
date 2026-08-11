@@ -84,3 +84,72 @@ export async function getFreshSupabaseSession(session?: Session | null): Promise
 export async function clearSupabaseSessionLocally(): Promise<void> {
   await supabase.auth.signOut({ scope: "local" });
 }
+
+function parseAuthCallbackParams(url: string): Map<string, string> {
+  const params = new Map<string, string>();
+  const queryStart = url.indexOf("?");
+  const fragmentStart = url.indexOf("#");
+  const queryEnd = fragmentStart >= 0 ? fragmentStart : url.length;
+  const encodedSections = [
+    queryStart >= 0 ? url.slice(queryStart + 1, queryEnd) : "",
+    fragmentStart >= 0 ? url.slice(fragmentStart + 1) : "",
+  ];
+
+  for (const section of encodedSections) {
+    for (const pair of section.split("&")) {
+      if (!pair) {
+        continue;
+      }
+
+      const [encodedKey, ...encodedValueParts] = pair.split("=");
+      if (!encodedKey) {
+        continue;
+      }
+
+      const key = decodeURIComponent(encodedKey.replace(/\+/g, " "));
+      const value = decodeURIComponent(encodedValueParts.join("=").replace(/\+/g, " "));
+      params.set(key, value);
+    }
+  }
+
+  return params;
+}
+
+export async function establishPasswordRecoverySession(url: string | null): Promise<Session> {
+  if (url) {
+    const params = parseAuthCallbackParams(url);
+    const callbackType = params.get("type");
+
+    if (callbackType && callbackType !== "recovery") {
+      throw new Error("Invalid password recovery link.");
+    }
+
+    const code = params.get("code");
+    if (code) {
+      const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+      if (error) {
+        throw error;
+      }
+      if (data.session) {
+        return data.session;
+      }
+    }
+
+    const accessToken = params.get("access_token");
+    const refreshToken = params.get("refresh_token");
+    if (accessToken && refreshToken) {
+      const { data, error } = await supabase.auth.setSession({
+        access_token: accessToken,
+        refresh_token: refreshToken,
+      });
+      if (error) {
+        throw error;
+      }
+      if (data.session) {
+        return data.session;
+      }
+    }
+  }
+
+  throw new Error("Password recovery session is missing.");
+}

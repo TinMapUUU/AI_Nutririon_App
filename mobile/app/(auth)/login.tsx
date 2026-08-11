@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { Link } from "expo-router";
+import { Link, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Chrome } from "lucide-react-native";
 
@@ -19,8 +19,9 @@ import { colors, spacing, typography } from "@/constants/theme";
 import { useAuthStore } from "@/stores/authStore";
 
 export default function LoginScreen() {
+  const router = useRouter();
   const { t } = useTranslation(["auth", "common"]);
-  const { signIn, signInWithGoogle, isLoading, error } = useAuthStore();
+  const { clearError, signIn, signInWithGoogle, isLoading, error } = useAuthStore();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
@@ -29,7 +30,15 @@ export default function LoginScreen() {
   async function handleEmailLogin() {
     try {
       await signIn(email, password);
-    } catch {
+    } catch (caughtError) {
+      if (isEmailNotConfirmedError(caughtError)) {
+        clearError();
+        router.replace({
+          pathname: "/(auth)/verify-email",
+          params: { email: email.trim(), reason: "login" },
+        });
+        return;
+      }
       Alert.alert(t("auth:login.alerts.emailFailedTitle"), t("auth:login.alerts.emailFailedMessage"));
     }
   }
@@ -72,6 +81,9 @@ export default function LoginScreen() {
             secureTextEntry
             value={password}
           />
+          <Link href="/(auth)/forgot-password" style={styles.forgotPasswordLink}>
+            {t("auth:login.forgotPassword")}
+          </Link>
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <Button disabled={!canSubmit} loading={isLoading} onPress={handleEmailLogin} title={t("auth:login.submit")} />
           <Button
@@ -141,4 +153,23 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontWeight: "800",
   },
+  forgotPasswordLink: {
+    alignSelf: "flex-end",
+    color: colors.primary,
+    fontSize: typography.caption,
+    fontWeight: "800",
+  },
 });
+
+function isEmailNotConfirmedError(error: unknown): boolean {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+
+  const authError = error as { code?: unknown; message?: unknown };
+  return (
+    authError.code === "email_not_confirmed" ||
+    (typeof authError.message === "string" &&
+      authError.message.toLowerCase().includes("email not confirmed"))
+  );
+}

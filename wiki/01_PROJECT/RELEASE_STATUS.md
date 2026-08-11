@@ -12,6 +12,10 @@
 
 > 2026-08-05 · Status: IN_PROGRESS · Scope: subscription lifecycle MVP mitigation and PAY-01 runtime boundary · Source: owner decision, current mobile implementation and executed local checks
 
+> 2026-08-10 · Status: PENDING_USER_TEST · Scope: Supabase email verification and password recovery · Source: current mobile implementation and executed TypeScript/i18n checks
+
+> 2026-08-10 · Status: PENDING_USER_TEST · Scope: confirmed Supabase account and stale backend identity reset · Source: user runtime result, Supabase Admin API and PostgreSQL verification
+
 **Current stage:** Stabilization / Security Hardening.
 
 P0 `/auth/sync` cross-account identity trust is `FIXED` and `VERIFIED` by automated tests. This does not certify the whole security layer, production readiness, Supabase/RevenueCat runtime, or release acceptance.
@@ -53,13 +57,40 @@ Hai patch trên đã merge và verified trong phạm vi nêu rõ. Toàn bộ ứ
 
 Mitigation này không triển khai switch-plan và không đóng PAY-01. Xem [feasibility review](../06_REPORTS/2026-08-05-subscription-lifecycle-feasibility-review.md).
 
+## Auth email verification/recovery boundary
+
+| Area | Evidence | Status |
+| --- | --- | --- |
+| Email confirmation | Post-signup verification screen, unverified-login message and Supabase signup resend implemented | `IMPLEMENTED` |
+| Password recovery | Forgot screen, reset email redirect, recovery-session callback, password update and local sign-out implemented | `IMPLEMENTED` |
+| Local gates | `npm.cmd run typecheck`, `npm.cmd run i18n:check` PASS | `AUTOMATED_TESTED` |
+| Current account diagnosis | Supabase current UID exists, is email-confirmed and has one identity; no signup-confirmation email is expected for this account | `RUNTIME_VERIFIED` |
+| Stale backend mirror reset | Old UID mirror plus profile/subscription/weight goal deleted transactionally; post-delete counts are 0 | `RUNTIME_VERIFIED` |
+| Runtime boundary | Fresh sign-in and `/auth/sync` HTTP 200, real new-account email delivery, redirect allow-list, device deep link and new-password login not yet confirmed | `PENDING_USER_TEST` |
+
+Backend JWT verification and `/auth/sync` were not changed by this feature. The auth feature is implemented locally but is not provider/device verified.
+
 ## Gate phát hành
 
 | Area | Điều kiện | Evidence | Status |
 |---|---|---|---|
 | Core features | Existing implementation remains in stabilization scope | Current code; no new feature acceptance in this review | `IN_PROGRESS` |
 | Critical/High bugs | P0 auth sync identity trust và PAY-03 webhook/config đã verified; other high risks remain open | `BUG-2026-001`, `PAY-03`, `RISKS.md` | `IN_PROGRESS` |
-| Regression | Auth/backend gates và subscription lifecycle local checks đã pass | P0/auth; Ruff/Redis hosted checks; mobile `typecheck`, `i18n:check`, `subscription:check`, `ui:check` | `VERIFIED` |
-| User acceptance | PAY-03 webhook verified; PAY-01 mitigation chưa có Development Build UAT cho guard/manage/cancel/expiration/purchase/restore | PAY-03 runtime HTTP 200; subscription mitigation chỉ `AUTOMATED_TESTED` | `BLOCKED` |
+| Regression | Auth/backend gates, auth recovery compile/i18n and subscription lifecycle local checks đã pass | P0/auth; Ruff/Redis hosted checks; mobile `typecheck`, `i18n:check`, `subscription:check`, `ui:check` | `VERIFIED` |
+| User acceptance | PAY-03 webhook verified; PAY-01 and Supabase email/deep-link flows still need Development Build/provider UAT | PAY-03 runtime HTTP 200; auth recovery/subscription mitigation only local evidence | `BLOCKED` |
 | Security/privacy | JWT trust boundary fixed; đúng 6 AI routes có limiter, nhưng broader rate limiting/anti-automation, upload limits và exception sanitization còn mở | `RISKS.md`, security review và RL-01/RL-03 closeout | `IN_PROGRESS` |
 | Deployment/rollback | Production deployment and rollback evidence not supplied | Release infrastructure/runtime not verified in this review | `UNKNOWN` |
+
+## Pre-UI repository rescan · 2026-08-09
+
+> 2026-08-09 · Status: TRIAGED · Scope: verification-only repository-wide bug rescan · Source: current source/config metadata and executed backend/mobile checks
+
+| Area | Current evidence | Status |
+| --- | --- | --- |
+| Verdict | 0 OPEN, 1 IN_PROGRESS, 5 FIXED, 4 NOT_REPRODUCED, 2 BLOCKED; 0 regression, 1 new bug, 3 feature gaps | `PARTIALLY_READY_FOR_GLOBAL_UI` |
+| Automated regression | Backend Docker 53 passed, 1 skipped; auth 12 passed; prior payment/quota/rate-limit/mobile contract evidence retained | `VERIFIED` |
+| Auth/security foundation | `AUTH-02` verified; email confirmation/resend/password recovery implemented with local gates; Supabase email/device deep-link UAT and remaining SEC-01 scope are open | `BLOCKED` for final Auth/Security UI |
+| Payment safety | Current source retains active/unknown purchase guard and pre-purchase entitlement re-check; PAY-01 still lacks Development Build/store lifecycle UAT | `BLOCKED` for final Paywall |
+| Other global UI | No confirmed regression blocks Home, Diary, Scan, Recipe or Calendar UI work | `GO` within bounded UI scope |
+
+The current Git history contains no reset/revert after the subscription mitigation commit. The later commit only changed active-subscription copy. Direct cancel-renewal CTA, app-resume cancellation refresh, expiration notification and a new subscription-management UI have no current source evidence and are not counted as implemented. See the [pre-UI rescan](../06_REPORTS/2026-08-09-pre-ui-repository-bug-rescan.md).

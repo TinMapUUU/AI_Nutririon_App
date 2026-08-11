@@ -9,6 +9,7 @@ from app.core.config import settings
 SUPABASE_AUTH_AUDIENCE = "authenticated"
 SUPABASE_ASYMMETRIC_ALGORITHMS = {"ES256", "RS256"}
 SUPABASE_JWKS_CACHE_TTL_SECONDS = 3600
+AUTHENTICATION_ERROR_DETAIL = "authentication_failed"
 
 _jwks_cache: dict | None = None
 _jwks_cache_expires_at = 0.0
@@ -152,8 +153,8 @@ async def verify_supabase_token_remotely(token: str) -> dict:
     try:
         async with httpx.AsyncClient(timeout=10) as client:
             response = await client.get(auth_url, headers=headers)
-    except httpx.RequestError as e:
-        raise ValueError(f"Could not verify Supabase token: {e}") from e
+    except httpx.RequestError as exc:
+        raise ValueError("Authentication verification unavailable") from exc
 
     if response.status_code != httpx.codes.OK:
         raise ValueError("Invalid Supabase token")

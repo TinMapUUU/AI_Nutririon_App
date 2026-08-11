@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from app.core.database import get_db
-from app.core.security import verify_supabase_token, extract_user_id
+from app.core.security import AUTHENTICATION_ERROR_DETAIL, extract_user_id, verify_supabase_token
 from app.models.user import User
 from app.models.subscription import Subscription
 from app.services.payment_service import is_entitled
@@ -20,15 +20,18 @@ async def get_current_user(
     try:
         payload = await verify_supabase_token(token)
         user_id = extract_user_id(payload)
-    except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(e))
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=AUTHENTICATION_ERROR_DETAIL,
+        ) from exc
 
     result = await db.execute(
         select(User).options(selectinload(User.profile)).where(User.id == user_id)
     )
     user = result.scalar_one_or_none()
     if not user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tài khoản không tồn tại")
     return user
 
 

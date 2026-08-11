@@ -6,12 +6,16 @@
 
 > 2026-08-03 · Status: VERIFIED · Scope: merged bounded RL-01/RL-03 Redis rate-limit remediation · Source: merge `a4f7f9f`, current master, real-Redis suite and user-provided hosted GitHub Actions results
 
+> 2026-08-10 · Status: VERIFIED · Scope: AUTH-02 `/auth/sync` verified JWT trust boundary · Source: current backend patch, focused auth tests and Docker Compose full suite
+
+> 2026-08-10 · Status: IN_PROGRESS · Scope: bounded SEC-01 non-payment error/log minimization · Source: current API/core source and executed security/Docker tests
+
 ## Services và responsibilities
 
 | Module | Trách nhiệm | Evidence |
 |---|---|---|
 | `backend/app/core/security.py` | Verify Supabase token theo HS256 local, ES256/RS256 JWKS, rồi remote fallback khi cần | `verify_supabase_token`, `verify_supabase_token_with_jwks`, `verify_supabase_token_remotely` |
-| `backend/app/services/auth_service.py` | Create/update user by verified JWT identity, reject email conflicts, ensure profile/subscription defaults, complete onboarding | `get_or_create_user`, `complete_onboarding`; legacy `_merge_stale_email_user` is currently unused |
+| `backend/app/services/auth_service.py` | Create/update user by identity and verification state extracted by the route from verified JWT, reject email conflicts, ensure defaults | `get_or_create_user`, `complete_onboarding`; legacy `_merge_stale_email_user` is currently unused |
 | `backend/app/services/calorie_calculator.py` | Deadline safety, BMR/TDEE, activity multiplier, weekly-rate clamp, calorie/macro calculation | `validate_deadline`, `calculate_weight_goal`, `estimate_tdee_change` |
 | `backend/app/services/weight_goal_service.py` | Build/deactivate goal snapshots and mirror current calculated goals to profile | `create_weight_goal_snapshot`, `deactivate_active_weight_goals` |
 | `backend/app/api/v1/foods.py`, `food_logs.py` | Authenticated catalogue search/creation and UTC+7 daily/month diary CRUD | Route handlers + Pydantic schemas |
@@ -98,6 +102,7 @@
 
 - Data: current models map the ordered Alembic chain `001`–`012`; effective tables/constraints and per-revision effects are owned by [DATA_FLOW](DATA_FLOW.md).
 - Integrations: Supabase Auth (`security.py`), RevenueCat REST/webhook (`payment_service.py`, `payments.py`), OpenAI/local PTH trong scan/recipes.
-- Backend evidence: `backend/tests/test_auth.py` P0/auth regression và `backend/tests/test_usage_service.py`/`test_payments.py` đều được thu trong full suite `38 passed`; xem [TEST_MATRIX](../04_QUALITY/TEST_MATRIX.md). Đây là local automated evidence, chưa phải production/provider evidence.
+- Backend evidence: AUTH-02 focused auth suite `12 passed`; Docker Compose full backend suite với real Redis `53 passed, 1 skipped`; xem [TEST_MATRIX](../04_QUALITY/TEST_MATRIX.md). Đây là automated container evidence, chưa phải Supabase production evidence.
+- SEC-01 bounded evidence: auth/AI errors được sanitize tại API boundary; recipe logs dùng 8-character user suffix và bỏ content labels. Focused security/auth `16 passed`; Docker backend `57 passed, 1 skipped`. Payment/Stripe, entitlement schema và production logging config ngoài scope.
 - Mobile contract evidence: `npm.cmd run typecheck`, `i18n:check`, `ui:check`, `subscription:check`, `quota:check` đã pass trong phiên sync; đây là automated/static checks, không phải device/UAT evidence.
 - P1 additions are `CODE_CONFIRMED` by source inspection. No migration, backend test, provider request or runtime flow was executed for P1.

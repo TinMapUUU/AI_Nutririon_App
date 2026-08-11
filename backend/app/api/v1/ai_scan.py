@@ -28,6 +28,8 @@ logger = logging.getLogger(__name__)
 
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic"}
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
+INTERNAL_ERROR_DETAIL = "internal_error"
+PREDICTION_UNAVAILABLE_DETAIL = "prediction_unavailable"
 
 
 SUPPORTED_AI_LOCALES = {"vi", "en", "ja", "ko", "zh", "th"}
@@ -86,7 +88,7 @@ async def _build_local_scan_result(
     )
     food_vn = result.scalar_one_or_none()
     if not food_vn:
-        logger.warning("Local model predicted class_index=%s but food_database_vn row was not found", class_index)
+        logger.warning("local_prediction_mapping_missing", extra={"class_index": class_index})
         return None
 
     display_name = food_vn.name_en if _normalize_locale(locale) == "en" and food_vn.name_en else food_vn.name_vi
@@ -120,15 +122,17 @@ async def _try_local_model_scan(
     try:
         prediction = local_model.predict(image_bytes)
     except Exception as exc:
-        logger.warning("Local model prediction failed; falling back to GPT-4o: %s", exc)
+        logger.warning("local_prediction_failed", extra={"error_type": type(exc).__name__})
         return None
 
     confidence = float(prediction.get("confidence", 0.0))
     if confidence < settings.LOCAL_MODEL_CONFIDENCE_THRESHOLD:
         logger.info(
-            "Local model confidence %.4f below threshold %.4f; falling back to GPT-4o",
-            confidence,
-            settings.LOCAL_MODEL_CONFIDENCE_THRESHOLD,
+            "local_prediction_below_threshold",
+            extra={
+                "confidence": confidence,
+                "threshold": settings.LOCAL_MODEL_CONFIDENCE_THRESHOLD,
+            },
         )
         return None
 
@@ -277,16 +281,25 @@ async def test_local_scan(request: Request, file: UploadFile = File(...)):
 
     local_model = getattr(request.app.state, "local_model", None)
     if local_model is None or not local_model.is_available:
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Local model is not loaded")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=PREDICTION_UNAVAILABLE_DETAIL,
+        )
 
     try:
         return local_model.predict(image_bytes)
     except UnidentifiedImageError:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid image file")
     except RuntimeError as exc:
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc))
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=PREDICTION_UNAVAILABLE_DETAIL,
+        ) from exc
     except Exception as exc:
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Local prediction failed: {str(exc)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=INTERNAL_ERROR_DETAIL,
+        ) from exc
 
 
 @router.post(
@@ -320,7 +333,7 @@ async def scan_food(
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Lỗi server: {str(exc)}",
+            detail=INTERNAL_ERROR_DETAIL,
         ) from exc
 
 
@@ -362,7 +375,7 @@ async def _scan_food_impl(
             except Exception as exc:
                 raise HTTPException(
                     status_code=status.HTTP_502_BAD_GATEWAY,
-                    detail="AI analysis failed",
+                    detail="analysis_unavailable",
                 ) from exc
             result.serving_size_g = result.estimated_quantity_g
             inference_time_ms = int((perf_counter() - started_at) * 1000)

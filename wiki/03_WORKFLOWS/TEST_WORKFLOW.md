@@ -22,6 +22,49 @@
 - Manual scenarios were verified through local ASGI/unit simulation only. No real Supabase, RevenueCat, device, production or user-acceptance evidence is claimed.
 - Mobile TypeScript was not run because the auth sync request/response contract did not change.
 
+## AUTH-02 evidence update · 2026-08-10
+
+> 2026-08-10 · Status: VERIFIED · Scope: `/auth/sync` verified JWT trust boundary regression · Source: focused local auth tests and Docker Compose full backend suite
+
+- JWT user A với body user B trả generic `403`; request hợp lệ trả `200`; body verification flags không quyết định state được lưu.
+- `python -m pytest tests/test_auth.py -q`: `12 passed`.
+- Docker Compose với required real-Redis test environment: `53 passed, 1 skipped`; không phải Supabase production/UAT evidence.
+
+## SEC-01 bounded evidence update · 2026-08-10
+
+> 2026-08-10 · Status: IN_PROGRESS · Scope: non-payment error sanitization and recipe-log minimization · Source: source grep, focused tests and Docker Compose full suite
+
+- Focused auth/security regression: `16 passed`; covers generic auth/scan detail, safe 404 and recipe log suffix/no-label contract.
+- Docker command without `TEST_REDIS_URL`: 48 passed, 1 skipped, 9 setup errors; rerun with required Redis test environment: `57 passed, 1 skipped`.
+- Payment/Stripe response paths were inspected but not modified; SEC-01 remains `IN_PROGRESS`.
+
+## Email verification/password recovery evidence · 2026-08-10
+
+> 2026-08-10 · Status: PENDING_USER_TEST · Scope: Supabase confirmation resend and forgot/reset password mobile flow · Source: current implementation and executed local mobile gates
+
+- `npm.cmd run typecheck`: PASS; Expo Router routes, recovery callback parsing and Zustand method contracts compile.
+- `npm.cmd run i18n:check`: PASS; required auth keys exist in Vietnamese and English and both locale trees match.
+- Source contract confirms `resend({ type: "signup", email })`, `resetPasswordForEmail(email, { redirectTo })`, callback code/token session establishment and `updateUser({ password })`; no runtime email/token is logged.
+- Real Supabase email delivery, redirect allow-list, Android/iOS deep-link opening and sign-in with the new password remain `PENDING_USER_TEST`.
+
+## Auth account remediation evidence · 2026-08-10
+
+> 2026-08-10 · Status: PENDING_USER_TEST · Scope: confirmed Supabase account and stale backend identity reset · Source: user runtime result, Supabase Admin API and transactional PostgreSQL checks
+
+- Supabase UID suffix `f8f6d982` vẫn tồn tại, trả HTTP 200, đã confirmed và có một identity; tài khoản này không còn chờ signup confirmation.
+- `/auth/sync` `403` là fail-closed đúng contract khi JWT UID hiện tại đụng email của backend mirror UID cũ; không nới lỏng identity guard và không merge theo email.
+- Theo phương án reset được owner chọn, backend UID suffix `f7313ee4` cùng 1 profile, 1 subscription và 1 weight goal đã bị xóa trong transaction. Hậu kiểm tất cả dependent count và user cũ đều bằng 0.
+- Fresh sign-in, `/auth/sync` HTTP 200 và việc tạo lại onboarding/profile/subscription vẫn `PENDING_USER_TEST`.
+
+## Expo Go iOS connectivity evidence · 2026-08-11
+
+> 2026-08-11 · Status: PENDING_USER_TEST · Scope: Expo Go iOS Metro LAN and backend API reachability · Source: current mobile config/scripts and executed local commands
+
+- Fail-before configuration dùng `npm start` cho Web và `EXPO_PUBLIC_API_URL_NATIVE=http://10.0.2.2:8000/api/v1`; `10.0.2.2` chỉ hợp lệ với Android emulator.
+- `npm start` và `start:clear` hiện khởi động đúng Expo Go target bằng LAN mode. `api:check:device` fail sớm nếu physical-device URL dùng localhost, wildcard hoặc `10.0.2.2`.
+- `npm.cmd run api:check:device`: PASS; backend LAN `/health` HTTP 200. `npm.cmd run typecheck`: PASS; Expo SDK 54 public config parse thành công.
+- Mở project bằng Expo Go trên iPhone, cho phép Local Network và thực hiện một API request vẫn `PENDING_USER_TEST`.
+
 ## Evidence update · 2026-08-03
 
 > 2026-08-03 · Status: VERIFIED · Scope: RL-01/RL-03 rate-limit remediation and real-Redis regression protection · Source: executed backend/security closeout evidence

@@ -48,7 +48,10 @@ export default function RegisterScreen() {
         router.replace("/(auth)/onboarding");
         return;
       }
-      Alert.alert(t("register.alerts.checkEmailTitle"), t("register.alerts.checkEmailMessage"));
+      router.replace({
+        pathname: "/(auth)/verify-email",
+        params: { email: email.trim(), reason: "signup" },
+      });
     } catch {
       Alert.alert(t("register.alerts.registerFailedTitle"), t("register.alerts.registerFailedMessage"));
     }

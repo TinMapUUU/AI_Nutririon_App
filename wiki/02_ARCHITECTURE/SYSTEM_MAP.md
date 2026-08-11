@@ -4,6 +4,8 @@
 
 > 2026-08-03 · Status: VERIFIED · Scope: merged Redis rate-limit and backend CI boundaries · Source: current master, merge `a4f7f9f` and user-provided hosted GitHub Actions results
 
+> 2026-08-10 · Status: PENDING_USER_TEST · Scope: mobile Supabase email verification and password recovery entry points · Source: current mobile code and executed local checks
+
 ## Component map
 
 ```mermaid
@@ -40,7 +42,7 @@ flowchart LR
 
 | Entry | Path | Responsibility |
 |---|---|---|
-| Mobile root | `mobile/app/_layout.tsx` | Initialize i18n/auth/subscription and enforce auth/onboarding routes |
+| Mobile root | `mobile/app/_layout.tsx` | Initialize i18n/auth/subscription; guard login, verification, recovery, onboarding and tabs routes |
 | Mobile tabs/paywall | `mobile/app/(tabs)/*`, `mobile/app/paywall.tsx` | Dashboard, diary, scan, recipes, profile/settings and native purchase UI |
 | API application | `backend/app/main.py` | Lifespan local-model load, CORS, `/health`, mount `/api/v1` |
 | API router | `backend/app/api/router.py` | Mount auth/profile/food/scan/recipe/subscription/payment/usage/language groups |

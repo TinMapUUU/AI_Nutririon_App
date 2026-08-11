@@ -6,11 +6,15 @@
 
 > 2026-08-05 · Status: IN_PROGRESS · Scope: subscription lifecycle MVP mitigation · Source: owner decision, current mobile implementation and executed local checks
 
+> 2026-08-10 · Status: VERIFIED · Scope: AUTH-02 `/auth/sync` JWT trust boundary · Source: current backend patch and executed auth/Docker regression tests
+
+> 2026-08-10 · Status: PENDING_USER_TEST · Scope: mobile email verification and password recovery workflow · Source: current mobile implementation and executed TypeScript/i18n checks
+
 ## Mapping module
 
 | Module | Entry | Biến/state | Function/service | Điều hướng/caller | API/data | Feature |
 |---|---|---|---|---|---|---|
-| Auth/session | `mobile/app/_layout.tsx`, login/register | `session`, `backendUser`, `initialized`, `isOnboarded` | `authStore.initialize/signIn/signUp/syncBackend`; `verify_supabase_token`; `get_or_create_user` | Root guard → login/onboarding/tabs | `/auth/sync`, `/auth/onboarding`, `/auth/me`; `users`, profile, subscription | Auth/onboarding |
+| Auth/session | `mobile/app/_layout.tsx`, `(auth)/*` | `session`, recovery session, `backendUser`, `initialized`, `isOnboarded` | `signIn/signUp/resendSignUpConfirmation/requestPasswordReset/preparePasswordRecovery/updatePassword/syncBackend` | Root guard → login/verify/reset/onboarding/tabs | Supabase email/recovery; unchanged `/auth/sync`, `/auth/onboarding`, `/auth/me`; users/profile/subscription | Auth/onboarding |
 | Onboarding/deadline | `(auth)/onboarding.tsx` | target weight/date, weekly rate, risk acceptance, activity info | local `validateTargetDeadline`; `completeOnboarding`; `create_weight_goal_snapshot`; `calculate_weight_goal` | Multi-step onboarding → result → tabs | `/auth/onboarding`; `user_profiles`, `weight_goals` | Initial nutrition goal |
 | Profile/weight goal | `(tabs)/profile.tsx` | `activeWeightGoal`, history, draft deadline/activity/measurements | local `validateProfileDeadline`; `updateWeightGoal`; `updateProfileMeasurement`; calorie calculator | Profile edit/retry/paywall/settings | `/profile/weight-goal*`, `/profiles/me`; `weight_goals`, profile | Goal maintenance |
 | Food/diary | Dashboard, Diary, Scan confirm | selected date, daily summary, calendar dates, cached requests | `foodStore.fetchDailySummary/fetchDatesWithLogs/createFoodLog/deleteFoodLog` | Dashboard/Diary/Scan | `/foods/*`, `/food-logs/*`; foods/logs/profile calorie goal | Nutrition diary |
@@ -22,6 +26,7 @@
 ## Cross-layer invariants
 
 - Mobile store state is presentation/cache state; backend JWT identity, entitlement and quota are authoritative.
+- Unverified email never reaches backend sync. Password recovery events skip backend sync, remain on Reset Password, update through Supabase and clear the local recovery session before returning to Login.
 - Deadline UI currently uses local validators. `mobile/lib/api.ts::validateDeadline()` exposes `/profile/validate-deadline`, but no screen caller is present; create/update paths still recalculate on backend.
 - Food and recipe mutations refresh their primary state; calendar dots, usage and provider sync may retry independently.
 - Subscription purchase fail closed khi state active hoặc unknown; store re-check active RevenueCat entitlement trước external purchase call. MVP không hỗ trợ switch-plan, không thay đổi restore/backend/quota contract.

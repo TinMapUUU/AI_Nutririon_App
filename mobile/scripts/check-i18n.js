@@ -146,6 +146,15 @@ for (const key of requiredPaywallKeys) {
 }
 
 const requiredLocalizedKeys = {
+  auth: [
+    "login.forgotPassword",
+    "emailVerification.title",
+    "emailVerification.loginMessage",
+    "emailVerification.resend",
+    "forgotPassword.successMessage",
+    "resetPassword.invalidLink",
+    "resetPassword.submit",
+  ],
   profile: [
     "usage.monthlyTitle",
     "usage.foodScan",

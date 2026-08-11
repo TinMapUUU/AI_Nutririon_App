@@ -6,6 +6,14 @@
 
 > 2026-08-05 · Status: VERIFIED · Scope: PAY-03 RevenueCat webhook/config documentation-only closeout · Source: owner-provided locked finding metadata and locked technical evidence
 
+> 2026-08-09 · Status: TRIAGED · Scope: verification-only pre-UI repository bug rescan · Source: current source/config metadata, executed automated checks and locked owner history
+
+> 2026-08-10 · Status: VERIFIED · Scope: AUTH-02 verified JWT identity and verification-claim boundary · Source: current backend patch, focused auth tests and Docker Compose full suite
+
+> 2026-08-10 · Status: IN_PROGRESS · Scope: bounded SEC-01 non-payment API error and recipe-log minimization · Source: current source grep, focused security regressions and Docker Compose suite
+
+> 2026-08-11 · Status: PENDING_USER_TEST · Scope: Expo Go iOS LAN/API timeout remediation · Source: current mobile scripts/config and executed LAN connectivity checks
+
 ## Bug
 
 | Ngày xử lý | ID | Bug | Module | Severity | Plan | Status | User test | Kết quả test/report |
@@ -15,6 +23,9 @@
 | 2026-08-03 | RL-01 | Rate-limit counter có thể tồn tại không có TTL sau partial Redis failure | Backend/AI security | High | Transactional `INCR` + `EXPIRE`; kiểm tra TTL và fault state trên Redis thật | `VERIFIED` | Không yêu cầu UAT; backend/security closeout | `MERGED` tại `a4f7f9f`; real Redis `9 passed, 0 skipped`; hosted lint/test `PASSED`; [Closeout](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md) |
 | 2026-08-03 | RL-03 | Thiếu persistent real-Redis regression protection cho rate-limit atomicity/concurrency | Backend/QA security | High | Lưu `test_rate_limit_redis.py`; integration mode fail khi Redis thiếu/không reachable | `VERIFIED` | Không yêu cầu UAT; real-Redis suite | `MERGED` tại `a4f7f9f`; `9 passed, 0 skipped`; hosted lint/test `PASSED`; [Closeout](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md) |
 | 2026-08-05 | PAY-03 | RevenueCat webhook/config: secret chưa cấu hình hoặc Authorization không khớp | Backend/payment security | HIGH | Cấu hình secret server không kèm `Bearer`; RevenueCat gửi `Bearer <token>` | `VERIFIED` | RevenueCat Sandbox qua public HTTPS | `RUNTIME_VERIFIED`: đúng route, Authorization pass, 8 request HTTP 200; payment `3 passed`; không lộ secret. [Chi tiết](#pay-03-revenuecat-webhookconfig) |
+| 2026-08-09 | AUTH-02 | `/auth/sync` tin cờ `email_verified`/`phone_verified` do client gửi | Auth/security | Medium | Derive identity/verification state từ verified JWT; body UID/email chỉ đối chiếu; thêm regression tests | `VERIFIED` | Không yêu cầu UAT; backend auth contract | `AUTOMATED_TESTED`: auth 12 passed; Docker backend 53 passed, 1 skipped; UID mismatch trả 403, valid sync trả 200. [Rescan](../06_REPORTS/2026-08-09-pre-ui-repository-bug-rescan.md#new-finding-auth-02) |
+| 2026-08-09 | SEC-01 | API/log/error paths expose identifier hoặc dữ liệu nội bộ không cần thiết | Security/privacy | Medium | Generic non-payment errors; log suffix-only; xử lý payment/schema và SQL echo ở scope riêng | `IN_PROGRESS` | Không cần UAT cho bounded backend contract | `AUTOMATED_TESTED`: focused 16 passed; Docker 57 passed, 1 skipped. Payment/Stripe response-schema exposure ngoài scope còn mở. [Rescan](../06_REPORTS/2026-08-09-pre-ui-repository-bug-rescan.md#current-findings) |
+| 2026-08-11 | BUG-2026-003 | Expo Go iOS timeout vì entry `npm start` chạy Web và native API dùng địa chỉ Android-emulator | Mobile/development | Medium | Khởi động Metro bằng LAN; dùng host LAN cho physical device; thêm device connectivity gate | `FIXED` | iPhone Expo Go `PENDING_USER_TEST` | `AUTOMATED_TESTED`: `api:check:device`, `typecheck` PASS; LAN `/health` HTTP 200; Expo config SDK 54 hợp lệ |
 <!-- WIKIQA:BUG_ROWS -->
 
 ## Success
@@ -26,6 +37,7 @@
 | 2026-08-03 | RL-01 | Redis counter/TTL atomicity đã merge và verified | `AUTOMATED_TESTED` | [Closeout](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md) |
 | 2026-08-03 | RL-03 | Real-Redis regression suite persistent đạt `9 passed, 0 skipped` | `AUTOMATED_TESTED` | [Closeout](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md) |
 | 2026-08-05 | PAY-03 | RevenueCat Sandbox webhook vượt Authorization và trả HTTP 200 mà không lộ secret | `RUNTIME_VERIFIED` | [PAY-03 closeout](#pay-03-revenuecat-webhookconfig) |
+| 2026-08-10 | AUTH-02 | Client body không còn quyết định identity hoặc verification flags của `/auth/sync`; UID mismatch trả generic 403 | `AUTOMATED_TESTED` | [Test Matrix](TEST_MATRIX.md#auth-02-verification--2026-08-10) |
 <!-- WIKIQA:SUCCESS_ROWS -->
 
 ## PAY-03 RevenueCat webhook/config
