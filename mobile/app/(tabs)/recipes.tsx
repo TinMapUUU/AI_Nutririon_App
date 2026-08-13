@@ -1549,7 +1549,7 @@ const styles = StyleSheet.create({
     padding: spacing.xl,
     paddingBottom: 128,
     gap: spacing.lg,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surface,
   },
   pageTitle: {
     color: colors.primaryCTA,
@@ -1588,7 +1588,7 @@ const styles = StyleSheet.create({
   tabs: {
     flexDirection: "row",
     borderRadius: radius.lg,
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.background,
     padding: spacing.xs,
   },
   tab: {
@@ -1660,7 +1660,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderStyle: "dashed",
     borderColor: colors.primary,
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.background,
     alignItems: "center",
     justifyContent: "center",
     gap: spacing.md,
@@ -1723,7 +1723,7 @@ const styles = StyleSheet.create({
     height: 230,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.background,
   },
   pinButton: {
     position: "absolute",
@@ -1858,7 +1858,7 @@ const styles = StyleSheet.create({
     borderRadius: 85,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.background,
   },
   fab: {
     position: "absolute",

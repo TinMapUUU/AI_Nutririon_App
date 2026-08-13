@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -13,8 +13,8 @@ import {
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import type { ImagePickerAsset } from "expo-image-picker";
-import { useRouter } from "expo-router";
-import { ArrowLeft, Camera, Check, ChevronDown, ChevronUp, ImagePlus, Sparkles, Utensils } from "lucide-react-native";
+import { useFocusEffect, useRouter } from "expo-router";
+import { ArrowLeft, Camera, Check, ChevronDown, ChevronUp, Droplets, Flame, ImagePlus, Moon, Sparkles, Sun, UtensilsCrossed, Utensils, Wheat, Zap } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/Button";
@@ -186,6 +186,15 @@ export default function ScanScreen() {
   const [mealType, setMealType] = useState<MealType>("lunch");
   const [savedSummary, setSavedSummary] = useState<SavedScanSummary | null>(null);
   const [scanCounter, setScanCounter] = useState<ScanLimitPayload | null>(null);
+
+  // Clear success screen when user navigates away from Scan tab
+  useFocusEffect(
+    useCallback(() => {
+      return () => {
+        setSavedSummary(null);
+      };
+    }, [])
+  );
   const [quotaExhausted, setQuotaExhausted] = useState<AIQuotaExhaustedDetail | null>(null);
   const errorMessage =
     error && !quotaExhausted
@@ -213,11 +222,11 @@ export default function ScanScreen() {
       : null;
   const alternatives = scanResult?.result?.alternatives?.slice(0, 2) ?? [];
   const activeLanguage = (i18n.resolvedLanguage ?? i18n.language).slice(0, 2);
-  const mealOptions: Array<{ label: string; value: MealType }> = [
-    { label: t("diary:mealTypes.breakfast"), value: "breakfast" },
-    { label: t("diary:mealTypes.lunch"), value: "lunch" },
-    { label: t("diary:mealTypes.dinner"), value: "dinner" },
-    { label: t("diary:mealTypes.snack"), value: "snack" },
+  const mealOptions: Array<{ label: string; value: MealType; icon: React.ReactNode }> = [
+    { label: t("diary:mealTypes.breakfast"), value: "breakfast", icon: <Sun size={14} color={mealType === "breakfast" ? colors.ctaText : colors.textMuted} /> },
+    { label: t("diary:mealTypes.lunch"), value: "lunch", icon: <Sun size={14} color={mealType === "lunch" ? colors.ctaText : colors.primaryCTA} /> },
+    { label: t("diary:mealTypes.dinner"), value: "dinner", icon: <Moon size={14} color={mealType === "dinner" ? colors.ctaText : colors.textMuted} /> },
+    { label: t("diary:mealTypes.snack"), value: "snack", icon: <UtensilsCrossed size={14} color={mealType === "snack" ? colors.ctaText : colors.textMuted} /> },
   ];
   const servingOptions: Array<{ label: string; value: number }> = [
     { label: t("diary:scan.servings.half"), value: 0.5 },
@@ -442,10 +451,10 @@ export default function ScanScreen() {
               <View style={styles.per100Block}>
                 <Text style={styles.sectionLabel}>{t("diary:scan.nutritionByServing")}</Text>
                 <View style={styles.macroRow}>
-                  <Macro label="kcal" value={`${Math.round(nutritionPreview.calories)}`} />
-                  <Macro label={t("common:nutrition.protein")} value={`${nutritionPreview.protein.toFixed(0)}g`} />
-                  <Macro label={t("common:nutrition.carbs")} value={`${nutritionPreview.carbs.toFixed(0)}g`} />
-                  <Macro label={t("common:nutrition.fat")} value={`${nutritionPreview.fat.toFixed(0)}g`} />
+                  <Macro label="kcal" value={`${Math.round(nutritionPreview.calories)}`} icon={<Flame color={colors.primaryCTA} size={18} />} />
+                  <Macro label={t("common:nutrition.protein")} value={`${nutritionPreview.protein.toFixed(0)}g`} icon={<Zap color={colors.accent} size={18} />} />
+                  <Macro label={t("common:nutrition.carbs")} value={`${nutritionPreview.carbs.toFixed(0)}g`} icon={<Wheat color={colors.carbs} size={18} />} />
+                  <Macro label={t("common:nutrition.fat")} value={`${nutritionPreview.fat.toFixed(0)}g`} icon={<Droplets color={colors.fat} size={18} />} />
                 </View>
               </View>
             ) : null}
@@ -461,6 +470,7 @@ export default function ScanScreen() {
                       onPress={() => setSelectedResult(mergeAlternativeResult(scanResult.result!, alternative))}
                       style={styles.alternativeChip}
                     >
+                      <Utensils color={colors.primaryCTA} size={14} />
                       <Text style={styles.alternativeName}>{getAlternativeName(alternative, activeLanguage, t("diary:scan.alternativeFallback"))}</Text>
                       <Text style={styles.alternativeConfidence}>{Math.round(getAlternativeConfidence(alternative) * 100)}%</Text>
                     </Pressable>
@@ -497,6 +507,7 @@ export default function ScanScreen() {
               <View style={styles.segmented}>
                 {mealOptions.map((item) => (
                   <Pressable accessibilityRole="button" key={item.value} onPress={() => setMealType(item.value)} style={[styles.segment, mealType === item.value ? styles.segmentActive : null]}>
+                    {item.icon}
                     <Text style={[styles.segmentText, mealType === item.value ? styles.segmentTextActive : null]}>{item.label}</Text>
                   </Pressable>
                 ))}
@@ -535,9 +546,10 @@ export default function ScanScreen() {
   );
 }
 
-function Macro({ label, value }: { label: string; value: string }) {
+function Macro({ label, value, icon }: { label: string; value: string; icon?: React.ReactNode }) {
   return (
     <View style={styles.macro}>
+      {icon ? <View style={styles.macroIcon}>{icon}</View> : null}
       <Text style={styles.macroValue}>{value}</Text>
       <Text style={styles.macroLabel}>{label}</Text>
     </View>
@@ -609,7 +621,9 @@ const styles = StyleSheet.create({
     borderRadius: 46,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   placeholderTitle: {
     color: colors.text,
@@ -626,7 +640,9 @@ const styles = StyleSheet.create({
   scanLoading: {
     minHeight: 48,
     borderRadius: radius.sm,
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -701,7 +717,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   modelBadgeLocal: {
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.primary,
   },
@@ -746,7 +762,7 @@ const styles = StyleSheet.create({
   confidenceTrack: {
     height: 10,
     borderRadius: radius.pill,
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.border,
     overflow: "hidden",
   },
   confidenceFill: {
@@ -783,7 +799,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.surface,
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
@@ -809,6 +825,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     backgroundColor: colors.surface,
     overflow: "hidden",
+  },
+  macroIcon: {
+    marginBottom: 2,
   },
   macro: {
     flex: 1,
@@ -849,7 +868,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: spacing.sm,
@@ -874,7 +893,9 @@ const styles = StyleSheet.create({
   advancedToggle: {
     minHeight: 40,
     borderRadius: radius.sm,
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -891,12 +912,14 @@ const styles = StyleSheet.create({
   },
   segment: {
     flex: 1,
-    minHeight: 40,
+    minHeight: 48,
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
+    gap: 4,
+    paddingHorizontal: 4,
   },
   segmentActive: {
     backgroundColor: colors.primaryCTA,
@@ -947,7 +970,7 @@ const styles = StyleSheet.create({
   heroImageWrap: {
     width: "100%",
     aspectRatio: 4 / 3,
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.background,
   },
   heroImage: {
     width: "100%",

@@ -1,24 +1,5 @@
 <resources>
-  <color name="splashscreen_background">#FAF7F5</color>
-  <color name="colorPrimary">#08615C</color>
-  <color name="colorPrimaryDark">#08615C</color>
-  <color name="theme_background">#FAF7F5</color>
-  <color name="theme_surface">#FFFFFF</color>
-  <color name="theme_border">#DCE8E5</color>
-  <color name="theme_text_primary">#152625</color>
-  <color name="theme_text_secondary">#556663</color>
-  <color name="theme_primary">#0E8A82</color>
-  <color name="theme_primary_cta">#08615C</color>
-  <color name="theme_primary_soft">#D6F2EF</color>
-  <color name="theme_coral">#FF6F59</color>
-  <color name="theme_lavender">#B8A4D4</color>
-  <color name="theme_error">#C4362B</color>
-  <color name="theme_success">#2F9E6E</color>
-  <color name="theme_warning_background">#F0A63E</color>
-  <color name="theme_warning_text">#8F5C16</color>
-  <color name="theme_protein">#5C7C99</color>
-  <color name="theme_carbs">#FF6F59</color>
-  <color name="theme_fat">#B98B3E</color>
-  <color name="theme_cta_text">#FFFFFF</color>
-  <color name="theme_lavender_text">#152625</color>
+  <color name="splashscreen_background">#FFFFFF</color>
+  <color name="colorPrimary">#023c69</color>
+  <color name="colorPrimaryDark">#ffffff</color>
 </resources>

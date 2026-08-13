@@ -288,7 +288,6 @@ export const useFoodStore = create<FoodState>((set, get) => ({
         create_log: true,
         ...payload,
       });
-      set({ scanResult: null });
       const refreshDate = (payload.logged_at ?? data.logged_at ?? formatDateInput(new Date())).slice(0, 10);
       await get().fetchDailySummary(refreshDate);
       try {
@@ -296,6 +295,7 @@ export const useFoodStore = create<FoodState>((set, get) => ({
       } catch {
         // Daily summary is the primary mutation result; calendar dots can retry on month focus/change.
       }
+      set({ scanResult: null });
       return data;
     } catch (error) {
       set({ error: getApiErrorMessage(error) });
