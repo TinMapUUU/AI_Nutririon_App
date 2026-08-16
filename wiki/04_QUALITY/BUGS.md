@@ -16,6 +16,8 @@
 
 > 2026-08-11 · Status: PENDING_USER_TEST · Scope: Android development-build adaptive color resource crash · Source: owner screenshot, React Native `ColorPropConverter` stack and current mobile patch/checks
 
+> 2026-08-16 · Status: PENDING_USER_TEST · Scope: Profile-to-Settings navigation remediation · Source: user-reported failure, current Expo Router tree and executed iOS bundle checks
+
 ## Bug
 
 | Ngày xử lý | ID | Bug | Module | Severity | Plan | Status | User test | Kết quả test/report |
@@ -29,6 +31,7 @@
 | 2026-08-09 | SEC-01 | API/log/error paths expose identifier hoặc dữ liệu nội bộ không cần thiết | Security/privacy | Medium | Generic non-payment errors; log suffix-only; xử lý payment/schema và SQL echo ở scope riêng | `IN_PROGRESS` | Không cần UAT cho bounded backend contract | `AUTOMATED_TESTED`: focused 16 passed; Docker 57 passed, 1 skipped. Payment/Stripe response-schema exposure ngoài scope còn mở. [Rescan](../06_REPORTS/2026-08-09-pre-ui-repository-bug-rescan.md#current-findings) |
 | 2026-08-11 | BUG-2026-003 | Expo Go iOS timeout vì entry `npm start` chạy Web và native API dùng địa chỉ Android-emulator | Mobile/development | Medium | Khởi động Metro bằng LAN; dùng host LAN cho physical device; thêm device connectivity gate | `FIXED` | iPhone Expo Go `PENDING_USER_TEST` | `AUTOMATED_TESTED`: `api:check:device`, `typecheck` PASS; LAN `/health` HTTP 200; Expo config SDK 54 hợp lệ |
 | 2026-08-11 | BUG-2026-004 | Android development build crash khi JS bundle gọi `theme_*` color resources chưa tồn tại trong binary đã cài | Mobile/theme | High | Thêm fallback resource native có sẵn cho mọi adaptive token; vẫn ưu tiên token chính khi binary mới có resource | `FIXED` | Mở/reload development build và vào Home: `PENDING_USER_TEST` | `RUNTIME_VERIFIED` giới hạn: development build cũ nạp bundle mới trên emulator, không còn `ColorPropConverter`/fatal log; dừng ở auth/backend initialization. Contract checks và Android resource compile PASS |
+| 2026-08-16 | BUG-2026-005 | Nhấn Cài đặt từ Profile không mở giao diện Settings | Mobile/navigation | Medium | Chuyển Settings từ hidden tab sang root Stack route; giữ native Back/swipe-back và safe area | `FIXED` | Nhấn bánh răng, xem Settings, Back/swipe-back: `PENDING_USER_TEST` | `AUTOMATED_TESTED`: `typecheck`, `i18n:check` PASS; Expo Router iOS export PASS (`3174` modules) |
 <!-- WIKIQA:BUG_ROWS -->
 
 ## Success

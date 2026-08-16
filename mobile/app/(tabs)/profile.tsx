@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Alert,
   Modal,
@@ -12,7 +12,7 @@ import {
   View,
 } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
-import { ChevronRight, Crown, Save, Settings, Target, X } from "lucide-react-native";
+import { Activity, Calculator, ChevronRight, Flame, Save, Scale, Settings, Sparkles, Target, TrendingUp, UserRound, X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -134,6 +134,7 @@ export default function ProfileScreen() {
   const [activityChangedField, setActivityChangedField] = useState<ActivityField | null>(null);
   const [activityChangeEstimate, setActivityChangeEstimate] = useState<TDEEChangeEstimate | null>(null);
   const [editSection, setEditSection] = useState<"personal" | "goal" | "activity" | null>(null);
+  const [nutritionExpanded, setNutritionExpanded] = useState(false);
   const isWide = width >= 980;
   const profile = backendUser?.profile;
   const displayedSubscription = backendSubscription ?? subscription;
@@ -570,6 +571,10 @@ export default function ProfileScreen() {
   const usageResetDate = usageSummary
     ? formatResetDate(usageSummary.reset_at, usageLocale)
     : null;
+  const isEnglish = usageLocale.startsWith("en");
+  const identityLabel =
+    backendUser?.email?.split("@")[0]?.trim() || (isEnglish ? "Your profile" : "Hồ sơ của bạn");
+  const maintainingWeight = goal === "maintain" || targetWeightValue == null;
 
   return (
     <ScrollView
@@ -578,80 +583,144 @@ export default function ProfileScreen() {
     >
       <View style={styles.content}>
         <View style={styles.header}>
-          <View style={styles.headerText}>
-            <Text style={styles.eyebrow}>{t("eyebrow")}</Text>
-            <Text style={styles.title}>{t("title")}</Text>
-            <Text numberOfLines={1} style={styles.subtitle}>{backendUser?.email ?? "--"}</Text>
-          </View>
+          <View style={styles.headerSpacer} />
+          <Text style={styles.title}>{t("title")}</Text>
           <Pressable
             accessibilityLabel={t("actions.settings")}
             accessibilityRole="button"
-            onPress={() => router.push("/(tabs)/settings")}
+            onPress={() => router.push("/settings")}
             style={styles.iconButton}
           >
-            <Settings color={colors.text} size={20} />
+            <Settings color={colors.primaryCTA} size={20} />
           </Pressable>
         </View>
 
-        <View style={styles.metricGrid}>
-          <ProfileMetric label={t("dashboard.currentWeight")} value={formatUnit(displayWeight, "kg")} />
-          <ProfileMetric label={t("dashboard.targetWeight")} value={formatUnit(targetWeightValue, "kg")} />
-          <ProfileMetric label={t("dashboard.dailyTarget")} value={formatUnit(dailyTarget, "kcal")} />
-          <ProfileMetric label={t("dashboard.weeklyRate")} value={displayWeeklyGoal ? t("values.weeklyKg", { value: formatNumber(displayWeeklyGoal) }) : "--"} />
+        <View style={styles.identity}>
+          <View style={styles.avatar}>
+            <UserRound color={colors.primaryCTA} size={32} />
+          </View>
+          <View style={styles.identityCopy}>
+            <Text style={styles.greeting}>{isEnglish ? "Hello," : "Xin chào,"}</Text>
+            <Text numberOfLines={1} style={styles.identityName}>{identityLabel}</Text>
+            <Text numberOfLines={1} style={styles.identityEmail}>{backendUser?.email ?? "--"}</Text>
+          </View>
         </View>
 
-        <Card style={styles.compactCard}>
+        <View style={styles.metricGrid}>
+          <ProfileMetric
+            icon={<Scale color={colors.primaryCTA} size={20} />}
+            label={t("dashboard.currentWeight")}
+            value={formatUnit(displayWeight, "kg")}
+          />
+          <ProfileMetric
+            icon={<Target color={colors.primaryCTA} size={20} />}
+            label={t("dashboard.targetWeight")}
+            value={formatUnit(targetWeightValue, "kg")}
+          />
+          <ProfileMetric
+            icon={<Flame color={colors.primaryCTA} size={20} />}
+            label={t("dashboard.dailyTarget")}
+            value={formatUnit(dailyTarget, "kcal")}
+          />
+          <ProfileMetric
+            icon={<TrendingUp color={colors.primaryCTA} size={20} />}
+            label={t("dashboard.weeklyRate")}
+            value={displayWeeklyGoal ? t("values.weeklyKg", { value: formatNumber(displayWeeklyGoal) }) : "--"}
+          />
+        </View>
+
+        <Card style={styles.weightProgressCard}>
           <View style={styles.sectionHeading}>
             <Text style={styles.sectionTitle}>{t("dashboard.weightProgress")}</Text>
             <Text style={styles.goalBadge}>{localizedGoals.find((item) => item.value === goal)?.label}</Text>
           </View>
-          <View style={styles.progressStats}>
-            <CompactStat label={t("dashboard.current")} value={formatUnit(displayWeight, "kg")} />
-            <CompactStat label={t("dashboard.target")} value={formatUnit(targetWeightValue, "kg")} />
-            <CompactStat label={t("dashboard.remaining")} value={formatUnit(remainingWeight, "kg")} />
-          </View>
-          <InfoRow
-            label={t("dashboard.targetDate")}
-            value={goal === "maintain" || !targetDate ? "--" : formatDisplayDate(targetDate)}
+
+          {maintainingWeight ? (
+            <View style={styles.maintainPanel}>
+              <View style={styles.maintainVisual}>
+                <View style={styles.maintainLine} />
+                <View style={styles.maintainLabelWrap}>
+                  <Text style={styles.maintainLabel}>
+                    {localizedGoals.find((item) => item.value === "maintain")?.label}
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.maintainDescription}>
+                {isEnglish
+                  ? "Your current goal is to keep your weight stable."
+                  : "Mục tiêu hiện tại của bạn là duy trì cân nặng ổn định."}
+              </Text>
+            </View>
+          ) : (
+            <>
+              <View style={styles.goalPath}>
+                <View style={styles.goalPoint} />
+                <View style={styles.goalPathLine} />
+                <View style={[styles.goalPoint, styles.goalPointTarget]} />
+              </View>
+              <View style={styles.progressStats}>
+                <CompactStat label={t("dashboard.current")} value={formatUnit(displayWeight, "kg")} />
+                <CompactStat label={t("dashboard.target")} value={formatUnit(targetWeightValue, "kg")} />
+                <CompactStat label={t("dashboard.remaining")} value={formatUnit(remainingWeight, "kg")} />
+              </View>
+              <InfoRow
+                label={t("dashboard.targetDate")}
+                value={!targetDate ? "--" : formatDisplayDate(targetDate)}
+              />
+            </>
+          )}
+        </Card>
+
+        <View style={styles.navigationGroup}>
+          <ProfileNavigationRow
+            icon={<UserRound color={colors.primaryCTA} size={22} />}
+            isFirst
+            onPress={() => setEditSection("personal")}
+            title={t("dashboard.personalInformation")}
+            summary={[
+              displayAge ? t("values.age", { value: displayAge }) : "--",
+              formatUnit(profile?.height_cm, "cm"),
+              formatUnit(displayWeight, "kg"),
+            ].join(" · ")}
           />
-        </Card>
+          <ProfileNavigationRow
+            icon={<Target color={colors.primaryCTA} size={22} />}
+            onPress={() => setEditSection("goal")}
+            title={t("dashboard.goalSettings")}
+            summary={[
+              formatUnit(targetWeightValue, "kg"),
+              localizedGoals.find((item) => item.value === goal)?.label ?? "--",
+              displayWeeklyGoal ? t("values.weeklyKg", { value: formatNumber(displayWeeklyGoal) }) : "--",
+            ].join(" · ")}
+          />
+          <ProfileNavigationRow
+            icon={<Activity color={colors.primaryCTA} size={22} />}
+            onPress={() => setEditSection("activity")}
+            title={t("dashboard.activitySettings")}
+            summary={`${t(`activityLevels.${activityLevel}`)} · ${activityTypeLabel}`}
+          />
+          <ProfileNavigationRow
+            icon={<Calculator color={colors.primaryCTA} size={22} />}
+            onPress={() => setNutritionExpanded((current) => !current)}
+            title={t("dashboard.nutritionTargets")}
+            summary={`BMR ${formatUnit(activeWeightGoal?.bmr, "kcal")} · TDEE ${formatUnit(activeWeightGoal?.tdee, "kcal")}`}
+          />
+        </View>
 
-        <ProfileNavigationRow
-          onPress={() => setEditSection("personal")}
-          title={t("dashboard.personalInformation")}
-          summary={[
-            displayAge ? t("values.age", { value: displayAge }) : "--",
-            formatUnit(profile?.height_cm, "cm"),
-            formatUnit(displayWeight, "kg"),
-          ].join(" · ")}
-        />
-        <ProfileNavigationRow
-          onPress={() => setEditSection("goal")}
-          title={t("dashboard.goalSettings")}
-          summary={[
-            formatUnit(targetWeightValue, "kg"),
-            localizedGoals.find((item) => item.value === goal)?.label ?? "--",
-            displayWeeklyGoal ? t("values.weeklyKg", { value: formatNumber(displayWeeklyGoal) }) : "--",
-          ].join(" · ")}
-        />
-        <ProfileNavigationRow
-          onPress={() => setEditSection("activity")}
-          title={t("dashboard.activitySettings")}
-          summary={`${t(`activityLevels.${activityLevel}`)} · ${activityTypeLabel}`}
-        />
-
-        <Card style={styles.compactCard}>
-          <Text style={styles.sectionTitle}>{t("dashboard.nutritionTargets")}</Text>
-          <View style={styles.nutritionRow}>
-            <CompactStat label="BMR" value={formatUnit(activeWeightGoal?.bmr, "kcal")} />
-            <CompactStat label="TDEE" value={formatUnit(activeWeightGoal?.tdee, "kcal")} />
-          </View>
-          <View style={styles.nutritionRow}>
-            <CompactStat label={t("dashboard.protein")} value={formatMacro(activeWeightGoal?.protein_g ?? profile?.daily_protein_goal_g)} />
-            <CompactStat label={t("dashboard.carbs")} value={formatMacro(activeWeightGoal?.carb_g ?? profile?.daily_carbs_goal_g)} />
-            <CompactStat label={t("dashboard.fat")} value={formatMacro(activeWeightGoal?.fat_g ?? profile?.daily_fat_goal_g)} />
-          </View>
-        </Card>
+        {nutritionExpanded ? (
+          <Card style={styles.compactCard}>
+            <Text style={styles.sectionTitle}>{t("dashboard.nutritionTargets")}</Text>
+            <View style={styles.nutritionRow}>
+              <CompactStat label="BMR" value={formatUnit(activeWeightGoal?.bmr, "kcal")} />
+              <CompactStat label="TDEE" value={formatUnit(activeWeightGoal?.tdee, "kcal")} />
+            </View>
+            <View style={styles.nutritionRow}>
+              <CompactStat label={t("dashboard.protein")} value={formatMacro(activeWeightGoal?.protein_g ?? profile?.daily_protein_goal_g)} />
+              <CompactStat label={t("dashboard.carbs")} value={formatMacro(activeWeightGoal?.carb_g ?? profile?.daily_carbs_goal_g)} />
+              <CompactStat label={t("dashboard.fat")} value={formatMacro(activeWeightGoal?.fat_g ?? profile?.daily_fat_goal_g)} />
+            </View>
+          </Card>
+        ) : null}
 
         <Card style={styles.compactCard}>
           <Text style={styles.sectionTitle}>{t("dashboard.recentHistory")}</Text>
@@ -716,7 +785,7 @@ export default function ProfileScreen() {
               <Text style={styles.sectionTitle}>{t("dashboard.currentPlan")}</Text>
               <Text style={styles.plan}>{displayedPlan}</Text>
             </View>
-            <Crown color={colors.accent} size={22} />
+            {isPremium ? <View style={styles.premiumMarker}><Sparkles color={colors.lavenderText} size={18} /></View> : null}
           </View>
           <InfoRow label={t("dashboard.status")} value={displayedStatus} />
           {backendSyncPending ? (
@@ -795,11 +864,22 @@ export default function ProfileScreen() {
   );
 }
 
-function ProfileMetric({ label, value }: { label: string; value: string }) {
+function ProfileMetric({
+  icon,
+  label,
+  value,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: string;
+}) {
   return (
     <Card style={styles.metricCard}>
-      <Text style={styles.metricValue}>{value}</Text>
-      <Text style={styles.metricLabel}>{label}</Text>
+      <View style={styles.metricHeader}>
+        <View style={styles.metricIcon}>{icon}</View>
+        <Text numberOfLines={2} style={styles.metricLabel}>{label}</Text>
+      </View>
+      <Text adjustsFontSizeToFit numberOfLines={1} style={styles.metricValue}>{value}</Text>
     </Card>
   );
 }
@@ -862,10 +942,14 @@ function UsageSkeleton() {
 }
 
 function ProfileNavigationRow({
+  icon,
+  isFirst = false,
   onPress,
   summary,
   title,
 }: {
+  icon: ReactNode;
+  isFirst?: boolean;
   onPress: () => void;
   summary: string;
   title: string;
@@ -874,8 +958,13 @@ function ProfileNavigationRow({
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.navigationRow, pressed ? styles.navigationRowPressed : null]}
+      style={({ pressed }) => [
+        styles.navigationRow,
+        !isFirst ? styles.navigationRowDivider : null,
+        pressed ? styles.navigationRowPressed : null,
+      ]}
     >
+      <View style={styles.navigationIcon}>{icon}</View>
       <View style={styles.navigationCopy}>
         <Text style={styles.navigationTitle}>{title}</Text>
         <Text numberOfLines={2} style={styles.navigationSummary}>{summary}</Text>
@@ -1252,6 +1341,10 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
     justifyContent: "space-between",
   },
+  headerSpacer: {
+    height: 44,
+    width: 44,
+  },
   headerText: {
     flex: 1,
     gap: spacing.xs,
@@ -1263,9 +1356,11 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
   },
   title: {
-    color: colors.text,
+    color: colors.primaryCTA,
+    flex: 1,
     fontSize: typography.title,
     fontWeight: "900",
+    textAlign: "center",
   },
   subtitle: {
     color: colors.textMuted,
@@ -1273,6 +1368,40 @@ const styles = StyleSheet.create({
   },
   settingsButton: {
     width: 180,
+  },
+  identity: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: spacing.lg,
+    paddingHorizontal: spacing.sm,
+  },
+  avatar: {
+    alignItems: "center",
+    backgroundColor: colors.surfaceMuted,
+    borderColor: colors.border,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    height: 72,
+    justifyContent: "center",
+    width: 72,
+  },
+  identityCopy: {
+    flex: 1,
+    gap: spacing.xs,
+    minWidth: 0,
+  },
+  greeting: {
+    color: colors.textMuted,
+    fontSize: typography.body,
+  },
+  identityName: {
+    color: colors.primaryCTA,
+    fontSize: typography.heading,
+    fontWeight: "900",
+  },
+  identityEmail: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
   },
   metricGrid: {
     flexDirection: "row",
@@ -1282,19 +1411,31 @@ const styles = StyleSheet.create({
   metricCard: {
     flexBasis: "46%",
     flexGrow: 1,
-    minHeight: 88,
+    minHeight: 118,
     minWidth: 0,
-    gap: spacing.xs,
+    gap: spacing.md,
+    justifyContent: "space-between",
+  },
+  metricHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  metricIcon: {
+    alignItems: "center",
+    height: 28,
     justifyContent: "center",
+    width: 28,
   },
   metricValue: {
     color: colors.text,
-    fontSize: typography.subheading,
+    fontSize: typography.heading,
     fontWeight: "900",
     textTransform: "capitalize",
   },
   metricLabel: {
     color: colors.textMuted,
+    flex: 1,
     fontSize: typography.caption,
     fontWeight: "700",
   },
@@ -1302,12 +1443,75 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: colors.surfaceMuted,
     borderRadius: radius.pill,
-    height: 44,
+    height: 48,
     justifyContent: "center",
-    width: 44,
+    width: 48,
   },
   compactCard: {
     gap: spacing.md,
+  },
+  weightProgressCard: {
+    gap: spacing.lg,
+  },
+  maintainPanel: {
+    gap: spacing.md,
+  },
+  maintainVisual: {
+    alignItems: "center",
+    backgroundColor: colors.surfaceMuted,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    borderStyle: "dashed",
+    borderWidth: 1,
+    height: 150,
+    justifyContent: "center",
+    overflow: "hidden",
+    paddingHorizontal: spacing.lg,
+  },
+  maintainLine: {
+    backgroundColor: colors.primarySoft,
+    borderRadius: radius.pill,
+    height: 8,
+    position: "absolute",
+    transform: [{ rotate: "-8deg" }],
+    width: "110%",
+  },
+  maintainLabelWrap: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+  },
+  maintainLabel: {
+    color: colors.textMuted,
+    fontSize: typography.subheading,
+    fontWeight: "800",
+  },
+  maintainDescription: {
+    color: colors.textMuted,
+    fontSize: typography.body,
+    lineHeight: 22,
+  },
+  goalPath: {
+    alignItems: "center",
+    flexDirection: "row",
+    paddingHorizontal: spacing.sm,
+  },
+  goalPathLine: {
+    backgroundColor: colors.primarySoft,
+    flex: 1,
+    height: 6,
+  },
+  goalPoint: {
+    backgroundColor: colors.primaryCTA,
+    borderRadius: radius.pill,
+    height: 14,
+    width: 14,
+  },
+  goalPointTarget: {
+    backgroundColor: colors.surface,
+    borderColor: colors.primaryCTA,
+    borderWidth: 3,
   },
   sectionHeading: {
     alignItems: "center",
@@ -1410,19 +1614,36 @@ const styles = StyleSheet.create({
     height: 7,
     width: "100%",
   },
+  navigationGroup: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
   navigationRow: {
     alignItems: "center",
     backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    borderWidth: 1,
     flexDirection: "row",
     gap: spacing.md,
-    minHeight: 72,
-    padding: spacing.lg,
+    minHeight: 76,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+  },
+  navigationRowDivider: {
+    borderTopColor: colors.border,
+    borderTopWidth: 1,
   },
   navigationRowPressed: {
     backgroundColor: colors.surfaceMuted,
+  },
+  navigationIcon: {
+    alignItems: "center",
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: radius.pill,
+    height: 46,
+    justifyContent: "center",
+    width: 46,
   },
   navigationCopy: {
     flex: 1,
@@ -1633,10 +1854,18 @@ const styles = StyleSheet.create({
     textTransform: "capitalize",
   },
   plan: {
-    color: colors.primary,
+    color: colors.primaryCTA,
     fontSize: typography.heading,
     fontWeight: "900",
     textTransform: "capitalize",
+  },
+  premiumMarker: {
+    alignItems: "center",
+    backgroundColor: colors.accentLavender,
+    borderRadius: radius.pill,
+    height: 40,
+    justifyContent: "center",
+    width: 40,
   },
   meta: {
     color: colors.textMuted,

@@ -22,6 +22,8 @@
 
 > 2026-08-11 · Status: PENDING_USER_TEST · Scope: ten-state owner-reference mobile layout redesign · Source: current mobile code, executed contract checks and Android emulator launch
 
+> 2026-08-16 · Status: PENDING_USER_TEST · Scope: Profile-to-Settings root Stack navigation remediation · Source: current mobile code and executed TypeScript/iOS bundle checks
+
 ## Ma trận
 
 | Feature/Bug | Scenario | Environment | Expected | Verification level | Result | Date |
@@ -57,6 +59,7 @@
 | Mobile design system/dark mode | Semantic tokens, persisted light/dark setting, canonical tab order, Vietnamese fallback and native color resources | Local Node/Expo/Android Gradle | Type/i18n/quota/subscription contracts không regression; Android resources hợp lệ | `AUTOMATED_TESTED` | `PASS`: `typecheck`, `i18n:check`, `ui:check`, `subscription:check`, `quota:check`, Expo config, `:app:processDebugResources`; visual/device UAT pending | 2026-08-11 |
 | `BUG-2026-004` adaptive color compatibility | JS bundle mới chạy trên Android development build chưa chứa `theme_*` resources | Source contract + local Node/Android Gradle | Mỗi adaptive token có fallback resource resolvable; binary mới vẫn có light/dark resources đầy đủ | `AUTOMATED_TESTED` | `PASS`: `theme:check` xác nhận 18 resources; `typecheck`, `i18n:check`, `ui:check`; `:app:processDebugResources` BUILD SUCCESSFUL. Device Reload pending | 2026-08-11 |
 | Owner-reference mobile layouts | Home, Add Food, Diary, Scan empty/result/success, Recipe list/create/confirm/detail | Source review + Android bundle/emulator | Hierarchy/layout matches reference without changing API/quota/payment behavior | `STATIC_CHECKED` | Code, six contract checks and Expo Android export PASS; emulator launch has no `ColorPropConverter` crash but authenticated visual/pixel UAT is pending; full APK build stopped by host JVM memory exhaustion | 2026-08-11 |
+| `BUG-2026-005` Settings navigation | Profile gear → root `/settings` → native Back/swipe-back | TypeScript + Expo Router iOS export | Settings is not a hidden tab; route bundles and preserves safe area | `AUTOMATED_TESTED` | `typecheck`, `i18n:check` PASS; iOS export PASS (`3174` modules). Device tap/back UAT pending | 2026-08-16 |
 
 ## Evidence rules áp dụng
 

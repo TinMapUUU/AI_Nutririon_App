@@ -92,6 +92,15 @@
 - Evidence là `AUTOMATED_TESTED`, không phải RevenueCat/device runtime. Development Build cần test active Monthly/Annual/Lifetime, unknown state, manage/cancel, expiration unlock, first purchase và restore.
 - PAY-01 giữ runtime verification boundary chưa đóng; không tạo Success record.
 
+## Settings navigation evidence · 2026-08-16
+
+> 2026-08-16 · Status: PENDING_USER_TEST · Scope: Profile-to-Settings root Stack navigation · Source: user-reported failure, current Expo Router tree and executed local checks
+
+- Settings được chuyển khỏi hidden tab sang root `/settings`; Profile gear push route này và root Stack giữ slide/swipe-back trên iOS.
+- Settings áp dụng safe-area top/bottom; vùng chạm bánh răng tăng lên 48×48.
+- `npm.cmd run typecheck` và `npm.cmd run i18n:check`: PASS. Expo iOS export: PASS, `3174` modules.
+- Nhấn bánh răng, xác nhận giao diện hiển thị và thử Back/swipe-back trên thiết bị vẫn `PENDING_USER_TEST`.
+
 ## Nguồn legacy được bảo toàn
 
 - [Legacy conventions](../_archive/legacy-2026-07-29/06-conventions.md) là historical workflow/runbook source. Wiki Gate và test evidence hiện hành phải theo owner pages, không theo mapping flat-wiki cũ.

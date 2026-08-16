@@ -105,6 +105,7 @@ export const colors = {
   background: adaptiveColor("theme_background", palette.light.background, palette.dark.background),
   surface: adaptiveColor("theme_surface", palette.light.surface, palette.dark.surface),
   surfaceMuted: adaptiveColor("theme_primary_soft", palette.light.primarySoft, palette.dark.primarySoft),
+  primarySoft: adaptiveColor("theme_primary_soft", palette.light.primarySoft, palette.dark.primarySoft),
   primary: adaptiveColor("theme_primary", palette.light.primary, palette.dark.primary),
   primaryCTA: adaptiveColor("theme_primary_cta", palette.light.primaryCTA, palette.dark.primaryCTA),
   primaryDark: adaptiveColor("theme_primary_cta", palette.light.primaryCTA, palette.dark.primaryCTA),

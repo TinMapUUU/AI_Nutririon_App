@@ -525,20 +525,47 @@ export default function ScanScreen() {
             <View style={styles.scanCounter}><Text style={styles.scanCounterText}>⚡ {t("diary:scan.remainingScans", { count: remainingScans })}</Text></View>
           ) : null}
           <View style={styles.placeholder}>
-            {imageUri ? <Image source={{ uri: imageUri }} style={styles.preview} /> : (
+            {imageUri ? (
+              <Image source={{ uri: imageUri }} style={styles.preview} />
+            ) : (
               <>
                 <View style={styles.placeholderIcon}><Utensils color={colors.primaryCTA} size={42} /></View>
                 <Text style={styles.placeholderTitle}>{t("diary:scan.noImage")}</Text>
                 <Text style={styles.placeholderText}>{activeLanguage === "en" ? "Take or upload a meal photo for AI nutrition analysis." : "Chụp hoặc tải ảnh lên để AI phân tích dinh dưỡng."}</Text>
               </>
             )}
-            {showScanLoading ? <View style={styles.scanLoading}><ActivityIndicator color={colors.primary} /><Text style={styles.scanLoadingText}>{t("diary:scan.identifying")}</Text></View> : null}
+            {showScanLoading ? (
+              <View
+                accessibilityLabel={activeLanguage === "en" ? "AI is analyzing the meal" : "AI đang phân tích món ăn"}
+                accessibilityLiveRegion="polite"
+                accessibilityRole="progressbar"
+                style={styles.scanLoading}
+              >
+                <View pointerEvents="none" style={styles.scanLoadingBackdrop} />
+                <View style={styles.scanLoadingCard}>
+                  <View style={styles.scanLoadingIcon}>
+                    <Sparkles color={colors.primaryCTA} size={22} />
+                  </View>
+                  <ActivityIndicator color={colors.primaryCTA} size="large" />
+                  <Text style={styles.scanLoadingTitle}>
+                    {activeLanguage === "en" ? "AI is analyzing your meal" : "AI đang phân tích món ăn"}
+                  </Text>
+                  <Text style={styles.scanLoadingDescription}>
+                    {activeLanguage === "en"
+                      ? "Estimating calories and nutrition..."
+                      : "Đang ước tính calo và dinh dưỡng..."}
+                  </Text>
+                </View>
+              </View>
+            ) : null}
           </View>
           {errorMessage ? <View style={styles.errorCard}><Text style={styles.error}>{errorMessage}</Text><Button loading={isLoading} onPress={handleRetry} title={t("common:actions.retry")} variant="secondary" /></View> : null}
-          <View style={styles.emptyActions}>
-            <Button icon={<Camera color={colors.ctaText} size={22} />} loading={isLoading} onPress={() => pickImage("camera")} title={t("diary:scan.camera")} />
-            <Button icon={<ImagePlus color={colors.primaryCTA} size={22} />} loading={isLoading} onPress={() => pickImage("library")} title={t("diary:scan.library")} variant="secondary" />
-          </View>
+          {!showScanLoading ? (
+            <View style={styles.emptyActions}>
+              <Button icon={<Camera color={colors.ctaText} size={22} />} loading={isLoading} onPress={() => pickImage("camera")} title={t("diary:scan.camera")} />
+              <Button icon={<ImagePlus color={colors.primaryCTA} size={22} />} loading={isLoading} onPress={() => pickImage("library")} title={t("diary:scan.library")} variant="secondary" />
+            </View>
+          ) : null}
         </View>
       )}
       <PaywallModal visible={quotaExhausted !== null} quota={quotaExhausted} onClose={handleClosePaywall} onUpgrade={handleUpgrade} />
@@ -598,9 +625,9 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   preview: {
-    width: "100%",
-    height: "100%",
-    borderRadius: radius.lg,
+  width: "100%",
+  aspectRatio: 4 / 3,
+  borderRadius: radius.lg,
   },
   placeholder: {
     width: "100%",
@@ -638,20 +665,49 @@ const styles = StyleSheet.create({
     maxWidth: 330,
   },
   scanLoading: {
-    minHeight: 48,
-    borderRadius: radius.sm,
-    backgroundColor: colors.background,
-    borderWidth: 1,
-    borderColor: colors.border,
-    flexDirection: "row",
+    ...StyleSheet.absoluteFillObject,
     alignItems: "center",
     justifyContent: "center",
-    gap: spacing.sm,
+    padding: spacing.xl,
   },
-  scanLoadingText: {
-    color: colors.textMuted,
+  scanLoadingBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: colors.surface,
+    opacity: 0.58,
+  },
+  scanLoadingCard: {
+    width: "100%",
+    maxWidth: 300,
+    minHeight: 220,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.md,
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.xl,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  scanLoadingIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surfaceMuted,
+  },
+  scanLoadingTitle: {
+    color: colors.textPrimary,
+    fontSize: typography.subheading,
+    fontWeight: "900",
+    textAlign: "center",
+  },
+  scanLoadingDescription: {
+    color: colors.textSecondary,
     fontSize: typography.body,
-    fontWeight: "800",
+    lineHeight: 22,
+    textAlign: "center",
   },
   buttonRow: {
     flexDirection: "row",

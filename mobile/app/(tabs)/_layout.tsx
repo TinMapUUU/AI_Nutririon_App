@@ -3,7 +3,7 @@ import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { BookOpen, CalendarDays, Camera, Home, UserRound } from "lucide-react-native";
 
-import { colors } from "@/constants/theme";
+import { colors, radius } from "@/constants/theme";
 import { useAuthStore } from "@/stores/authStore";
 
 export default function TabsLayout() {
@@ -32,14 +32,22 @@ export default function TabsLayout() {
         animation: "fade",
         headerShown: false,
         lazy: true,
+        tabBarActiveBackgroundColor: colors.surfaceMuted,
         tabBarActiveTintColor: colors.primaryCTA,
         tabBarInactiveTintColor: colors.textMuted,
+        tabBarItemStyle: {
+          borderRadius: radius.lg,
+          marginHorizontal: 2,
+          marginVertical: 5,
+          minHeight: 52,
+        },
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
-          height: 72,
-          paddingBottom: 10,
-          paddingTop: 10,
+          height: 76,
+          paddingBottom: 8,
+          paddingHorizontal: 4,
+          paddingTop: 4,
         },
         tabBarLabelStyle: {
           fontSize: 11,
@@ -80,12 +88,6 @@ export default function TabsLayout() {
         options={{
           title: t("tabs.profile"),
           tabBarIcon: ({ color, size }) => <UserRound color={color} size={size} />,
-        }}
-      />
-      <Tabs.Screen
-        name="settings"
-        options={{
-          href: null,
         }}
       />
     </Tabs>

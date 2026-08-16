@@ -12,6 +12,8 @@
 
 > 2026-08-11 · Status: PENDING_USER_TEST · Scope: Daily Overview card redesign (270° arc progress gauge, weekday strip T2–T6, macro bars for Protein/Carb/Fat) · Source: current Expo implementation, TypeScript static checks
 
+> 2026-08-16 · Status: PENDING_USER_TEST · Scope: Settings root Stack navigation and native Back behavior · Source: current Expo Router tree and executed TypeScript/iOS bundle checks
+
 ## Screens và entry points
 
 | Entry/screen | Responsibility | API/state boundary |
@@ -25,9 +27,9 @@
 | `mobile/app/(tabs)/profile.tsx` | Hiển thị current plan/quota; active hoặc unknown subscription chuyển về safe paywall thay vì web checkout | `useUsageStore`, `GET /usage/summary`, `subscriptionStore` |
 | `mobile/app/(tabs)/scan.tsx` | Empty scan, hero result sheet and saved-success states; preserves quota/paywall/confirm behavior | `getAIQuotaExhaustedDetail`, `PaywallModal` web hoặc `/paywall` native |
 | `mobile/app/(tabs)/recipes.tsx` | Image-card list, create screen, dish confirmation and structured recipe detail; preserves generate/optimize/save/pin | Shared `recipe_ai` pool; `useUsageStore` |
-| `mobile/app/(tabs)/settings.tsx` | Language, global light/dark appearance, policy links and sign-out | `authStore.setLocale/signOut`, `themeStore`, i18n |
+| `mobile/app/settings.tsx` | Root Stack child for language, global light/dark appearance, policy links and sign-out | `authStore.setLocale/signOut`, `themeStore`, i18n |
 | `mobile/app/paywall.tsx` | Render current product/lifecycle, lock active/unknown purchase, manage plan, purchase/restore khi eligible | RevenueCat store + generated `quotaPolicy` |
-| `mobile/app/(tabs)/_layout.tsx` | Tab-level auth/onboarding guard and visible/hidden tab configuration | Supabase session + backend user state |
+| `mobile/app/(tabs)/_layout.tsx` | Tab-level auth/onboarding guard and five canonical visible tabs | Supabase session + backend user state |
 
 ## Component/module
 
@@ -63,10 +65,10 @@
 ## Navigation
 
 - No session allows Login/Register, email verification and password-recovery entry routes. Recovery session stays on Reset Password; other sessions without completed backend profile go to Onboarding, and onboarded auth routes redirect to tabs.
-- Main tabs follow the fixed order Home → Diary → Scan → Recipe → Profile. Settings is hidden from tab bar but reachable from Profile; Paywall is a root modal route.
+- Main tabs follow the fixed order Home → Diary → Scan → Recipe → Profile. Settings is a root Stack child reached from Profile; Paywall is a root modal route.
 - Native Scan/Recipes quota exhaustion opens `/paywall`; web Scan keeps `PaywallModal` and directs to Profile/checkout behavior.
 - Profile and Paywall can retry `refreshUsage`; purchase/restore refreshes usage after backend sync.
-- Settings remains a hidden tab route and is unrelated to quota enforcement.
+- Settings uses `/settings`, native Back/swipe-back and safe-area padding; it remains unrelated to quota enforcement.
 - Root tab screens do not render a fake Back action; sub/detail screens use Back, while modal sheets retain their close interaction.
 
 ## Theme và localization baseline

@@ -1,0 +1,20 @@
+[33m4f62551[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmaster[m[33m, [m[1;31morigin/master[m[33m, [m[1;31morigin/HEAD[m[33m)[m fix bug gradle android
+[33mef19e24[m cập nhật macro
+[33mc0494d0[m chỉnh UI tổng thế
+[33m3b51053[m Bugs Fixed before des UI
+[33m6518a9a[m cập nhật xử lý gia hạn gói
+[33m5a69048[m triển khai MVP không hổ trợ đổi gói đối với người dùng đã đăng ký
+[33ma8e3d7c[m sync wiki after redis
+[33ma4f7f9f[m Merge pull request #1 from TinMapUUU/fix/ai-rate-limit-ci
+[33m2330122[m[33m ([m[1;31morigin/fix/ai-rate-limit-ci[m[33m, [m[1;32mfix/ai-rate-limit-ci[m[33m)[m fix: thực thi giới hạn tốc độ Redis trên các tuyến AI
+[33me21750e[m Merge pull request #2 from TinMapUUU/fix/backend-ruff-baseline
+[33m4a41c33[m[33m ([m[1;31morigin/fix/backend-ruff-baseline[m[33m, [m[1;32mfix/backend-ruff-baseline[m[33m)[m fix: giải quyết các lỗi Ruff phụ trợ hiện có
+[33m855ea69[m .
+[33m5e5a650[m fix(rate-limit): thực thi hết hạn và hồi quy Redis
+[33m84f33ab[m chore(wiki): enforce markdown sync and qa mapping
+[33mec482ff[m update agent
+[33m7ad3f13[m Wiki: ghi lại bản sửa lỗi bảo mật đồng bộ hóa xác thực
+[33m2abde65[m fix(auth): liên kết đồng bộ hóa xác thực với danh tính đã được xác minh Add
+[33m7527cc2[m Merge branch 'wiki/controlled-archive'
+[33me3bb43f[m[33m ([m[1;32mwiki/controlled-archive[m[33m)[m docs: archive migrated legacy wiki pages
+[33mc9cc523[m docs: remove duplicate bootstrap wiki root

@@ -387,7 +387,7 @@ async def _scan_food_impl(
         scan = AIScan(
             id=str(uuid.uuid4()),
             user_id=current_user.id,
-            image_url=image_data_url[:100],
+            image_url=image_data_url,
             model_used=model_used,
             confidence=result.confidence,
             inference_time_ms=inference_time_ms,
@@ -463,6 +463,7 @@ async def confirm_scan(
             protein_total_g=food.protein_g * multiplier,
             carbs_total_g=food.carbs_g * multiplier,
             fat_total_g=food.fat_g * multiplier,
+            image_url=scan.image_url,
             logged_at=logged_at,
         )
         db.add(log)

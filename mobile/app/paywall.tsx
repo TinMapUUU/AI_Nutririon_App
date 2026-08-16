@@ -12,7 +12,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import { Check, Crown, X } from "lucide-react-native";
+import { Check, Crown, Sparkles, X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import type { PurchasesPackage } from "react-native-purchases";
 
@@ -155,12 +155,18 @@ export default function PaywallScreen() {
     restorePurchases,
     willRenew,
   } = useSubscriptionStore();
-  const refreshUsage = useUsageStore((state) => state.refreshUsage);
+  const {
+    error: usageError,
+    isLoading: usageLoading,
+    refreshUsage,
+    summary: usageSummary,
+  } = useUsageStore();
   const [selectedProductId, setSelectedProductId] =
     useState<PremiumProductId>("premium_annual");
   const [isPurchasing, setIsPurchasing] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
   const [offeringUnavailable, setOfferingUnavailable] = useState(false);
+  const [showPlanComparison, setShowPlanComparison] = useState(false);
   const purchaseLockRef = useRef(false);
   const restoreLockRef = useRef(false);
 
@@ -203,6 +209,13 @@ export default function PaywallScreen() {
       setSelectedProductId(currentPlanProductId);
     }
   }, [currentPlanProductId]);
+
+  useEffect(() => {
+    if (!backendUserId || !isPremium || usageSummary || usageLoading) {
+      return;
+    }
+    void refreshUsage();
+  }, [backendUserId, isPremium, refreshUsage, usageLoading, usageSummary]);
 
   useEffect(() => {
     if (!__DEV__ || !currentOffering) {
@@ -624,12 +637,140 @@ export default function PaywallScreen() {
   const selectedPackageUnavailable =
     nativeAvailable && !selectedProduct.store.revenueCatPackage;
 
+  const currentProduct =
+    productCards.find((product) => product.productId === currentPlanProductId) ??
+    selectedProduct;
+  const locale = i18n.resolvedLanguage ?? i18n.language ?? "vi";
+  const isEnglish = locale.startsWith("en");
+  const usageResetLabel = usageSummary?.reset_at
+    ? formatSubscriptionDate(usageSummary.reset_at, locale)
+    : null;
+  const comparePlansLabel = isEnglish ? "Compare plans" : "So sánh các gói";
+  const hideComparisonLabel = isEnglish ? "Hide plan comparison" : "Ẩn so sánh gói";
+
+  const planChooser = (
+    <>
+      <View style={styles.hero}>
+        <View style={styles.heroIcon}>
+          <Sparkles color={colors.lavenderText} size={24} />
+        </View>
+        <Text style={styles.heroTitle}>{t("paywall.choosePlan")}</Text>
+        <Text style={styles.heroSubtitle}>{t("paywall.nativeSubtitle")}</Text>
+      </View>
+
+      <View>
+        <Text style={styles.sectionTitle}>{t("paywall.choosePlan")}</Text>
+        {showPackageSkeleton ? (
+          <View style={[styles.productList, isWide ? styles.productListWide : null]}>
+            {PAYWALL_PLANS.map((plan) => (
+              <View
+                key={plan.productId}
+                style={[styles.packageSkeleton, isWide ? styles.productCardWide : null]}
+              />
+            ))}
+          </View>
+        ) : (
+          <View style={[styles.productList, isWide ? styles.productListWide : null]}>
+            {productCards.map((product) => {
+              const selected = product.productId === selectedProductId;
+              const current = product.productId === currentPlanProductId;
+              return (
+                <Pressable
+                  accessibilityRole="radio"
+                  accessibilityState={{
+                    checked: selected,
+                    disabled: purchaseActionsLocked,
+                  }}
+                  disabled={purchaseActionsLocked}
+                  key={product.productId}
+                  onPress={() => setSelectedProductId(product.productId)}
+                  style={[
+                    styles.productCard,
+                    isWide ? styles.productCardWide : null,
+                    current ? styles.productCardCurrent : null,
+                    selected ? styles.productCardSelected : null,
+                  ]}
+                >
+                  <View style={styles.productHeader}>
+                    <View style={styles.productTitleWrap}>
+                      <Text style={styles.productTitle}>
+                        {t(`paywall.packages.${product.key}.title`)}
+                      </Text>
+                      <View style={styles.badgeRow}>
+                        {product.badgeKey ? (
+                          <Text style={styles.badge}>
+                            {t(`paywall.badges.${product.badgeKey}`)}
+                          </Text>
+                        ) : null}
+                        {current ? (
+                          <Text style={styles.currentBadge}>
+                            {t("paywall.currentPlanBadge")}
+                          </Text>
+                        ) : null}
+                      </View>
+                    </View>
+                    <View style={[styles.radio, selected ? styles.radioSelected : null]}>
+                      {selected ? <Check color={colors.ctaText} size={14} /> : null}
+                    </View>
+                  </View>
+                  <Text style={styles.price}>
+                    {product.store.price ?? t("paywall.priceUnavailable")}
+                  </Text>
+                  <Text style={styles.billingCycle}>
+                    {t(`paywall.packages.${product.key}.billingCycle`)}
+                  </Text>
+                  {product.key === "annual" && product.store.monthlyEquivalent ? (
+                    <Text style={styles.monthlyEquivalent}>
+                      {t("paywall.monthlyEquivalent", {
+                        price: product.store.monthlyEquivalent,
+                      })}
+                    </Text>
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+      </View>
+
+      <View style={styles.detailPane}>
+        <View style={styles.detailHeading}>
+          <Sparkles color={colors.accentLavender} size={20} />
+          <Text style={styles.detailTitle}>{t("paywall.monthlyAiAllowance")}</Text>
+        </View>
+        {selectedDetails.map((detail) => (
+          <View key={`${selectedProduct.key}-${detail.id}`} style={styles.detailRow}>
+            <View style={styles.detailDot} />
+            <Text style={styles.detailText}>{detail.text}</Text>
+          </View>
+        ))}
+      </View>
+
+      <View style={styles.benefits}>
+        <Text style={styles.sectionTitle}>{t("paywall.featureSection.title")}</Text>
+        {([
+          "adFree",
+          "foodScan",
+          "recipeAi",
+          "advancedDiary",
+        ] as const).map((id) => (
+          <View key={`feature-${id}`} style={styles.benefitRow}>
+            <Check color={colors.primaryCTA} size={18} />
+            <Text style={styles.benefitText}>
+              {t(`paywall.featureSection.features.${id}.title`)}
+            </Text>
+          </View>
+        ))}
+      </View>
+    </>
+  );
+
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.header}>
         <View style={styles.titleRow}>
           <View style={styles.iconWrap}>
-            <Crown color={colors.primary} size={24} />
+            <Crown color={colors.lavenderText} size={24} />
           </View>
           <View style={styles.titleCopy}>
             <Text style={styles.title}>{t("paywall.nativeTitle")}</Text>
@@ -639,7 +780,7 @@ export default function PaywallScreen() {
         <Pressable
           accessibilityLabel={t("actions.close", { ns: "common" })}
           accessibilityRole="button"
-          onPress={() => router.back()}
+          onPress={closePaywall}
           style={styles.closeButton}
         >
           <X color={colors.text} size={20} />
@@ -661,185 +802,175 @@ export default function PaywallScreen() {
           </View>
         ) : null}
 
-        <View style={styles.benefits}>
-          <Text style={styles.sectionTitle}>{t("paywall.featureSection.title")}</Text>
-          {([
-            "adFree",
-            "foodScan",
-            "recipeAi",
-            "advancedDiary",
-          ] as const).map((id) => (
-            <View key={`feature-${id}`} style={styles.benefitRow}>
-              <Check color={colors.primary} size={18} />
-              <Text style={styles.benefitText}>
-                {t(`paywall.featureSection.features.${id}.title`)}
-              </Text>
-            </View>
-          ))}
-        </View>
-
-        <View>
-          <Text style={styles.sectionTitle}>{t("paywall.choosePlan")}</Text>
-          {showPackageSkeleton ? (
-            <View style={[styles.productList, isWide ? styles.productListWide : null]}>
-              {PAYWALL_PLANS.map((plan) => (
-                <View
-                  key={plan.productId}
-                  style={[styles.packageSkeleton, isWide ? styles.productCardWide : null]}
-                />
-              ))}
-            </View>
-          ) : (
-            <View style={[styles.productList, isWide ? styles.productListWide : null]}>
-              {productCards.map((product) => {
-                const selected = product.productId === selectedProductId;
-                const current = product.productId === currentPlanProductId;
-                return (
-                  <Pressable
-                    accessibilityRole="radio"
-                    accessibilityState={{
-                      checked: selected,
-                      disabled: purchaseActionsLocked,
-                    }}
-                    disabled={purchaseActionsLocked}
-                    key={product.productId}
-                    onPress={() => setSelectedProductId(product.productId)}
-                    style={[
-                      styles.productCard,
-                      isWide ? styles.productCardWide : null,
-                      current ? styles.productCardCurrent : null,
-                      selected ? styles.productCardSelected : null,
-                    ]}
-                  >
-                    <View style={styles.productHeader}>
-                      <View style={styles.productTitleWrap}>
-                        <Text style={styles.productTitle}>
-                          {t(`paywall.packages.${product.key}.title`)}
-                        </Text>
-                        {product.badgeKey ? (
-                          <Text style={styles.badge}>
-                            {t(`paywall.badges.${product.badgeKey}`)}
-                          </Text>
-                        ) : null}
-                        {current ? (
-                          <Text style={styles.currentBadge}>
-                            {t("paywall.currentPlanBadge")}
-                          </Text>
-                        ) : null}
-                      </View>
-                      <View style={[styles.radio, selected ? styles.radioSelected : null]}>
-                        {selected ? <Check color={colors.ctaText} size={14} /> : null}
-                      </View>
-                    </View>
-                    <Text style={styles.price}>
-                      {product.store.price ?? t("paywall.priceUnavailable")}
-                    </Text>
-                    <Text style={styles.billingCycle}>
-                      {t(`paywall.packages.${product.key}.billingCycle`)}
-                    </Text>
-                    {product.key === "annual" && product.store.monthlyEquivalent ? (
-                      <Text style={styles.monthlyEquivalent}>
-                        {t("paywall.monthlyEquivalent", {
-                          price: product.store.monthlyEquivalent,
-                        })}
-                      </Text>
-                    ) : null}
-                  </Pressable>
-                );
-              })}
-            </View>
-          )}
-        </View>
-
-        <View style={styles.detailPane}>
-          <Text style={styles.detailTitle}>{t("paywall.monthlyAiAllowance")}</Text>
-          {selectedDetails.map((detail) => (
-            <View key={`${selectedProduct.key}-${detail.id}`} style={styles.detailRow}>
-              <View style={styles.detailDot} />
-              <Text style={styles.detailText}>{detail.text}</Text>
-            </View>
-          ))}
-        </View>
-
         {isPremium ? (
-          <View style={styles.syncBanner}>
-            <Text style={styles.syncText}>
-              {t("paywall.activePlanMessage", { plan: currentPlanLabel })}
-            </Text>
-            {activeLifecycleMessage ? (
-              <Text style={styles.syncText}>{activeLifecycleMessage}</Text>
+          <>
+            <View style={styles.currentPlanCard}>
+              <View style={styles.currentPlanHeader}>
+                <View style={styles.currentPlanCopy}>
+                  <Text style={styles.currentPlanEyebrow}>{t("paywall.currentPlanBadge")}</Text>
+                  <Text style={styles.currentPlanTitle}>{currentPlanLabel}</Text>
+                </View>
+                <View style={styles.currentPlanCheck}>
+                  <Check color={colors.ctaText} size={22} />
+                </View>
+              </View>
+
+              <View style={styles.badgeRow}>
+                {currentProduct.badgeKey ? (
+                  <Text style={styles.badge}>
+                    {t(`paywall.badges.${currentProduct.badgeKey}`)}
+                  </Text>
+                ) : null}
+                <Text style={styles.currentBadge}>{t("paywall.currentPlanBadge")}</Text>
+              </View>
+
+              <Text style={styles.currentPlanPrice}>
+                {currentProduct.store.price ?? t("paywall.priceUnavailable")}
+              </Text>
+              <Text style={styles.billingCycle}>
+                {t(`paywall.packages.${currentProduct.key}.billingCycle`)}
+              </Text>
+              {activeLifecycleMessage ? (
+                <Text style={styles.currentPlanLifecycle}>{activeLifecycleMessage}</Text>
+              ) : null}
+            </View>
+
+            <View style={styles.manageUsageCard}>
+              <View style={styles.detailHeading}>
+                <Sparkles color={colors.accentLavender} size={20} />
+                <Text style={styles.detailTitle}>{t("paywall.monthlyAiAllowance")}</Text>
+              </View>
+
+              {!usageSummary && usageLoading ? (
+                <View style={styles.manageUsageSkeleton}>
+                  <View style={styles.manageUsageSkeletonLine} />
+                  <View style={styles.manageUsageSkeletonLine} />
+                </View>
+              ) : usageSummary ? (
+                <>
+                  <QuotaUsageProgress
+                    label={isEnglish ? "Food scans" : "Quét món ăn"}
+                    limit={usageSummary.quotas.nutrition_scan.limit}
+                    used={usageSummary.quotas.nutrition_scan.used}
+                  />
+                  <QuotaUsageProgress
+                    label={isEnglish ? "AI recipes" : "Công thức AI"}
+                    limit={usageSummary.quotas.recipe_ai.limit}
+                    used={usageSummary.quotas.recipe_ai.used}
+                  />
+                  {usageResetLabel ? (
+                    <Text style={styles.usageResetText}>
+                      {isEnglish ? `Resets on ${usageResetLabel}` : `Làm mới vào ${usageResetLabel}`}
+                    </Text>
+                  ) : null}
+                </>
+              ) : (
+                <Pressable accessibilityRole="button" onPress={() => void refreshUsage()}>
+                  <Text style={styles.syncRetry}>
+                    {usageError ?? (isEnglish ? "Reload AI usage" : "Tải lại lượt AI")}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+
+            <View style={styles.lifecycleCard}>
+              <Text style={styles.lifecycleTitle}>{currentPlanLabel}</Text>
+              {activeLifecycleMessage ? (
+                <Text style={styles.lifecycleText}>{activeLifecycleMessage}</Text>
+              ) : null}
+              <Text style={styles.lifecycleText}>{t("paywall.manageSubscriptionHint")}</Text>
+            </View>
+
+            {backendSyncPending ? (
+              <View style={styles.syncBanner}>
+                <Text style={styles.syncText}>{t("paywall.syncingPlan")}</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    void retryBackendSync().then((synced) => {
+                      if (synced) {
+                        void refreshUsage({ silent: true });
+                      }
+                    });
+                  }}
+                >
+                  <Text style={styles.syncRetry}>{t("paywall.retrySync")}</Text>
+                </Pressable>
+              </View>
             ) : null}
-            <Text style={styles.syncText}>{t("paywall.manageSubscriptionHint")}</Text>
-          </View>
-        ) : subscriptionStateUnknown ? (
-          <View style={styles.syncBanner}>
-            <Text style={styles.syncText}>{t("paywall.verifyingPlanMessage")}</Text>
-            <Pressable
-              accessibilityRole="button"
-              disabled={isLoading}
-              onPress={() => void retrySubscriptionVerification()}
-            >
-              <Text style={styles.syncRetry}>{t("paywall.retryVerification")}</Text>
-            </Pressable>
-          </View>
-        ) : null}
 
-        {backendSyncPending ? (
-          <View style={styles.syncBanner}>
-            <Text style={styles.syncText}>{t("paywall.syncingPlan")}</Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                void retryBackendSync().then((synced) => {
-                  if (synced) {
-                    void refreshUsage({ silent: true });
-                  }
-                });
-              }}
-            >
-              <Text style={styles.syncRetry}>{t("paywall.retrySync")}</Text>
-            </Pressable>
-          </View>
-        ) : null}
+            {showPlanComparison ? planChooser : null}
+          </>
+        ) : (
+          <>
+            {subscriptionStateUnknown ? (
+              <View style={styles.syncBanner}>
+                <Text style={styles.syncText}>{t("paywall.verifyingPlanMessage")}</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={isLoading}
+                  onPress={() => void retrySubscriptionVerification()}
+                >
+                  <Text style={styles.syncRetry}>{t("paywall.retryVerification")}</Text>
+                </Pressable>
+              </View>
+            ) : null}
 
-        {offeringUnavailable && nativeAvailable ? (
-          <View style={styles.offeringError}>
-            <Text style={styles.offeringErrorTitle}>{t("paywall.noOfferingTitle")}</Text>
-            <Text style={styles.offeringErrorText}>{t("paywall.noOfferingMessage")}</Text>
-            <Pressable
-              accessibilityRole="button"
-              disabled={isLoading}
-              onPress={() => void retryOfferings()}
-            >
-              <Text style={styles.retryText}>{t("paywall.retry")}</Text>
-            </Pressable>
-          </View>
-        ) : null}
+            {planChooser}
 
+            {offeringUnavailable && nativeAvailable ? (
+              <View style={styles.offeringError}>
+                <Text style={styles.offeringErrorTitle}>{t("paywall.noOfferingTitle")}</Text>
+                <Text style={styles.offeringErrorText}>{t("paywall.noOfferingMessage")}</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={isLoading}
+                  onPress={() => void retryOfferings()}
+                >
+                  <Text style={styles.retryText}>{t("paywall.retry")}</Text>
+                </Pressable>
+              </View>
+            ) : null}
+          </>
+        )}
       </ScrollView>
 
       <View style={styles.footer}>
-        <Button
-          disabled={
-            isBusy ||
-            subscriptionStateUnknown ||
-            (!isPremium &&
-              (selectedIsCurrent ||
-                selectedPackageUnavailable ||
-                showPackageSkeleton))
-          }
-          loading={isPurchasing}
-          onPress={() =>
-            void (isPremium ? handleManageSubscription() : handleSubscribe())
-          }
-          title={purchaseCta}
-        />
+        {isPremium ? (
+          <>
+            <Button
+              onPress={() => setShowPlanComparison((current) => !current)}
+              title={showPlanComparison ? hideComparisonLabel : comparePlansLabel}
+              variant="secondary"
+            />
+            <Button
+              disabled={isBusy}
+              onPress={() => void handleManageSubscription()}
+              title={t("paywall.managePlan")}
+            />
+          </>
+        ) : (
+          <Button
+            disabled={
+              isBusy ||
+              subscriptionStateUnknown ||
+              selectedIsCurrent ||
+              selectedPackageUnavailable ||
+              showPackageSkeleton
+            }
+            loading={isPurchasing}
+            onPress={() => void handleSubscribe()}
+            title={purchaseCta}
+          />
+        )}
+
         {!purchaseActionsLocked ? (
           <>
             <Text style={styles.disclosure}>{disclosure}</Text>
             <Text style={styles.agreement}>{t("paywall.agreementPrefix")}</Text>
           </>
         ) : null}
+
         <View style={styles.legalAgreementLinks}>
           <Pressable
             accessibilityRole="link"
@@ -856,6 +987,7 @@ export default function PaywallScreen() {
           </Pressable>
           <Text style={styles.agreement}>.</Text>
         </View>
+
         <View style={styles.footerLinks}>
           <Pressable
             accessibilityRole="button"
@@ -869,6 +1001,36 @@ export default function PaywallScreen() {
         </View>
       </View>
     </SafeAreaView>
+  );
+}
+
+function QuotaUsageProgress({
+  label,
+  limit,
+  used,
+}: {
+  label: string;
+  limit: number;
+  used: number;
+}) {
+  const safeLimit = Math.max(0, limit);
+  const safeUsed = Math.min(Math.max(0, used), safeLimit);
+  const ratio = safeLimit > 0 ? safeUsed / safeLimit : 0;
+
+  return (
+    <View style={styles.manageUsageRow}>
+      <View style={styles.manageUsageHeader}>
+        <Text style={styles.manageUsageLabel}>{label}</Text>
+        <Text style={styles.manageUsageValue}>{safeUsed}/{safeLimit}</Text>
+      </View>
+      <View
+        accessibilityRole="progressbar"
+        accessibilityValue={{ min: 0, max: safeLimit, now: safeUsed }}
+        style={styles.manageUsageTrack}
+      >
+        <View style={[styles.manageUsageFill, { width: `${ratio * 100}%` }]} />
+      </View>
+    </View>
   );
 }
 
@@ -895,7 +1057,7 @@ const styles = StyleSheet.create({
   },
   iconWrap: {
     alignItems: "center",
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.accentLavender,
     borderRadius: radius.pill,
     height: 44,
     justifyContent: "center",
@@ -975,6 +1137,33 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     lineHeight: 18,
   },
+  hero: {
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+  },
+  heroIcon: {
+    alignItems: "center",
+    backgroundColor: colors.accentLavender,
+    borderRadius: radius.pill,
+    height: 52,
+    justifyContent: "center",
+    width: 52,
+  },
+  heroTitle: {
+    color: colors.primaryCTA,
+    fontSize: typography.title,
+    fontWeight: "900",
+    textAlign: "center",
+  },
+  heroSubtitle: {
+    color: colors.textMuted,
+    fontSize: typography.body,
+    lineHeight: 22,
+    maxWidth: 420,
+    textAlign: "center",
+  },
   benefits: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
@@ -1043,12 +1232,12 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   productCardSelected: {
-    backgroundColor: colors.surfaceMuted,
-    borderColor: colors.primary,
+    backgroundColor: colors.surface,
+    borderColor: colors.primaryCTA,
     borderWidth: 2,
   },
   productCardCurrent: {
-    borderColor: colors.accent,
+    borderColor: colors.primaryCTA,
   },
   productHeader: {
     alignItems: "flex-start",
@@ -1061,15 +1250,21 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: spacing.sm,
   },
+  badgeRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+  },
   productTitle: {
     color: colors.text,
     fontSize: typography.subheading,
     fontWeight: "900",
   },
   badge: {
-    backgroundColor: colors.primaryCTA,
+    backgroundColor: colors.accentLavender,
     borderRadius: radius.pill,
-    color: colors.ctaText,
+    color: colors.lavenderText,
     fontSize: typography.caption,
     flexShrink: 1,
     fontWeight: "900",
@@ -1078,9 +1273,9 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   currentBadge: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.surfaceMuted,
     borderRadius: radius.pill,
-    color: colors.surface,
+    color: colors.primaryCTA,
     flexShrink: 1,
     fontSize: typography.caption,
     fontWeight: "900",
@@ -1156,8 +1351,14 @@ const styles = StyleSheet.create({
     minHeight: 230,
     padding: spacing.lg,
   },
+  detailHeading: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
   detailTitle: {
     color: colors.text,
+    flex: 1,
     fontSize: typography.subheading,
     fontWeight: "900",
   },
@@ -1167,7 +1368,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   detailDot: {
-    backgroundColor: colors.text,
+    backgroundColor: colors.accentLavender,
     borderRadius: radius.pill,
     height: 7,
     marginTop: 7,
@@ -1178,6 +1379,123 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: typography.body,
     lineHeight: 22,
+  },
+  currentPlanCard: {
+    backgroundColor: colors.surface,
+    borderColor: colors.primaryCTA,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    gap: spacing.md,
+    padding: spacing.xl,
+  },
+  currentPlanHeader: {
+    alignItems: "flex-start",
+    flexDirection: "row",
+    gap: spacing.md,
+    justifyContent: "space-between",
+  },
+  currentPlanCopy: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  currentPlanEyebrow: {
+    color: colors.primaryCTA,
+    fontSize: typography.caption,
+    fontWeight: "900",
+    textTransform: "uppercase",
+  },
+  currentPlanTitle: {
+    color: colors.text,
+    fontSize: typography.heading,
+    fontWeight: "900",
+  },
+  currentPlanCheck: {
+    alignItems: "center",
+    backgroundColor: colors.primaryCTA,
+    borderRadius: radius.pill,
+    height: 44,
+    justifyContent: "center",
+    width: 44,
+  },
+  currentPlanPrice: {
+    color: colors.text,
+    fontSize: typography.title,
+    fontWeight: "900",
+  },
+  currentPlanLifecycle: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    lineHeight: 18,
+  },
+  manageUsageCard: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    gap: spacing.lg,
+    padding: spacing.lg,
+  },
+  manageUsageRow: {
+    gap: spacing.sm,
+  },
+  manageUsageHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: spacing.md,
+    justifyContent: "space-between",
+  },
+  manageUsageLabel: {
+    color: colors.text,
+    flex: 1,
+    fontSize: typography.body,
+    fontWeight: "900",
+  },
+  manageUsageValue: {
+    color: colors.primaryCTA,
+    fontSize: typography.caption,
+    fontWeight: "900",
+  },
+  manageUsageTrack: {
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: radius.pill,
+    height: 8,
+    overflow: "hidden",
+  },
+  manageUsageFill: {
+    backgroundColor: colors.primaryCTA,
+    borderRadius: radius.pill,
+    height: "100%",
+  },
+  manageUsageSkeleton: {
+    gap: spacing.md,
+  },
+  manageUsageSkeletonLine: {
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: radius.pill,
+    height: 22,
+  },
+  usageResetText: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    lineHeight: 18,
+  },
+  lifecycleCard: {
+    backgroundColor: colors.surfaceMuted,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    gap: spacing.sm,
+    padding: spacing.lg,
+  },
+  lifecycleTitle: {
+    color: colors.text,
+    fontSize: typography.body,
+    fontWeight: "900",
+  },
+  lifecycleText: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    lineHeight: 18,
   },
   syncBanner: {
     alignItems: "center",

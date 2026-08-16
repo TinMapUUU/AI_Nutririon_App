@@ -12,6 +12,8 @@
 
 > 2026-08-11 · Status: PENDING_USER_TEST · Scope: owner-reference Home, Diary, Scan and Recipe layouts · Source: current mobile implementation and executed static/runtime checks
 
+> 2026-08-16 · Status: PENDING_USER_TEST · Scope: Profile-to-Settings root Stack navigation · Source: current Expo Router tree and executed TypeScript/iOS bundle checks
+
 ## Luồng người dùng
 
 | Flow | Entry | Các bước chính | Code path khi hoàn tất | Failure/recovery | Feature/evidence |
@@ -25,7 +27,7 @@
 | Tạo và lưu recipe | Recipes | Image-card list → create by URL/image → confirm dish → generated detail → optional optimize → save/pin/search | Owned `recipes` record returns to list and may be logged to diary with servings | URL/image validation or AI `422`; structured quota `429` opens paywall; failed AI path refunds reservation | Layout implemented; generate/detail device UAT pending |
 | Subscription lifecycle | Paywall/Profile | Verified free/expired state → purchase; active state → lock packages + manage plan; unknown state → lock + retry; restore giữ luồng riêng | Purchase không tới RevenueCat khi active/unknown; recurring hiển thị renew/expiry; Lifetime không cảnh báo expiry | Provider/backend uncertainty fail closed; switch-plan không hỗ trợ; manage unavailable có safe alert | Owner Test Store observations; local checks PASS; Development Build UAT pending, PAY-01 chưa đóng |
 | Đổi ngôn ngữ | Settings | Load bundled/remote options → update i18n locale → persist profile locale → send `Accept-Language` | Current UI resources and subsequent API locale change | Missing remote pack `404`; bundled `vi`/`en` remain local | i18n source |
-| Đổi giao diện | Profile → Settings | Chọn Sáng/Tối → cập nhật `Appearance` toàn cục → persist `ai_nutrition.theme` → đồng bộ status/navigation bar | Toàn bộ screen dùng semantic token tương ứng; lần mở sau khôi phục lựa chọn | Persist lỗi có safe alert; first-run mặc định Sáng; device visual UAT pending | `typecheck`, Expo config và Android resource compile PASS |
+| Đổi giao diện | Profile → `/settings` | Nhấn bánh răng → root Stack Settings → chọn Sáng/Tối → persist `ai_nutrition.theme` → Back/swipe-back về Profile | Toàn bộ screen dùng semantic token tương ứng; lần mở sau khôi phục lựa chọn | Persist lỗi có safe alert; first-run mặc định Sáng; Settings giữ safe area và native Back | `typecheck`, `i18n:check`, iOS export PASS; device navigation UAT pending |
 
 ## Deadline validation boundary
 

@@ -143,7 +143,6 @@ if (__DEV__) {
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   timeout: 30000,
-  ...(Platform.OS === "web" ? {} : { adapter: "fetch" as const }),
 });
 
 apiClient.interceptors.request.use(async (config) => {

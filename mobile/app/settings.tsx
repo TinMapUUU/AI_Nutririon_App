@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   ArrowLeft,
   KeyRound,
@@ -30,6 +31,7 @@ import { type ThemeMode, useThemeStore } from "@/stores/themeStore";
 
 export default function SettingsScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { i18n, t } = useTranslation(["common", "settings", "errors"]);
   const { backendUser, signOut, isLoading, setLocale } = useAuthStore();
   const themeMode = useThemeStore((state) => state.mode);
@@ -70,7 +72,15 @@ export default function SettingsScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.page}>
+    <ScrollView
+      contentContainerStyle={[
+        styles.page,
+        {
+          paddingBottom: Math.max(insets.bottom, spacing.xl) + spacing.xl,
+          paddingTop: Math.max(insets.top, spacing.lg),
+        },
+      ]}
+    >
       <View style={styles.content}>
         <View style={styles.header}>
           <Button
