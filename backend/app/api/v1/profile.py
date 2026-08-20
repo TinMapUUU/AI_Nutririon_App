@@ -6,8 +6,14 @@ from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.user import User, UserProfile
 from app.models.weight_goal import WeightGoal
-from app.schemas.user import DeadlineValidationRequest, DeadlineValidationResponse, WeightGoalRequest, WeightGoalResponse
-from app.services.calorie_calculator import validate_deadline
+from app.schemas.user import (
+    DeadlineValidationRequest,
+    DeadlineValidationResponse,
+    WeightGoalRecommendationResponse,
+    WeightGoalRequest,
+    WeightGoalResponse,
+)
+from app.services.calorie_calculator import calculate_weight_goal, validate_deadline
 from app.services.weight_goal_service import (
     create_weight_goal_snapshot,
     get_or_create_profile,
@@ -15,6 +21,40 @@ from app.services.weight_goal_service import (
 )
 
 router = APIRouter()
+
+
+@router.post("/weight-goal/recommendation", response_model=WeightGoalRecommendationResponse)
+async def preview_weight_goal_recommendation(
+    body: WeightGoalRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    profile_result = await db.execute(select(UserProfile).where(UserProfile.user_id == current_user.id))
+    profile = profile_result.scalar_one_or_none()
+    height_cm = body.height_cm if body.height_cm is not None else profile.height_cm if profile else None
+    age = get_user_age(current_user)
+
+    if age is None or not current_user.gender or height_cm is None or height_cm <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Complete age, gender, and height before calculating a recommendation",
+        )
+
+    return calculate_weight_goal(
+        gender=current_user.gender,
+        weight_kg=body.weight_kg,
+        height_cm=height_cm,
+        age=age,
+        goal=body.goal,
+        activity_level=body.activity_level,
+        activity_type=body.activity_type,
+        sessions_per_week=body.sessions_per_week,
+        minutes_per_session=body.minutes_per_session,
+        workout_style=body.workout_style,
+        target_weight_kg=body.target_weight_kg,
+        target_date=body.target_date,
+        weekly_rate_kg=body.weekly_goal_kg,
+    )
 
 
 @router.post("/validate-deadline", response_model=DeadlineValidationResponse)

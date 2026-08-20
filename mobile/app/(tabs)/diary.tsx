@@ -14,7 +14,7 @@ import {
   View,
 } from "react-native";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
-import { CalendarDays, Plus, Search, Utensils, X } from "lucide-react-native";
+import { CalendarDays, ChevronDown, ChevronUp, Lock, Plus, Search, Utensils, X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/Button";
@@ -22,14 +22,31 @@ import { CalendarPicker } from "@/components/ui/CalendarPicker";
 import { Card } from "@/components/ui/Card";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import { getApiErrorMessage } from "@/lib/api";
+import { getRecipeDisplayName } from "@/lib/recipe";
 import { useFoodStore } from "@/stores/foodStore";
-import type { FoodLogResponse, FoodSearchResult, MealType } from "@/types/api";
+import { useSubscriptionStore } from "@/stores/subscriptionStore";
+import type { FoodLogResponse, FoodSearchResult, MealType, MicronutrientAmounts } from "@/types/api";
 
 type SheetMode = "search" | "manual";
 
+const FIBER_GOAL_G = 30;
+const MICRONUTRIENT_DEFINITIONS = [
+  { group: "vitamins", key: "vitamin_a_mcg", labelKey: "diary:scan.nutrientLabels.vitaminA", unit: "mcg" },
+  { group: "vitamins", key: "vitamin_c_mg", labelKey: "diary:scan.nutrientLabels.vitaminC", unit: "mg" },
+  { group: "vitamins", key: "vitamin_d_mcg", labelKey: "diary:scan.nutrientLabels.vitaminD", unit: "mcg" },
+  { group: "vitamins", key: "vitamin_e_mg", labelKey: "diary:scan.nutrientLabels.vitaminE", unit: "mg" },
+  { group: "vitamins", key: "vitamin_b12_mcg", labelKey: "diary:scan.nutrientLabels.vitaminB12", unit: "mcg" },
+  { group: "minerals", key: "calcium_mg", labelKey: "diary:scan.nutrientLabels.calcium", unit: "mg" },
+  { group: "minerals", key: "iron_mg", labelKey: "diary:scan.nutrientLabels.iron", unit: "mg" },
+  { group: "minerals", key: "magnesium_mg", labelKey: "diary:scan.nutrientLabels.magnesium", unit: "mg" },
+  { group: "minerals", key: "potassium_mg", labelKey: "diary:scan.nutrientLabels.potassium", unit: "mg" },
+  { group: "minerals", key: "zinc_mg", labelKey: "diary:scan.nutrientLabels.zinc", unit: "mg" },
+  { group: "minerals", key: "phosphorus_mg", labelKey: "diary:scan.nutrientLabels.phosphorus", unit: "mg" },
+] as const;
+
 function getFoodName(log: FoodLogResponse, locale: string, deletedRecipeLabel: string): string {
   if (log.recipe) {
-    return log.recipe.label ?? log.recipe.name ?? "Recipe";
+    return getRecipeDisplayName(log.recipe, locale, deletedRecipeLabel);
   }
   if (log.food) {
     return (locale.startsWith("en") ? log.food.name || log.food.name_vi : log.food.name_vi || log.food.name) ?? deletedRecipeLabel;
@@ -67,6 +84,10 @@ function getMealLabel(mealType: MealType | null, mealSections: Array<{ label: st
   return mealSections.find((section) => section.value === mealType)?.label ?? "";
 }
 
+function getMealMacroTotal(logs: FoodLogResponse[], key: "protein_total_g" | "carbs_total_g" | "fat_total_g"): number {
+  return logs.reduce((total, log) => total + Number(log[key] ?? 0), 0);
+}
+
 function getDefaultQuantity(food: FoodSearchResult): number {
   const servingSize = Number(food.serving_size_g ?? 0);
   return Number.isFinite(servingSize) && servingSize > 0 ? servingSize : 100;
@@ -100,6 +121,42 @@ function getMealEmoji(mealType: MealType): string {
     snack: "🍎",
   };
   return emoji[mealType];
+}
+
+function getProgressColor(value: number, goal?: number): string {
+  if (!goal || goal <= 0 || value / goal < 0.8) return colors.success;
+  if (value / goal <= 1) return colors.primaryCTA;
+  return colors.accent;
+}
+
+function NutrientProgressRow({
+  label,
+  value,
+  goal,
+  unit,
+}: {
+  label: string;
+  value: number;
+  goal?: number;
+  unit: string;
+}) {
+  const ratio = goal && goal > 0 ? value / goal : 0;
+  const width = `${Math.round(Math.min(Math.max(ratio, 0), 1) * 100)}%` as `${number}%`;
+  return (
+    <View style={styles.nutrientRow}>
+      <View style={styles.nutrientRowHeader}>
+        <Text style={styles.nutrientLabel}>{label}</Text>
+        <Text style={styles.nutrientValue}>
+          {formatNumber(value)}{goal ? ` / ${formatNumber(goal)}` : ""} {unit}
+        </Text>
+      </View>
+      {goal ? (
+        <View style={styles.nutrientTrack}>
+          <View style={[styles.nutrientFill, { backgroundColor: getProgressColor(value, goal), width }]} />
+        </View>
+      ) : null}
+    </View>
+  );
 }
 
 export default function DiaryScreen() {
@@ -155,6 +212,10 @@ export default function DiaryScreen() {
     { label: t("diary:meals.snack"), value: "snack" },
   ];
   const deletedRecipeLabel = t("diary:screen.deletedRecipe");
+  const isPremium = useSubscriptionStore((state) => state.isPremium || state.backendEntitled);
+  const [expandedMeals, setExpandedMeals] = useState<MealType[]>([]);
+  const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
+  const [isSummaryExpanded, setIsSummaryExpanded] = useState(true);
 
   const load = useCallback(async (force = false) => {
     if (force || shouldRefetchDailySummary(selectedDateRef.current)) {
@@ -193,6 +254,7 @@ export default function DiaryScreen() {
 
   useEffect(() => {
     selectedDateRef.current = selectedDate;
+    setExpandedLogId(null);
   }, [selectedDate]);
 
   useEffect(() => {
@@ -426,6 +488,33 @@ export default function DiaryScreen() {
       : 0;
   const errorMessage = error ? getApiErrorMessage(error) : null;
   const isInitialLoading = isLoading && !dailySummary;
+  const referenceGoals = dailySummary?.reference_goals ?? {};
+  const getMicronutrientRows = (
+    vitamins: MicronutrientAmounts | null | undefined,
+    minerals: MicronutrientAmounts | null | undefined,
+  ) => MICRONUTRIENT_DEFINITIONS.flatMap((definition) => {
+    const source = definition.group === "vitamins" ? vitamins : minerals;
+    const value = source?.[definition.key];
+    return typeof value === "number" && Number.isFinite(value)
+      ? [{
+          key: definition.key,
+          label: t(definition.labelKey),
+          unit: definition.unit,
+          value,
+          goal: referenceGoals[definition.key],
+        }]
+      : [];
+  });
+  const dailyMicronutrientRows = getMicronutrientRows(
+    dailySummary?.total_vitamins,
+    dailySummary?.total_minerals,
+  );
+  const dailyMacroRows = [
+    { key: "protein", label: t("common:nutrition.protein"), value: dailySummary?.total_protein_g ?? 0, goal: dailySummary?.protein_goal_g ?? undefined },
+    { key: "carbs", label: t("common:nutrition.carbs"), value: dailySummary?.total_carbs_g ?? 0, goal: dailySummary?.carbs_goal_g ?? undefined },
+    { key: "fat", label: t("common:nutrition.fat"), value: dailySummary?.total_fat_g ?? 0, goal: dailySummary?.fat_goal_g ?? undefined },
+    { key: "fiber", label: t("diary:screen.fiber"), value: dailySummary?.total_fiber_g ?? 0, goal: FIBER_GOAL_G },
+  ];
 
   return (
     <>
@@ -462,10 +551,15 @@ export default function DiaryScreen() {
           {mealSections.map((section) => {
             const sectionLogs = logs.filter((log) => log.meal_type === section.value);
             const sectionCalories = getMealTotal(sectionLogs);
+            const isExpanded = expandedMeals.includes(section.value);
 
             return (
               <View key={section.value} style={styles.mealSection}>
-                <View style={styles.mealHeader}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setExpandedMeals((current) => current.includes(section.value) ? current.filter((item) => item !== section.value) : [...current, section.value])}
+                  style={styles.mealHeader}
+                >
                   <View style={styles.mealHeadingRow}>
                     <Text style={styles.mealEmoji}>{getMealEmoji(section.value)}</Text>
                     <Text style={styles.mealTitle}>{section.label}</Text>
@@ -473,34 +567,78 @@ export default function DiaryScreen() {
                       <Text style={styles.mealTotal}>{Math.round(sectionCalories)} kcal</Text>
                     ) : null}
                   </View>
-                </View>
+                  {isExpanded ? <ChevronUp color={colors.textMuted} size={20} /> : <ChevronDown color={colors.textMuted} size={20} />}
+                </Pressable>
+
+                {isExpanded && sectionLogs.length ? (
+                  <View style={styles.mealMacros}>
+                    <Text style={styles.macroText}>P {Math.round(getMealMacroTotal(sectionLogs, "protein_total_g"))}g</Text>
+                    <Text style={styles.macroText}>C {Math.round(getMealMacroTotal(sectionLogs, "carbs_total_g"))}g</Text>
+                    <Text style={styles.macroText}>F {Math.round(getMealMacroTotal(sectionLogs, "fat_total_g"))}g</Text>
+                  </View>
+                ) : null}
 
                 {sectionLogs.length ? (
                   <View style={styles.foodList}>
                     {sectionLogs.map((log) => {
                       const imageUrl = log.image_url ?? log.recipe?.image_url ?? log.food?.image_url;
+                      const isLogExpanded = expandedLogId === log.id;
+                      const itemMicronutrientRows = getMicronutrientRows(log.vitamins, log.minerals);
+                      const itemMacroRows = [
+                        { key: "protein", label: t("common:nutrition.protein"), value: log.protein_total_g, goal: dailySummary?.protein_goal_g ?? undefined },
+                        { key: "carbs", label: t("common:nutrition.carbs"), value: log.carbs_total_g, goal: dailySummary?.carbs_goal_g ?? undefined },
+                        { key: "fat", label: t("common:nutrition.fat"), value: log.fat_total_g, goal: dailySummary?.fat_goal_g ?? undefined },
+                        { key: "fiber", label: t("diary:screen.fiber"), value: log.fiber_total_g ?? 0, goal: FIBER_GOAL_G },
+                      ];
                       return (
-                        <Pressable
-                          accessibilityHint={t("diary:accessibility.longPressDelete")}
-                          accessibilityRole="button"
-                          delayLongPress={450}
-                          key={log.id}
-                          onLongPress={() => confirmDeleteLog(log)}
-                          style={({ pressed }) => [styles.foodRow, pressed ? styles.foodRowPressed : null]}
-                        >
-                          {imageUrl ? (
-                            <Image source={{ uri: imageUrl }} style={styles.foodImage} />
-                          ) : (
-                            <View style={styles.foodImageFallback}>
-                              <Utensils color={colors.primaryCTA} size={20} />
+                        <View key={log.id} style={styles.foodCard}>
+                          <Pressable
+                            accessibilityHint={t("diary:accessibility.longPressDelete")}
+                            accessibilityRole="button"
+                            accessibilityState={{ expanded: isLogExpanded }}
+                            delayLongPress={450}
+                            onLongPress={() => confirmDeleteLog(log)}
+                            onPress={() => setExpandedLogId((current) => current === log.id ? null : log.id)}
+                            style={({ pressed }) => [styles.foodRow, pressed ? styles.foodRowPressed : null]}
+                          >
+                            {imageUrl ? (
+                              <Image source={{ uri: imageUrl }} style={styles.foodImage} />
+                            ) : (
+                              <View style={styles.foodImageFallback}>
+                                <Utensils color={colors.primaryCTA} size={20} />
+                              </View>
+                            )}
+                            <View style={styles.foodText}>
+                              <Text style={styles.foodName}>{getFoodName(log, locale, deletedRecipeLabel)}</Text>
+                              <Text style={styles.foodMeta}>{getLogQuantityLabel(log, t("diary:units.serving"))}</Text>
                             </View>
-                          )}
-                          <View style={styles.foodText}>
-                            <Text style={styles.foodName}>{getFoodName(log, locale, deletedRecipeLabel)}</Text>
-                            <Text style={styles.foodMeta}>{getLogQuantityLabel(log, t("diary:units.serving"))}</Text>
-                          </View>
-                          <Text style={styles.foodCalories}>{Math.round(getLogCalories(log))} kcal</Text>
-                        </Pressable>
+                            <View style={styles.foodTrailing}>
+                              <Text style={styles.foodCalories}>{Math.round(getLogCalories(log))} kcal</Text>
+                              {isLogExpanded ? <ChevronUp color={colors.textMuted} size={18} /> : <ChevronDown color={colors.textMuted} size={18} />}
+                            </View>
+                          </Pressable>
+                          {isLogExpanded ? (
+                            <View style={styles.foodDetails}>
+                              <Text style={styles.nutrientSectionTitle}>{t("diary:screen.macros")}</Text>
+                              {itemMacroRows.map((item) => (
+                                <NutrientProgressRow key={item.key} label={item.label} value={item.value} goal={item.goal} unit="g" />
+                              ))}
+                              {!isPremium ? (
+                                <View style={styles.lockedMicronutrientHeader}>
+                                  <Lock color={colors.text} size={18} />
+                                  <Text style={styles.premiumTitle}>{t("diary:screen.micronutrientsShort")} • Premium</Text>
+                                </View>
+                              ) : itemMicronutrientRows.length ? (
+                                <View style={styles.micronutrientSection}>
+                                  <Text style={styles.nutrientSectionTitle}>{t("diary:screen.micronutrientsShort")}</Text>
+                                  {itemMicronutrientRows.map((item) => (
+                                    <NutrientProgressRow key={item.key} label={item.label} value={item.value} goal={item.goal} unit={item.unit} />
+                                  ))}
+                                </View>
+                              ) : null}
+                            </View>
+                          ) : null}
+                        </View>
                       );
                     })}
                   </View>
@@ -521,18 +659,37 @@ export default function DiaryScreen() {
         </View>
 
         <Card style={styles.summaryCard}>
-          <View style={styles.summaryHeader}>
+          <Pressable accessibilityRole="button" onPress={() => setIsSummaryExpanded((value) => !value)} style={styles.summaryHeader}>
             <Text style={styles.summaryTitle}>{t("diary:screen.dailySummary")}</Text>
             <Text style={styles.summaryValue}>
               {Math.round(totalCalories)} / {Math.round(calorieGoal)} kcal
             </Text>
-          </View>
+            {isSummaryExpanded ? <ChevronUp color={colors.textMuted} size={20} /> : <ChevronDown color={colors.textMuted} size={20} />}
+          </Pressable>
           <View style={styles.progressTrack}>
             <View style={[styles.progressFill, { width: progressWidth }]} />
           </View>
           <Text style={styles.summaryMeta}>
             {t("diary:screen.remainingKcal", { kcal: Math.max(Math.round(calorieGoal - totalCalories), 0) })}
           </Text>
+          {isSummaryExpanded ? (
+            <>
+              <View style={styles.summaryMacros}>
+                <Text style={styles.nutrientSectionTitle}>{t("diary:screen.macros")}</Text>
+                {dailyMacroRows.map((item) => (
+                  <NutrientProgressRow key={item.key} label={item.label} value={item.value} goal={item.goal} unit="g" />
+                ))}
+              </View>
+              {isPremium && dailyMicronutrientRows.length ? (
+                <View style={styles.dailyMicronutrientSection}>
+                  <Text style={styles.nutrientSectionTitle}>{t("diary:screen.micronutrientsShort")}</Text>
+                  {dailyMicronutrientRows.map((item) => (
+                    <NutrientProgressRow key={item.key} label={item.label} value={item.value} goal={item.goal} unit={item.unit} />
+                  ))}
+                </View>
+              ) : null}
+            </>
+          ) : null}
         </Card>
       </ScrollView>
 
@@ -949,6 +1106,17 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: "900",
   },
+  mealMacros: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.md,
+    paddingHorizontal: spacing.sm,
+  },
+  macroText: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    fontWeight: "800",
+  },
   mealHeadingRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -963,10 +1131,13 @@ const styles = StyleSheet.create({
   foodList: {
     gap: 10,
   },
-  foodRow: {
-    minHeight: 82,
+  foodCard: {
     borderRadius: radius.lg,
     backgroundColor: colors.surface,
+    overflow: "hidden",
+  },
+  foodRow: {
+    minHeight: 82,
     padding: 12,
     flexDirection: "row",
     alignItems: "center",
@@ -1005,6 +1176,17 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 16,
     fontWeight: "900",
+  },
+  foodTrailing: {
+    alignItems: "flex-end",
+    gap: spacing.sm,
+  },
+  foodDetails: {
+    gap: spacing.md,
+    padding: spacing.md,
+    paddingTop: spacing.lg,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
   },
   addMealButton: {
     minHeight: 62,
@@ -1061,6 +1243,75 @@ const styles = StyleSheet.create({
     fontSize: typography.body,
     fontWeight: "800",
     textAlign: "right",
+  },
+  summaryMacros: {
+    gap: spacing.md,
+  },
+  nutrientSectionTitle: {
+    color: colors.text,
+    fontSize: typography.body,
+    fontWeight: "900",
+  },
+  nutrientRow: {
+    gap: spacing.sm,
+  },
+  nutrientRowHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: spacing.md,
+  },
+  nutrientLabel: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    fontWeight: "800",
+  },
+  nutrientValue: {
+    color: colors.text,
+    fontSize: typography.caption,
+    fontWeight: "900",
+    textAlign: "right",
+  },
+  nutrientTrack: {
+    height: 7,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceMuted,
+    overflow: "hidden",
+  },
+  nutrientFill: {
+    height: "100%",
+    borderRadius: radius.pill,
+  },
+  micronutrientSection: {
+    gap: spacing.md,
+    paddingTop: spacing.sm,
+  },
+  dailyMicronutrientSection: {
+    gap: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.accentLavender,
+    backgroundColor: colors.surface,
+  },
+  lockedMicronutrientHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.accentLavender,
+  },
+  premiumTitle: {
+    color: colors.text,
+    fontSize: typography.body,
+    fontWeight: "900",
+  },
+  disclaimer: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    lineHeight: 18,
   },
   calendarModalRoot: {
     flex: 1,

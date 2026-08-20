@@ -174,8 +174,8 @@ assert.match(
 );
 assert.match(
   paywallSource,
-  /isPremium \? handleManageSubscription\(\) : handleSubscribe\(\)/,
-  "Active Premium must route to plan management instead of purchase.",
+  /if \(isPremium\) \{\s*await handleManageSubscription\(\);\s*return;\s*\}/,
+  "The subscribe handler must route active Premium users to plan management before purchase.",
 );
 
 console.log("Subscription mapping, retry and purchase-guard contract checks passed.");

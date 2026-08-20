@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 from sqlalchemy import CheckConstraint, DateTime, Enum as SAEnum, Float, ForeignKey, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from app.core.database import Base
 import enum
 
@@ -55,6 +55,8 @@ class FoodLog(Base):
     protein_total_g: Mapped[float] = mapped_column(Float, nullable=False)
     carbs_total_g: Mapped[float] = mapped_column(Float, nullable=False)
     fat_total_g: Mapped[float] = mapped_column(Float, nullable=False)
+    fiber_total_g: Mapped[float | None] = mapped_column(Float, nullable=True)
+    nutrients_snapshot: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     image_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     note: Mapped[str | None] = mapped_column(String(500), nullable=True)
     logged_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=datetime.utcnow, index=True)

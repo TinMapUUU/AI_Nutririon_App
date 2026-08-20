@@ -58,7 +58,7 @@ Nếu kiểm tra thất bại:
 2. Mở `http://localhost:8000/health`. Backend phải trả HTTP 200.
 3. Nếu log báo `Extra inputs are not permitted`, xóa biến môi trường cũ không còn tồn tại trong `backend/app/core/config.py` khỏi `backend/.env`, rồi recreate backend.
 4. Android emulator dùng `EXPO_PUBLIC_API_URL_NATIVE=http://10.0.2.2:8000/api/v1`.
-5. Thiết bị Android thật phải dùng IP LAN của máy tính, ví dụ `http://192.168.x.x:8000/api/v1`; thiết bị và máy tính phải cùng mạng, firewall phải cho phép cổng 8000.
+5. iPhone Expo Go và thiết bị Android thật phải dùng IP LAN của máy tính, ví dụ `http://192.168.x.x:8000/api/v1`; thiết bị và máy tính phải cùng mạng, firewall phải cho phép cổng 8000.
 6. Sau khi sửa `.env`, khởi động lại Metro:
 
    ```bash

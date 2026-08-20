@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
@@ -7,6 +7,7 @@ from app.core.security import AUTHENTICATION_ERROR_DETAIL, extract_user_id, veri
 from app.models.user import User
 from app.schemas.user import UserResponse, OnboardingRequest, validate_phone_number
 from app.services.auth_service import get_or_create_user, complete_onboarding
+from app.services.device_session_service import register_or_transfer_device
 from pydantic import BaseModel, EmailStr, field_validator
 
 router = APIRouter()
@@ -50,6 +51,8 @@ async def sync_user(
     body: SyncUserRequest,
     credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
     db: AsyncSession = Depends(get_db),
+    x_device_id: str | None = Header(default=None, alias="X-Device-ID"),
+    x_device_label: str | None = Header(default=None, alias="X-Device-Label"),
 ):
     try:
         payload = await verify_supabase_token(credentials.credentials)
@@ -90,6 +93,15 @@ async def sync_user(
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Identity mismatch") from exc
+    if not x_device_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="X-Device-ID is required")
+    await register_or_transfer_device(
+        db,
+        user_id=token_user_id,
+        device_id=x_device_id,
+        device_label=x_device_label,
+        token_payload=payload,
+    )
     return user
 
 

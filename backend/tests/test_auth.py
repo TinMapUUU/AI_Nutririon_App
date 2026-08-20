@@ -231,6 +231,7 @@ async def test_sync_rejects_body_user_id_different_from_verified_jwt(monkeypatch
 
 @pytest.mark.asyncio
 async def test_sync_uses_verified_jwt_identity_and_flags(monkeypatch):
+    register_device = AsyncMock()
     async def fake_verify_supabase_token(token: str) -> dict:
         assert token == "valid-user-a-token"
         return {
@@ -259,11 +260,12 @@ async def test_sync_uses_verified_jwt_identity_and_flags(monkeypatch):
 
     monkeypatch.setattr(auth_api, "verify_supabase_token", fake_verify_supabase_token)
     monkeypatch.setattr(auth_api, "get_or_create_user", fake_get_or_create_user)
+    monkeypatch.setattr(auth_api, "register_or_transfer_device", register_device)
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         response = await client.post(
             "/api/v1/auth/sync",
-            headers={"Authorization": "Bearer valid-user-a-token"},
+            headers={"Authorization": "Bearer valid-user-a-token", "X-Device-ID": "device-a"},
             json={
                 "supabase_uid": "user-a",
                 "email": "a@example.com",
@@ -279,6 +281,7 @@ async def test_sync_uses_verified_jwt_identity_and_flags(monkeypatch):
     assert synced["email"] == "a@example.com"
     assert synced["phone_verified"] is False
     assert synced["email_verified"] is True
+    register_device.assert_awaited_once()
 
 
 @pytest.mark.asyncio
@@ -324,16 +327,17 @@ async def test_sync_uses_verified_identity_across_legitimate_account_switch(monk
 
     monkeypatch.setattr(auth_api, "verify_supabase_token", fake_verify_supabase_token)
     monkeypatch.setattr(auth_api, "get_or_create_user", fake_get_or_create_user)
+    monkeypatch.setattr(auth_api, "register_or_transfer_device", AsyncMock())
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         response_a = await client.post(
             "/api/v1/auth/sync",
-            headers={"Authorization": "Bearer user-a-token"},
+            headers={"Authorization": "Bearer user-a-token", "X-Device-ID": "device-a"},
             json={"supabase_uid": "user-a", "email": "a@example.com", "name": "Alice"},
         )
         response_b = await client.post(
             "/api/v1/auth/sync",
-            headers={"Authorization": "Bearer user-b-token"},
+            headers={"Authorization": "Bearer user-b-token", "X-Device-ID": "device-b"},
             json={"supabase_uid": "user-b", "email": "b@example.com", "name": "Bob"},
         )
 

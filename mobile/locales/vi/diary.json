@@ -64,7 +64,14 @@
     "kcalPer100g": "Kcal/100g",
     "proteinPer100g": "Protein/100g",
     "carbsPer100g": "Carbs/100g",
-    "fatPer100g": "Fat/100g"
+    "fatPer100g": "Fat/100g",
+    "fiber": "Chất xơ",
+    "macros": "Dinh dưỡng đa lượng",
+    "micronutrientsShort": "Vi lượng",
+    "micronutrients": "Vitamin & khoáng chất Premium",
+    "noVerifiedMicronutrients": "Chưa có dữ liệu vi chất từ nguồn đã xác minh cho các món hôm nay.",
+    "premiumMicronutrientsPreview": "Mở khóa tổng hợp vitamin và khoáng chất theo dữ liệu có nguồn.",
+    "unlockPremium": "Mở khóa Premium"
   },
   "scan": {
     "advanced": "Nâng cao",
@@ -92,6 +99,25 @@
     "noImage": "Chưa có ảnh bữa ăn",
     "nutritionByServing": "Dinh dưỡng theo khẩu phần",
     "nutritionPer100g": "Dinh dưỡng / 100g",
+    "micronutrients": "Vitamin & khoáng chất",
+    "micronutrientsPremium": "Vitamin & khoáng chất Premium",
+    "micronutrientsLocked": "Nâng cấp Premium để xem vitamin và khoáng chất.",
+    "noVerifiedMicronutrients": "Chưa có dữ liệu vi chất đã xác minh cho kết quả scan này.",
+    "noMicronutrientsAvailable": "Vi chất không có sẵn cho món này",
+    "upgradePremium": "Nâng cấp Premium",
+    "nutrientLabels": {
+      "vitaminA": "Vitamin A",
+      "vitaminC": "Vitamin C",
+      "vitaminD": "Vitamin D",
+      "vitaminE": "Vitamin E",
+      "vitaminB12": "Vitamin B12",
+      "calcium": "Canxi (Calcium)",
+      "iron": "Sắt (Iron)",
+      "magnesium": "Magie",
+      "potassium": "Kali",
+      "zinc": "Kẽm (Zinc)",
+      "phosphorus": "Phốt pho"
+    },
     "remainingScans": "Còn {{count}} lần scan hôm nay",
     "saved": "Đã lưu vào nhật ký ✅",
     "serving": "Khẩu phần",
@@ -116,6 +142,12 @@
   },
   "home": {
     "addManual": "Thêm thủ công",
+    "cachedAt": "Đang hiển thị dữ liệu lưu trong phiên, cập nhật lúc {{time}}.",
+    "cachedTitle": "Không thể làm mới dữ liệu",
+    "calorie": {
+      "over": "Vượt mục tiêu",
+      "remaining": "Calories còn lại"
+    },
     "coach": {
       "manyCaloriesLeft": "Lượng calo còn khá nhiều. Ưu tiên một bữa có protein và tinh bột vừa phải.",
       "noMeals": "Bạn chưa ghi nhận bữa nào. Nên bắt đầu bằng bữa gần nhất để AI có dữ liệu gợi ý.",
@@ -131,6 +163,14 @@
     "emptyTitle": "Chưa có bữa ăn ngày này. Scan món ăn để bắt đầu!",
     "foodSuggestions": "Gợi ý món ăn",
     "greeting": "Xin chào, {{name}}",
+    "greetings": {
+      "afternoon": "Chào buổi trưa, {{name}}",
+      "evening": "Chào buổi tối, {{name}}",
+      "morning": "Chào buổi sáng, {{name}}"
+    },
+    "loadErrorDescription": "Không thể tải dữ liệu mới. Kiểm tra kết nối rồi thử lại.",
+    "loadErrorTitle": "Dữ liệu hôm nay chưa tải được",
+    "loading": "Đang tải tổng quan dinh dưỡng",
     "loggedCount": "{{count}} mục đã ghi nhận",
     "mealsToday": "Bữa ăn hôm nay",
     "metrics": {
@@ -138,6 +178,11 @@
       "dailyGoal": "Mục tiêu ngày",
       "mealsToday": "Bữa ăn hôm nay",
       "remainingCalories": "Calories còn lại"
+    },
+    "macros": {
+      "carbs": "CARB",
+      "fat": "CHẤT BÉO",
+      "protein": "PROTEIN"
     },
     "recommendations": {
       "beefNoodle": {
@@ -155,10 +200,13 @@
     },
     "remaining": "Còn lại",
     "remainingGoal": "Hôm nay còn {{kcal}} để đạt mục tiêu.",
+    "overGoal": "+{{kcal}} kcal vượt mục tiêu hôm nay.",
+    "retry": "Thử lại",
     "scanMeal": "Scan bữa ăn",
     "to": "đến",
     "today": "Hôm nay",
     "updateProfileProgress": "Cập nhật trong Profile để theo dõi tiến độ.",
+    "viewDiary": "Xem Diary",
     "viewSuggestions": "Xem gợi ý",
     "weeklyGoal": "{{value}}kg mỗi tuần",
     "weightProgress": "Tiến độ cân nặng"

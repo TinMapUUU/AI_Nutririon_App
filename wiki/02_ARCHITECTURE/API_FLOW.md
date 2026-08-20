@@ -1,5 +1,21 @@
 # API flow
 
+## Recipe content localization · 2026-08-21
+
+> 2026-08-21 · Status: PENDING_USER_TEST · Scope: persisted VI/EN recipe content · Source: current API/mobile implementation, focused tests and Android emulator runtime
+
+- `POST /recipes/{recipe_id}/localize` returns cached owned content or translates the missing locale once and persists it; quantities and step order must remain unchanged.
+- Mobile keeps original content visible while localization runs and safely falls back when translation is unavailable.
+
+## V2 nutrition and device contracts · 2026-08-20
+
+> 2026-08-20 · Status: IN_PROGRESS · Scope: V2 nutrition, Premium insights and one-device session · Source: current code, local tests and Docker runtime
+
+- Free `GET /food-logs/daily` returns calories, macros, fiber, goals and signed remaining values; protected micronutrient totals stay out of this response.
+- Premium-only routes include `/nutrition/daily/micronutrients`, `/nutrition/coach`, `/nutrition/weekly-report`, `/nutrition/meal-suggestions`, food/recipe micronutrient panels and `/recipes/optimize`.
+- Micronutrients preserve amount, unit, basis/source and coverage. Missing coverage is never interpreted as deficiency.
+- Mobile sends `X-Device-ID`; a different device receives `409 device_transfer_required` and must present a fresh Supabase email-OTP JWT created after its challenge.
+
 > 2026-07-29 · Status: TRIAGED · Scope: API P0+P1 current routes/deadline/recipes/quota · Source: user-approved P0/P1, current router decorators, schemas, services and mobile callers
 
 > 2026-07-30 · Status: VERIFIED · Scope: P0 `/auth/sync` identity trust contract · Source: current route/service code and automated backend evidence
@@ -10,6 +26,8 @@
 
 > 2026-08-10 · Status: IN_PROGRESS · Scope: SEC-01 non-payment error-response and logging boundary · Source: API/security source grep and executed focused/Docker tests
 
+> 2026-08-18 · Status: PENDING_USER_TEST · Scope: V1 Recipe name localization and non-mutating calorie recommendation contracts · Source: current routes/schemas and focused tests
+
 ## Danh sách API
 
 | API | Caller | Handler | Service | Data/provider | Response/error | Feature |
@@ -18,8 +36,9 @@
 | `POST /api/v1/auth/sync` | `authStore` | `auth.sync_user` | JWT `sub`/email/verification claims + `get_or_create_user` | Supabase, users/profile/subscription | `UserResponse`; `401` token, generic `403 Identity mismatch` for UID/email mismatch or collision | Auth/security |
 | `POST /api/v1/auth/onboarding` | Onboarding | `auth.onboarding` | `complete_onboarding` → weight-goal snapshot | User/profile/goals | `UserResponse`; validation/calculation `422` | Onboarding |
 | `GET /api/v1/auth/me` | Auth store | `auth.get_me` | current-user dependency | `users` | Current `UserResponse` | Auth |
-| `GET/PUT /api/v1/profiles/me` | Profile/auth store | `profiles.py` | profile update/recalculation | profile + goal snapshot | `UserProfileResponse`; missing GET `404`, calculation `422` | Profile |
+| `GET/PUT /api/v1/profiles/me` | Profile/auth store | `profiles.py` | profile-only read/update | profile | `UserProfileResponse`; selected calorie/macros preserved | Profile |
 | `POST /api/v1/profile/validate-deadline` | Exposed client helper | `validate_weight_goal_deadline` | `validate_deadline` | No write | Safety result with warning/suggestion | Weight goal |
+| `POST /api/v1/profile/weight-goal/recommendation` | Profile | `preview_weight_goal_recommendation` | `calculate_weight_goal` | No write | Proposed calorie/macros/feasibility; validation `422` | Weight goal |
 | `PUT /api/v1/profile/weight-goal` | Onboarding/Profile store | `update_weight_goal` | `create_weight_goal_snapshot` | profile + weight goals | `WeightGoalResponse`; invalid inputs `422` | Weight goal |
 | `GET /api/v1/profile/weight-goal/active` | Auth/Profile store | `get_active_weight_goal` | read or rebuild snapshot | profile + weight goals | Active goal; `404` insufficient data | Weight goal |
 | `GET /api/v1/profile/weight-goal/history` | Profile store | `get_weight_goal_history` | ordered history read | weight goals | List newest first | Weight goal |
@@ -43,7 +62,8 @@
 | `POST /api/v1/recipes/generate-from-image` | Recipes | `generate_recipe_from_image` | identify → lookup → generated draft | local/OpenAI + quota | Generated draft; `422` media/AI | Recipes |
 | `POST /api/v1/recipes/generate-from-name` | Recipes | `generate_recipe_from_name` | lookup by name/reference | OpenAI + quota | Generated draft; mismatched nutrition reference ignored | Recipes |
 | `POST /api/v1/recipes/optimize` | Recipes | `optimize_recipe` | profile context + OpenAI | profile/active goal + quota | Optimized text/kcal/ingredients/changes | Recipes |
-| `GET/POST /api/v1/recipes` | Recipe library | list/create handlers | owned list/create | recipes | Search `q`; create `201`; Pydantic contract | Recipes |
+| `GET/POST /api/v1/recipes` | Recipe library | list/create handlers | owned list/create | recipes | Locale-aware label/original/JSONB search; create `201` | Recipes |
+| `POST /api/v1/recipes/{recipe_id}/localize` | Recipe detail | `localize_recipe_content` | owned cache-first translation | OpenAI + `localized_recipe_texts` | `{locale, recipe_text, cached}`; missing recipe `404`, translation failure `422` | Recipes/i18n |
 | `GET/PUT/DELETE /api/v1/recipes/{recipe_id}` | Recipe editor | owned CRUD | `get_owned_recipe_or_404` | recipes | Read/update or `204`; missing/not-owned `404` | Recipes |
 | `PATCH /api/v1/recipes/{recipe_id}/pin` | Recipe library | `pin_recipe` | owned update | recipes | Updated `RecipeResponse` | Recipes |
 | `GET /api/v1/subscriptions/me` | Web/payment UI | `get_my_subscription` | subscription read | subscriptions | `SubscriptionResponse`; missing `404` | Web subscription |
@@ -113,8 +133,8 @@ FastAPI serializes this as:
 | `identify-dish` | Multipart image + locale | Category/confidence/alternatives/image data; local match may include VN nutrition reference | Local match no reservation; Free remote 10 credits; premium preliminary identify does not consume a second recipe use |
 | `generate-from-image` | Multipart image + locale | Local/remote identify followed by generated recipe; ingredient/non-food paths return controlled `422` | Local pipeline 2 credits or one premium request; remote 12 credits or one premium request |
 | `generate-from-name` | Dish name, optional cuisine/nutrition reference, locale | Reference is used only when it matches the dish; returns generated recipe | 2 Free credits or one premium request |
-| `optimize` | Non-empty text, non-negative kcal, positive servings, structured ingredients | Returns optimized text, per-serving kcal, ingredients and change list | 2 Free credits or one premium request |
-| Recipe CRUD | `RecipeCreate/Update`, pin boolean, owned ID | Stored `label`, source `url|image`, servings, per-serving kcal, text, note and pin | CRUD itself does not reserve AI quota |
+| `optimize` | Non-empty text, non-negative kcal, positive servings, structured ingredients | Returns optimized text/kcal/ingredients/changes; context includes remaining macros and saved preferences | Premium entitlement required; then reserves one premium recipe request |
+| Recipe CRUD | `RecipeCreate/Update`, pin boolean, owned ID | Stores legacy label plus optional original/localized names, AI/USER source, servings, kcal, text, note and pin | CRUD itself does not reserve AI quota; legacy metadata remains nullable |
 
 All AI route HTTP/error exits refund a live reservation. `RecipeGeneratedResponse` is a draft; persistence happens only through `POST /recipes`.
 

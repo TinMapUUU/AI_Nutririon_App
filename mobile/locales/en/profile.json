@@ -194,6 +194,13 @@
     "recent": "Recent history"
   },
   "languageSaved": "Language updated.",
+  "recommendation": {
+    "apply": "Update goal",
+    "keep": "Keep current goal",
+    "kept": "Profile saved and the current calorie goal was kept.",
+    "message": "Your nutrition information changed.\n\nNew recommendation: {{recommended}} kcal/day\nCurrent goal: {{current}} kcal/day",
+    "title": "Review calorie goal"
+  },
   "messages": {
     "deadlineUpdated": "Updated target deadline: {{kcal}} kcal/day.",
     "goalUpdated": "Updated goal: {{kcal}} kcal/day.",

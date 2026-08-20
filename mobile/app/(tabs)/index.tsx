@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   Image,
   Pressable,
   RefreshControl,
@@ -11,13 +10,10 @@ import {
 } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import {
-  Bot,
   Camera,
-  Flag,
-  Flame,
+  CloudOff,
   Plus,
-  Sparkles,
-  Target,
+  RefreshCw,
   Utensils,
 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
@@ -28,6 +24,8 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import { getProfile } from "@/lib/api";
+import { getCalorieState, getDaypart, normalizeNonnegativeNumber } from "@/lib/home";
+import { getRecipeDisplayName } from "@/lib/recipe";
 import { useAuthStore } from "@/stores/authStore";
 import { useFoodStore } from "@/stores/foodStore";
 import type { FoodLogResponse, UserProfile } from "@/types/api";
@@ -44,6 +42,9 @@ export default function DashboardScreen() {
     setSelectedDate,
     isLoading,
     isRefreshing,
+    error,
+    lastFetchDate,
+    lastFetchTime,
     shouldRefetchDailySummary,
   } = useFoodStore();
   const selectedDateRef = useRef(selectedDate);
@@ -88,20 +89,22 @@ export default function DashboardScreen() {
     void load();
   }, [load]));
 
-  const calorieGoal = dailySummary?.calorie_goal ?? profile?.daily_calorie_goal ?? 0;
-  const calories = dailySummary?.total_calories ?? 0;
-  const remaining = calorieGoal > 0 ? Math.max(calorieGoal - calories, 0) : 0;
-  const mealCount = dailySummary?.logs.length ?? 0;
+  const calorieState = getCalorieState(
+    dailySummary?.total_calories ?? 0,
+    dailySummary?.calorie_goal ?? profile?.daily_calorie_goal ?? 0,
+  );
+  const calorieGoal = calorieState.target ?? 0;
+  const calories = calorieState.consumed;
+  const remaining = calorieState.remaining;
+  const protein = normalizeNonnegativeNumber(dailySummary?.total_protein_g ?? 0);
+  const carbs = normalizeNonnegativeNumber(dailySummary?.total_carbs_g ?? 0);
+  const fat = normalizeNonnegativeNumber(dailySummary?.total_fat_g ?? 0);
 
-  const protein = dailySummary?.total_protein_g ?? 0;
-  const carbs = dailySummary?.total_carbs_g ?? 0;
-  const fat = dailySummary?.total_fat_g ?? 0;
-
-  const proteinGoal = profile?.daily_protein_goal_g ?? (calorieGoal > 0 ? Math.round((calorieGoal * 0.3) / 4) : 150);
-  const carbsGoal = profile?.daily_carbs_goal_g ?? (calorieGoal > 0 ? Math.round((calorieGoal * 0.5) / 4) : 200);
-  const fatGoal = profile?.daily_fat_goal_g ?? (calorieGoal > 0 ? Math.round((calorieGoal * 0.2) / 9) : 65);
-
-  const coachKey = getCoachSummaryKey(calories, calorieGoal, mealCount);
+  const proteinGoal = profile?.daily_protein_goal_g ?? null;
+  const carbsGoal = profile?.daily_carbs_goal_g ?? null;
+  const fatGoal = profile?.daily_fat_goal_g ?? null;
+  const hasCachedSummary = Boolean(dailySummary && lastFetchDate === selectedDate);
+  const daypart = getDaypart(new Date().getHours());
 
   function selectDate(date: string) {
     selectedDateRef.current = date;
@@ -136,11 +139,13 @@ export default function DashboardScreen() {
         <View style={styles.header}>
           <View style={styles.headerCopy}>
             <Text style={styles.greeting} numberOfLines={1}>
-              {t("diary:home.greeting", { name: backendUser?.name ?? t("common:pronouns.you") })}
+              {t(`diary:home.greetings.${daypart}`, { name: backendUser?.name ?? t("common:pronouns.you") })}
             </Text>
             <Text style={styles.subtitle}>
               {calorieGoal > 0
-                ? t("diary:home.remainingGoal", { kcal: formatNumber(remaining, locale) })
+                ? remaining !== null && remaining < 0
+                  ? t("diary:home.overGoal", { kcal: formatNumber(Math.abs(remaining), locale) })
+                  : t("diary:home.remainingGoal", { kcal: formatNumber(remaining ?? 0, locale) })
                 : t("diary:home.completeProfile")}
             </Text>
           </View>
@@ -149,55 +154,33 @@ export default function DashboardScreen() {
           </View>
         </View>
 
-        <View style={styles.actionRow}>
-          <Button
-            icon={<Camera color={colors.ctaText} size={18} />}
-            onPress={() => router.push("/(tabs)/scan")}
-            title={t("diary:home.scanMeal")}
-            style={styles.actionButton}
-          />
-          <Button
-            icon={<Plus color={colors.primaryCTA} size={18} />}
-            onPress={openManualDiary}
-            title={t("diary:home.addManual")}
-            variant="secondary"
-            style={styles.actionButton}
-          />
-        </View>
-
-        <View style={styles.metricGrid}>
-          <MetricCard
-            icon={<Target color={colors.primary} size={17} />}
-            label={t("diary:home.metrics.remainingCalories")}
-            value={calorieGoal > 0 ? formatNumber(remaining, locale) : "--"}
-            unit="kcal"
-          />
-          <MetricCard
-            icon={<Flame color={colors.accent} size={17} />}
-            label={t("diary:home.metrics.consumed")}
-            value={formatNumber(calories, locale)}
-            unit="kcal"
-          />
-          <MetricCard
-            icon={<Utensils color={colors.primary} size={17} />}
-            label={t("diary:home.metrics.mealsToday")}
-            value={String(mealCount)}
-            unit={language === "en" ? "meals" : "bữa"}
-          />
-          <MetricCard
-            icon={<Flag color={colors.accent} size={17} />}
-            label={t("diary:home.metrics.dailyGoal")}
-            value={calorieGoal > 0 ? formatNumber(calorieGoal, locale) : "--"}
-            unit="kcal"
-          />
-        </View>
+        {error ? (
+          <View style={styles.dataNotice}>
+            <CloudOff color={colors.warningText} size={20} />
+            <View style={styles.dataNoticeCopy}>
+              <Text style={styles.dataNoticeTitle}>
+                {hasCachedSummary ? t("diary:home.cachedTitle") : t("diary:home.loadErrorTitle")}
+              </Text>
+              <Text style={styles.dataNoticeText}>
+                {hasCachedSummary && lastFetchTime
+                  ? t("diary:home.cachedAt", { time: new Date(lastFetchTime).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }) })
+                  : t("diary:home.loadErrorDescription")}
+              </Text>
+            </View>
+            <Pressable accessibilityLabel={t("diary:home.retry")} accessibilityRole="button" onPress={() => void load(true)} style={styles.retryButton}>
+              <RefreshCw color={colors.warningText} size={19} />
+            </Pressable>
+          </View>
+        ) : null}
 
         <Card style={styles.overviewCard}>
           <Text style={styles.sectionTitle}>{t("diary:home.dailyOverview")}</Text>
           <WeekStrip locale={locale} onSelect={selectDate} selectedDate={selectedDate} />
           {isLoading && !dailySummary ? (
+            <HomeNutritionSkeleton label={t("diary:home.loading")} />
+          ) : error && !dailySummary ? (
             <View style={styles.loadingArea}>
-              <ActivityIndicator color={colors.primaryCTA} size="large" />
+              <Text style={styles.emptyText}>{t("diary:home.loadErrorDescription")}</Text>
             </View>
           ) : (
             <>
@@ -206,6 +189,7 @@ export default function DashboardScreen() {
                 calories={calories}
                 locale={locale}
                 remaining={remaining}
+                t={t}
               />
               <View style={styles.macroDivider} />
               <MacroProgressBars
@@ -215,26 +199,20 @@ export default function DashboardScreen() {
                 fatGoal={fatGoal}
                 protein={protein}
                 proteinGoal={proteinGoal}
+                locale={locale}
+                t={t}
               />
             </>
           )}
         </Card>
 
-        <Card style={styles.coachCard}>
-          <View style={styles.aiBadge}>
-            <Sparkles color={colors.lavenderText} size={14} />
-            <Text style={styles.aiBadgeText}>AI Coach</Text>
+        <View style={styles.actionStack}>
+          <View style={styles.actionRow}>
+            <Button icon={<Camera color={colors.ctaText} size={18} />} onPress={() => router.push("/(tabs)/scan")} title={t("diary:home.scanMeal")} style={styles.actionButton} />
+            <Button icon={<Plus color={colors.primaryCTA} size={18} />} onPress={openManualDiary} title={t("diary:home.addManual")} variant="secondary" style={styles.actionButton} />
           </View>
-          <Bot color={colors.accentLavender} size={72} strokeWidth={1.5} style={styles.coachMark} />
-          <Text style={styles.coachText}>“{t(`diary:home.coach.${coachKey}`)}”</Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push("/(tabs)/recipes")}
-            style={styles.coachAction}
-          >
-            <Text style={styles.coachActionText}>{t("diary:home.viewSuggestions")}</Text>
-          </Pressable>
-        </Card>
+          <Button icon={<Utensils color={colors.primaryCTA} size={18} />} onPress={() => router.push("/(tabs)/diary")} title={t("diary:home.viewDiary")} variant="secondary" />
+        </View>
 
         <View style={styles.mealsHeader}>
           <Text style={styles.sectionTitle}>{t("diary:home.mealsToday")}</Text>
@@ -254,6 +232,7 @@ export default function DashboardScreen() {
             <Card style={styles.emptyMeals}>
               <Text style={styles.emptyTitle}>{t("diary:home.emptyTitle")}</Text>
               <Text style={styles.emptyText}>{t("diary:home.emptyDescription")}</Text>
+              <Button onPress={() => router.push("/(tabs)/scan")} title={t("diary:home.scanMeal")} style={styles.emptyAction} />
             </Card>
           )}
         </View>
@@ -263,31 +242,6 @@ export default function DashboardScreen() {
         <Plus color={colors.ctaText} size={28} />
       </Pressable>
     </ScrollView>
-  );
-}
-
-function MetricCard({
-  icon,
-  label,
-  unit,
-  value,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  unit: string;
-  value: string;
-}) {
-  return (
-    <Card style={styles.metricCard}>
-      <View style={styles.metricLabelRow}>
-        {icon}
-        <Text style={styles.metricLabel} numberOfLines={2}>{label}</Text>
-      </View>
-      <View style={styles.metricValueRow}>
-        <Text style={styles.metricValue}>{value}</Text>
-        <Text style={styles.metricUnit}>{unit}</Text>
-      </View>
-    </Card>
   );
 }
 
@@ -343,11 +297,13 @@ function CompletionArc({
   calories,
   locale,
   remaining,
+  t,
 }: {
   calorieGoal: number;
   calories: number;
   locale: string;
-  remaining: number;
+  remaining: number | null;
+  t: (key: string) => string;
 }) {
   const size = 160;
   const strokeWidth = 14;
@@ -391,10 +347,21 @@ function CompletionArc({
       </Svg>
       <View style={styles.ringCenter}>
         <Text style={styles.ringSubLabel}>
-          {locale.startsWith("vi") ? "Calories còn lại" : "Remaining calories"}
+          {remaining !== null && remaining < 0
+            ? t("diary:home.calorie.over")
+            : t("diary:home.calorie.remaining")}
         </Text>
-        <Text style={styles.ringValue}>{calorieGoal > 0 ? Math.round(remaining) : "--"}</Text>
+        <Text style={styles.ringValue}>
+          {calorieGoal > 0 && remaining !== null
+            ? `${remaining < 0 ? "+" : ""}${Math.round(Math.abs(remaining))}`
+            : "--"}
+        </Text>
         <Text style={styles.ringUnit}>kcal</Text>
+        {calorieGoal > 0 ? (
+          <Text style={styles.ringConsumed}>
+            {formatNumber(calories, locale)} / {formatNumber(calorieGoal, locale)} kcal
+          </Text>
+        ) : null}
       </View>
     </View>
   );
@@ -405,19 +372,23 @@ function MacroProgressBars({
   carbsGoal,
   fat,
   fatGoal,
+  locale,
   protein,
   proteinGoal,
+  t,
 }: {
   carbs: number;
-  carbsGoal: number;
+  carbsGoal: number | null;
   fat: number;
-  fatGoal: number;
+  fatGoal: number | null;
+  locale: string;
   protein: number;
-  proteinGoal: number;
+  proteinGoal: number | null;
+  t: (key: string) => string;
 }) {
-  const proteinProgress = proteinGoal > 0 ? Math.min(protein / proteinGoal, 1) : 0;
-  const carbsProgress = carbsGoal > 0 ? Math.min(carbs / carbsGoal, 1) : 0;
-  const fatProgress = fatGoal > 0 ? Math.min(fat / fatGoal, 1) : 0;
+  const proteinProgress = proteinGoal && proteinGoal > 0 ? Math.min(protein / proteinGoal, 1) : 0;
+  const carbsProgress = carbsGoal && carbsGoal > 0 ? Math.min(carbs / carbsGoal, 1) : 0;
+  const fatProgress = fatGoal && fatGoal > 0 ? Math.min(fat / fatGoal, 1) : 0;
 
   return (
     <View style={styles.macroRow}>
@@ -430,8 +401,8 @@ function MacroProgressBars({
             ]}
           />
         </View>
-        <Text style={styles.macroLabel}>PROTEIN</Text>
-        <Text style={styles.macroValue}>{Math.round(protein)}g</Text>
+        <Text style={styles.macroLabel}>{t("diary:home.macros.protein")}</Text>
+        <Text style={styles.macroValue}>{formatMacroValue(protein, proteinGoal, locale)}</Text>
       </View>
 
       <View style={styles.macroItem}>
@@ -443,8 +414,8 @@ function MacroProgressBars({
             ]}
           />
         </View>
-        <Text style={styles.macroLabel}>CARB</Text>
-        <Text style={styles.macroValue}>{Math.round(carbs)}g</Text>
+        <Text style={styles.macroLabel}>{t("diary:home.macros.carbs")}</Text>
+        <Text style={styles.macroValue}>{formatMacroValue(carbs, carbsGoal, locale)}</Text>
       </View>
 
       <View style={styles.macroItem}>
@@ -456,8 +427,8 @@ function MacroProgressBars({
             ]}
           />
         </View>
-        <Text style={styles.macroLabel}>FAT</Text>
-        <Text style={styles.macroValue}>{Math.round(fat)}g</Text>
+        <Text style={styles.macroLabel}>{t("diary:home.macros.fat")}</Text>
+        <Text style={styles.macroValue}>{formatMacroValue(fat, fatGoal, locale)}</Text>
       </View>
     </View>
   );
@@ -478,7 +449,9 @@ function MealRow({
   const localizedFoodName = locale.startsWith("en")
     ? log.food?.name ?? log.food?.name_vi
     : log.food?.name_vi ?? log.food?.name;
-  const name = log.recipe?.label ?? log.recipe?.name ?? localizedFoodName ?? fallback;
+  const name = log.recipe
+    ? getRecipeDisplayName(log.recipe, locale, fallback)
+    : localizedFoodName ?? fallback;
   const time = new Date(log.logged_at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
   return (
     <Card style={styles.mealCard}>
@@ -525,12 +498,24 @@ function getInitial(value: string | null | undefined): string {
   return value?.trim().charAt(0).toUpperCase() || "M";
 }
 
-function getCoachSummaryKey(calories: number, goal: number, mealCount: number): string {
-  if (mealCount === 0) return "noMeals";
-  const remaining = goal - calories;
-  if (remaining > 600) return "manyCaloriesLeft";
-  if (remaining < 0) return "overGoal";
-  return "onTrack";
+function formatMacroValue(consumed: number, goal: number | null, locale: string): string {
+  const consumedValue = formatNumber(consumed, locale);
+  return goal && goal > 0
+    ? `${consumedValue} g / ${formatNumber(goal, locale)} g`
+    : `${consumedValue} g / --`;
+}
+
+function HomeNutritionSkeleton({ label }: { label: string }) {
+  return (
+    <View accessibilityLabel={label} style={styles.skeletonWrap}>
+      <View style={styles.skeletonRing} />
+      <View style={styles.skeletonMacroRow}>
+        <View style={styles.skeletonMacro} />
+        <View style={styles.skeletonMacro} />
+        <View style={styles.skeletonMacro} />
+      </View>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -568,8 +553,22 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceMuted,
   },
   avatarText: { color: colors.primaryCTA, fontSize: 20, fontWeight: "900" },
+  actionStack: { gap: spacing.sm },
   actionRow: { flexDirection: "row", gap: 12 },
-  actionButton: { flex: 1, paddingHorizontal: 10 },
+  actionButton: { flex: 1, minWidth: 0, paddingHorizontal: 8 },
+  dataNotice: {
+    minHeight: 64,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.warningBackground,
+    padding: spacing.md,
+  },
+  dataNoticeCopy: { flex: 1, gap: 2 },
+  dataNoticeTitle: { color: colors.warningText, fontSize: 13, fontWeight: "900" },
+  dataNoticeText: { color: colors.warningText, fontSize: 12, lineHeight: 17 },
+  retryButton: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
   metricGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   metricCard: {
     width: "48%",
@@ -605,13 +604,24 @@ const styles = StyleSheet.create({
   ringSubLabel: { color: colors.textMuted, fontSize: 12, fontWeight: "700" },
   ringValue: { color: colors.primaryCTA, fontSize: 32, fontWeight: "900", marginVertical: 1 },
   ringUnit: { color: colors.textMuted, fontSize: 12, fontWeight: "700" },
+  ringConsumed: { color: colors.textMuted, fontSize: 10, fontWeight: "700", marginTop: 3 },
   macroDivider: { height: 1, backgroundColor: colors.border, marginVertical: 4 },
   macroRow: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingTop: 4 },
   macroItem: { flex: 1, gap: 6 },
   macroTrack: { height: 8, borderRadius: 4, backgroundColor: colors.surfaceMuted, overflow: "hidden" },
   macroFill: { height: "100%", borderRadius: 4 },
   macroLabel: { color: colors.textMuted, fontSize: 11, fontWeight: "800", letterSpacing: 0.5 },
-  macroValue: { color: colors.primaryCTA, fontSize: 18, fontWeight: "900" },
+  macroValue: { color: colors.primaryCTA, fontSize: 13, lineHeight: 18, fontWeight: "900" },
+  skeletonWrap: { minHeight: 250, alignItems: "center", justifyContent: "center", gap: spacing.xl },
+  skeletonRing: {
+    width: 152,
+    height: 152,
+    borderRadius: 76,
+    borderWidth: 14,
+    borderColor: colors.surfaceMuted,
+  },
+  skeletonMacroRow: { width: "100%", flexDirection: "row", gap: spacing.md },
+  skeletonMacro: { flex: 1, height: 42, borderRadius: radius.sm, backgroundColor: colors.surfaceMuted },
   coachCard: { minHeight: 188, borderColor: colors.accentLavender, borderWidth: 1.5, gap: 16, overflow: "hidden", padding: 20 },
   aiBadge: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 5, borderRadius: radius.pill, backgroundColor: colors.accentLavender, paddingHorizontal: 11, paddingVertical: 6 },
   aiBadgeText: { color: colors.lavenderText, fontSize: 12, fontWeight: "900" },
@@ -633,5 +643,6 @@ const styles = StyleSheet.create({
   emptyMeals: { minHeight: 110, alignItems: "center", justifyContent: "center", gap: 6, borderStyle: "dashed" },
   emptyTitle: { color: colors.text, fontSize: 15, fontWeight: "900" },
   emptyText: { color: colors.textMuted, fontSize: 12, textAlign: "center" },
+  emptyAction: { marginTop: spacing.sm, minWidth: 180 },
   fab: { position: "absolute", right: 24, bottom: 92, width: 58, height: 58, borderRadius: 29, backgroundColor: colors.primaryCTA, alignItems: "center", justifyContent: "center", elevation: 6, shadowColor: colors.text, shadowOpacity: 0.2, shadowRadius: 10, shadowOffset: { width: 0, height: 5 } },
 });

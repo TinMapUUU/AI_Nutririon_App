@@ -24,6 +24,8 @@ import {
   Camera,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Flame,
   ImagePlus,
@@ -38,6 +40,7 @@ import {
   X,
 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/ui/Button";
 import { colors, radius, spacing, typography } from "@/constants/theme";
@@ -46,14 +49,18 @@ import {
   generateRecipeFromName,
   generateRecipeFromUrl,
   getApiErrorMessage,
+  getRecipeMicronutrients,
   identifyDishFromImage,
+  localizeRecipeContent,
   optimizeRecipe,
   pinRecipe,
   updateRecipe,
 } from "@/lib/api";
 import { formatResetDate, getAIQuotaExhaustedDetail, isPremiumQuotaPlan } from "@/lib/quota";
+import { getRecipeDisplayName, getRecipeTextForLocale, parseRecipeSteps, toggleExpandedRecipeStep } from "@/lib/recipe";
 import { useFoodStore } from "@/stores/foodStore";
 import { useUsageStore } from "@/stores/usageStore";
+import { useSubscriptionStore } from "@/stores/subscriptionStore";
 import type {
   AIQuotaExhaustedDetail,
   GeneratedRecipe,
@@ -63,6 +70,7 @@ import type {
   RecipeNutritionReference,
   RecipeSource,
   SourceReliability,
+  MicronutrientPanel,
 } from "@/types/api";
 
 type CreateTab = "url" | "image";
@@ -71,6 +79,11 @@ type ImageFlowStatus = "idle" | "identifying" | "confirming" | "generating";
 
 type RecipeDraft = {
   label: string;
+  stored_label: string;
+  original_name: string | null;
+  localized_names: Record<string, string>;
+  localized_recipe_texts: Record<string, string>;
+  name_source: "AI" | "USER" | null;
   image_url: string | null;
   cook_time_minutes: number | null;
   servings: number;
@@ -92,6 +105,8 @@ type ReviewState = {
 type DishNameConfirmationState = {
   dishName: string;
   originalDishName: string;
+  dishNameVi: string;
+  dishNameEn: string;
   cuisine: string | null;
   alternatives: string[];
   imageUrl: string | null;
@@ -111,10 +126,6 @@ function sortRecipes(items: Recipe[]): Recipe[] {
     }
     return Date.parse(right.updated_at) - Date.parse(left.updated_at);
   });
-}
-
-function recipeLabel(recipe: Recipe): string {
-  return recipe.label || recipe.name || "Recipe";
 }
 
 function formatMeta(
@@ -195,9 +206,9 @@ function parseIngredientsFromRecipeText(recipeText: string): RecipeIngredient[] 
     if (!line) {
       continue;
     }
-    if (normalized.includes("nguyen lieu")) {
+    if (normalized.includes("nguyen lieu") || normalized.startsWith("ingredient")) {
       isInIngredients = true;
-      isOptionalSection = normalized.includes("tuy chon") || normalized.includes("phu");
+      isOptionalSection = normalized.includes("tuy chon") || normalized.includes("phu") || normalized.includes("optional");
       continue;
     }
     if (
@@ -207,6 +218,9 @@ function parseIngredientsFromRecipeText(recipeText: string): RecipeIngredient[] 
         || normalized.includes("cach lam")
         || normalized.includes("thuc hien")
         || normalized.includes("huong dan")
+        || normalized.startsWith("method")
+        || normalized.startsWith("instruction")
+        || normalized.startsWith("direction")
       )
     ) {
       break;
@@ -501,9 +515,14 @@ async function readAssetAsDataUrl(asset: ImagePickerAsset): Promise<string | nul
   }
 }
 
-function toDraftFromGenerated(recipe: GeneratedRecipe, source: RecipeSource): RecipeDraft {
+function toDraftFromGenerated(recipe: GeneratedRecipe, source: RecipeSource, locale: string): RecipeDraft {
   return {
     label: recipe.label,
+    stored_label: recipe.label,
+    original_name: recipe.original_name ?? recipe.label,
+    localized_names: recipe.localized_names ?? {},
+    localized_recipe_texts: { [locale]: recipe.recipe_text },
+    name_source: recipe.name_source ?? "AI",
     image_url: recipe.image_url,
     cook_time_minutes: recipe.cook_time_minutes,
     servings: recipe.servings || 1,
@@ -517,15 +536,20 @@ function toDraftFromGenerated(recipe: GeneratedRecipe, source: RecipeSource): Re
   };
 }
 
-function toDraftFromRecipe(recipe: Recipe): RecipeDraft {
+function toDraftFromRecipe(recipe: Recipe, locale: string): RecipeDraft {
   return {
-    label: recipeLabel(recipe),
+    label: getRecipeDisplayName(recipe, locale),
+    stored_label: recipe.label,
+    original_name: recipe.original_name,
+    localized_names: recipe.localized_names ?? {},
+    localized_recipe_texts: recipe.localized_recipe_texts ?? {},
+    name_source: recipe.name_source,
     image_url: recipe.image_url,
     cook_time_minutes: recipe.cook_time_minutes,
     servings: recipe.servings,
     kcal: recipe.kcal,
-    ingredients: [],
-    recipe_text: recipe.recipe_text,
+    ingredients: parseIngredientsFromRecipeText(recipe.recipe_text),
+    recipe_text: getRecipeTextForLocale(recipe, locale),
     note: recipe.note,
     source: recipe.source,
     source_reliability: getDefaultSourceReliability(recipe.source),
@@ -554,6 +578,7 @@ export default function RecipesScreen() {
   const [nameConfirmation, setNameConfirmation] = useState<DishNameConfirmationState | null>(null);
   const [ingredientSuggestion, setIngredientSuggestion] = useState<IngredientSuggestionState | null>(null);
   const [review, setReview] = useState<ReviewState | null>(null);
+  const language = (i18n.resolvedLanguage ?? i18n.language ?? "vi").slice(0, 2);
 
   const columns = width >= 900 ? 3 : 2;
   const contentWidth = Math.max(width - spacing.xl * 2, 280);
@@ -562,19 +587,15 @@ export default function RecipesScreen() {
   const load = useCallback(async () => {
     try {
       setScreenError(null);
-      await fetchRecipes(query || undefined);
+      await fetchRecipes(query || undefined, language);
     } catch {
       // foodStore keeps the API error for inline rendering.
     }
-  }, [fetchRecipes, query]);
+  }, [fetchRecipes, language, query]);
 
   useEffect(() => {
     setRecipes(sortRecipes(storeRecipes));
   }, [storeRecipes]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   useFocusEffect(
     useCallback(() => {
@@ -612,7 +633,7 @@ export default function RecipesScreen() {
     try {
       const generated = await generateRecipeFromUrl(nextUrl);
       void refreshUsage({ silent: true });
-      setReview({ mode: "create", data: toDraftFromGenerated(generated, "url") });
+      setReview({ mode: "create", data: toDraftFromGenerated(generated, "url", language) });
     } catch (generateError) {
       if (handleQuotaExhausted(generateError)) {
         return;
@@ -677,6 +698,8 @@ export default function RecipesScreen() {
       setNameConfirmation({
         dishName: identified.dish_name,
         originalDishName: identified.dish_name,
+        dishNameVi: identified.dish_name_vi,
+        dishNameEn: identified.dish_name_en,
         cuisine: identified.cuisine,
         alternatives: identified.alternatives ?? [],
         imageUrl: coverImageUrl,
@@ -702,7 +725,8 @@ export default function RecipesScreen() {
     dishName: string,
     coverImageUrl?: string | null,
     cuisine?: string | null,
-    nutritionReference?: RecipeNutritionReference | null
+    nutritionReference?: RecipeNutritionReference | null,
+    localizedNames?: { vi?: string | null; en?: string | null },
   ) {
     const cleanDishName = dishName.trim();
     if (!cleanDishName) {
@@ -712,12 +736,17 @@ export default function RecipesScreen() {
     setImageStatus("generating");
     setImageError(null);
     try {
-      const generated = await generateRecipeFromName(cleanDishName, cuisine, nutritionReference);
+      const generated = await generateRecipeFromName(
+        cleanDishName,
+        cuisine,
+        nutritionReference,
+        localizedNames,
+      );
       void refreshUsage({ silent: true });
       const imageRecipe = coverImageUrl ? { ...generated, image_url: coverImageUrl } : generated;
       setNameConfirmation(null);
       setIngredientSuggestion(null);
-      setReview({ mode: "create", data: toDraftFromGenerated(imageRecipe, "image") });
+      setReview({ mode: "create", data: toDraftFromGenerated(imageRecipe, "image", language) });
     } catch (generateError) {
       if (handleQuotaExhausted(generateError)) {
         return;
@@ -733,8 +762,25 @@ export default function RecipesScreen() {
   }
 
   function handleOpenEdit(recipe: Recipe) {
-    setReview({ mode: "edit", recipeId: recipe.id, data: toDraftFromRecipe(recipe) });
+    const locale = language === "en" ? "en" : "vi";
+    setReview({
+      mode: "edit",
+      recipeId: recipe.id,
+      data: toDraftFromRecipe(recipe, locale),
+    });
   }
+
+  const handleLocalizedContent = useCallback((recipeId: string, locale: string, recipeText: string) => {
+    setRecipes((current) => current.map((recipe) => recipe.id === recipeId
+      ? {
+          ...recipe,
+          localized_recipe_texts: {
+            ...(recipe.localized_recipe_texts ?? {}),
+            [locale]: recipeText,
+          },
+        }
+      : recipe));
+  }, []);
 
   async function handleTogglePin(recipe: Recipe) {
     const nextPinned = !recipe.pinned;
@@ -916,10 +962,10 @@ export default function RecipesScreen() {
             <View style={styles.grid}>
               {displayedRecipes.length ? displayedRecipes.map((recipe) => (
                 <View key={recipe.id} style={styles.recipeCard}>
-                  <Pressable accessibilityRole="button" accessibilityLabel={t("recipes:accessibility.openRecipe", { name: recipeLabel(recipe) })} onPress={() => handleOpenEdit(recipe)} style={styles.cardTapTarget}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={t("recipes:accessibility.openRecipe", { name: getRecipeDisplayName(recipe, language) })} onPress={() => handleOpenEdit(recipe)} style={styles.cardTapTarget}>
                     {recipe.image_url ? <Image source={{ uri: recipe.image_url }} style={styles.cardImage} /> : <View style={styles.cardImageFallback}><ImagePlus color={colors.primary} size={42} /></View>}
                     <View style={styles.cardText}>
-                      <Text numberOfLines={2} style={styles.cardTitle}>{recipeLabel(recipe)}</Text>
+                      <Text numberOfLines={2} style={styles.cardTitle}>{getRecipeDisplayName(recipe, language)}</Text>
                       <View style={styles.cardMetaRow}>
                         <View style={styles.cardMetaItem}><Clock color={colors.textMuted} size={15} /><Text style={styles.cardMeta}>{recipe.cook_time_minutes ?? 0} {t("recipes:review.minutes")}</Text></View>
                         <View style={styles.cardMetaItem}><Users color={colors.textMuted} size={15} /><Text style={styles.cardMeta}>{recipe.servings}</Text></View>
@@ -961,7 +1007,12 @@ export default function RecipesScreen() {
               nameConfirmation.dishName,
               nameConfirmation.imageUrl,
               nameConfirmation.cuisine,
-              nutritionReference
+              nutritionReference,
+              nameConfirmation.dishName === nameConfirmation.originalDishName
+                ? { vi: nameConfirmation.dishNameVi, en: nameConfirmation.dishNameEn }
+                : language === "en"
+                ? { en: nameConfirmation.dishName }
+                : { vi: nameConfirmation.dishName },
             );
           }}
         />
@@ -990,6 +1041,7 @@ export default function RecipesScreen() {
           data={review.data}
           mode={review.mode}
           onClose={() => setReview(null)}
+          onLocalized={handleLocalizedContent}
           onSaved={handleSaved}
           recipeId={review.recipeId}
         />
@@ -1133,17 +1185,21 @@ function RecipeReviewModal({
   mode,
   recipeId,
   onClose,
+  onLocalized,
   onSaved,
 }: {
   data: RecipeDraft;
   mode: ReviewMode;
   recipeId?: string;
   onClose: () => void;
+  onLocalized: (recipeId: string, locale: string, recipeText: string) => void;
   onSaved: (recipe: Recipe, mode: ReviewMode) => void;
 }) {
   const { i18n, t } = useTranslation(["common", "recipes"]);
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const refreshUsage = useUsageStore((state) => state.refreshUsage);
+  const isPremium = useSubscriptionStore((state) => state.isPremium || state.backendEntitled);
   const [label, setLabel] = useState(data.label);
   const [imageUrl, setImageUrl] = useState(data.image_url ?? "");
   const [cookTime, setCookTime] = useState(data.cook_time_minutes ? String(data.cook_time_minutes) : "");
@@ -1158,10 +1214,70 @@ function RecipeReviewModal({
   const [optimizeError, setOptimizeError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isOptimizing, setIsOptimizing] = useState(false);
+  const [expandedStepId, setExpandedStepId] = useState<string | null>(null);
   const isOptimizingRef = useRef(false);
   const [sourceInfo, setSourceInfo] = useState<string | null>(null);
+  const [micronutrients, setMicronutrients] = useState<MicronutrientPanel | null>(null);
+  const [isLocalizing, setIsLocalizing] = useState(false);
+  const [localizationError, setLocalizationError] = useState(false);
   const sourceBadge = getSourceBadge(data, t);
   const currentServingsValue = parseServingsValue(servings, data.servings);
+
+  useEffect(() => {
+    if (!isPremium || !recipeId) {
+      setMicronutrients(null);
+      return;
+    }
+    void getRecipeMicronutrients(recipeId).then(setMicronutrients).catch(() => setMicronutrients(null));
+  }, [isPremium, recipeId]);
+
+  useEffect(() => {
+    if (mode !== "edit") {
+      return;
+    }
+    setLabel(data.label);
+    setRecipeText(data.recipe_text);
+    setReviewIngredients(data.ingredients);
+    setIngredientBaseServings(data.servings);
+  }, [data, mode]);
+
+  useEffect(() => {
+    if (mode !== "edit" || !recipeId) {
+      return;
+    }
+    const locale = (i18n.resolvedLanguage ?? i18n.language).startsWith("en") ? "en" : "vi";
+    const cachedText = data.localized_recipe_texts[locale]?.trim();
+    if (cachedText) {
+      setRecipeText(cachedText);
+      setReviewIngredients(parseIngredientsFromRecipeText(cachedText));
+      return;
+    }
+
+    let active = true;
+    setIsLocalizing(true);
+    setLocalizationError(false);
+    void localizeRecipeContent(recipeId, locale)
+      .then((localized) => {
+        if (!active) {
+          return;
+        }
+        setRecipeText(localized.recipe_text);
+        setReviewIngredients(parseIngredientsFromRecipeText(localized.recipe_text));
+        setIngredientBaseServings(data.servings);
+        setIsLocalizing(false);
+        onLocalized(recipeId, locale, localized.recipe_text);
+      })
+      .catch(() => {
+        if (active) {
+          setIsLocalizing(false);
+          setLocalizationError(true);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [data.localized_recipe_texts, data.servings, i18n.language, i18n.resolvedLanguage, mode, onLocalized, recipeId]);
 
   const currentMeta = formatMeta(
     {
@@ -1173,6 +1289,10 @@ function RecipeReviewModal({
   );
   const groupedIngredients = useMemo(() => groupRecipeIngredients(reviewIngredients), [reviewIngredients]);
   const hasStructuredIngredients = groupedIngredients.required.length > 0 || groupedIngredients.optional.length > 0;
+  const parsedSteps = useMemo(() => parseRecipeSteps(recipeText), [recipeText]);
+  const recipeSteps = parsedSteps.length
+    ? parsedSteps
+    : [{ id: "step-fallback", instruction: recipeText.trim() }];
 
   function buildPayload(): RecipeCreatePayload | null {
     const cleanLabel = label.trim();
@@ -1203,8 +1323,16 @@ function RecipeReviewModal({
     }
 
     setError(null);
+    const userRenamedRecipe = mode === "create" && cleanLabel !== data.label.trim();
     return {
-      label: cleanLabel,
+      label: mode === "edit" ? data.stored_label : cleanLabel,
+      original_name: userRenamedRecipe ? cleanLabel : data.original_name,
+      localized_names: userRenamedRecipe ? {} : data.localized_names,
+      localized_recipe_texts: {
+        ...data.localized_recipe_texts,
+        [(i18n.resolvedLanguage ?? i18n.language).slice(0, 2)]: cleanRecipeText,
+      },
+      name_source: userRenamedRecipe ? "USER" : data.name_source,
       image_url: imageUrl.trim() || null,
       cook_time_minutes: cookTimeValue === null ? null : Math.round(cookTimeValue),
       servings: Math.round(servingsValue),
@@ -1218,6 +1346,11 @@ function RecipeReviewModal({
 
   async function handleOptimize() {
     if (isOptimizingRef.current) {
+      return;
+    }
+    if (!isPremium) {
+      setOptimizeError(t("recipes:review.errors.premiumRequired"));
+      router.push("/paywall");
       return;
     }
 
@@ -1326,11 +1459,6 @@ function RecipeReviewModal({
 
   if (mode === "edit") {
     const language = (i18n.resolvedLanguage ?? i18n.language).slice(0, 2);
-    const steps = recipeText
-      .split(/\r?\n/)
-      .map((step) => step.replace(/^\s*(?:\d+[.)]|[-*])\s*/, "").trim())
-      .filter(Boolean)
-      .slice(0, 10);
 
     return (
       <Modal animationType="slide" onRequestClose={onClose} transparent visible>
@@ -1339,9 +1467,6 @@ function RecipeReviewModal({
             <ScrollView contentContainerStyle={styles.detailContent}>
               <View style={styles.detailHero}>
                 {imageUrl ? <Image source={{ uri: imageUrl }} style={styles.detailImage} /> : <View style={styles.reviewImageFallback} />}
-                <Pressable accessibilityRole="button" onPress={onClose} style={[styles.detailCircleButton, styles.detailBack]}>
-                  <ArrowLeft color={colors.text} size={24} />
-                </Pressable>
               </View>
               <View style={styles.detailSummary}>
                 <View style={styles.detailBadges}>
@@ -1350,6 +1475,15 @@ function RecipeReviewModal({
                 </View>
                 <Text style={styles.detailTitle}>{label}</Text>
                 <Text style={styles.detailSubtitle}>{Math.round(parseNumber(kcal))} kcal / serving</Text>
+                {isLocalizing ? (
+                  <View style={styles.localizationStatus}>
+                    <ActivityIndicator color={colors.primaryCTA} size="small" />
+                    <Text style={styles.detailSubtitle}>{t("recipes:review.localizing")}</Text>
+                  </View>
+                ) : null}
+                {localizationError ? (
+                  <Text style={styles.error}>{t("recipes:review.localizationFailed")}</Text>
+                ) : null}
                 <View style={styles.detailMetaRow}>
                   <View style={styles.detailMetaItem}><Clock color={colors.primaryCTA} size={21} /><Text style={styles.detailMetaValue}>{cookTime || 0} {language === "en" ? "min" : "phút"}</Text></View>
                   <View style={styles.detailMetaItem}><Users color={colors.primaryCTA} size={21} /><Text style={styles.detailMetaValue}>{servings} {language === "en" ? "people" : "người"}</Text></View>
@@ -1361,6 +1495,17 @@ function RecipeReviewModal({
                 {isOptimizing ? <ActivityIndicator color={colors.primaryCTA} /> : <SlidersHorizontal color={colors.primaryCTA} size={20} />}
                 <Text style={styles.detailOptimizeText}>{language === "en" ? "Optimize for my profile" : "Tối ưu theo hồ sơ của tôi"}</Text>
               </Pressable>
+              <View style={styles.recipeMicronutrientPanel}>
+                <Text style={styles.detailSectionTitle}>{language === "en" ? "Vitamins & minerals" : "Vitamin & khoáng chất"}</Text>
+                {!isPremium ? (
+                  <Button onPress={() => router.push("/paywall")} title={language === "en" ? "Unlock Premium" : "Mở khóa Premium"} />
+                ) : micronutrients?.nutrients.length ? (
+                  <>
+                    {micronutrients.nutrients.map((item) => <Text key={`${item.key}-${item.unit}`} style={styles.detailSubtitle}>{item.key}: {item.amount} {item.unit}</Text>)}
+                    <Text style={styles.detailSubtitle}>{micronutrients.disclaimer}</Text>
+                  </>
+                ) : <Text style={styles.detailSubtitle}>{language === "en" ? "No verified micronutrient data for this recipe." : "Chưa có dữ liệu vi chất đã xác minh cho công thức này."}</Text>}
+              </View>
 
               {hasStructuredIngredients ? (
                 <View style={styles.detailSection}>
@@ -1374,17 +1519,51 @@ function RecipeReviewModal({
 
               <View style={styles.detailSection}>
                 <View style={styles.detailSectionHeading}><BookOpen color={colors.primaryCTA} size={23} /><Text style={styles.detailSectionTitle}>{language === "en" ? "Method" : "Công thức"}</Text></View>
-                {(steps.length ? steps : [recipeText]).map((step, index) => (
-                  <View key={`${index}-${step.slice(0, 20)}`} style={styles.stepCard}>
-                    <View style={styles.stepNumber}><Text style={styles.stepNumberText}>{index + 1}</Text></View>
-                    <View style={styles.stepCopy}><Text style={styles.stepTitle}>{language === "en" ? `Step ${index + 1}` : `Bước ${index + 1}`}</Text><Text style={styles.stepText}>{step}</Text></View>
-                  </View>
-                ))}
+                {recipeSteps.slice(0, 20).map((step, index) => {
+                  const expanded = expandedStepId === step.id;
+                  return (
+                    <View key={step.id} style={styles.stepCard}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityState={{ expanded }}
+                        onPress={() => setExpandedStepId((current) => toggleExpandedRecipeStep(current, step.id))}
+                        style={styles.stepHeader}
+                      >
+                        <View style={styles.stepNumber}><Text style={styles.stepNumberText}>{index + 1}</Text></View>
+                        <Text style={styles.stepTitle}>{language === "en" ? `Step ${index + 1}` : `Bước ${index + 1}`}</Text>
+                        {expanded
+                          ? <ChevronUp color={colors.primaryCTA} size={21} />
+                          : <ChevronDown color={colors.primaryCTA} size={21} />}
+                      </Pressable>
+                      {expanded ? (
+                        <View style={styles.stepCopy}>
+                          <Text style={styles.stepInstructionLabel}>
+                            {language === "en" ? "INSTRUCTIONS" : "HƯỚNG DẪN"}
+                          </Text>
+                          <Text style={styles.stepText}>{step.instruction}</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                  );
+                })}
               </View>
               {optimizeError ? <Text style={styles.error}>{optimizeError}</Text> : null}
               {error ? <Text style={styles.error}>{error}</Text> : null}
               <Button icon={<Bookmark color={colors.ctaText} size={18} />} loading={isSaving} onPress={handleSave} title={language === "en" ? "Save recipe" : "Lưu recipe"} />
             </ScrollView>
+            <Pressable
+              accessibilityLabel={t("common:actions.back")}
+              accessibilityRole="button"
+              hitSlop={12}
+              onPress={onClose}
+              style={[
+                styles.detailCircleButton,
+                styles.detailBack,
+                { top: Math.max(insets.top, spacing.lg) },
+              ]}
+            >
+              <ArrowLeft color={colors.text} size={24} />
+            </Pressable>
           </View>
         </View>
       </Modal>
@@ -2346,12 +2525,32 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   stepCard: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.md,
-    padding: spacing.lg,
     borderRadius: radius.lg,
     backgroundColor: colors.surface,
+    overflow: "hidden",
+  },
+  localizationStatus: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  recipeMicronutrientPanel: {
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.accentLavender,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    elevation: 6,
+    zIndex: 10,
+  },
+  stepHeader: {
+    minHeight: 56,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
   },
   stepNumber: {
     width: 34,
@@ -2367,13 +2566,24 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   stepCopy: {
-    flex: 1,
-    gap: spacing.xs,
+    gap: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.lg,
+    paddingTop: spacing.md,
   },
   stepTitle: {
+    flex: 1,
     color: colors.text,
     fontSize: typography.body,
     fontWeight: "900",
+  },
+  stepInstructionLabel: {
+    color: colors.primaryCTA,
+    fontSize: 11,
+    fontWeight: "900",
+    letterSpacing: 0.7,
   },
   stepText: {
     color: colors.textMuted,

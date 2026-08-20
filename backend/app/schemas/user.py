@@ -42,6 +42,19 @@ class UserProfileCreate(BaseModel):
     daily_protein_goal_g: Optional[int] = None
     daily_carbs_goal_g: Optional[int] = None
     daily_fat_goal_g: Optional[int] = None
+    cuisine_preferences: Optional[list[str]] = Field(default=None, max_length=12)
+    dietary_preferences: Optional[list[str]] = Field(default=None, max_length=20)
+    allergies: Optional[list[str]] = Field(default=None, max_length=30)
+
+    @field_validator("cuisine_preferences", "dietary_preferences", "allergies")
+    @classmethod
+    def normalize_preferences(cls, value: Optional[list[str]]) -> Optional[list[str]]:
+        if value is None:
+            return None
+        normalized = list(dict.fromkeys(item.strip().lower() for item in value if item.strip()))
+        if any(len(item) > 64 for item in normalized):
+            raise ValueError("Preference values must be at most 64 characters")
+        return normalized
 
 
 class UserProfileResponse(UserProfileCreate):
@@ -169,6 +182,21 @@ class WeightGoalResponse(BaseModel):
     suggested_target_date: Optional[date] = None
     is_active: bool
     calculated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class WeightGoalRecommendationResponse(BaseModel):
+    bmr: float
+    tdee: float
+    daily_calorie_goal: int
+    protein_g: int
+    fat_g: int
+    carb_g: int
+    weekly_rate_kg: float
+    is_feasible: bool
+    suggested_target_date: Optional[date] = None
 
     class Config:
         from_attributes = True

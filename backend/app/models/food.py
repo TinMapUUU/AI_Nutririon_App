@@ -69,6 +69,7 @@ class Food(Base):
     fiber_g: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     sugar_g: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     sodium_mg: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    nutrients_per_100: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     serving_size_g: Mapped[float] = mapped_column(Float, default=100.0, nullable=False)
     barcode: Mapped[str | None] = mapped_column(String(50), nullable=True, index=True)
     source: Mapped[FoodSource] = mapped_column(

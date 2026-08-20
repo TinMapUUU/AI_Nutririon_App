@@ -24,11 +24,30 @@ Return a JSON object with this exact structure:
   "protein_g": number,
   "carbs_g": number,
   "fat_g": number,
+  "vitamins": {
+    "vitamin_a_mcg": number | null,
+    "vitamin_c_mg": number | null,
+    "vitamin_d_mcg": number | null,
+    "vitamin_e_mg": number | null,
+    "vitamin_b12_mcg": number | null
+  },
+  "minerals": {
+    "calcium_mg": number | null,
+    "iron_mg": number | null,
+    "magnesium_mg": number | null,
+    "potassium_mg": number | null,
+    "zinc_mg": number | null,
+    "phosphorus_mg": number | null
+  },
   "alternatives": [
     {"food_name": "Localized display name", "food_name_vi": "Vietnamese alternative name", "confidence": 0.0-1.0}
   ]
 }
 Use Vietnamese for food_name_vi even when the dish is not Vietnamese.
+All macro and micronutrient values must be per 100 grams; estimated_quantity_g describes the visible portion.
+Provide estimated micronutrient values based on standard nutritional databases (USDA, FoodData Central).
+Use null if data is not reliably known for this food.
+Do not fabricate values — use established reference data only.
 Be precise. Use standard nutritional databases as reference."""
 
 
@@ -120,6 +139,8 @@ async def analyze_food_image(image_url: str, locale: str = "vi") -> AIScanResult
         protein_g=float(data.get("protein_g", 0)),
         carbs_g=float(data.get("carbs_g", 0)),
         fat_g=float(data.get("fat_g", 0)),
+        vitamins=data.get("vitamins"),
+        minerals=data.get("minerals"),
         alternatives=data.get("alternatives", []),
     )
 

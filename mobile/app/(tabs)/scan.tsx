@@ -14,7 +14,7 @@ import {
 import * as ImagePicker from "expo-image-picker";
 import type { ImagePickerAsset } from "expo-image-picker";
 import { useFocusEffect, useRouter } from "expo-router";
-import { ArrowLeft, Camera, Check, ChevronDown, ChevronUp, Droplets, Flame, ImagePlus, Moon, Sparkles, Sun, UtensilsCrossed, Utensils, Wheat, Zap } from "lucide-react-native";
+import { ArrowLeft, Camera, Check, ChevronDown, ChevronUp, Droplets, Flame, ImagePlus, Lock, Moon, Sparkles, Sun, UtensilsCrossed, Utensils, Wheat, Zap } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/Button";
@@ -46,6 +46,17 @@ type SavedScanSummary = {
   imageUri: string | null;
   mealLabel: string;
   name: string;
+};
+
+type MicronutrientCandidate = {
+  key: string;
+  label: string;
+  unit: "mcg" | "mg";
+  value: number | null | undefined;
+};
+
+type MicronutrientRow = Omit<MicronutrientCandidate, "value"> & {
+  value: number;
 };
 
 function getErrorMessage(error: unknown, fallbackMessage: string): string {
@@ -140,6 +151,8 @@ function mergeAlternativeResult(base: AIScanResult, alternative: AIScanAlternati
     protein_g: alternative.protein_g ?? base.protein_g,
     carbs_g: alternative.carbs_g ?? base.carbs_g,
     fat_g: alternative.fat_g ?? base.fat_g,
+    vitamins: null,
+    minerals: null,
   };
 }
 
@@ -169,6 +182,24 @@ function getScaledNutrition(result: AIScanResult, quantityG: number) {
     carbs: result.carbs_g * multiplier,
     fat: result.fat_g * multiplier,
   };
+}
+
+function getMicronutrientRows(candidates: MicronutrientCandidate[], quantityG: number): MicronutrientRow[] {
+  const multiplier = quantityG / 100;
+  return candidates.flatMap((candidate) => {
+    if (typeof candidate.value !== "number" || !Number.isFinite(candidate.value) || candidate.value < 0) {
+      return [];
+    }
+    return [{ ...candidate, value: candidate.value * multiplier }];
+  });
+}
+
+function formatMicronutrientValue(value: number): string {
+  if (value !== 0 && Math.abs(value) < 0.1) {
+    return value.toFixed(2);
+  }
+  const rounded = Math.round(value * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
 export default function ScanScreen() {
@@ -220,6 +251,21 @@ export default function ScanScreen() {
     selectedResult && quantityIsValid
       ? getScaledNutrition(selectedResult, quantityValue)
       : null;
+  const micronutrientRows = selectedResult && quantityIsValid
+    ? getMicronutrientRows([
+        { key: "vitamin_a_mcg", label: t("diary:scan.nutrientLabels.vitaminA"), unit: "mcg", value: selectedResult.vitamins?.vitamin_a_mcg },
+        { key: "vitamin_c_mg", label: t("diary:scan.nutrientLabels.vitaminC"), unit: "mg", value: selectedResult.vitamins?.vitamin_c_mg },
+        { key: "vitamin_d_mcg", label: t("diary:scan.nutrientLabels.vitaminD"), unit: "mcg", value: selectedResult.vitamins?.vitamin_d_mcg },
+        { key: "vitamin_e_mg", label: t("diary:scan.nutrientLabels.vitaminE"), unit: "mg", value: selectedResult.vitamins?.vitamin_e_mg },
+        { key: "vitamin_b12_mcg", label: t("diary:scan.nutrientLabels.vitaminB12"), unit: "mcg", value: selectedResult.vitamins?.vitamin_b12_mcg },
+        { key: "calcium_mg", label: t("diary:scan.nutrientLabels.calcium"), unit: "mg", value: selectedResult.minerals?.calcium_mg },
+        { key: "iron_mg", label: t("diary:scan.nutrientLabels.iron"), unit: "mg", value: selectedResult.minerals?.iron_mg },
+        { key: "magnesium_mg", label: t("diary:scan.nutrientLabels.magnesium"), unit: "mg", value: selectedResult.minerals?.magnesium_mg },
+        { key: "potassium_mg", label: t("diary:scan.nutrientLabels.potassium"), unit: "mg", value: selectedResult.minerals?.potassium_mg },
+        { key: "zinc_mg", label: t("diary:scan.nutrientLabels.zinc"), unit: "mg", value: selectedResult.minerals?.zinc_mg },
+        { key: "phosphorus_mg", label: t("diary:scan.nutrientLabels.phosphorus"), unit: "mg", value: selectedResult.minerals?.phosphorus_mg },
+      ], quantityValue)
+    : [];
   const alternatives = scanResult?.result?.alternatives?.slice(0, 2) ?? [];
   const activeLanguage = (i18n.resolvedLanguage ?? i18n.language).slice(0, 2);
   const mealOptions: Array<{ label: string; value: MealType; icon: React.ReactNode }> = [
@@ -241,6 +287,12 @@ export default function ScanScreen() {
     setManualQuantity("");
     setIsAdvancedOpen(false);
   }, [scanResult?.scan_id, scanResult?.result]);
+
+  useEffect(() => {
+    if (__DEV__ && scanResult?.result) {
+      console.debug("[ScanResult] isPremium", isPremium);
+    }
+  }, [isPremium, scanResult?.scan_id, scanResult?.result]);
 
   async function scanSelectedAsset(asset: ImagePickerAsset) {
     try {
@@ -455,6 +507,34 @@ export default function ScanScreen() {
                   <Macro label={t("common:nutrition.protein")} value={`${nutritionPreview.protein.toFixed(0)}g`} icon={<Zap color={colors.accent} size={18} />} />
                   <Macro label={t("common:nutrition.carbs")} value={`${nutritionPreview.carbs.toFixed(0)}g`} icon={<Wheat color={colors.carbs} size={18} />} />
                   <Macro label={t("common:nutrition.fat")} value={`${nutritionPreview.fat.toFixed(0)}g`} icon={<Droplets color={colors.fat} size={18} />} />
+                </View>
+                <View style={[styles.micronutrientPanel, !isPremium ? styles.micronutrientLockedPanel : null]}>
+                  <View style={styles.micronutrientHeading}>
+                    {!isPremium ? <Lock color={colors.text} size={18} /> : null}
+                    <Text style={styles.sectionLabel}>
+                      {t(isPremium ? "diary:scan.micronutrients" : "diary:scan.micronutrientsPremium")}
+                    </Text>
+                  </View>
+                  {!isPremium ? (
+                    <>
+                      <Text style={styles.micronutrientNote}>{t("diary:scan.micronutrientsLocked")}</Text>
+                      <Button onPress={() => router.push("/paywall")} title={t("diary:scan.upgradePremium")} />
+                    </>
+                  ) : micronutrientRows.length ? (
+                    <View style={styles.micronutrientTable}>
+                      {micronutrientRows.map((item, index) => (
+                        <View
+                          key={item.key}
+                          style={[styles.micronutrientRow, index < micronutrientRows.length - 1 ? styles.micronutrientRowBorder : null]}
+                        >
+                          <Text style={styles.micronutrientName}>{item.label}</Text>
+                          <Text style={styles.micronutrientValue}>{formatMicronutrientValue(item.value)} {item.unit}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  ) : (
+                    <Text style={styles.micronutrientNote}>{t("diary:scan.noMicronutrientsAvailable")}</Text>
+                  )}
                 </View>
               </View>
             ) : null}
@@ -873,6 +953,57 @@ const styles = StyleSheet.create({
   },
   per100Block: {
     gap: spacing.sm,
+  },
+  micronutrientPanel: {
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+  },
+  micronutrientLockedPanel: {
+    borderColor: colors.accentLavender,
+  },
+  micronutrientHeading: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  micronutrientNote: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    lineHeight: 18,
+  },
+  micronutrientTable: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    overflow: "hidden",
+  },
+  micronutrientRow: {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  micronutrientRowBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  micronutrientName: {
+    flex: 1,
+    color: colors.text,
+    fontSize: typography.caption,
+    fontWeight: "700",
+  },
+  micronutrientValue: {
+    color: colors.primaryCTA,
+    fontSize: typography.caption,
+    fontWeight: "900",
   },
   macroRow: {
     flexDirection: "row",

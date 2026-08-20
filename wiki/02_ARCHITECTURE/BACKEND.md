@@ -10,6 +10,8 @@
 
 > 2026-08-10 · Status: IN_PROGRESS · Scope: bounded SEC-01 non-payment error/log minimization · Source: current API/core source and executed security/Docker tests
 
+> 2026-08-18 · Status: PENDING_USER_TEST · Scope: Recipe localization persistence and explicit calorie-goal replacement · Source: current backend implementation and local tests
+
 ## Services và responsibilities
 
 | Module | Trách nhiệm | Evidence |
@@ -47,8 +49,9 @@
 | `POST` | `/api/v1/recipes/generate-from-name` | Bearer | `recipes.generate_recipe_from_name` | Shared `recipe_ai`, action `recipe_create` |
 | `POST` | `/api/v1/recipes/optimize` | Bearer | `recipes.optimize_recipe` | Shared `recipe_ai`, action `recipe_optimize`; lỗi hoàn quota |
 | `POST` | `/api/v1/profile/validate-deadline` | Bearer | `profile.validate_weight_goal_deadline` | Read-only safety result; no persistence |
+| `POST` | `/api/v1/profile/weight-goal/recommendation` | Bearer | `profile.preview_weight_goal_recommendation` | Read-only calorie/macro recommendation; no write |
 | `PUT/GET` | `/api/v1/profile/weight-goal*` | Bearer | `profile.py` + weight-goal service | Snapshot/update/active/history; invalid calculation `422` |
-| `GET/PUT` | `/api/v1/profiles/me` | Bearer | `profiles.py` | Profile read/update, conditional goal recalculation |
+| `GET/PUT` | `/api/v1/profiles/me` | Bearer | `profiles.py` | Profile read/update; never replaces calorie/macro goal implicitly |
 | `GET/POST` | `/api/v1/foods/*`, `/food-logs/*` | Bearer | food/diary handlers | Search/catalogue, UTC+7 summary/calendar, food/recipe logs |
 | `POST/GET/PUT/PATCH/DELETE` | `/api/v1/recipes/*` | Bearer | `recipes.py` | Generated draft contracts plus owned recipe library |
 | `GET/POST` | `/api/v1/subscriptions/*` | Mixed | `subscriptions.py` | Stripe web read/checkout/webhook |
@@ -66,7 +69,8 @@
 
 ## Business rules
 
-- Deadline validation has two layers: mobile currently evaluates local helpers; backend endpoint exposes the authoritative service result, while onboarding/profile save always recalculates and snapshots backend values.
+- Deadline validation has two layers: mobile evaluates local helpers and backend exposes the authoritative result. Profile writes preserve the selected target; only explicit `/profile/weight-goal` writes a new snapshot after confirmation.
+- Generated and persisted Recipe contracts carry optional original/localized names and `AI|USER` source. Legacy rows remain readable without source guessing.
 - `create_weight_goal_snapshot()` requires age, gender, positive height/weight, goal and activity. It deactivates prior active goals, clamps unsafe weekly rate, stores feasibility/suggested date and mirrors calorie/macros into `user_profiles`.
 - Food-log nutrients are snapshots. Food entries scale per-100g values; recipe entries scale saved per-serving kcal and currently store zero protein/carbs/fat because final recipe persistence has no macro fields.
 - Recipe URL fetch accepts public HTTP(S) only, rejects private/loopback/link-local/multicast/reserved/unspecified addresses on initial URL and redirects, caps response bytes/text and returns controlled `422` errors.
@@ -92,7 +96,7 @@
 - Full code-confirmed backend/mobile env-name inventory and run commands are owned by [Project Overview](../01_PROJECT/OVERVIEW.md).
 - `backend/app/core/config.py` hiện có `SUPABASE_JWT_SECRET`, `SUPABASE_SERVICE_KEY`, `REVENUECAT_API_KEY`, `REVENUECAT_WEBHOOK_SECRET` và các RevenueCat product alias settings. Không còn `AI_SCAN_FREE_LIMIT_ENABLED` hoặc `AI_SCAN_DAILY_FREE_LIMIT`.
 - `LOCAL_MODEL_CONFIDENCE_THRESHOLD` và `AI_SCAN_OPENAI_FALLBACK_ENABLED` chỉ điều khiển đường local/GPT; quota enforcement do `quota_manifest.py`/`usage_service.py`.
-- Không ghi secret/token/key value vào wiki. Runtime configuration và live DB state chưa được xác minh trong phiên này.
+- Không ghi secret/token/key value vào wiki. Local PostgreSQL migration head `013` và Recipe read đã được runtime verified; production configuration/schema vẫn `UNKNOWN`.
 
 ## Jobs/workers
 
@@ -100,7 +104,7 @@
 
 ## Mapping đến data, integration và test
 
-- Data: current models map the ordered Alembic chain `001`–`012`; effective tables/constraints and per-revision effects are owned by [DATA_FLOW](DATA_FLOW.md).
+- Data: current models map the ordered Alembic chain `001`–`013`; effective tables/constraints and per-revision effects are owned by [DATA_FLOW](DATA_FLOW.md).
 - Integrations: Supabase Auth (`security.py`), RevenueCat REST/webhook (`payment_service.py`, `payments.py`), OpenAI/local PTH trong scan/recipes.
 - Backend evidence: AUTH-02 focused auth suite `12 passed`; Docker Compose full backend suite với real Redis `53 passed, 1 skipped`; xem [TEST_MATRIX](../04_QUALITY/TEST_MATRIX.md). Đây là automated container evidence, chưa phải Supabase production evidence.
 - SEC-01 bounded evidence: auth/AI errors được sanitize tại API boundary; recipe logs dùng 8-character user suffix và bỏ content labels. Focused security/auth `16 passed`; Docker backend `57 passed, 1 skipped`. Payment/Stripe, entitlement schema và production logging config ngoài scope.

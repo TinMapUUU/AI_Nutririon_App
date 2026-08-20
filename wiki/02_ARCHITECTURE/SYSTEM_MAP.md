@@ -6,6 +6,8 @@
 
 > 2026-08-10 · Status: PENDING_USER_TEST · Scope: mobile Supabase email verification and password recovery entry points · Source: current mobile code and executed local checks
 
+> 2026-08-18 · Status: PENDING_USER_TEST · Scope: V1 Recipe/Home/Profile and LAN development boundaries · Source: current code and local automated/runtime checks
+
 ## Component map
 
 ```mermaid
@@ -46,7 +48,7 @@ flowchart LR
 | Mobile tabs/paywall | `mobile/app/(tabs)/*`, `mobile/app/paywall.tsx` | Dashboard, diary, scan, recipes, profile/settings and native purchase UI |
 | API application | `backend/app/main.py` | Lifespan local-model load, CORS, `/health`, mount `/api/v1` |
 | API router | `backend/app/api/router.py` | Mount auth/profile/food/scan/recipe/subscription/payment/usage/language groups |
-| Database evolution | `backend/alembic/versions/001_*.py` … `012_*.py` | Ordered PostgreSQL schema intent |
+| Database evolution | `backend/alembic/versions/001_*.py` … `013_*.py` | Ordered PostgreSQL schema intent |
 | Local infrastructure | `docker-compose.yml` | PostgreSQL, Redis and backend containers |
 
 ## External dependencies
@@ -61,10 +63,10 @@ flowchart LR
 | Feature | Mobile owner | Backend owner | Data/provider |
 |---|---|---|---|
 | Auth/onboarding | `authStore`, `(auth)/*`, root guard | `auth.py`, `auth_service.py`, `security.py` | Supabase, `users`, `user_profiles`, `weight_goals` |
-| Profile/deadline | Profile/onboarding screens | `profile.py`, `profiles.py`, calorie/weight-goal services | `user_profiles`, `weight_goals` |
+| Profile/deadline | Profile/onboarding screens | `profile.py`, `profiles.py`, calorie/weight-goal services | Profile write + read-only recommendation; explicit goal snapshot only |
 | Diary/food | `foodStore`, Dashboard/Diary | `foods.py`, `food_logs.py` | `foods`, `food_database_vn`, `food_logs` |
 | AI scan | Scan screen | `ai_scan.py`, `ai_service.py`, local model, usage service | local `.pth`/OpenAI, `ai_scans`, quota data |
-| Recipes | Recipes screen | `recipes.py`, usage service | URL fetch/OpenAI/local model, `recipes`, `food_logs` |
+| Recipes | Recipes screen + shared name/step helpers | `recipes.py`, usage service | URL fetch/OpenAI/local model, localized recipe metadata, `food_logs` |
 | Subscription/quota | Paywall/Profile, subscription/usage stores | payments/subscriptions/usage services | RevenueCat/Stripe, subscription/usage tables |
 | Localization | i18n module + Settings | language routes | bundled resources + `language_packs` |
 

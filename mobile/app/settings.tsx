@@ -122,6 +122,16 @@ export default function SettingsScreen() {
               );
             })}
           </View>
+          <Button
+            onPress={() => router.push("/preferences")}
+            title={t("settings:preferences.open")}
+            variant="secondary"
+          />
+          <Button
+            onPress={() => router.push("/nutrition-insights")}
+            title={t("settings:insights.open")}
+            variant="secondary"
+          />
           <Text style={styles.rowLabel}>{t("settings:theme.label")}</Text>
           <View style={styles.languageSegment}>
             {(["light", "dark"] as const).map((mode) => {

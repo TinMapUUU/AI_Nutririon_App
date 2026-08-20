@@ -28,12 +28,15 @@ class FoodLogResponse(BaseModel):
     protein_total_g: float
     carbs_total_g: float
     fat_total_g: float
+    fiber_total_g: Optional[float] = None
     image_url: Optional[str] = None
     note: Optional[str] = None
     logged_at: datetime
     created_at: datetime
     food: Optional[FoodResponse] = None
     recipe: Optional[RecipeSummary] = None
+    vitamins: dict[str, float] | None = None
+    minerals: dict[str, float] | None = None
 
     class Config:
         from_attributes = True
@@ -45,7 +48,18 @@ class DailySummary(BaseModel):
     total_protein_g: float
     total_carbs_g: float
     total_fat_g: float
+    total_fiber_g: float = 0
     calorie_goal: Optional[int] = None
+    protein_goal_g: Optional[int] = None
+    carbs_goal_g: Optional[int] = None
+    fat_goal_g: Optional[int] = None
+    remaining_calories: Optional[float] = None
+    remaining_protein_g: Optional[float] = None
+    remaining_carbs_g: Optional[float] = None
+    remaining_fat_g: Optional[float] = None
+    total_vitamins: dict[str, float] | None = None
+    total_minerals: dict[str, float] | None = None
+    reference_goals: dict[str, float]
     logs: list[FoodLogResponse]
 
 

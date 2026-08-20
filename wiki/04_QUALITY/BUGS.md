@@ -18,6 +18,10 @@
 
 > 2026-08-16 · Status: PENDING_USER_TEST · Scope: Profile-to-Settings navigation remediation · Source: user-reported failure, current Expo Router tree and executed iOS bundle checks
 
+> 2026-08-18 · Status: PENDING_USER_TEST · Scope: V1 Recipe/Home/Profile stabilization · Source: current implementation and local automated checks
+
+> 2026-08-21 · Status: PENDING_USER_TEST · Scope: Recipe detail Back and locale-refresh regression · Source: user screenshot, current mobile patch and executed mobile checks
+
 ## Bug
 
 | Ngày xử lý | ID | Bug | Module | Severity | Plan | Status | User test | Kết quả test/report |
@@ -32,6 +36,10 @@
 | 2026-08-11 | BUG-2026-003 | Expo Go iOS timeout vì entry `npm start` chạy Web và native API dùng địa chỉ Android-emulator | Mobile/development | Medium | Khởi động Metro bằng LAN; dùng host LAN cho physical device; thêm device connectivity gate | `FIXED` | iPhone Expo Go `PENDING_USER_TEST` | `AUTOMATED_TESTED`: `api:check:device`, `typecheck` PASS; LAN `/health` HTTP 200; Expo config SDK 54 hợp lệ |
 | 2026-08-11 | BUG-2026-004 | Android development build crash khi JS bundle gọi `theme_*` color resources chưa tồn tại trong binary đã cài | Mobile/theme | High | Thêm fallback resource native có sẵn cho mọi adaptive token; vẫn ưu tiên token chính khi binary mới có resource | `FIXED` | Mở/reload development build và vào Home: `PENDING_USER_TEST` | `RUNTIME_VERIFIED` giới hạn: development build cũ nạp bundle mới trên emulator, không còn `ColorPropConverter`/fatal log; dừng ở auth/backend initialization. Contract checks và Android resource compile PASS |
 | 2026-08-16 | BUG-2026-005 | Nhấn Cài đặt từ Profile không mở giao diện Settings | Mobile/navigation | Medium | Chuyển Settings từ hidden tab sang root Stack route; giữ native Back/swipe-back và safe area | `FIXED` | Nhấn bánh răng, xem Settings, Back/swipe-back: `PENDING_USER_TEST` | `AUTOMATED_TESTED`: `typecheck`, `i18n:check` PASS; Expo Router iOS export PASS (`3174` modules) |
+| 2026-08-21 | BUG-2026-006 | Recipe đã lưu mất cấu trúc; Back lỗi; đổi locale chỉ đổi UI/tên nhưng body công thức giữ ngôn ngữ cũ | Recipe/mobile/API/data | High | Back ngoài vùng cuộn; lưu `localized_recipe_texts`; cache-first translation và cập nhật trực tiếp modal state | `IN_PROGRESS` | Bản vá trước user báo fail; bản hiện tại VI↔EN cần user retest | Backend Recipe 7, full 72; mobile 8; emulator VI↔EN PASS |
+| 2026-08-18 | BUG-2026-007 | Home clamp phần vượt về 0, đoán macro target, tái dùng cache sai ngày và hiển thị AI Coach tĩnh | Home/mobile | High | Signed state, target thật, same-day cache, skeleton/error disclosure; gỡ AI giả | `IN_PROGRESS` | Visual/offline/over-target: `PENDING_USER_TEST` | Mobile Home helper `3 passed`; type/theme/i18n PASS |
+| 2026-08-18 | BUG-2026-008 | `PUT /profiles/me` tự tạo snapshot và ghi đè mục tiêu calorie đã chọn | Profile/backend | High | Profile-only write; read-only recommendation; explicit keep/apply confirmation | `IN_PROGRESS` | Profile alert và hai nhánh lựa chọn: `PENDING_USER_TEST` | Backend Profile `2 passed`; backend non-Redis `56 passed`; typecheck PASS |
+| 2026-08-18 | BUG-2026-009 | Backend chạy model Recipe head `013` nhưng PostgreSQL còn revision `012`, làm `GET /recipes` trả 500 do thiếu `original_name` | Backend/database/runtime | High | Chạy migration additive `012 → 013`; xác minh head và truy vấn đúng user | `IN_PROGRESS` | Refresh Recipe screen: `PENDING_USER_TEST` | `RUNTIME_VERIFIED`: Alembic current `013`; ORM query user lỗi trước đó trả 1 row; health 200 |
 <!-- WIKIQA:BUG_ROWS -->
 
 ## Success

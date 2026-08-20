@@ -64,7 +64,14 @@
     "kcalPer100g": "Kcal/100g",
     "proteinPer100g": "Protein/100g",
     "carbsPer100g": "Carbs/100g",
-    "fatPer100g": "Fat/100g"
+    "fatPer100g": "Fat/100g",
+    "fiber": "Fiber",
+    "macros": "Macronutrients",
+    "micronutrientsShort": "Micronutrients",
+    "micronutrients": "Premium vitamins & minerals",
+    "noVerifiedMicronutrients": "No verified-source micronutrient data is available for today's foods.",
+    "premiumMicronutrientsPreview": "Unlock vitamin and mineral totals backed by sourced data.",
+    "unlockPremium": "Unlock Premium"
   },
   "scan": {
     "advanced": "Advanced",
@@ -92,6 +99,25 @@
     "noImage": "No meal image yet",
     "nutritionByServing": "Nutrition by serving",
     "nutritionPer100g": "Nutrition / 100g",
+    "micronutrients": "Vitamins & minerals",
+    "micronutrientsPremium": "Premium vitamins & minerals",
+    "micronutrientsLocked": "Upgrade to Premium to view vitamins and minerals.",
+    "noVerifiedMicronutrients": "No verified micronutrient data is available for this scan result.",
+    "noMicronutrientsAvailable": "Micronutrients are not available for this food",
+    "upgradePremium": "Upgrade to Premium",
+    "nutrientLabels": {
+      "vitaminA": "Vitamin A",
+      "vitaminC": "Vitamin C",
+      "vitaminD": "Vitamin D",
+      "vitaminE": "Vitamin E",
+      "vitaminB12": "Vitamin B12",
+      "calcium": "Calcium",
+      "iron": "Iron",
+      "magnesium": "Magnesium",
+      "potassium": "Potassium",
+      "zinc": "Zinc",
+      "phosphorus": "Phosphorus"
+    },
     "remainingScans": "{{count}} scans left today",
     "saved": "Saved to diary ✅",
     "serving": "Serving",
@@ -116,6 +142,12 @@
   },
   "home": {
     "addManual": "Add manually",
+    "cachedAt": "Showing session-cached data last updated at {{time}}.",
+    "cachedTitle": "Could not refresh data",
+    "calorie": {
+      "over": "Over goal",
+      "remaining": "Remaining calories"
+    },
     "coach": {
       "manyCaloriesLeft": "You still have a fair amount of calories left. Prioritize a meal with protein and moderate carbs.",
       "noMeals": "You have not logged any meals yet. Start with your most recent meal so AI has data to help.",
@@ -131,6 +163,14 @@
     "emptyTitle": "No meals logged for this day. Scan a dish to get started!",
     "foodSuggestions": "Food suggestions",
     "greeting": "Hello, {{name}}",
+    "greetings": {
+      "afternoon": "Good afternoon, {{name}}",
+      "evening": "Good evening, {{name}}",
+      "morning": "Good morning, {{name}}"
+    },
+    "loadErrorDescription": "Could not load fresh data. Check your connection and try again.",
+    "loadErrorTitle": "Today's data is unavailable",
+    "loading": "Loading nutrition overview",
     "loggedCount": "{{count}} items logged",
     "mealsToday": "Today's meals",
     "metrics": {
@@ -138,6 +178,11 @@
       "dailyGoal": "Daily goal",
       "mealsToday": "Today's meals",
       "remainingCalories": "Calories left"
+    },
+    "macros": {
+      "carbs": "CARBS",
+      "fat": "FAT",
+      "protein": "PROTEIN"
     },
     "recommendations": {
       "beefNoodle": {
@@ -155,10 +200,13 @@
     },
     "remaining": "Left",
     "remainingGoal": "{{kcal}} left today to reach your goal.",
+    "overGoal": "+{{kcal}} kcal over today's goal.",
+    "retry": "Retry",
     "scanMeal": "Scan meal",
     "to": "to",
     "today": "Today",
     "updateProfileProgress": "Update Profile to track progress.",
+    "viewDiary": "View diary",
     "viewSuggestions": "View suggestions",
     "weeklyGoal": "{{value}}kg per week",
     "weightProgress": "Weight progress"

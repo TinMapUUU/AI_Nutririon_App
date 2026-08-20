@@ -81,6 +81,7 @@ export default function RootLayout() {
       (route === "login" ||
         route === "register" ||
         route === "verify-email" ||
+        route === "transfer-device" ||
         route === "forgot-password" ||
         route === "reset-password");
     const isPasswordRecoveryRoute = isAuthRoute && route === "reset-password";
@@ -151,6 +152,14 @@ export default function RootLayout() {
             animation: "slide_from_right",
             gestureEnabled: true,
           }}
+        />
+        <Stack.Screen
+          name="preferences"
+          options={{ animation: "slide_from_right", gestureEnabled: true }}
+        />
+        <Stack.Screen
+          name="nutrition-insights"
+          options={{ animation: "slide_from_right", gestureEnabled: true }}
         />
         <Stack.Screen
           name="paywall"

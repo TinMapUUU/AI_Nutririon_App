@@ -19,6 +19,37 @@
     "dark": "Dark",
     "saveFailed": "Could not save the appearance setting. Please try again."
   },
+  "preferences": {
+    "open": "Cuisine, diet, and allergies",
+    "title": "Food preferences",
+    "subtitle": "Used for meal guidance and recipe optimization; this does not change app language.",
+    "cuisine": "Preferred cuisines",
+    "dietary": "Dietary preferences",
+    "dietaryHint": "Example: vegetarian, low sodium",
+    "allergies": "Allergies / foods to avoid",
+    "allergiesHint": "Example: peanut, shellfish",
+    "languageSeparate": "Language is managed separately in Settings.",
+    "saveFailed": "Could not save preferences right now.",
+    "cuisines": {
+      "vietnamese": "Vietnamese",
+      "asian": "Asian",
+      "mediterranean": "Mediterranean",
+      "international": "International"
+    }
+  },
+  "insights": {
+    "open": "AI Coach and weekly report",
+    "title": "Nutrition insights",
+    "subtitle": "Guidance uses only diary entries, saved goals, and sourced micronutrient data.",
+    "locked": "Premium content",
+    "lockedDescription": "Unlock AI Coach, micronutrient analysis, and weekly nutrition reports.",
+    "upgrade": "View Premium",
+    "coach": "AI Coach",
+    "weekly": "Weekly report",
+    "meals": "Personalized meal suggestions",
+    "daysLogged": "Logged days",
+    "fiber": "Fiber"
+  },
   "rows": {
     "units": "Units",
     "webDemo": "Web demo",

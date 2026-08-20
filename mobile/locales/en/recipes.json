@@ -59,6 +59,8 @@
     "viewPremium": "View Premium"
   },
   "review": {
+    "localizing": "Translating the recipe content into English...",
+    "localizationFailed": "The translation is unavailable. The original content is still shown.",
     "aiChanged": "AI adjusted:",
     "errors": {
       "emptyRecipe": "Recipe cannot be empty.",
@@ -66,7 +68,8 @@
       "invalidKcal": "Kcal is invalid.",
       "invalidServings": "Servings must be greater than 0.",
       "missingName": "Enter a dish name before saving.",
-      "optimizeFailed": "Cannot optimize right now. Try again later."
+      "optimizeFailed": "Cannot optimize right now. Try again later.",
+      "premiumRequired": "Profile-based recipe optimization is a Premium feature."
     },
     "ingredientFallback": "Ingredient",
     "minutes": "Minutes",

@@ -21,6 +21,7 @@ export type SubscriptionPlan = "free" | "premium" | "family";
 export type SubscriptionStatus = "active" | "cancelled" | "expired" | "trial" | "grace_period" | "billing_issue";
 export type FoodSource = "usda" | "custom" | "ai_generated" | "user_created" | "vn_database";
 export type RecipeSource = "url" | "image";
+export type RecipeNameSource = "AI" | "USER";
 export type SourceReliability = "high" | "medium" | "low";
 export type RecipeImageCategory = "meal" | "drink" | "snack" | "ingredient" | "not_food";
 
@@ -42,6 +43,9 @@ export type UserProfile = {
   daily_protein_goal_g: number | null;
   daily_carbs_goal_g: number | null;
   daily_fat_goal_g: number | null;
+  cuisine_preferences: string[] | null;
+  dietary_preferences: string[] | null;
+  allergies: string[] | null;
   updated_at: string;
 };
 
@@ -154,6 +158,18 @@ export type WeightGoalResponse = {
   calculated_at: string;
 };
 
+export type WeightGoalRecommendation = {
+  bmr: number;
+  tdee: number;
+  daily_calorie_goal: number;
+  protein_g: number;
+  fat_g: number;
+  carb_g: number;
+  weekly_rate_kg: number;
+  is_feasible: boolean;
+  suggested_target_date: string | null;
+};
+
 export type FoodSearchResult = {
   id: string;
   name: string;
@@ -194,6 +210,8 @@ export type FoodCreatePayload = {
   source?: FoodSource;
 };
 
+export type MicronutrientAmounts = Record<string, number>;
+
 export type FoodLogResponse = {
   id: string;
   user_id: string;
@@ -206,12 +224,15 @@ export type FoodLogResponse = {
   protein_total_g: number;
   carbs_total_g: number;
   fat_total_g: number;
+  fiber_total_g: number | null;
   image_url: string | null;
   note: string | null;
   logged_at: string;
   created_at: string;
   food: FoodResponse | null;
   recipe: RecipeSummary | null;
+  vitamins: MicronutrientAmounts | null;
+  minerals: MicronutrientAmounts | null;
 };
 
 export type DailySummary = {
@@ -220,8 +241,81 @@ export type DailySummary = {
   total_protein_g: number;
   total_carbs_g: number;
   total_fat_g: number;
+  total_fiber_g: number;
   calorie_goal: number | null;
+  protein_goal_g: number | null;
+  carbs_goal_g: number | null;
+  fat_goal_g: number | null;
+  remaining_calories: number | null;
+  remaining_protein_g: number | null;
+  remaining_carbs_g: number | null;
+  remaining_fat_g: number | null;
+  total_vitamins: MicronutrientAmounts | null;
+  total_minerals: MicronutrientAmounts | null;
+  reference_goals: MicronutrientAmounts;
   logs: FoodLogResponse[];
+};
+
+export type NutrientTotal = {
+  key: string;
+  amount: number;
+  unit: "g" | "mg" | "ug";
+  source: string;
+};
+
+export type DailyMicronutrients = {
+  date: string;
+  coverage_ratio: number;
+  covered_logs: number;
+  total_logs: number;
+  nutrients: NutrientTotal[];
+  disclaimer: string;
+};
+
+export type MicronutrientPanel = {
+  basis_label: string;
+  nutrients: NutrientTotal[];
+  disclaimer: string;
+};
+
+export type CoachInsight = {
+  date: string;
+  status: "no_data" | "on_track" | "attention";
+  headline: string;
+  observations: string[];
+  next_actions: string[];
+  based_on: string[];
+};
+
+export type WeeklyNutritionReport = {
+  week_start: string;
+  week_end: string;
+  days_logged: number;
+  average_calories: number;
+  average_protein_g: number;
+  average_carbs_g: number;
+  average_fat_g: number;
+  average_fiber_g: number;
+  days_within_calorie_target: number;
+  micronutrient_coverage_ratio: number;
+  note: string;
+};
+
+export type PersonalizedMealSuggestions = {
+  date: string;
+  target_calories: number;
+  suggestions: Array<{
+    food_id: string;
+    name: string;
+    quantity_g: number;
+    calories: number;
+    protein_g: number;
+    carbs_g: number;
+    fat_g: number;
+    cuisine: string | null;
+    source: string;
+  }>;
+  disclaimer: string;
 };
 
 export type DateWithLogStats = {
@@ -267,6 +361,23 @@ export type AIScanAlternative = {
   fat_g?: number;
 };
 
+export type AIScanVitamins = {
+  vitamin_a_mcg: number | null;
+  vitamin_c_mg: number | null;
+  vitamin_d_mcg: number | null;
+  vitamin_e_mg: number | null;
+  vitamin_b12_mcg: number | null;
+};
+
+export type AIScanMinerals = {
+  calcium_mg: number | null;
+  iron_mg: number | null;
+  magnesium_mg: number | null;
+  potassium_mg: number | null;
+  zinc_mg: number | null;
+  phosphorus_mg: number | null;
+};
+
 export type AIScanResult = {
   food_name: string;
   food_name_vi: string | null;
@@ -277,6 +388,8 @@ export type AIScanResult = {
   protein_g: number;
   carbs_g: number;
   fat_g: number;
+  vitamins?: AIScanVitamins | null;
+  minerals?: AIScanMinerals | null;
   alternatives: AIScanAlternative[];
 };
 
@@ -335,6 +448,9 @@ export type RecipeSummary = {
   id: string;
   label: string;
   name?: string;
+  original_name?: string | null;
+  localized_names?: Record<string, string> | null;
+  name_source?: RecipeNameSource | null;
   image_url: string | null;
 };
 
@@ -343,6 +459,10 @@ export type Recipe = {
   user_id: string;
   label: string;
   name?: string;
+  original_name: string | null;
+  localized_names: Record<string, string> | null;
+  name_source: RecipeNameSource | null;
+  localized_recipe_texts?: Record<string, string> | null;
   pinned: boolean;
   source: RecipeSource;
   image_url: string | null;
@@ -357,6 +477,9 @@ export type Recipe = {
 
 export type GeneratedRecipe = {
   label: string;
+  original_name?: string | null;
+  localized_names?: Record<string, string>;
+  name_source?: RecipeNameSource;
   dish_name_vi?: string | null;
   dish_name_en?: string | null;
   cuisine?: string | null;
@@ -374,6 +497,7 @@ export type GeneratedRecipe = {
 
 export type IdentifyDishResponse = {
   dish_name: string;
+  dish_name_vi: string;
   dish_name_en: string;
   cuisine: string;
   category: RecipeImageCategory;
@@ -386,6 +510,10 @@ export type IdentifyDishResponse = {
 
 export type RecipeCreatePayload = {
   label: string;
+  original_name?: string | null;
+  localized_names?: Record<string, string>;
+  name_source?: RecipeNameSource | null;
+  localized_recipe_texts?: Record<string, string>;
   image_url?: string | null;
   cook_time_minutes?: number | null;
   servings?: number;
@@ -405,6 +533,12 @@ export type RecipeOptimizePayload = {
   servings?: number;
   ingredients?: RecipeIngredient[];
   locale?: string;
+};
+
+export type RecipeLocalizedContentResponse = {
+  locale: "vi" | "en";
+  recipe_text: string;
+  cached: boolean;
 };
 
 export type AIQuotaFeature = "nutrition_scan" | "recipe_ai";

@@ -13,6 +13,8 @@ class AIScanResult(BaseModel):
     protein_g: float
     carbs_g: float
     fat_g: float
+    vitamins: dict | None = None
+    minerals: dict | None = None
     alternatives: list[dict] = []
 
 

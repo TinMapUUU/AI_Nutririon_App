@@ -4,9 +4,15 @@ import type { ImagePickerAsset } from "expo-image-picker";
 import { Platform } from "react-native";
 
 import { getCurrentAppLanguage } from "@/lib/i18n";
+import { getDeviceIdentity } from "@/lib/device";
 import { getFreshSupabaseSession } from "@/lib/supabase";
 import type {
   DailySummary,
+  DailyMicronutrients,
+  CoachInsight,
+  WeeklyNutritionReport,
+  MicronutrientPanel,
+  PersonalizedMealSuggestions,
   DeadlineValidationPayload,
   DeadlineValidationResult,
   DateWithLogStats,
@@ -20,6 +26,7 @@ import type {
   LogFromRecipePayload,
   Recipe,
   RecipeCreatePayload,
+  RecipeLocalizedContentResponse,
   RecipeNutritionReference,
   RecipeOptimizePayload,
   RecipeOptimizeResponse,
@@ -29,6 +36,7 @@ import type {
   UserResponse,
   UsageSummaryResponse,
   WeightGoalPayload,
+  WeightGoalRecommendation,
   WeightGoalResponse,
 } from "@/types/api";
 
@@ -146,13 +154,15 @@ export const apiClient = axios.create({
 });
 
 apiClient.interceptors.request.use(async (config) => {
-  const session = await getFreshSupabaseSession();
+  const [session, device] = await Promise.all([getFreshSupabaseSession(), getDeviceIdentity()]);
   const token = session?.access_token;
 
   config.headers = config.headers ?? {};
   const headers = config.headers as Record<string, string>;
   headers.Accept = "application/json";
   headers["Accept-Language"] = getCurrentAppLanguage();
+  headers["X-Device-ID"] = device.id;
+  headers["X-Device-Label"] = device.label;
 
   if (token) {
     headers.Authorization = `Bearer ${token}`;
@@ -228,6 +238,12 @@ export function getApiErrorMessage(error: unknown): string {
 
 export function getApiStatusCode(error: unknown): number | null {
   return axios.isAxiosError(error) ? error.response?.status ?? null : null;
+}
+
+export function getApiErrorCode(error: unknown): string | null {
+  if (!axios.isAxiosError(error)) return null;
+  const data = error.response?.data as { detail?: { error?: unknown } } | undefined;
+  return typeof data?.detail?.error === "string" ? data.detail.error : null;
 }
 
 export function isRequestCanceled(error: unknown): boolean {
@@ -353,8 +369,9 @@ export async function getDatesWithLogs(month: string, signal?: AbortSignal): Pro
   return data.dates;
 }
 
-export async function getRecipes(search?: string): Promise<Recipe[]> {
+export async function getRecipes(search?: string, locale?: string): Promise<Recipe[]> {
   const { data } = await apiClient.get<Recipe[]>("/recipes", {
+    headers: locale ? { "Accept-Language": locale } : undefined,
     params: search?.trim() ? { q: search.trim() } : undefined,
   });
   return data;
@@ -411,10 +428,13 @@ export async function identifyDishFromImage(asset: ImagePickerAsset): Promise<Id
 export async function generateRecipeFromName(
   dishName: string,
   cuisine?: string | null,
-  nutritionReference?: RecipeNutritionReference | null
+  nutritionReference?: RecipeNutritionReference | null,
+  localizedNames?: { vi?: string | null; en?: string | null },
 ): Promise<GeneratedRecipe> {
   const { data } = await apiClient.post<GeneratedRecipe>("/recipes/generate-from-name", {
     dish_name: dishName,
+    dish_name_vi: localizedNames?.vi || undefined,
+    dish_name_en: localizedNames?.en || undefined,
     cuisine: cuisine || undefined,
     nutrition_reference: nutritionReference || undefined,
     locale: getCurrentAppLanguage(),
@@ -441,5 +461,55 @@ export async function deleteRecipe(id: string): Promise<void> {
 
 export async function logFromRecipe(payload: LogFromRecipePayload): Promise<FoodLogResponse> {
   const { data } = await apiClient.post<FoodLogResponse>("/food-logs/from-recipe", payload);
+  return data;
+}
+
+export async function localizeRecipeContent(
+  id: string,
+  locale: "vi" | "en",
+): Promise<RecipeLocalizedContentResponse> {
+  const { data } = await apiClient.post<RecipeLocalizedContentResponse>(`/recipes/${id}/localize`, {
+    locale,
+  });
+  return data;
+}
+
+export async function getDailyMicronutrients(date: string, signal?: AbortSignal): Promise<DailyMicronutrients> {
+  const { data } = await apiClient.get<DailyMicronutrients>("/nutrition/daily/micronutrients", {
+    params: { date },
+    signal,
+  });
+  return data;
+}
+
+export async function getCoachInsight(date: string): Promise<CoachInsight> {
+  const { data } = await apiClient.get<CoachInsight>("/nutrition/coach", { params: { date } });
+  return data;
+}
+
+export async function getWeeklyNutritionReport(weekStart?: string): Promise<WeeklyNutritionReport> {
+  const { data } = await apiClient.get<WeeklyNutritionReport>("/nutrition/weekly-report", {
+    params: weekStart ? { week_start: weekStart } : undefined,
+  });
+  return data;
+}
+
+export async function getRecipeMicronutrients(recipeId: string): Promise<MicronutrientPanel> {
+  const { data } = await apiClient.get<MicronutrientPanel>(`/nutrition/recipes/${recipeId}/micronutrients`);
+  return data;
+}
+
+export async function getPersonalizedMealSuggestions(date: string): Promise<PersonalizedMealSuggestions> {
+  const { data } = await apiClient.get<PersonalizedMealSuggestions>("/nutrition/meal-suggestions", { params: { date } });
+  return data;
+}
+
+export async function getWeightGoalRecommendation(
+  payload: WeightGoalPayload,
+): Promise<WeightGoalRecommendation> {
+  const { data } = await apiClient.post<WeightGoalRecommendation>(
+    "/profile/weight-goal/recommendation",
+    payload,
+  );
   return data;
 }

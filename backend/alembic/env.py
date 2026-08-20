@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 from app.core.config import settings
 from app.core.database import Base
-from app.models import user, food, food_log, recipe, subscription, ai_scan, meal_plan, weight_goal, payment  # noqa
+from app.models import user, food, food_log, recipe, subscription, ai_scan, meal_plan, weight_goal, payment, device_session  # noqa
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)

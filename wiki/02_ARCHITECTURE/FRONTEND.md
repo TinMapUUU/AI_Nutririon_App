@@ -1,5 +1,20 @@
 # Frontend
 
+## Recipe locale rendering · 2026-08-21
+
+> 2026-08-21 · Status: PENDING_USER_TEST · Scope: VI/EN recipe detail content · Source: current mobile code, automated checks and Android emulator runtime
+
+- Recipe detail renders cached content for the active locale. If missing, it remains viewable with original text while fetching once, then replaces modal-local state immediately and caches the response in the list.
+
+## V2 mobile surfaces · 2026-08-20
+
+> 2026-08-20 · Status: PENDING_USER_TEST · Scope: Diary, Scan, Recipe, preferences and Premium insights · Source: current TypeScript and automated checks
+
+- Diary expands meal/day macros, fiber, goals and remaining values; free users see a locked Premium preview.
+- Scan and Recipe use neutral Lavender-bordered micronutrient panels without unapproved nutrient colors.
+- `/preferences` separates cuisine/diet/allergy from language; `/nutrition-insights` shows grounded Coach output and weekly reporting.
+- `/transfer-device` continues the email-link flow for one-device enforcement.
+
 > 2026-07-29 · Status: TRIAGED · Scope: frontend P0+P1 current screens/state/flows · Source: user-approved P0/P1, current Expo routes, stores, API/types and recorded checks
 
 > 2026-08-05 · Status: IN_PROGRESS · Scope: subscription lifecycle MVP mitigation · Source: current mobile implementation, owner decision and executed local checks
@@ -14,6 +29,8 @@
 
 > 2026-08-16 · Status: PENDING_USER_TEST · Scope: Settings root Stack navigation and native Back behavior · Source: current Expo Router tree and executed TypeScript/iOS bundle checks
 
+> 2026-08-18 · Status: PENDING_USER_TEST · Scope: V1 Recipe accordion/localization, Home truth states and Profile confirmation · Source: current implementation and local automated checks
+
 ## Screens và entry points
 
 | Entry/screen | Responsibility | API/state boundary |
@@ -22,11 +39,11 @@
 | `mobile/app/(auth)/login.tsx`, `register.tsx`, `verify-email.tsx` | Supabase email/password, Google, phone validation, unverified-email guard and confirmation resend | `authStore`; backend sync happens only after a normal verified session |
 | `mobile/app/(auth)/forgot-password.tsx`, `reset-password.tsx` | Send reset email, establish recovery session from deep link, update password and sign out locally | Supabase `resetPasswordForEmail`, callback code/token, `updateUser` |
 | `mobile/app/(auth)/onboarding.tsx` | Multi-step identity/body/activity/goal/deadline form and result review | Local deadline helper → `/auth/onboarding` → active goal |
-| `mobile/app/(tabs)/index.tsx` | Mobile dashboard with greeting, paired CTA, 4 metrics, Daily Overview (Arc gauge, T2-T6 date strip, Macro bars), AI Coach, meal card and FAB | `foodStore.dailySummary`, current profile |
+| `mobile/app/(tabs)/index.tsx` | Daypart greeting, signed calorie state, macro grams/targets, three real actions, meals and cache/error/skeleton states | `foodStore.dailySummary`, current profile |
 | `mobile/app/(tabs)/diary.tsx` | Meal journal with calendar action, meal sections, food cards, daily summary and Add Food bottom sheet | `/food-logs/daily`, `/dates-with-logs`, search/create/delete |
-| `mobile/app/(tabs)/profile.tsx` | Hiển thị current plan/quota; active hoặc unknown subscription chuyển về safe paywall thay vì web checkout | `useUsageStore`, `GET /usage/summary`, `subscriptionStore` |
+| `mobile/app/(tabs)/profile.tsx` | Profile/goal editing with read-only recommendation confirmation plus current plan/quota | profile/weight-goal APIs, usage/subscription stores |
 | `mobile/app/(tabs)/scan.tsx` | Empty scan, hero result sheet and saved-success states; preserves quota/paywall/confirm behavior | `getAIQuotaExhaustedDetail`, `PaywallModal` web hoặc `/paywall` native |
-| `mobile/app/(tabs)/recipes.tsx` | Image-card list, create screen, dish confirmation and structured recipe detail; preserves generate/optimize/save/pin | Shared `recipe_ai` pool; `useUsageStore` |
+| `mobile/app/(tabs)/recipes.tsx` | Recipe list/detail, locale-aware title/body cache, create/confirm/optimize/save/pin | Recipe API, `foodStore`, `localized_recipe_texts` |
 | `mobile/app/settings.tsx` | Root Stack child for language, global light/dark appearance, policy links and sign-out | `authStore.setLocale/signOut`, `themeStore`, i18n |
 | `mobile/app/paywall.tsx` | Render current product/lifecycle, lock active/unknown purchase, manage plan, purchase/restore khi eligible | RevenueCat store + generated `quotaPolicy` |
 | `mobile/app/(tabs)/_layout.tsx` | Tab-level auth/onboarding guard and five canonical visible tabs | Supabase session + backend user state |
@@ -44,6 +61,7 @@
 | `mobile/constants/quotaPolicy.generated.ts` | Presentation manifest generated từ backend; không phải enforcement | `policy_version = "2026-07-29"` |
 | `mobile/stores/subscriptionStore.ts` | RevenueCat init, current offering, fail-closed repurchase guard, purchase/restore, backend sync và safe error logging | Native payment orchestration |
 | `mobile/lib/api.ts`, `mobile/types/api.ts` | Typed API calls, Bearer + `Accept-Language`, base URL and normalized errors | Axios interceptor/contracts |
+| `mobile/lib/home.ts`, `mobile/lib/recipe.ts` | Pure calorie/cache/daypart and recipe name/step/accordion rules | Home/Recipe screens and Node tests |
 | `mobile/lib/i18n.ts` | Bundled resources, remote pack loading and persisted language | i18next + `secureStorage` |
 
 ## State và biến quan trọng
@@ -103,18 +121,18 @@
 - Onboarding `validateTargetDeadline()` categorizes safe/warning/danger. Danger blocks progression; warning requires explicit risk acceptance; maintain skips target/deadline requirements.
 - Profile `validateProfileDeadline()` blocks saving a danger deadline and can apply a suggested date.
 - Both are local UI helpers. Although `mobile/lib/api.ts` defines `validateDeadline()`, current screen source does not call it.
-- Save paths call `/auth/onboarding`, `/profile/weight-goal` or `/profiles/me`; backend recalculation is authoritative and returned goal values replace local drafts.
+- Profile first calls the read-only recommendation endpoint. Keeping the current goal writes `/profiles/me`; only explicit acceptance calls `/profile/weight-goal` and replaces the selected target.
 
 ## Mapping đến API, feature và test
 
 | UI area | Backend contract | Evidence |
 |---|---|---|
 | Root/Auth/Onboarding | Supabase confirmation/resend/recovery + `/auth/sync`, `/auth/onboarding`, active goal | `typecheck`/`i18n:check` PASS; real email, provider redirect and device deep-link UAT pending |
-| Dashboard/Diary | food search and `/food-logs/*` daily/calendar/mutations | Source inspection; empty `test_foods.py` remains no coverage |
-| Profile goal/deadline | `/profiles/me`, `/profile/weight-goal*`; exposed deadline endpoint not currently called | Source inspection |
+| Dashboard/Diary | `/food-logs/*` with same-day cache rule and pure calorie-state tests | `test:v1`, typecheck; device visual UAT pending |
+| Profile goal/deadline | `/profiles/me`, recommendation preview, explicit `/profile/weight-goal` | Backend focused tests + typecheck; device alert UAT pending |
 | Profile quota panel | `GET /api/v1/usage/summary` | Source + `npm.cmd run ui:check`; no device runtime |
 | Scan quota | `POST /api/v1/ai-scan/` structured 429 | Source + `ui:check`; `backend/tests/test_ai_scan.py` is empty |
-| Recipes quota | recipe AI routes, shared pool | Source + `ui:check`; no dedicated backend recipe test |
+| Recipes V1 | localized metadata, stable step accordion and shared pool | Backend recipe tests + mobile `test:v1`; device/restart UAT pending |
 | Paywall plan/allowance/lifecycle | generated manifest + RevenueCat offering/customer state | `typecheck`, `i18n:check`, `subscription:check`, `ui:check` PASS; Development Build purchase/restore/guard UAT pending |
 | API language/auth headers | `mobile/lib/api.ts` | `npm.cmd run typecheck`, `i18n:check` |
 | Expo Go development connectivity | Metro LAN + backend `/health` qua native API URL | `api:check:device`, `typecheck` PASS; iPhone UAT pending |

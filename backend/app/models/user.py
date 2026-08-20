@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from app.models.recipe import Recipe
     from app.models.subscription import Subscription
     from app.models.weight_goal import WeightGoal
+    from app.models.device_session import UserDeviceSession
 
 
 class Gender(str, enum.Enum):
@@ -97,6 +98,13 @@ class User(Base):
         back_populates="user",
         cascade="all, delete-orphan",
     )
+    active_device_session: Mapped["UserDeviceSession | None"] = relationship(
+        "UserDeviceSession",
+        primaryjoin="and_(User.id == foreign(UserDeviceSession.user_id), UserDeviceSession.revoked_at.is_(None))",
+        uselist=False,
+        viewonly=True,
+        lazy="noload",
+    )
 
 
 class UserProfile(Base):
@@ -143,6 +151,9 @@ class UserProfile(Base):
     daily_protein_goal_g: Mapped[int | None] = mapped_column(Integer, nullable=True)
     daily_carbs_goal_g: Mapped[int | None] = mapped_column(Integer, nullable=True)
     daily_fat_goal_g: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    cuisine_preferences: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
+    dietary_preferences: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
+    allergies: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=datetime.utcnow,

@@ -1,5 +1,16 @@
 # Test matrix
 
+## V2 evidence · 2026-08-20
+
+> 2026-08-20 · Status: PENDING_USER_TEST · Scope: V2 backend, mobile and migration · Source: executed local and Docker checks
+
+> 2026-08-21 · Status: PENDING_USER_TEST · Scope: Recipe Back and locale refresh regression · Source: user screenshot, current source and executed mobile checks
+
+- `AUTOMATED_TESTED`: backend full suite 72 passed with real Redis 7.
+- `AUTOMATED_TESTED`: mobile typecheck, i18n, theme, subscription and V1 tests passed.
+- `RUNTIME_VERIFIED`: Alembic `015`, expected V2/Recipe localization schema, health `ok` and Android emulator VI↔EN Recipe content.
+- `PENDING_USER_TEST`: real email OTP transfer, old-device revocation and authenticated Android/iOS visual states.
+
 > 2026-07-29 · Status: BLOCKED · Scope: P0 auth/payment/quota test evidence · Source: current test files and executed commands; backend dependencies missing
 
 > 2026-07-30 · Status: TRIAGED · Scope: P0 auth security regression and backend evidence; historical 2026-07-29 blocked rows retained · Source: current test files and executed commands
@@ -23,6 +34,8 @@
 > 2026-08-11 · Status: PENDING_USER_TEST · Scope: ten-state owner-reference mobile layout redesign · Source: current mobile code, executed contract checks and Android emulator launch
 
 > 2026-08-16 · Status: PENDING_USER_TEST · Scope: Profile-to-Settings root Stack navigation remediation · Source: current mobile code and executed TypeScript/iOS bundle checks
+
+> 2026-08-18 · Status: PENDING_USER_TEST · Scope: V1 Recipe/Home/Profile/network stabilization · Source: focused tests, regression checks and LAN probe
 
 ## Ma trận
 
@@ -60,6 +73,13 @@
 | `BUG-2026-004` adaptive color compatibility | JS bundle mới chạy trên Android development build chưa chứa `theme_*` resources | Source contract + local Node/Android Gradle | Mỗi adaptive token có fallback resource resolvable; binary mới vẫn có light/dark resources đầy đủ | `AUTOMATED_TESTED` | `PASS`: `theme:check` xác nhận 18 resources; `typecheck`, `i18n:check`, `ui:check`; `:app:processDebugResources` BUILD SUCCESSFUL. Device Reload pending | 2026-08-11 |
 | Owner-reference mobile layouts | Home, Add Food, Diary, Scan empty/result/success, Recipe list/create/confirm/detail | Source review + Android bundle/emulator | Hierarchy/layout matches reference without changing API/quota/payment behavior | `STATIC_CHECKED` | Code, six contract checks and Expo Android export PASS; emulator launch has no `ColorPropConverter` crash but authenticated visual/pixel UAT is pending; full APK build stopped by host JVM memory exhaustion | 2026-08-11 |
 | `BUG-2026-005` Settings navigation | Profile gear → root `/settings` → native Back/swipe-back | TypeScript + Expo Router iOS export | Settings is not a hidden tab; route bundles and preserves safe area | `AUTOMATED_TESTED` | `typecheck`, `i18n:check` PASS; iOS export PASS (`3174` modules). Device tap/back UAT pending | 2026-08-16 |
+| V1 Recipe | AI/USER/legacy names, stable IDs, open/switch/close, persisted body parsing | Local Python + Node | Locale-safe title and one-open accordion survive rehydrate | `AUTOMATED_TESTED` | PASS: backend recipe 5; mobile recipe 4 | 2026-08-18 |
+| V1 Home | normal/over/missing/invalid calorie, date-safe cache, daypart | Local Node | Truthful signed state and no cross-day stale summary | `AUTOMATED_TESTED` | PASS: 3 | 2026-08-18 |
+| V1 Profile | Profile write preserves selected goal; recommendation has no write | Local Python | No implicit snapshot/goal replacement | `AUTOMATED_TESTED` | PASS: 2 | 2026-08-18 |
+| V1 regression | Backend excluding real-Redis; mobile contracts | Local Python/Node | Changed contracts compile and existing checks pass | `AUTOMATED_TESTED` | Backend 56 PASS; mobile type/i18n/theme/ui/subscription/quota PASS | 2026-08-18 |
+| V1 LAN probe | Native URL + backend bind/health | Windows host, local Uvicorn | LAN URL reaches `/health` | `RUNTIME_VERIFIED` | PASS HTTP 200; Android+iPhone authenticated UAT pending | 2026-08-18 |
+| `BUG-2026-009` Recipe schema drift | Code/head `013`, DB fail-before `012`, migrate and query affected user | Docker Compose + PostgreSQL 16 | Recipe SELECT no longer references missing columns | `RUNTIME_VERIFIED` | Fail-before `UndefinedColumnError`; after upgrade current `013`, affected-user query returns 1 row, health 200 | 2026-08-18 |
+| `BUG-2026-006` Recipe Back/locale regression | Back, VI↔EN title/body, missing-locale persistence and cached reopen | Backend tests + Android emulator | Back closes detail; active-locale body replaces original without blocking view | `RUNTIME_VERIFIED` | Backend 72, Recipe 7, mobile 8; emulator VI→EN→VI PASS; user retest pending | 2026-08-21 |
 
 ## Evidence rules áp dụng
 

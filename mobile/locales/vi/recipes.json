@@ -59,6 +59,8 @@
     "viewPremium": "Xem gói Premium"
   },
   "review": {
+    "localizing": "Đang chuyển nội dung công thức sang Tiếng Việt...",
+    "localizationFailed": "Chưa thể chuyển ngôn ngữ. Nội dung gốc vẫn được hiển thị.",
     "aiChanged": "AI đã điều chỉnh:",
     "errors": {
       "emptyRecipe": "Công thức không được để trống.",
@@ -66,7 +68,8 @@
       "invalidKcal": "Kcal không hợp lệ.",
       "invalidServings": "Số người ăn phải lớn hơn 0.",
       "missingName": "Nhập tên món trước khi lưu.",
-      "optimizeFailed": "Không thể tối ưu lúc này. Thử lại sau."
+      "optimizeFailed": "Không thể tối ưu lúc này. Thử lại sau.",
+      "premiumRequired": "Tối ưu công thức theo hồ sơ là tính năng Premium."
     },
     "ingredientFallback": "Nguyên liệu",
     "minutes": "Phút",

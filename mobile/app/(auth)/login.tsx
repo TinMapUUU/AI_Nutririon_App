@@ -17,6 +17,7 @@ import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { colors, spacing, typography } from "@/constants/theme";
 import { useAuthStore } from "@/stores/authStore";
+import { getApiErrorCode } from "@/lib/api";
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -31,6 +32,11 @@ export default function LoginScreen() {
     try {
       await signIn(email, password);
     } catch (caughtError) {
+      if (getApiErrorCode(caughtError) === "device_transfer_required") {
+        clearError();
+        router.replace({ pathname: "/(auth)/transfer-device", params: { email: email.trim() } });
+        return;
+      }
       if (isEmailNotConfirmedError(caughtError)) {
         clearError();
         router.replace({

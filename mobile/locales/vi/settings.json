@@ -19,6 +19,37 @@
     "dark": "T\u1ed1i",
     "saveFailed": "Kh\u00f4ng th\u1ec3 l\u01b0u ch\u1ebf \u0111\u1ed9 giao di\u1ec7n. Vui l\u00f2ng th\u1eed l\u1ea1i."
   },
+  "preferences": {
+    "open": "Ẩm thực, chế độ ăn và dị ứng",
+    "title": "Sở thích ăn uống",
+    "subtitle": "Dùng cho gợi ý món và tối ưu công thức; không thay đổi ngôn ngữ ứng dụng.",
+    "cuisine": "Phong cách ẩm thực ưu tiên",
+    "dietary": "Chế độ ăn",
+    "dietaryHint": "Ví dụ: vegetarian, low sodium",
+    "allergies": "Dị ứng / thực phẩm phải tránh",
+    "allergiesHint": "Ví dụ: peanut, shellfish",
+    "languageSeparate": "Ngôn ngữ được quản lý riêng trong Cài đặt.",
+    "saveFailed": "Không thể lưu sở thích lúc này.",
+    "cuisines": {
+      "vietnamese": "Việt Nam",
+      "asian": "Châu Á",
+      "mediterranean": "Địa Trung Hải",
+      "international": "Quốc tế"
+    }
+  },
+  "insights": {
+    "open": "AI Coach và báo cáo tuần",
+    "title": "Phân tích dinh dưỡng",
+    "subtitle": "Gợi ý chỉ dựa trên nhật ký, mục tiêu đã lưu và dữ liệu vi chất có nguồn.",
+    "locked": "Nội dung Premium",
+    "lockedDescription": "Mở khóa AI Coach, phân tích vi chất và báo cáo dinh dưỡng tuần.",
+    "upgrade": "Xem gói Premium",
+    "coach": "AI Coach",
+    "weekly": "Báo cáo tuần",
+    "meals": "Gợi ý bữa ăn cá nhân hóa",
+    "daysLogged": "Ngày có nhật ký",
+    "fiber": "Chất xơ"
+  },
   "rows": {
     "units": "\u0110\u01a1n v\u1ecb",
     "webDemo": "Web demo",

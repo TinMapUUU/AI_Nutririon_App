@@ -6,6 +6,8 @@
 
 > 2026-08-10 · Status: PENDING_USER_TEST · Scope: Supabase email confirmation and password recovery · Source: current mobile routes/store and executed TypeScript/i18n checks
 
+> 2026-08-18 · Status: PENDING_USER_TEST · Scope: V1 Recipe/Home/Profile/network stabilization · Source: current implementation, automated checks and LAN health probe
+
 ## Mục tiêu
 
 - Ứng dụng dinh dưỡng có tài khoản, hồ sơ mục tiêu, nhật ký món ăn, AI food scan, recipe AI và subscription/quota.
@@ -19,7 +21,7 @@
 ## Phạm vi hiện tại
 
 - Auth email/password và Google qua Supabase; email confirmation/resend, forgot/reset password qua deep link; backend sync/onboarding giữ nguyên.
-- Profile, deadline/weight-goal calculation, calorie/macro target và activity details.
+- Profile, non-mutating calorie recommendation, explicit weight-goal replacement, deadline/calorie/macro calculation và activity details.
 - Food search, daily diary, scan/confirm, recipe create/optimize/save/pin/log-to-diary.
 - Stripe web subscription path; RevenueCat native purchase/restore/sync; server-side usage/quota.
 - Bundled `vi`/`en` và database-backed language packs.
@@ -35,7 +37,7 @@
 | Layer | CODE_CONFIRMED stack | Evidence |
 |---|---|---|
 | Backend runtime | Python 3.12, FastAPI 0.111, Uvicorn 0.30, Pydantic 2.7 | `backend/Dockerfile`, `backend/requirements.txt` |
-| Persistence | PostgreSQL 16, SQLAlchemy 2.0 async, asyncpg, Alembic 1.13 | `docker-compose.yml`, `backend/app/core/database.py`, migrations `001`–`012` |
+| Persistence | PostgreSQL 16, SQLAlchemy 2.0 async, asyncpg, Alembic 1.13 | `docker-compose.yml`, `backend/app/core/database.py`, migrations `001`–`013` |
 | Mobile | Expo 54, React Native 0.81, React 19, Expo Router 6, TypeScript 5.9, Zustand 4.5 | `mobile/package.json`, `mobile/app.json` |
 | Identity/i18n | Supabase JS 2.45, backend JWT verification, i18next/react-i18next | mobile dependencies, `security.py`, `mobile/lib/i18n.ts` |
 | AI | OpenAI client 1.30 + GPT-4o flows; Torch/Torchvision local `.pth` classifier | `ai_service.py`, `recipes.py`, `local_model_service.py`, requirements |
@@ -71,7 +73,7 @@ Chỉ ghi tên biến; không ghi hoặc xác nhận giá trị secret.
 ## Nguồn sự thật
 
 - Runtime shape: current application code and manifests.
-- Database intent: ordered Alembic migrations `001`–`012`, then current SQLAlchemy models for code alignment.
+- Database intent: ordered Alembic migrations `001`–`013`, then current SQLAlchemy models for code alignment.
 - API contract: FastAPI route decorators, Pydantic schemas and service error construction.
 - Mobile contract: Expo routes, Zustand stores, `mobile/lib/api.ts` and `mobile/types/api.ts`.
 - README is runbook evidence only; stale roadmap or historical claims are not promoted into owner pages.

@@ -11,6 +11,7 @@ import {
   getRecipes,
   isRequestCanceled,
 } from "@/lib/api";
+import { canReuseDailySummary } from "@/lib/home";
 import { getCurrentAppLanguage } from "@/lib/i18n";
 import type {
   AIScanResponse,
@@ -48,7 +49,7 @@ type FoodState = {
   deleteFoodLog: (logId: string) => Promise<void>;
   scanImage: (asset: ImagePickerAsset) => Promise<AIScanResponse>;
   confirmScan: (payload: ConfirmScanPayload) => Promise<ConfirmScanResponse>;
-  fetchRecipes: (query?: string) => Promise<void>;
+  fetchRecipes: (query?: string, locale?: string) => Promise<void>;
   createRecipe: (payload: RecipeCreatePayload) => Promise<Recipe>;
   resetScan: () => void;
   clearError: () => void;
@@ -58,6 +59,7 @@ let dailySummaryController: AbortController | null = null;
 let dailySummaryRequestId = 0;
 let datesWithLogsController: AbortController | null = null;
 const DAILY_SUMMARY_STALE_MS = 60_000;
+let recipesRequestId = 0;
 
 export function formatDateInput(date: Date): string {
   const year = date.getFullYear();
@@ -138,14 +140,24 @@ export const useFoodStore = create<FoodState>((set, get) => ({
 
   fetchDailySummary: async (date) => {
     const logDate = date ?? get().selectedDate;
-    const hasCachedSummary = Boolean(get().dailySummary);
+    const currentState = get();
+    const hasCachedSummary = canReuseDailySummary(
+      Boolean(currentState.dailySummary),
+      currentState.lastFetchDate,
+      logDate,
+    );
     dailySummaryController?.abort();
     const controller = new AbortController();
     const requestId = dailySummaryRequestId + 1;
     dailySummaryController = controller;
     dailySummaryRequestId = requestId;
 
-    set({ isLoading: !hasCachedSummary, isRefreshing: hasCachedSummary, error: null });
+    set({
+      dailySummary: hasCachedSummary ? currentState.dailySummary : null,
+      isLoading: !hasCachedSummary,
+      isRefreshing: hasCachedSummary,
+      error: null,
+    });
     try {
       const data = await getDailySummary(logDate, controller.signal);
       if (controller.signal.aborted || requestId !== dailySummaryRequestId) {
@@ -305,16 +317,24 @@ export const useFoodStore = create<FoodState>((set, get) => ({
     }
   },
 
-  fetchRecipes: async (query) => {
+  fetchRecipes: async (query, locale) => {
+    const requestId = recipesRequestId + 1;
+    recipesRequestId = requestId;
     set({ isLoading: true, error: null });
     try {
-      const recipes = await getRecipes(query);
-      set({ recipes });
+      const recipes = await getRecipes(query, locale);
+      if (requestId === recipesRequestId) {
+        set({ recipes });
+      }
     } catch (error) {
-      set({ error: getApiErrorMessage(error) });
+      if (requestId === recipesRequestId) {
+        set({ error: getApiErrorMessage(error) });
+      }
       throw error;
     } finally {
-      set({ isLoading: false });
+      if (requestId === recipesRequestId) {
+        set({ isLoading: false });
+      }
     }
   },
 

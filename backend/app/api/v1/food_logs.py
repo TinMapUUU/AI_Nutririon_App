@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, Query, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
+from sqlalchemy import and_, select, func
 from sqlalchemy.orm import selectinload
 from datetime import date as date_type, datetime, time, timedelta, timezone
 from app.core.database import get_db
@@ -8,7 +8,9 @@ from app.core.dependencies import get_current_user
 from app.models.user import User, UserProfile
 from app.models.food import Food
 from app.models.food_log import FoodLog
+from app.models.ai_scan import AIScan
 from app.models.recipe import Recipe
+from app.services.nutrition_service import build_food_nutrient_snapshot
 from app.schemas.food_log import (
     DailySummary,
     DatesWithLogsResponse,
@@ -20,6 +22,43 @@ import uuid
 
 router = APIRouter()
 APP_TIMEZONE = timezone(timedelta(hours=7))
+REFERENCE_MICRONUTRIENT_GOALS = {
+    "vitamin_c_mg": 90.0,
+    "iron_mg": 18.0,
+    "calcium_mg": 1000.0,
+    "magnesium_mg": 400.0,
+    "zinc_mg": 11.0,
+    "potassium_mg": 3500.0,
+}
+
+
+def _scale_micronutrient_group(
+    ai_result: dict | None,
+    group: str,
+    quantity_g: float,
+) -> dict[str, float] | None:
+    raw_values = ai_result.get(group) if isinstance(ai_result, dict) else None
+    if not isinstance(raw_values, dict):
+        return None
+
+    multiplier = max(float(quantity_g), 0.0) / 100
+    scaled = {
+        key: round(float(value) * multiplier, 4)
+        for key, value in raw_values.items()
+        if isinstance(key, str)
+        and isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and float(value) >= 0
+    }
+    return scaled or None
+
+
+def _sum_micronutrient_groups(groups: list[dict[str, float] | None]) -> dict[str, float] | None:
+    totals: dict[str, float] = {}
+    for group in groups:
+        for key, value in (group or {}).items():
+            totals[key] = totals.get(key, 0.0) + value
+    return {key: round(value, 4) for key, value in totals.items()} or None
 
 
 @router.get("/daily", response_model=DailySummary)
@@ -49,8 +88,32 @@ async def get_daily_summary(
     )
     total_calories, total_protein, total_carbs, total_fat = totals_result.one()
 
+    latest_scan = (
+        select(
+            AIScan.confirmed_food_id.label("food_id"),
+            AIScan.ai_result.label("ai_result"),
+            func.row_number()
+            .over(
+                partition_by=AIScan.confirmed_food_id,
+                order_by=AIScan.scanned_at.desc(),
+            )
+            .label("row_number"),
+        )
+        .where(
+            AIScan.user_id == current_user.id,
+            AIScan.confirmed_food_id.is_not(None),
+        )
+        .subquery()
+    )
     result = await db.execute(
-        select(FoodLog)
+        select(FoodLog, latest_scan.c.ai_result)
+        .outerjoin(
+            latest_scan,
+            and_(
+                latest_scan.c.food_id == FoodLog.food_id,
+                latest_scan.c.row_number == 1,
+            ),
+        )
         .options(selectinload(FoodLog.food), selectinload(FoodLog.recipe))
         .where(
             FoodLog.user_id == current_user.id,
@@ -59,12 +122,29 @@ async def get_daily_summary(
         )
         .order_by(FoodLog.logged_at)
     )
-    logs = result.scalars().all()
+    log_rows = result.all()
+    logs = [row[0] for row in log_rows]
+    log_responses = []
+    for log, ai_result in log_rows:
+        log_responses.append(
+            FoodLogResponse.model_validate(log).model_copy(
+                update={
+                    "vitamins": _scale_micronutrient_group(ai_result, "vitamins", log.quantity_g),
+                    "minerals": _scale_micronutrient_group(ai_result, "minerals", log.quantity_g),
+                }
+            )
+        )
 
-    profile_result = await db.execute(
-        select(UserProfile.daily_calorie_goal).where(UserProfile.user_id == current_user.id)
+    profile_result = await db.execute(select(UserProfile).where(UserProfile.user_id == current_user.id))
+    profile = profile_result.scalar_one_or_none()
+    calorie_goal = profile.daily_calorie_goal if profile else None
+    protein_goal = profile.daily_protein_goal_g if profile else None
+    carbs_goal = profile.daily_carbs_goal_g if profile else None
+    fat_goal = profile.daily_fat_goal_g if profile else None
+    total_fiber = sum(
+        log.fiber_total_g if log.fiber_total_g is not None else (log.food.fiber_g * log.quantity_g / 100 if log.food else 0)
+        for log in logs
     )
-    calorie_goal = profile_result.scalar_one_or_none()
 
     return DailySummary(
         date=target_date,
@@ -72,8 +152,19 @@ async def get_daily_summary(
         total_protein_g=round(float(total_protein), 1),
         total_carbs_g=round(float(total_carbs), 1),
         total_fat_g=round(float(total_fat), 1),
+        total_fiber_g=round(float(total_fiber), 1),
         calorie_goal=calorie_goal,
-        logs=logs,
+        protein_goal_g=protein_goal,
+        carbs_goal_g=carbs_goal,
+        fat_goal_g=fat_goal,
+        remaining_calories=round(calorie_goal - float(total_calories), 1) if calorie_goal else None,
+        remaining_protein_g=round(protein_goal - float(total_protein), 1) if protein_goal else None,
+        remaining_carbs_g=round(carbs_goal - float(total_carbs), 1) if carbs_goal else None,
+        remaining_fat_g=round(fat_goal - float(total_fat), 1) if fat_goal else None,
+        total_vitamins=_sum_micronutrient_groups([log.vitamins for log in log_responses]),
+        total_minerals=_sum_micronutrient_groups([log.minerals for log in log_responses]),
+        reference_goals=REFERENCE_MICRONUTRIENT_GOALS,
+        logs=log_responses,
     )
 
 
@@ -148,6 +239,8 @@ async def create_food_log(
         protein_total_g=food.protein_g * multiplier,
         carbs_total_g=food.carbs_g * multiplier,
         fat_total_g=food.fat_g * multiplier,
+        fiber_total_g=food.fiber_g * multiplier,
+        nutrients_snapshot=build_food_nutrient_snapshot(food, body.quantity_g) or None,
         logged_at=body.logged_at or datetime.utcnow(),
         note=body.note,
     )
@@ -186,6 +279,12 @@ async def create_food_log_from_recipe(
         protein_total_g=0.0,
         carbs_total_g=0.0,
         fat_total_g=0.0,
+        fiber_total_g=None,
+        nutrients_snapshot={
+            key: {**value, "amount": round(float(value.get("amount", 0)) * multiplier, 4)}
+            for key, value in (recipe.nutrients_per_serving or {}).items()
+            if isinstance(value, dict) and value.get("unit") in {"g", "mg", "ug"}
+        } or None,
         logged_at=body.logged_at or datetime.utcnow(),
         note=body.note,
     )

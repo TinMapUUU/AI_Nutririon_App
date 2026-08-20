@@ -1,5 +1,11 @@
 # Release status
 
+## V2 implementation gate · 2026-08-20
+
+> 2026-08-20 · Status: PENDING_USER_TEST · Scope: nutrition depth, Premium insights and one-device session · Source: code, automated tests and local Docker runtime
+
+Migrations through `015`, nutrition/Premium APIs, server-side one-device enforcement, localized Recipe content, Diary/Scan/Recipe surfaces, separate food preferences, Coach and weekly report are implemented locally. Backend full suite passes 72 tests with real Redis; mobile checks and Android emulator VI↔EN Recipe runtime pass. Release remains blocked on user/device visual UAT and real Supabase email-OTP transfer. Streak remains deferred.
+
 > 2026-07-29 · Status: DETECTED · Scope: release · Source: bootstrap
 
 ## Tổng quan
@@ -15,6 +21,8 @@
 > 2026-08-10 · Status: PENDING_USER_TEST · Scope: Supabase email verification and password recovery · Source: current mobile implementation and executed TypeScript/i18n checks
 
 > 2026-08-10 · Status: PENDING_USER_TEST · Scope: confirmed Supabase account and stale backend identity reset · Source: user runtime result, Supabase Admin API and PostgreSQL verification
+
+> 2026-08-18 · Status: PENDING_USER_TEST · Scope: V1 Recipe/Home/Profile/network stabilization · Source: current patch, automated checks and LAN health probe
 
 **Current stage:** Stabilization / Security Hardening.
 
@@ -92,5 +100,17 @@ Backend JWT verification and `/auth/sync` were not changed by this feature. The 
 | Auth/security foundation | `AUTH-02` verified; email confirmation/resend/password recovery implemented with local gates; Supabase email/device deep-link UAT and remaining SEC-01 scope are open | `BLOCKED` for final Auth/Security UI |
 | Payment safety | Current source retains active/unknown purchase guard and pre-purchase entitlement re-check; PAY-01 still lacks Development Build/store lifecycle UAT | `BLOCKED` for final Paywall |
 | Other global UI | No confirmed regression blocks Home, Diary, Scan, Recipe or Calendar UI work | `GO` within bounded UI scope |
+
+## V1 stabilization gate · 2026-08-18
+
+| Area | Evidence | Status |
+| --- | --- | --- |
+| Recipe/Home/Profile implementation | Focused backend 7 passed; mobile V1 7 passed; all local mobile contract checks pass | `AUTOMATED_TESTED` |
+| Backend regression | 56 passed excluding mandatory real-Redis integration file | `AUTOMATED_TESTED` |
+| Development LAN | Native URL health HTTP 200 through host LAN | `RUNTIME_VERIFIED` |
+| Database/runtime boundary | Local PostgreSQL upgraded `012 → 013`; affected Recipe query returns 1 row; real Redis not rerun | `RUNTIME_VERIFIED` |
+| Device acceptance | Android Emulator + iPhone Expo Go concurrent authenticated flows not run | `BLOCKED` |
+
+V1 code and local migration are implemented, but the application release remains blocked on device/UAT. No V2 capability is counted as delivered.
 
 The current Git history contains no reset/revert after the subscription mitigation commit. The later commit only changed active-subscription copy. Direct cancel-renewal CTA, app-resume cancellation refresh, expiration notification and a new subscription-management UI have no current source evidence and are not counted as implemented. See the [pre-UI rescan](../06_REPORTS/2026-08-09-pre-ui-repository-bug-rescan.md).

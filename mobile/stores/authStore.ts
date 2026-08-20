@@ -565,46 +565,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const profile = await updateProfile(payload);
-      let activeWeightGoal: WeightGoalResponse | null = null;
-      try {
-        activeWeightGoal = await getActiveWeightGoal();
-      } catch {
-        activeWeightGoal = get().activeWeightGoal;
-      }
-
       const backendUser = get().backendUser;
-      const nextProfile = activeWeightGoal
-        ? {
-            ...profile,
-            weight_kg: activeWeightGoal.current_weight_kg,
-            target_weight_kg: activeWeightGoal.target_weight_kg,
-            target_date: activeWeightGoal.target_date,
-            weekly_goal_kg: activeWeightGoal.weekly_rate_kg,
-            goal: activeWeightGoal.goal,
-            activity_level: activeWeightGoal.activity_level,
-            activity_type: profile.activity_type,
-            sessions_per_week: profile.sessions_per_week,
-            minutes_per_session: profile.minutes_per_session,
-            workout_style: profile.workout_style,
-            daily_calorie_goal: activeWeightGoal.daily_calorie_goal,
-            daily_protein_goal_g: activeWeightGoal.protein_g,
-            daily_carbs_goal_g: activeWeightGoal.carb_g,
-            daily_fat_goal_g: activeWeightGoal.fat_g,
-          }
-        : profile;
 
       set({
-        activeWeightGoal,
-        backendUser: backendUser ? { ...backendUser, profile: nextProfile } : backendUser,
-        weightGoalHistory: activeWeightGoal
-          ? [
-              activeWeightGoal,
-              ...get().weightGoalHistory.filter((item) => item.id !== activeWeightGoal?.id),
-            ]
-          : get().weightGoalHistory,
+        backendUser: backendUser ? { ...backendUser, profile } : backendUser,
       });
 
-      return activeWeightGoal;
+      return get().activeWeightGoal;
     } catch (error) {
       set({ error: getApiErrorMessage(error) });
       throw error;

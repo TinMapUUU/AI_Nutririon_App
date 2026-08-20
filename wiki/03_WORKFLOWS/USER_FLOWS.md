@@ -1,5 +1,17 @@
 # User flows
 
+## V2 user flows · 2026-08-20
+
+> 2026-08-20 · Status: PENDING_USER_TEST · Scope: V2 nutrition and device transfer · Source: implemented mobile/backend flow and local automated evidence
+
+> 2026-08-21 · Status: PENDING_USER_TEST · Scope: Recipe Back and locale refresh · Source: user screenshot, mobile implementation and local automated checks
+
+1. Diary exposes free calories/macros/fiber; Premium micronutrients are fetched separately from sourced snapshots.
+2. Coach and weekly report use the authenticated user's diary and saved goals; low coverage is disclosed.
+3. Recipe optimization checks Premium server-side and receives remaining macros plus cuisine, diet and allergy context.
+4. Device B completes a Supabase OTP challenge before device A is revoked. Physical access to device A is unnecessary.
+5. Streak remains deferred pending approved rules.
+
 > 2026-07-29 · Status: TRIAGED · Scope: P1 current user flows · Source: user-approved P1, current Expo routes/stores and FastAPI contracts
 
 > 2026-07-30 · Status: VERIFIED · Scope: auth session sync security boundary · Source: current auth flow and automated regression tests
@@ -14,6 +26,8 @@
 
 > 2026-08-16 · Status: PENDING_USER_TEST · Scope: Profile-to-Settings root Stack navigation · Source: current Expo Router tree and executed TypeScript/iOS bundle checks
 
+> 2026-08-18 · Status: PENDING_USER_TEST · Scope: V1 Recipe/Home/Profile/network flows · Source: current implementation, local tests and LAN probe
+
 ## Luồng người dùng
 
 | Flow | Entry | Các bước chính | Code path khi hoàn tất | Failure/recovery | Feature/evidence |
@@ -21,12 +35,12 @@
 | Đăng ký/đăng nhập/xác nhận email | Register/Login/Verify Email | Supabase signup gửi email confirm; no-session signup vào màn kiểm tra email; login chưa xác nhận vào cùng màn; resend dùng `type=signup`; verified session mới tiếp tục `/auth/sync` | Root guard có `backendUser`; user đã onboarding vào tabs, chưa onboarding vào wizard | UID/email mismatch vẫn trả generic `403`; resend lỗi có safe feedback; backend JWT/sync không đổi | `typecheck`, `i18n:check` PASS; real email/provider/device UAT pending |
 | Quên/đặt lại mật khẩu | Login → Forgot Password → email deep link → Reset Password | Gửi reset email với custom-scheme redirect → đổi callback code/token thành recovery session → `updateUser({ password })` → local sign-out | Người dùng quay lại Login và đăng nhập bằng mật khẩu mới | Link thiếu/sai/hết hạn bị từ chối và có nút yêu cầu link mới; recovery route không bị root guard đẩy sang tabs | `IMPLEMENTED` + local type/i18n gates; email/deep-link/device runtime pending |
 | Onboarding mục tiêu | Onboarding steps | Nhập identity/body/activity/goal → local deadline state → `/auth/onboarding` → backend snapshot/calorie/macros → review result | `onboarding_completed=true`, profile và active `weight_goals` được ghi; user bấm Done vào tabs | Danger deadline bị UI chặn; warning cần risk acceptance; backend thiếu age/gender/body/activity trả `422` | Static code confirmed; không phải UAT |
-| Cập nhật deadline/profile | Profile | Load active/history → edit body/activity/target date → local safety check → `PUT /profile/weight-goal` hoặc `/profiles/me` | Backend deactivates old goal, creates active snapshot and updates profile targets | Missing target/danger blocked in UI; backend validation `422`; reset/retry draft | Deadline/profile source only |
+| Cập nhật deadline/profile | Profile | Edit inputs → preview recommendation → Cancel, keep current, or explicitly apply | Keep writes profile only; Apply creates a new active snapshot | Preview/network `422`/failure keeps old goal; duplicate save disabled | Focused backend tests + typecheck; device alert UAT pending |
 | Xem và sửa nhật ký | Dashboard/Diary | Chọn ngày/tháng → load daily totals/calendar → add food, delete log hoặc log recipe | Daily summary refreshes; recipe log uses servings and recipe kcal | Request cancellation ignores stale response; missing food/recipe/log returns `404`; calendar refresh may retry | Food/diary source |
 | Scan và xác nhận món | Scan | Empty camera/library state → reserve quota → AI hero result → choose serving/meal → confirm → saved-success page | `ai_scans` confirmed; food resolved/created; optional `food_logs` row; Diary/scan-again actions available | Unsupported/large image, AI error, invalid quantity/meal, `429` quota; quota UI opens paywall | Layout implemented; authenticated device result UAT pending |
-| Tạo và lưu recipe | Recipes | Image-card list → create by URL/image → confirm dish → generated detail → optional optimize → save/pin/search | Owned `recipes` record returns to list and may be logged to diary with servings | URL/image validation or AI `422`; structured quota `429` opens paywall; failed AI path refunds reservation | Layout implemented; generate/detail device UAT pending |
+| Tạo và lưu recipe | Recipes | Generate → review/rename → save → reopen detail → toggle one stable step; locale selects AI name | Persisted metadata survives restart; USER name stays exact; locale refresh chỉ nhận response mới nhất | URL/image/AI `422`, structured quota `429`; fixed Back nằm ngoài vùng cuộn và system Back vẫn đóng modal | Automated parser/API tests; device/restart/Back UAT pending |
 | Subscription lifecycle | Paywall/Profile | Verified free/expired state → purchase; active state → lock packages + manage plan; unknown state → lock + retry; restore giữ luồng riêng | Purchase không tới RevenueCat khi active/unknown; recurring hiển thị renew/expiry; Lifetime không cảnh báo expiry | Provider/backend uncertainty fail closed; switch-plan không hỗ trợ; manage unavailable có safe alert | Owner Test Store observations; local checks PASS; Development Build UAT pending, PAY-01 chưa đóng |
-| Đổi ngôn ngữ | Settings | Load bundled/remote options → update i18n locale → persist profile locale → send `Accept-Language` | Current UI resources and subsequent API locale change | Missing remote pack `404`; bundled `vi`/`en` remain local | i18n source |
+| Đổi ngôn ngữ | Settings | Update i18n/profile locale → Recipes reload → detail reads cached body or localizes missing VI/EN once | UI, title, ingredients and steps follow locale; localized body persists across reopen | Translation failure keeps original body visible; stale list response cannot overwrite new locale | Backend/mobile tests and Android emulator VI↔EN PASS; user retest pending |
 | Đổi giao diện | Profile → `/settings` | Nhấn bánh răng → root Stack Settings → chọn Sáng/Tối → persist `ai_nutrition.theme` → Back/swipe-back về Profile | Toàn bộ screen dùng semantic token tương ứng; lần mở sau khôi phục lựa chọn | Persist lỗi có safe alert; first-run mặc định Sáng; Settings giữ safe area và native Back | `typecheck`, `i18n:check`, iOS export PASS; device navigation UAT pending |
 
 ## Deadline validation boundary

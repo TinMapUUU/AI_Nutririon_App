@@ -11,6 +11,7 @@
     "web": "node scripts/start-web.js",
     "web:clear": "node scripts/start-web.js --clear",
     "typecheck": "tsc --noEmit",
+    "test:v1": "node --experimental-strip-types --test tests/*.test.mjs",
     "i18n:check": "node scripts/check-i18n.js",
     "theme:check": "node scripts/check-theme-contract.mjs",
     "ui:check": "node scripts/check-mobile-quota-ui.js",

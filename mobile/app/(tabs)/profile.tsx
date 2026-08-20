@@ -29,7 +29,7 @@ import {
   normalizeActivityInfo,
   type ActivityField,
 } from "@/components/ui/ActivityHabitPicker";
-import { getApiErrorMessage, getEntitlement, syncRevenueCatEntitlement } from "@/lib/api";
+import { getApiErrorMessage, getEntitlement, getWeightGoalRecommendation, syncRevenueCatEntitlement } from "@/lib/api";
 import { openRevenueCatCheckout, type PremiumProductId } from "@/lib/payments";
 import { formatResetDate } from "@/lib/quota";
 import { getSubscriptionPurchaseState } from "@/lib/subscriptionPurchasePolicy";
@@ -44,6 +44,8 @@ import type {
   TDEEChangeEstimate,
   UsageQuota,
   UserProfile,
+  UserProfileUpdatePayload,
+  WeightGoalPayload,
   WeightGoalResponse,
 } from "@/types/api";
 
@@ -135,6 +137,7 @@ export default function ProfileScreen() {
   const [activityChangeEstimate, setActivityChangeEstimate] = useState<TDEEChangeEstimate | null>(null);
   const [editSection, setEditSection] = useState<"personal" | "goal" | "activity" | null>(null);
   const [nutritionExpanded, setNutritionExpanded] = useState(false);
+  const [recommendationLoading, setRecommendationLoading] = useState(false);
   const isWide = width >= 980;
   const profile = backendUser?.profile;
   const displayedSubscription = backendSubscription ?? subscription;
@@ -237,17 +240,17 @@ export default function ProfileScreen() {
 
   useEffect(() => {
     const nextActivityInfo = normalizeActivityInfo(profile);
-    const nextGoal = activeWeightGoal?.goal ?? profile?.goal;
-    const nextActivityLevel = activeWeightGoal?.activity_level ?? profile?.activity_level ?? getActivityLevelFromInfo(nextActivityInfo);
-    const nextTargetDate = activeWeightGoal?.target_date ?? profile?.target_date ?? "";
+    const nextGoal = profile?.goal ?? activeWeightGoal?.goal;
+    const nextActivityLevel = profile?.activity_level ?? activeWeightGoal?.activity_level ?? getActivityLevelFromInfo(nextActivityInfo);
+    const nextTargetDate = profile?.target_date ?? activeWeightGoal?.target_date ?? "";
     setHeight(formatInitialInteger(profile?.height_cm, 170));
-    setWeight(formatInitialInteger(activeWeightGoal?.current_weight_kg ?? profile?.weight_kg, 60));
-    setTargetWeight(formatInitialNumber(activeWeightGoal?.target_weight_kg ?? profile?.target_weight_kg));
+    setWeight(formatInitialInteger(profile?.weight_kg ?? activeWeightGoal?.current_weight_kg, 60));
+    setTargetWeight(formatInitialNumber(profile?.target_weight_kg ?? activeWeightGoal?.target_weight_kg));
     setTargetDate(nextTargetDate);
     if (!isEditingTargetDate) {
       setDraftTargetDate(nextTargetDate || getFutureDate(84));
     }
-    setWeeklyGoal(formatInitialNumber(activeWeightGoal?.weekly_rate_kg ?? profile?.weekly_goal_kg));
+    setWeeklyGoal(formatInitialNumber(profile?.weekly_goal_kg ?? activeWeightGoal?.weekly_rate_kg));
     setGoal(isGoalValue(nextGoal) ? nextGoal : "maintain");
     setActivityLevel(isActivityValue(nextActivityLevel) ? nextActivityLevel : "moderate");
     setActivityInfo(nextActivityInfo);
@@ -301,17 +304,17 @@ export default function ProfileScreen() {
 
   function resetProfileDrafts() {
     const nextActivityInfo = normalizeActivityInfo(profile);
-    const nextGoal = activeWeightGoal?.goal ?? profile?.goal;
-    const nextActivityLevel = activeWeightGoal?.activity_level ?? profile?.activity_level ?? getActivityLevelFromInfo(nextActivityInfo);
-    const nextTargetDate = activeWeightGoal?.target_date ?? profile?.target_date ?? "";
+    const nextGoal = profile?.goal ?? activeWeightGoal?.goal;
+    const nextActivityLevel = profile?.activity_level ?? activeWeightGoal?.activity_level ?? getActivityLevelFromInfo(nextActivityInfo);
+    const nextTargetDate = profile?.target_date ?? activeWeightGoal?.target_date ?? "";
 
     setHeight(formatInitialInteger(profile?.height_cm, 170));
-    setWeight(formatInitialInteger(activeWeightGoal?.current_weight_kg ?? profile?.weight_kg, 60));
-    setTargetWeight(formatInitialNumber(activeWeightGoal?.target_weight_kg ?? profile?.target_weight_kg));
+    setWeight(formatInitialInteger(profile?.weight_kg ?? activeWeightGoal?.current_weight_kg, 60));
+    setTargetWeight(formatInitialNumber(profile?.target_weight_kg ?? activeWeightGoal?.target_weight_kg));
     setTargetDate(nextTargetDate);
     setDraftTargetDate(nextTargetDate || getFutureDate(84));
     setIsEditingTargetDate(false);
-    setWeeklyGoal(formatInitialNumber(activeWeightGoal?.weekly_rate_kg ?? profile?.weekly_goal_kg));
+    setWeeklyGoal(formatInitialNumber(profile?.weekly_goal_kg ?? activeWeightGoal?.weekly_rate_kg));
     setGoal(isGoalValue(nextGoal) ? nextGoal : "maintain");
     setActivityLevel(isActivityValue(nextActivityLevel) ? nextActivityLevel : "moderate");
     setActivityInfo(nextActivityInfo);
@@ -323,41 +326,96 @@ export default function ProfileScreen() {
     setSaveMessage(null);
   }
 
+  function buildWeightGoalPayload(overrides: Partial<WeightGoalPayload> = {}): WeightGoalPayload {
+    return {
+      height_cm: height,
+      weight_kg: weight,
+      target_weight_kg: targetWeightValue,
+      target_date: targetDate.trim() || undefined,
+      weekly_goal_kg: parseOptionalNumber(weeklyGoal),
+      goal,
+      activity_level: getActivityLevelFromInfo(activityInfo),
+      activity_type: activityInfo.activity_type,
+      sessions_per_week: activityInfo.sessions_per_week,
+      minutes_per_session: activityInfo.minutes_per_session,
+      workout_style: activityInfo.workout_style,
+      ...overrides,
+    };
+  }
+
+  async function confirmRecommendedGoal(
+    payload: WeightGoalPayload,
+    keepCurrentGoal: () => Promise<void>,
+    acceptRecommendedGoal: () => Promise<void>,
+  ) {
+    setRecommendationLoading(true);
+    try {
+      const recommendation = await getWeightGoalRecommendation(payload);
+      const currentCalories = activeWeightGoal?.daily_calorie_goal ?? profile?.daily_calorie_goal ?? 0;
+
+      const runAction = (action: () => Promise<void>) => {
+        void action().catch(() => {
+          Alert.alert(t("alerts.updateFailedTitle"), t("alerts.updateFailedMessage"));
+        });
+      };
+      Alert.alert(
+        t("recommendation.title"),
+        t("recommendation.message", {
+          current: currentCalories > 0 ? currentCalories : "--",
+          recommended: recommendation.daily_calorie_goal,
+        }),
+        [
+          { text: t("dashboard.cancel"), style: "cancel" },
+          { text: t("recommendation.keep"), onPress: () => runAction(keepCurrentGoal) },
+          { text: t("recommendation.apply"), onPress: () => runAction(acceptRecommendedGoal) },
+        ],
+      );
+    } finally {
+      setRecommendationLoading(false);
+    }
+  }
+
   async function handleSaveProfile() {
     setSaveMessage(null);
     try {
-      let nextGoal: WeightGoalResponse | null = null;
+      const payload = buildWeightGoalPayload();
+      const profilePayload: UserProfileUpdatePayload = {
+        height_cm: payload.height_cm,
+        weight_kg: payload.weight_kg,
+        target_weight_kg: payload.target_weight_kg ?? null,
+        target_date: payload.target_date ?? null,
+        weekly_goal_kg: payload.weekly_goal_kg ?? null,
+        goal: payload.goal,
+        activity_level: payload.activity_level,
+        activity_type: payload.activity_type ?? null,
+        sessions_per_week: payload.sessions_per_week ?? null,
+        minutes_per_session: payload.minutes_per_session ?? null,
+        workout_style: payload.workout_style ?? null,
+      };
+      const finalize = (message: string) => {
+        setSaveMessage(message);
+        setActivityLevel(getActivityLevelFromInfo(activityInfo));
+        setSavedActivityInfo(activityInfo);
+        setActivityChangedField(null);
+        setActivityChangeEstimate(null);
+        setEditSection(null);
+      };
 
-      if (hasProfileChanges) {
-        nextGoal = await updateWeightGoal({
-          height_cm: height,
-          weight_kg: weight,
-          target_weight_kg: targetWeightValue,
-          target_date: targetDate.trim() || undefined,
-          goal,
-          activity_level: getActivityLevelFromInfo(activityInfo),
-          activity_type: activityInfo.activity_type,
-          sessions_per_week: activityInfo.sessions_per_week,
-          minutes_per_session: activityInfo.minutes_per_session,
-          workout_style: activityInfo.workout_style,
-        });
-      }
-
-      if (!nextGoal) {
-        nextGoal = activeWeightGoal;
-      }
-      setSaveMessage(
-        isActivityDirty
-          ? t("messages.activityUpdated")
-          : nextGoal
-          ? t("messages.goalUpdated", { kcal: nextGoal.daily_calorie_goal })
-          : t("messages.profileUpdated"),
+      await confirmRecommendedGoal(
+        payload,
+        async () => {
+          await updateProfileMeasurement(profilePayload);
+          finalize(t("recommendation.kept"));
+        },
+        async () => {
+          const nextGoal = await updateWeightGoal(payload);
+          finalize(
+            isActivityDirty
+              ? t("messages.activityUpdated")
+              : t("messages.goalUpdated", { kcal: nextGoal.daily_calorie_goal }),
+          );
+        },
       );
-      setActivityLevel(getActivityLevelFromInfo(activityInfo));
-      setSavedActivityInfo(activityInfo);
-      setActivityChangedField(null);
-      setActivityChangeEstimate(null);
-      setEditSection(null);
     } catch {
       Alert.alert(t("alerts.updateFailedTitle"), t("alerts.updateFailedMessage"));
     }
@@ -413,14 +471,28 @@ export default function ProfileScreen() {
 
     try {
       const roundedValue = Math.round(nextValue);
-      await updateProfileMeasurement(isHeight ? { height_cm: roundedValue } : { weight_kg: roundedValue });
-      if (isHeight) {
-        setHeight(roundedValue);
-      } else {
-        setWeight(roundedValue);
-      }
-      setEditingMeasurement(null);
-      setSaveMessage(isHeight ? t("messages.heightUpdated") : t("messages.weightUpdated"));
+      const profilePayload = isHeight ? { height_cm: roundedValue } : { weight_kg: roundedValue };
+      const goalPayload = buildWeightGoalPayload(profilePayload);
+      const finalize = () => {
+        if (isHeight) {
+          setHeight(roundedValue);
+        } else {
+          setWeight(roundedValue);
+        }
+        setEditingMeasurement(null);
+        setSaveMessage(isHeight ? t("messages.heightUpdated") : t("messages.weightUpdated"));
+      };
+      await confirmRecommendedGoal(
+        goalPayload,
+        async () => {
+          await updateProfileMeasurement(profilePayload);
+          finalize();
+        },
+        async () => {
+          await updateWeightGoal(goalPayload);
+          finalize();
+        },
+      );
     } catch {
       Alert.alert(t("alerts.updateFailedTitle"), t("alerts.updateFailedMessage"));
     }
@@ -557,7 +629,7 @@ export default function ProfileScreen() {
   }
 
   const dailyTarget = activeWeightGoal?.daily_calorie_goal ?? profile?.daily_calorie_goal ?? 0;
-  const displayWeight = activeWeightGoal?.current_weight_kg ?? profile?.weight_kg;
+  const displayWeight = profile?.weight_kg ?? activeWeightGoal?.current_weight_kg;
   const displayWeeklyGoal = parseOptionalNumber(weeklyGoal);
   const canConfirmTargetDate = Boolean(targetWeightValue) && deadlineValidation?.status !== "danger";
   const remainingWeight =
@@ -853,8 +925,8 @@ export default function ProfileScreen() {
               ) : null}
               {activeWeightGoal && !activeWeightGoal.is_feasible ? <Text style={styles.error}>{t("warnings.goalTooFastMessage")}</Text> : null}
               <View style={styles.profileActions}>
-                <Button disabled={authLoading} onPress={() => { resetProfileDrafts(); setEditSection(null); }} title={t("dashboard.cancel")} variant="secondary" style={styles.profileActionButton} />
-                <Button disabled={!canSave || !hasProfileChanges} icon={<Save color={colors.ctaText} size={18} />} loading={authLoading} onPress={handleSaveProfile} title={t("dashboard.saveChanges")} style={styles.profileActionButton} />
+                <Button disabled={authLoading || recommendationLoading} onPress={() => { resetProfileDrafts(); setEditSection(null); }} title={t("dashboard.cancel")} variant="secondary" style={styles.profileActionButton} />
+                <Button disabled={!canSave || !hasProfileChanges || recommendationLoading} icon={<Save color={colors.ctaText} size={18} />} loading={authLoading || recommendationLoading} onPress={handleSaveProfile} title={t("dashboard.saveChanges")} style={styles.profileActionButton} />
               </View>
             </ScrollView>
           </View>
@@ -1299,11 +1371,11 @@ function hasWeightGoalChanged({
 
   return (
     height !== Math.round(profile.height_cm ?? 0) ||
-    weight !== Math.round(activeWeightGoal?.current_weight_kg ?? profile.weight_kg ?? 0) ||
-    !optionalNumberEquals(parseOptionalNumber(targetWeight), activeWeightGoal?.target_weight_kg ?? profile.target_weight_kg) ||
-    (targetDate.trim() || "") !== (activeWeightGoal?.target_date ?? profile.target_date ?? "") ||
-    goal !== (activeWeightGoal?.goal ?? profile.goal) ||
-    activityLevel !== (activeWeightGoal?.activity_level ?? profile.activity_level)
+    weight !== Math.round(profile.weight_kg ?? activeWeightGoal?.current_weight_kg ?? 0) ||
+    !optionalNumberEquals(parseOptionalNumber(targetWeight), profile.target_weight_kg ?? activeWeightGoal?.target_weight_kg) ||
+    (targetDate.trim() || "") !== (profile.target_date ?? activeWeightGoal?.target_date ?? "") ||
+    goal !== (profile.goal ?? activeWeightGoal?.goal) ||
+    activityLevel !== (profile.activity_level ?? activeWeightGoal?.activity_level)
   );
 }
 

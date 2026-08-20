@@ -1,5 +1,16 @@
 # Test workflow
 
+> 2026-08-21 · Status: PENDING_USER_TEST · Scope: Recipe VI/EN persisted content · Source: backend/mobile tests, Alembic runtime and Android emulator
+
+## V2 implementation evidence · 2026-08-20
+
+> 2026-08-20 · Status: PENDING_USER_TEST · Scope: migration `014`, nutrition contracts, Premium enforcement and device transfer · Source: executed local/Docker checks
+
+- Backend full suite with Redis 7: 72 passed.
+- Mobile typecheck, i18n, theme, subscription and seven V1 regression tests passed.
+- Docker PostgreSQL is at Alembic `015`; V2 preference/device schema and Recipe localized-content JSONB exist. Health is `ok`; Android emulator VI→EN→VI Recipe detail passes.
+- Supabase OTP delivery/deep-link transfer and authenticated Android/iOS visuals remain pending user test.
+
 > 2026-07-29 · Status: DETECTED · Scope: testing · Source: bootstrap
 
 ## Developer → Agent → User
@@ -100,6 +111,15 @@
 - Settings áp dụng safe-area top/bottom; vùng chạm bánh răng tăng lên 48×48.
 - `npm.cmd run typecheck` và `npm.cmd run i18n:check`: PASS. Expo iOS export: PASS, `3174` modules.
 - Nhấn bánh răng, xác nhận giao diện hiển thị và thử Back/swipe-back trên thiết bị vẫn `PENDING_USER_TEST`.
+
+## V1 stabilization evidence · 2026-08-18
+
+> 2026-08-18 · Status: PENDING_USER_TEST · Scope: Recipe/Home/Profile/network · Source: executed local tests and LAN health check
+
+- `python -m pytest -q --disable-warnings --ignore=tests/test_rate_limit_redis.py`: 56 passed. Full run had the same 56 passes plus 9 setup errors because `TEST_REDIS_URL` was absent.
+- Focused backend Recipe/Profile: 7 passed; compile/migration-chain checks passed. Live Alembic upgrade was not run because the local CLI/package and Docker daemon were unavailable.
+- Mobile `test:v1`: 7 passed. `typecheck`, `i18n:check`, `theme:check`, `ui:check`, `subscription:check`, `quota:check` passed.
+- Temporary Uvicorn bind `0.0.0.0:8000` and `api:check:device` reached LAN `/health` with HTTP 200. Authenticated Android+iPhone concurrency remains `PENDING_USER_TEST`.
 
 ## Nguồn legacy được bảo toàn
 

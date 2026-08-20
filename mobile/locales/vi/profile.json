@@ -194,6 +194,13 @@
     "recent": "Lịch sử gần đây"
   },
   "languageSaved": "Đã cập nhật ngôn ngữ.",
+  "recommendation": {
+    "apply": "Cập nhật mục tiêu",
+    "keep": "Giữ mục tiêu hiện tại",
+    "kept": "Đã lưu hồ sơ và giữ nguyên mục tiêu calories hiện tại.",
+    "message": "Thông tin dinh dưỡng đã thay đổi.\n\nĐề xuất mới: {{recommended}} kcal/ngày\nMục tiêu hiện tại: {{current}} kcal/ngày",
+    "title": "Xem lại mục tiêu calories"
+  },
   "messages": {
     "deadlineUpdated": "Đã cập nhật hạn mục tiêu: {{kcal}} kcal/ngày.",
     "goalUpdated": "Đã cập nhật mục tiêu: {{kcal}} kcal/ngày.",

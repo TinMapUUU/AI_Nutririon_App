@@ -7,6 +7,7 @@ from app.models.payment import QuotaReservation, RevenueCatEvent, UsageLog
 from app.models.ai_scan import AIScan
 from app.models.meal_plan import MealPlan
 from app.models.weight_goal import WeightGoal
+from app.models.device_session import DeviceTransferChallenge, UserDeviceSession
 
 __all__ = [
     "User",
@@ -22,4 +23,6 @@ __all__ = [
     "AIScan",
     "MealPlan",
     "WeightGoal",
+    "DeviceTransferChallenge",
+    "UserDeviceSession",
 ]
