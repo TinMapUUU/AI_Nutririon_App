@@ -1,5 +1,31 @@
 # User flows
 
+## Rolling 7-day heatmap · 2026-08-24
+
+> 2026-08-24 · Status: PENDING_USER_TEST · Scope: Profile heatmap and per-day contributor detail · Source: current mobile implementation and executed checks
+
+1. Profile mở rolling 7 ngày kết thúc ở hôm nay; app truy vấn ngày có log trước rồi tải summary cho đúng các ngày đó.
+2. Chạm energy/protein/fiber mở sheet tổng ngày và các món đóng góp nhiều nhất. Chạm vi chất của Premium mở các nutrient có nguồn cùng món đóng góp chính; Free đi đến Paywall.
+3. Dữ liệu chưa đủ giữ trạng thái trung tính; vượt mốc tham chiếu không bị coi là vượt UL hoặc nguy hiểm.
+
+## Personalized nutrition surfaces · 2026-08-21
+
+> 2026-08-21 · Status: PENDING_USER_TEST · Scope: glance-first Home/Diary/Profile/preferences/Coach · Source: current mobile implementation and local automated checks
+
+1. Home tải daily summary và, với Premium, snapshot Coach; card chỉ nêu một quan sát và tối đa hai hành động.
+2. Diary mở tối đa một món; collapsed state cho biết macro chính, expanded state cho contribution và Meal Tray Bar. Free gặp Premium lock trước vi chất, Premium thấy dữ liệu có nguồn.
+3. Add Food chọn bữa trước rồi dùng món gần đây hoặc nhập tay; macro trống được lưu là `0`, không ép dữ liệu giả.
+4. Preferences lưu cuisine/diet/allergy hiện có; Profile dẫn đến Preferences và Coach. Coach chat phản hồi từ snapshot hiện tại và công khai giới hạn dữ liệu.
+
+## Recipe Library · 2026-08-21
+
+> 2026-08-21 · Status: PENDING_USER_TEST · Scope: virtualized library và device-local collections · Source: current mobile source và local checks
+
+1. Tại Recipes, user giữ nguyên filter/sort/view khi chuyển giữa Tất cả và Bộ sưu tập; danh sách dùng `FlatList`.
+2. Nhấn giữ hoặc nút More mở organizer để chọn nhiều collection hoặc tạo mới inline.
+3. Trong collection detail, nút X chỉ gỡ recipe khỏi collection đó, không xóa recipe đã lưu.
+4. Metadata collection/recent/optimized lưu local theo user; dữ liệu lỗi được normalize an toàn, nhưng chưa đồng bộ đa thiết bị.
+
 ## V2 user flows · 2026-08-20
 
 > 2026-08-20 · Status: PENDING_USER_TEST · Scope: V2 nutrition and device transfer · Source: implemented mobile/backend flow and local automated evidence

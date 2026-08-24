@@ -1,5 +1,21 @@
 # Test workflow
 
+## Profile heatmap checks · 2026-08-24
+
+> 2026-08-24 · Status: PENDING_USER_TEST · Scope: rolling dates, safe nutrient status and contributor ranking · Source: executed local mobile checks and Android export
+
+- PASS: 4 focused heatmap tests; full `test:v1` 20/20.
+- PASS: typecheck, i18n, theme, quota UI, subscription, quota sync and Android production export (3,185 modules).
+- Pending: authenticated Free/Premium device taps, horizontal scroll, sheet and dark-mode visual UAT.
+
+## Personalized nutrition UX checks · 2026-08-21
+
+> 2026-08-21 · Status: PENDING_USER_TEST · Scope: Home, Diary/Add Food, Profile, preferences and AI Coach · Source: executed local mobile checks
+
+- PASS: `npm.cmd run typecheck`, `i18n:check`, `theme:check`, `ui:check`, `subscription:check`, `quota:check`.
+- PASS: `npm.cmd run test:v1` — 16/16 tests.
+- Pending: authenticated Free/Premium device UAT, accordion gestures, keyboard/safe-area and light/dark visual review.
+
 > 2026-08-21 · Status: PENDING_USER_TEST · Scope: Recipe VI/EN persisted content · Source: backend/mobile tests, Alembic runtime and Android emulator
 
 ## V2 implementation evidence · 2026-08-20
@@ -71,10 +87,15 @@
 
 > 2026-08-11 · Status: PENDING_USER_TEST · Scope: Expo Go iOS Metro LAN and backend API reachability · Source: current mobile config/scripts and executed local commands
 
+> 2026-08-21 · Status: PENDING_USER_TEST · Scope: stale native LAN IP after network change · Source: user screenshot, pure resolver tests and local connectivity checks
+
 - Fail-before configuration dùng `npm start` cho Web và `EXPO_PUBLIC_API_URL_NATIVE=http://10.0.2.2:8000/api/v1`; `10.0.2.2` chỉ hợp lệ với Android emulator.
 - `npm start` và `start:clear` hiện khởi động đúng Expo Go target bằng LAN mode. `api:check:device` fail sớm nếu physical-device URL dùng localhost, wildcard hoặc `10.0.2.2`.
 - `npm.cmd run api:check:device`: PASS; backend LAN `/health` HTTP 200. `npm.cmd run typecheck`: PASS; Expo SDK 54 public config parse thành công.
 - Mở project bằng Expo Go trên iPhone, cho phép Local Network và thực hiện một API request vẫn `PENDING_USER_TEST`.
+- User retest ngày 2026-08-21 fail vì bundle dùng IP private cố định `192.168.1.9`; resolver hiện thay IP private cũ bằng host Expo mới khi đổi Wi-Fi.
+- `npm.cmd run test:v1`: PASS 12, gồm 4 case stale LAN/public HTTPS/Android bridge/Expo host; `typecheck`, `api:check`, `api:check:device` PASS.
+- UAT cùng LAN cần đăng nhập thành công sau `npm run start:clear`; UAT khác mạng cần cấu hình `EXPO_PUBLIC_API_URL_PUBLIC` tới backend HTTPS thật và chạy `api:check:public`.
 
 ## Evidence update · 2026-08-03
 

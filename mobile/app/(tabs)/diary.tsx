@@ -109,6 +109,10 @@ function parsePositiveNumber(value: string): number {
   return Number(value.replace(",", "."));
 }
 
+function parseOptionalNonnegativeNumber(value: string): number {
+  return value.trim() ? parsePositiveNumber(value) : 0;
+}
+
 function formatNumber(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
 }
@@ -134,27 +138,40 @@ function NutrientProgressRow({
   value,
   goal,
   unit,
+  inverse = false,
 }: {
   label: string;
   value: number;
   goal?: number;
   unit: string;
+  inverse?: boolean;
 }) {
   const ratio = goal && goal > 0 ? value / goal : 0;
   const width = `${Math.round(Math.min(Math.max(ratio, 0), 1) * 100)}%` as `${number}%`;
   return (
     <View style={styles.nutrientRow}>
       <View style={styles.nutrientRowHeader}>
-        <Text style={styles.nutrientLabel}>{label}</Text>
-        <Text style={styles.nutrientValue}>
+        <Text style={[styles.nutrientLabel, inverse ? styles.inverseTextMuted : null]}>{label}</Text>
+        <Text style={[styles.nutrientValue, inverse ? styles.inverseText : null]}>
           {formatNumber(value)}{goal ? ` / ${formatNumber(goal)}` : ""} {unit}
         </Text>
       </View>
       {goal ? (
-        <View style={styles.nutrientTrack}>
+        <View style={[styles.nutrientTrack, inverse ? styles.nutrientTrackInverse : null]}>
           <View style={[styles.nutrientFill, { backgroundColor: getProgressColor(value, goal), width }]} />
         </View>
       ) : null}
+    </View>
+  );
+}
+
+function MealTrayBar({ protein, carbs, fat }: { protein: number; carbs: number; fat: number }) {
+  const total = Math.max(protein + carbs + fat, 1);
+  return (
+    <View accessibilityRole="progressbar" style={styles.mealTray}>
+      <View style={[styles.mealTraySegment, { backgroundColor: colors.protein, flex: protein / total }]} />
+      <View style={[styles.mealTraySegment, { backgroundColor: colors.carbs, flex: carbs / total }]} />
+      <View style={[styles.mealTraySegment, { backgroundColor: colors.fat, flex: fat / total }]} />
     </View>
   );
 }
@@ -194,9 +211,9 @@ export default function DiaryScreen() {
   const [quantity, setQuantity] = useState("100");
   const [manualName, setManualName] = useState("");
   const [manualCalories, setManualCalories] = useState("");
-  const [manualProtein, setManualProtein] = useState("0");
-  const [manualCarbs, setManualCarbs] = useState("0");
-  const [manualFat, setManualFat] = useState("0");
+  const [manualProtein, setManualProtein] = useState("");
+  const [manualCarbs, setManualCarbs] = useState("");
+  const [manualFat, setManualFat] = useState("");
   const [isSearchLoading, setIsSearchLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [sheetError, setSheetError] = useState<string | null>(null);
@@ -215,6 +232,7 @@ export default function DiaryScreen() {
   const isPremium = useSubscriptionStore((state) => state.isPremium || state.backendEntitled);
   const [expandedMeals, setExpandedMeals] = useState<MealType[]>([]);
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
+  const [detailedLogId, setDetailedLogId] = useState<string | null>(null);
   const [isSummaryExpanded, setIsSummaryExpanded] = useState(true);
 
   const load = useCallback(async (force = false) => {
@@ -332,9 +350,9 @@ export default function DiaryScreen() {
     setQuantity("100");
     setManualName("");
     setManualCalories("");
-    setManualProtein("0");
-    setManualCarbs("0");
-    setManualFat("0");
+    setManualProtein("");
+    setManualCarbs("");
+    setManualFat("");
     setIsSearchLoading(false);
     setSheetError(null);
   }
@@ -392,9 +410,9 @@ export default function DiaryScreen() {
     const name = manualName.trim();
     const quantityValue = parsePositiveNumber(quantity);
     const caloriesValue = parsePositiveNumber(manualCalories);
-    const proteinValue = parsePositiveNumber(manualProtein);
-    const carbsValue = parsePositiveNumber(manualCarbs);
-    const fatValue = parsePositiveNumber(manualFat);
+    const proteinValue = parseOptionalNonnegativeNumber(manualProtein);
+    const carbsValue = parseOptionalNonnegativeNumber(manualCarbs);
+    const fatValue = parseOptionalNonnegativeNumber(manualFat);
 
     if (!name) {
       setSheetError(t("diary:errors.missingFoodName"));
@@ -515,6 +533,9 @@ export default function DiaryScreen() {
     { key: "fat", label: t("common:nutrition.fat"), value: dailySummary?.total_fat_g ?? 0, goal: dailySummary?.fat_goal_g ?? undefined },
     { key: "fiber", label: t("diary:screen.fiber"), value: dailySummary?.total_fiber_g ?? 0, goal: FIBER_GOAL_G },
   ];
+  const quickSuggestions = [...new Map(
+    logs.flatMap((log) => log.food ? [[log.food.id, getFoodName(log, locale, deletedRecipeLabel)] as const] : []),
+  ).entries()].slice(0, 5);
 
   return (
     <>
@@ -590,6 +611,21 @@ export default function DiaryScreen() {
                         { key: "fat", label: t("common:nutrition.fat"), value: log.fat_total_g, goal: dailySummary?.fat_goal_g ?? undefined },
                         { key: "fiber", label: t("diary:screen.fiber"), value: log.fiber_total_g ?? 0, goal: FIBER_GOAL_G },
                       ];
+                      const dominantMacro = [...itemMacroRows]
+                        .filter((item) => item.key !== "fiber")
+                        .sort((left, right) => right.value - left.value)[0];
+                      const dominantMicronutrient = itemMicronutrientRows
+                        .map((item) => ({ ...item, ratio: item.goal && item.goal > 0 ? item.value / item.goal : 0 }))
+                        .sort((left, right) => right.ratio - left.ratio)[0];
+                      const dailyMacroTotal = dominantMacro?.key === "protein"
+                        ? Number(dailySummary?.total_protein_g ?? 0)
+                        : dominantMacro?.key === "carbs"
+                        ? Number(dailySummary?.total_carbs_g ?? 0)
+                        : Number(dailySummary?.total_fat_g ?? 0);
+                      const contribution = dominantMacro && dailyMacroTotal > 0
+                        ? Math.min(Math.round(dominantMacro.value / dailyMacroTotal * 100), 100)
+                        : 0;
+                      const showDetailed = detailedLogId === log.id;
                       return (
                         <View key={log.id} style={styles.foodCard}>
                           <Pressable
@@ -598,7 +634,10 @@ export default function DiaryScreen() {
                             accessibilityState={{ expanded: isLogExpanded }}
                             delayLongPress={450}
                             onLongPress={() => confirmDeleteLog(log)}
-                            onPress={() => setExpandedLogId((current) => current === log.id ? null : log.id)}
+                            onPress={() => {
+                              setExpandedLogId((current) => current === log.id ? null : log.id);
+                              setDetailedLogId(null);
+                            }}
                             style={({ pressed }) => [styles.foodRow, pressed ? styles.foodRowPressed : null]}
                           >
                             {imageUrl ? (
@@ -611,6 +650,13 @@ export default function DiaryScreen() {
                             <View style={styles.foodText}>
                               <Text style={styles.foodName}>{getFoodName(log, locale, deletedRecipeLabel)}</Text>
                               <Text style={styles.foodMeta}>{getLogQuantityLabel(log, t("diary:units.serving"))}</Text>
+                              {dominantMacro ? (
+                                <View style={styles.glanceTag}>
+                                  <Text numberOfLines={1} style={styles.glanceTagText}>
+                                    {dominantMacro.label}{isPremium && dominantMicronutrient ? ` · ${dominantMicronutrient.label}` : ""}
+                                  </Text>
+                                </View>
+                              ) : null}
                             </View>
                             <View style={styles.foodTrailing}>
                               <Text style={styles.foodCalories}>{Math.round(getLogCalories(log))} kcal</Text>
@@ -619,16 +665,40 @@ export default function DiaryScreen() {
                           </Pressable>
                           {isLogExpanded ? (
                             <View style={styles.foodDetails}>
-                              <Text style={styles.nutrientSectionTitle}>{t("diary:screen.macros")}</Text>
-                              {itemMacroRows.map((item) => (
-                                <NutrientProgressRow key={item.key} label={item.label} value={item.value} goal={item.goal} unit="g" />
-                              ))}
+                              <MealTrayBar protein={log.protein_total_g} carbs={log.carbs_total_g} fat={log.fat_total_g} />
+                              <View style={styles.mealTrayLegend}>
+                                <Text style={styles.mealTrayLabel}>{t("common:nutrition.protein")}</Text>
+                                <Text style={styles.mealTrayLabel}>{t("common:nutrition.carbs")}</Text>
+                                <Text style={styles.mealTrayLabel}>{t("common:nutrition.fat")}</Text>
+                              </View>
+                              {dominantMacro && contribution > 0 ? (
+                                <Text style={styles.contextInsight}>
+                                  {t("diary:screen.contribution", { name: getFoodName(log, locale, deletedRecipeLabel), percent: contribution, nutrient: dominantMacro.label })}
+                                </Text>
+                              ) : null}
+                              <View style={styles.friendlyBadges}>
+                                {dominantMacro ? <Text style={styles.friendlyBadge}>{t("diary:screen.nutrientSteady", { nutrient: dominantMacro.label })}</Text> : null}
+                                {isPremium && dominantMicronutrient ? <Text style={styles.friendlyBadge}>{t("diary:screen.nutrientAvailable", { nutrient: dominantMicronutrient.label })}</Text> : null}
+                              </View>
+                              <Button
+                                onPress={() => setDetailedLogId((current) => current === log.id ? null : log.id)}
+                                title={showDetailed ? t("diary:screen.hideDetailedData") : t("diary:screen.viewDetailedData")}
+                                variant="secondary"
+                              />
+                              {showDetailed ? (
+                                <View style={styles.detailedNutrition}>
+                                  <Text style={styles.nutrientSectionTitle}>{t("diary:screen.macros")}</Text>
+                                  {itemMacroRows.map((item) => (
+                                    <NutrientProgressRow key={item.key} label={item.label} value={item.value} goal={item.goal} unit="g" />
+                                  ))}
+                                </View>
+                              ) : null}
                               {!isPremium ? (
                                 <View style={styles.lockedMicronutrientHeader}>
                                   <Lock color={colors.text} size={18} />
                                   <Text style={styles.premiumTitle}>{t("diary:screen.micronutrientsShort")} • Premium</Text>
                                 </View>
-                              ) : itemMicronutrientRows.length ? (
+                              ) : showDetailed && itemMicronutrientRows.length ? (
                                 <View style={styles.micronutrientSection}>
                                   <Text style={styles.nutrientSectionTitle}>{t("diary:screen.micronutrientsShort")}</Text>
                                   {itemMicronutrientRows.map((item) => (
@@ -664,7 +734,7 @@ export default function DiaryScreen() {
             <Text style={styles.summaryValue}>
               {Math.round(totalCalories)} / {Math.round(calorieGoal)} kcal
             </Text>
-            {isSummaryExpanded ? <ChevronUp color={colors.textMuted} size={20} /> : <ChevronDown color={colors.textMuted} size={20} />}
+            {isSummaryExpanded ? <ChevronUp color={colors.ctaText} size={20} /> : <ChevronDown color={colors.ctaText} size={20} />}
           </Pressable>
           <View style={styles.progressTrack}>
             <View style={[styles.progressFill, { width: progressWidth }]} />
@@ -675,9 +745,9 @@ export default function DiaryScreen() {
           {isSummaryExpanded ? (
             <>
               <View style={styles.summaryMacros}>
-                <Text style={styles.nutrientSectionTitle}>{t("diary:screen.macros")}</Text>
+                <Text style={[styles.nutrientSectionTitle, styles.inverseText]}>{t("diary:screen.macros")}</Text>
                 {dailyMacroRows.map((item) => (
-                  <NutrientProgressRow key={item.key} label={item.label} value={item.value} goal={item.goal} unit="g" />
+                  <NutrientProgressRow inverse key={item.key} label={item.label} value={item.value} goal={item.goal} unit="g" />
                 ))}
               </View>
               {isPremium && dailyMicronutrientRows.length ? (
@@ -753,6 +823,22 @@ export default function DiaryScreen() {
             </View>
 
             <ScrollView contentContainerStyle={styles.sheetContent} keyboardShouldPersistTaps="handled">
+              <View style={styles.mealPills}>
+                {mealSections.map((section) => {
+                  const selected = activeMealType === section.value;
+                  return (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      key={section.value}
+                      onPress={() => setActiveMealType(section.value)}
+                      style={[styles.mealPill, selected ? styles.mealPillSelected : null]}
+                    >
+                      <Text style={[styles.mealPillText, selected ? styles.mealPillTextSelected : null]}>{section.label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
               <View style={styles.modeSwitch}>
                 <Pressable
                   accessibilityRole="button"
@@ -804,6 +890,19 @@ export default function DiaryScreen() {
                       value={searchQuery}
                     />
                   </View>
+
+                  {!selectedFood && !searchQuery.trim() && quickSuggestions.length ? (
+                    <View style={styles.quickSuggestions}>
+                      <Text style={styles.inputLabel}>{t("diary:screen.quickSuggestions")}</Text>
+                      <View style={styles.quickSuggestionChips}>
+                        {quickSuggestions.map(([id, name]) => (
+                          <Pressable accessibilityRole="button" key={id} onPress={() => setSearchQuery(name)} style={styles.quickSuggestionChip}>
+                            <Text style={styles.quickSuggestionText}>{name}</Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                    </View>
+                  ) : null}
 
                   {selectedFood ? (
                     <View style={styles.formCard}>
@@ -922,7 +1021,7 @@ export default function DiaryScreen() {
 
                   <View style={styles.inlineInputs}>
                     <View style={styles.inlineInput}>
-                      <Text style={styles.inputLabel}>{t("diary:screen.proteinPer100g")}</Text>
+                      <Text style={styles.inputLabel}>{t("diary:screen.optionalMacro", { label: t("diary:screen.proteinPer100g") })}</Text>
                       <TextInput
                         editable={!isSubmitting}
                         keyboardType="decimal-pad"
@@ -934,7 +1033,7 @@ export default function DiaryScreen() {
                       />
                     </View>
                     <View style={styles.inlineInput}>
-                      <Text style={styles.inputLabel}>{t("diary:screen.carbsPer100g")}</Text>
+                      <Text style={styles.inputLabel}>{t("diary:screen.optionalMacro", { label: t("diary:screen.carbsPer100g") })}</Text>
                       <TextInput
                         editable={!isSubmitting}
                         keyboardType="decimal-pad"
@@ -946,7 +1045,7 @@ export default function DiaryScreen() {
                       />
                     </View>
                     <View style={styles.inlineInput}>
-                      <Text style={styles.inputLabel}>{t("diary:screen.fatPer100g")}</Text>
+                      <Text style={styles.inputLabel}>{t("diary:screen.optionalMacro", { label: t("diary:screen.fatPer100g") })}</Text>
                       <TextInput
                         editable={!isSubmitting}
                         keyboardType="decimal-pad"
@@ -1172,6 +1271,8 @@ const styles = StyleSheet.create({
     fontSize: typography.caption,
     marginTop: spacing.xs,
   },
+  glanceTag: { alignSelf: "flex-start", maxWidth: "100%", marginTop: spacing.sm, borderRadius: radius.pill, backgroundColor: colors.primarySoft, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
+  glanceTagText: { color: colors.primaryCTA, fontSize: 10, fontWeight: "900" },
   foodCalories: {
     color: colors.text,
     fontSize: 16,
@@ -1188,6 +1289,14 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
+  mealTray: { height: 10, flexDirection: "row", overflow: "hidden", borderRadius: radius.pill, backgroundColor: colors.surfaceMuted },
+  mealTraySegment: { minWidth: 2, height: "100%" },
+  mealTrayLegend: { flexDirection: "row", justifyContent: "space-between", gap: spacing.sm },
+  mealTrayLabel: { color: colors.textMuted, fontSize: 10, fontWeight: "800" },
+  contextInsight: { color: colors.text, fontSize: typography.body, lineHeight: 22, fontWeight: "700" },
+  friendlyBadges: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  friendlyBadge: { color: colors.primaryCTA, fontSize: typography.caption, fontWeight: "800", borderRadius: radius.pill, backgroundColor: colors.primarySoft, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  detailedNutrition: { gap: spacing.md },
   addMealButton: {
     minHeight: 62,
     borderRadius: radius.lg,
@@ -1209,6 +1318,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     borderWidth: 0,
     marginTop: 4,
+    backgroundColor: colors.primaryCTA,
   },
   summaryHeader: {
     flexDirection: "row",
@@ -1217,12 +1327,12 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   summaryTitle: {
-    color: colors.text,
+    color: colors.ctaText,
     fontSize: typography.subheading,
     fontWeight: "900",
   },
   summaryValue: {
-    color: colors.text,
+    color: colors.ctaText,
     fontSize: typography.body,
     fontWeight: "900",
     textAlign: "right",
@@ -1230,16 +1340,16 @@ const styles = StyleSheet.create({
   progressTrack: {
     height: 12,
     borderRadius: radius.pill,
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.surface,
     overflow: "hidden",
   },
   progressFill: {
     height: "100%",
     borderRadius: radius.pill,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.accent,
   },
   summaryMeta: {
-    color: colors.success,
+    color: colors.ctaText,
     fontSize: typography.body,
     fontWeight: "800",
     textAlign: "right",
@@ -1278,6 +1388,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceMuted,
     overflow: "hidden",
   },
+  nutrientTrackInverse: { backgroundColor: colors.surface },
+  inverseText: { color: colors.ctaText },
+  inverseTextMuted: { color: colors.ctaText, opacity: 0.82 },
   nutrientFill: {
     height: "100%",
     borderRadius: radius.pill,
@@ -1399,6 +1512,11 @@ const styles = StyleSheet.create({
     paddingTop: spacing.lg,
     paddingBottom: spacing.md,
   },
+  mealPills: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  mealPill: { minHeight: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.border, borderRadius: radius.pill, backgroundColor: colors.surface, paddingHorizontal: spacing.md },
+  mealPillSelected: { borderColor: colors.primaryCTA, backgroundColor: colors.primaryCTA },
+  mealPillText: { color: colors.text, fontSize: typography.caption, fontWeight: "800" },
+  mealPillTextSelected: { color: colors.ctaText },
   modeSwitch: {
     minHeight: 48,
     borderRadius: radius.md,
@@ -1447,6 +1565,10 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: typography.body,
   },
+  quickSuggestions: { gap: spacing.sm },
+  quickSuggestionChips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  quickSuggestionChip: { minHeight: 40, justifyContent: "center", borderWidth: 1, borderColor: colors.border, borderRadius: radius.pill, backgroundColor: colors.primarySoft, paddingHorizontal: spacing.md },
+  quickSuggestionText: { color: colors.primaryCTA, fontSize: typography.caption, fontWeight: "800" },
   sheetError: {
     color: colors.danger,
     fontSize: typography.caption,

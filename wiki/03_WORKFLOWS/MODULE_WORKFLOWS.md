@@ -1,5 +1,23 @@
 # Module workflows
 
+## Profile heatmap module · 2026-08-24
+
+> 2026-08-24 · Status: PENDING_USER_TEST · Scope: rolling summaries and source-aware heatmap presentation · Source: current mobile source and executed checks
+
+`components/profile/NutritionHeatmap.tsx` điều phối `/food-logs/dates-with-logs` và `/food-logs/daily`; `lib/profile-heatmap.ts` sở hữu pure date/status/contributor rules. Module chỉ đọc contract hiện có, không đổi backend, quota hoặc entitlement.
+
+## Personalized nutrition presentation · 2026-08-21
+
+> 2026-08-21 · Status: PENDING_USER_TEST · Scope: presentation-only Home, Diary, Profile, preferences and Coach changes · Source: current mobile source and executed checks
+
+`(tabs)/index.tsx` và `/nutrition-insights` đọc Coach snapshot hiện có; `(tabs)/diary.tsx` suy ra contribution từ daily summary và food log; `/preferences` chỉ ghi các field profile đã được backend hỗ trợ. Không có API, database, entitlement hoặc quota mới.
+
+## Recipe Library module · 2026-08-21
+
+> 2026-08-21 · Status: PENDING_USER_TEST · Scope: Recipe Library presentation/state layer · Source: current mobile source và local checks
+
+`recipes.tsx` giữ CRUD/AI/detail hiện có và giao phần library cho `components/recipe/*`. `lib/recipe-library.ts` sở hữu pure filter/sort/membership/normalization; `recipe-library-storage.ts` lưu collection/recent/optimized IDs local theo user. Backend `/recipes/*`, quota và database không đổi.
+
 > 2026-07-29 · Status: TRIAGED · Scope: P1 cross-layer module workflows · Source: user-approved P1, current mobile/backend/API/models
 
 > 2026-08-03 · Status: VERIFIED · Scope: merged six-route AI rate-limit ordering · Source: merge `a4f7f9f`, current route dependencies and real-Redis integration evidence

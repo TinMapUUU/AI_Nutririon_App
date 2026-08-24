@@ -119,5 +119,55 @@
       "label": "⚠ Từ caption video — nên kiểm tra lại",
       "message": "Công thức được tạo từ caption video TikTok. AI không đọc được hình ảnh, thuyết minh hoặc thao tác trong video, nên nguyên liệu và bước nấu có thể thiếu. Hãy xem video gốc để xác nhận."
     }
+  },
+  "library": {
+    "title": "Th\u01b0 vi\u1ec7n c\u00f4ng th\u1ee9c",
+    "count": "\u0110\u00e3 l\u01b0u {{count}} c\u00f4ng th\u1ee9c",
+    "tabs": { "all": "T\u1ea5t c\u1ea3", "collections": "B\u1ed9 s\u01b0u t\u1eadp" },
+    "searchPlaceholder": "T\u00ecm trong h\u00e0ng tr\u0103m c\u00f4ng th\u1ee9c...",
+    "filters": {
+      "all": "T\u1ea5t c\u1ea3",
+      "main": "M\u00f3n ch\u00ednh",
+      "dessert": "Tr\u00e1ng mi\u1ec7ng",
+      "drink": "\u0110\u1ed3 u\u1ed1ng",
+      "ai": "C\u00f4ng th\u1ee9c AI",
+      "optimized": "\u0110\u00e3 t\u1ed1i \u01b0u",
+      "favorite": "Y\u00eau th\u00edch"
+    },
+    "sort": {
+      "label": "\u0110\u1ed5i c\u00e1ch s\u1eafp x\u1ebfp",
+      "newest": "M\u1edbi nh\u1ea5t",
+      "calories": "\u00cdt calo nh\u1ea5t",
+      "popular": "Ph\u1ed5 bi\u1ebfn nh\u1ea5t"
+    },
+    "view": { "grid": "Xem d\u1ea1ng l\u01b0\u1edbi", "list": "Xem d\u1ea1ng danh s\u00e1ch" },
+    "recent": "G\u1ea7n \u0111\u00e2y",
+    "allCount": "T\u1ea5t c\u1ea3 ({{count}})",
+    "collectionCount": "{{count}} c\u00f4ng th\u1ee9c",
+    "createCollection": "T\u1ea1o b\u1ed9 s\u01b0u t\u1eadp",
+    "newCollectionPlaceholder": "T\u00ean b\u1ed9 s\u01b0u t\u1eadp",
+    "minutesShort": "ph\u00fat",
+    "origin": { "ai": "C\u00f4ng th\u1ee9c AI", "optimized": "\u0110\u00e3 t\u1ed1i \u01b0u", "saved": "\u0110\u00e3 l\u01b0u" },
+    "collectionSheet": {
+      "title": "L\u01b0u ‘{{name}}’ v\u00e0o",
+      "createTitle": "T\u1ea1o b\u1ed9 s\u01b0u t\u1eadp",
+      "subtitle": "Ch\u1ecdn m\u1ed9t ho\u1eb7c nhi\u1ec1u b\u1ed9 s\u01b0u t\u1eadp",
+      "done": "Xong",
+      "closeAfterCreate": "Ho\u00e0n t\u1ea5t"
+    },
+    "empty": {
+      "recipes": { "title": "X\u00e2y th\u01b0 vi\u1ec7n c\u00f4ng th\u1ee9c", "text": "L\u01b0u c\u00f4ng th\u1ee9c t\u1eeb link ho\u1eb7c \u1ea3nh m\u00f3n \u0103n, sau \u0111\u00f3 t\u00ecm l\u1ea1i ngay t\u1ea1i \u0111\u00e2y.", "action": "T\u1ea1o c\u00f4ng th\u1ee9c" },
+      "results": { "title": "Kh\u00f4ng c\u00f3 k\u1ebft qu\u1ea3 ph\u00f9 h\u1ee3p", "text": "Th\u1eed t\u1eeb kh\u00f3a ho\u1eb7c b\u1ed9 l\u1ecdc kh\u00e1c." },
+      "collections": { "title": "S\u1eafp x\u1ebfp theo c\u00e1ch c\u1ee7a b\u1ea1n", "text": "Nh\u00f3m c\u00f4ng th\u1ee9c \u0111\u1ec3 chu\u1ea9n b\u1ecb b\u1eefa, l\u01b0u m\u00f3n gia \u0111\u00ecnh ho\u1eb7c b\u1eefa t\u1ed1i nhanh.", "examples": "V\u00ed d\u1ee5: Th\u1ef1c \u0111\u01a1n tu\u1ea7n · Gi\u00e0u protein · D\u01b0\u1edbi 20 ph\u00fat", "action": "T\u1ea1o b\u1ed9 s\u01b0u t\u1eadp" },
+      "collectionDetail": { "title": "B\u1ed9 s\u01b0u t\u1eadp \u0111ang tr\u1ed1ng", "text": "Nh\u1ea5n gi\u1eef m\u1ed9t c\u00f4ng th\u1ee9c \u0111\u1ec3 th\u00eam v\u00e0o b\u1ed9 s\u01b0u t\u1eadp n\u00e0y.", "action": "V\u1ec1 danh s\u00e1ch" }
+    },
+    "accessibility": {
+      "holdToOrganize": "Nh\u1ea5n gi\u1eef \u0111\u1ec3 th\u00eam c\u00f4ng th\u1ee9c v\u00e0o b\u1ed9 s\u01b0u t\u1eadp",
+      "organize": "Th\u00eam v\u00e0o b\u1ed9 s\u01b0u t\u1eadp",
+      "removeFromCollection": "G\u1ee1 kh\u1ecfi b\u1ed9 s\u01b0u t\u1eadp n\u00e0y",
+      "close": "\u0110\u00f3ng",
+      "back": "Quay l\u1ea1i"
+    },
+    "errors": { "saveCollections": "Ch\u01b0a th\u1ec3 l\u01b0u thay \u0111\u1ed5i b\u1ed9 s\u01b0u t\u1eadp tr\u00ean thi\u1ebft b\u1ecb." }
   }
 }

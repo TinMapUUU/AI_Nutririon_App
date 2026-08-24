@@ -1,5 +1,37 @@
 # Frontend
 
+## Profile rolling heatmap · 2026-08-24
+
+> 2026-08-24 · Status: PENDING_USER_TEST · Scope: rolling 7-day nutrition heatmap and contributor sheet · Source: current mobile code, local gates and Android production export
+
+- `NutritionHeatmap` lấy ngày có log theo tối đa hai tháng rồi chỉ tải `DailySummary` cho các ngày cần thiết; cửa sổ luôn kết thúc ở ngày hiện tại và trượt theo ngày local.
+- Energy/protein dùng mục tiêu đã lưu; fiber chỉ báo đang được ghi nhận vì chưa có mục tiêu cá nhân; micronutrient chỉ đánh giá khi mọi món có dữ liệu cho nutrient đó. Free vẫn khóa hàng vi chất.
+- Sheet chi tiết dùng tổng ngày và log thật để xếp đóng góp. Không suy diễn thiếu chất từ dữ liệu thiếu và không dùng trạng thái đỏ khi contract chưa có UL chính thức.
+
+## Personalized nutrition UX · 2026-08-21
+
+> 2026-08-21 · Status: PENDING_USER_TEST · Scope: Home, Diary/Add Food, Profile, preferences và AI Coach · Source: current mobile code and executed local checks
+
+- Home thêm một Coach insight ngắn và điều hướng nhanh; Diary dùng Meal Tray Bar, contribution context, accordion một món và chỉ mở số liệu kỹ thuật khi người dùng yêu cầu.
+- Add Food chọn bữa trước, hỗ trợ món gần đây và cho phép bỏ trống macro; Profile gom mục tiêu/vận động/cá nhân hóa/gói để tránh lặp số liệu.
+- Preferences chỉ lưu cuisine, diet và allergy theo contract hiện có. AI Coach phản hồi từ snapshot đã tải, không giả lập chẩn đoán, UL vi chất, bệnh nền hoặc lịch sử chat phía server.
+- Premium entitlement, quota, API và backend không đổi; Free vẫn ẩn vi chất.
+
+## Recipe Library quy mô lớn · 2026-08-21
+
+> 2026-08-21 · Status: PENDING_USER_TEST · Scope: Recipe Library, collections và multi-select organizer · Source: current mobile code và executed local checks
+
+- Search/filter/sort/view controls nằm ngoài `FlatList`; recipe card hỗ trợ grid hai cột hoặc list, còn Recent và All dùng render ảo hóa.
+- Collection card dựng collage 2×2; detail gỡ món khỏi riêng collection; bottom sheet hỗ trợ multi-select và tạo collection inline.
+- Collection, recent và optimized IDs lưu local theo backend `userId`; không thêm API/bảng và không đổi AI, quota hay create/detail. Collection chưa đồng bộ đa thiết bị; popularity dùng pinned làm proxy vì Recipe contract chưa có lượt xem.
+
+## API network resolution · 2026-08-21
+
+> 2026-08-21 · Status: PENDING_USER_TEST · Scope: native API host rotation and cross-network configuration · Source: user screenshot, current mobile resolver and executed local checks
+
+- `mobile/lib/api-url.ts` ưu tiên `EXPO_PUBLIC_API_URL_PUBLIC`, giữ bridge `10.0.2.2` cho Android emulator và thay IP private cũ bằng host Expo hiện tại khi Wi-Fi đổi.
+- Backend local chỉ dùng được khi thiết bị cùng LAN; truy cập qua Wi-Fi/4G bất kỳ cần endpoint HTTPS công khai, không thể giải quyết bằng một IP private cố định.
+
 ## Recipe locale rendering · 2026-08-21
 
 > 2026-08-21 · Status: PENDING_USER_TEST · Scope: VI/EN recipe detail content · Source: current mobile code, automated checks and Android emulator runtime
@@ -60,7 +92,7 @@
 | `mobile/lib/subscriptionPurchasePolicy.ts` | Chuẩn hóa purchase state `active`/`eligible`/`unknown` để fail closed nhất quán | Paywall, Profile, subscription store |
 | `mobile/constants/quotaPolicy.generated.ts` | Presentation manifest generated từ backend; không phải enforcement | `policy_version = "2026-07-29"` |
 | `mobile/stores/subscriptionStore.ts` | RevenueCat init, current offering, fail-closed repurchase guard, purchase/restore, backend sync và safe error logging | Native payment orchestration |
-| `mobile/lib/api.ts`, `mobile/types/api.ts` | Typed API calls, Bearer + `Accept-Language`, base URL and normalized errors | Axios interceptor/contracts |
+| `mobile/lib/api.ts`, `mobile/lib/api-url.ts`, `mobile/types/api.ts` | Typed API calls, Bearer + `Accept-Language`, deterministic public/Expo/emulator base URL and normalized errors | Axios interceptor/contracts + pure resolver tests |
 | `mobile/lib/home.ts`, `mobile/lib/recipe.ts` | Pure calorie/cache/daypart and recipe name/step/accordion rules | Home/Recipe screens and Node tests |
 | `mobile/lib/i18n.ts` | Bundled resources, remote pack loading and persisted language | i18next + `secureStorage` |
 
@@ -105,8 +137,8 @@
 
 ## Error/loading/empty states
 
-- Development entry `npm start` chạy Expo Go Metro ở LAN mode; `start:clear` giữ cùng target/mode khi cần xóa Metro cache. Physical iOS/Android dùng `EXPO_PUBLIC_API_URL_NATIVE` với LAN IP của máy, không dùng `localhost` hoặc Android-only `10.0.2.2`.
-- API base URL prefers `EXPO_PUBLIC_API_URL_NATIVE` or detected Expo LAN host on native; web/default falls back to `EXPO_PUBLIC_API_URL` or localhost.
+- Development entry `npm start` chạy Expo Go Metro ở LAN mode; `start:clear` giữ cùng target/mode khi cần xóa Metro cache. Để trống native override cho phép app tự lấy host Expo sau khi đổi Wi-Fi; `10.0.2.2` chỉ là override của Android emulator.
+- API base URL ưu tiên `EXPO_PUBLIC_API_URL_PUBLIC`; nếu chưa có public endpoint thì native development dùng host Expo hiện tại, sau đó mới tới native/web fallback. Release muốn hoạt động trên mọi mạng phải dùng HTTPS công khai.
 - `getApiErrorMessage()` normalizes nested FastAPI/Axios errors and distinguishes network failures; stale/cancelled diary requests do not replace newer state.
 - `getAIQuotaExhaustedDetail()` reads structured `detail.code`, `feature`, `plan`, `limit`, `used`, `remaining`, `reset_at`; UI does not rely on a legacy string message.
 - Scan/Recipes show a paywall/upgrade action on `429 ai_quota_exhausted`, refresh usage after an action and keep non-quota errors separate.
@@ -135,7 +167,7 @@
 | Recipes V1 | localized metadata, stable step accordion and shared pool | Backend recipe tests + mobile `test:v1`; device/restart UAT pending |
 | Paywall plan/allowance/lifecycle | generated manifest + RevenueCat offering/customer state | `typecheck`, `i18n:check`, `subscription:check`, `ui:check` PASS; Development Build purchase/restore/guard UAT pending |
 | API language/auth headers | `mobile/lib/api.ts` | `npm.cmd run typecheck`, `i18n:check` |
-| Expo Go development connectivity | Metro LAN + backend `/health` qua native API URL | `api:check:device`, `typecheck` PASS; iPhone UAT pending |
+| Expo/native connectivity | Public HTTPS hoặc Metro LAN host tự nhận + backend `/health` | Resolver 4 tests, `api:check`, `api:check:device`, `typecheck` PASS; device/public UAT pending |
 | Global mobile theme/navigation | No backend contract change | `typecheck`, `i18n:check`, `ui:check`, `subscription:check`, `quota:check` PASS; Android `:app:processDebugResources` PASS; device visual UAT pending |
 
 Các PASS nêu trên là P0 automated/static evidence đã ghi trong Test Matrix. P1 chỉ source-inspected và không chuyển thành `VERIFIED`, UAT hoặc production evidence.

@@ -5,13 +5,11 @@ import {
   Image,
   Modal,
   Pressable,
-  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
-  useWindowDimensions,
 } from "react-native";
 import type { TFunction } from "i18next";
 import * as ImagePicker from "expo-image-picker";
@@ -31,8 +29,6 @@ import {
   ImagePlus,
   Link,
   Pencil,
-  Plus,
-  Search,
   SlidersHorizontal,
   Sparkles,
   Upload,
@@ -42,6 +38,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { RecipeLibrary } from "@/components/recipe/RecipeLibrary";
 import { Button } from "@/components/ui/Button";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import {
@@ -58,6 +55,9 @@ import {
 } from "@/lib/api";
 import { formatResetDate, getAIQuotaExhaustedDetail, isPremiumQuotaPlan } from "@/lib/quota";
 import { getRecipeDisplayName, getRecipeTextForLocale, parseRecipeSteps, toggleExpandedRecipeStep } from "@/lib/recipe";
+import { EMPTY_RECIPE_LIBRARY_STATE, type RecipeLibraryState } from "@/lib/recipe-library";
+import { loadRecipeLibraryState, saveRecipeLibraryState } from "@/lib/recipe-library-storage";
+import { useAuthStore } from "@/stores/authStore";
 import { useFoodStore } from "@/stores/foodStore";
 import { useUsageStore } from "@/stores/usageStore";
 import { useSubscriptionStore } from "@/stores/subscriptionStore";
@@ -560,11 +560,11 @@ function toDraftFromRecipe(recipe: Recipe, locale: string): RecipeDraft {
 export default function RecipesScreen() {
   const { i18n, t } = useTranslation(["common", "recipes"]);
   const router = useRouter();
-  const { width } = useWindowDimensions();
+  const userId = useAuthStore((state) => state.backendUser?.id);
   const { recipes: storeRecipes, fetchRecipes, isLoading, error: storeError } = useFoodStore();
   const refreshUsage = useUsageStore((state) => state.refreshUsage);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
-  const [query, setQuery] = useState("");
+  const [libraryState, setLibraryState] = useState<RecipeLibraryState>(EMPTY_RECIPE_LIBRARY_STATE);
   const [screenError, setScreenError] = useState<string | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<CreateTab>("url");
@@ -578,20 +578,18 @@ export default function RecipesScreen() {
   const [nameConfirmation, setNameConfirmation] = useState<DishNameConfirmationState | null>(null);
   const [ingredientSuggestion, setIngredientSuggestion] = useState<IngredientSuggestionState | null>(null);
   const [review, setReview] = useState<ReviewState | null>(null);
+  const libraryLoadVersionRef = useRef(0);
+  const libraryWriteQueueRef = useRef<Promise<void>>(Promise.resolve());
   const language = (i18n.resolvedLanguage ?? i18n.language ?? "vi").slice(0, 2);
-
-  const columns = width >= 900 ? 3 : 2;
-  const contentWidth = Math.max(width - spacing.xl * 2, 280);
-  const cardWidth = Math.floor((contentWidth - spacing.md * (columns - 1)) / columns);
 
   const load = useCallback(async () => {
     try {
       setScreenError(null);
-      await fetchRecipes(query || undefined, language);
+      await fetchRecipes(undefined, language);
     } catch {
       // foodStore keeps the API error for inline rendering.
     }
-  }, [fetchRecipes, language, query]);
+  }, [fetchRecipes, language]);
 
   useEffect(() => {
     setRecipes(sortRecipes(storeRecipes));
@@ -603,7 +601,33 @@ export default function RecipesScreen() {
     }, [load])
   );
 
-  const displayedRecipes = useMemo(() => sortRecipes(recipes), [recipes]);
+  useEffect(() => {
+    const loadVersion = libraryLoadVersionRef.current + 1;
+    libraryLoadVersionRef.current = loadVersion;
+    if (!userId) {
+      setLibraryState(EMPTY_RECIPE_LIBRARY_STATE);
+      return;
+    }
+    let active = true;
+    void loadRecipeLibraryState(userId).then((savedState) => {
+      if (active && libraryLoadVersionRef.current === loadVersion) setLibraryState(savedState);
+    });
+    return () => { active = false; };
+  }, [userId]);
+
+  const updateLibraryState = useCallback((updater: (current: RecipeLibraryState) => RecipeLibraryState) => {
+    libraryLoadVersionRef.current += 1;
+    setLibraryState((current) => {
+      const next = updater(current);
+      if (userId) {
+        libraryWriteQueueRef.current = libraryWriteQueueRef.current
+          .catch(() => undefined)
+          .then(() => saveRecipeLibraryState(userId, next))
+          .catch(() => { setScreenError(t("recipes:library.errors.saveCollections")); });
+      }
+      return next;
+    });
+  }, [t, userId]);
 
   function handleQuotaExhausted(error: unknown): boolean {
     const detail = getAIQuotaExhaustedDetail(error);
@@ -798,7 +822,7 @@ export default function RecipesScreen() {
     }
   }
 
-  function handleSaved(saved: Recipe, mode: ReviewMode) {
+  function handleSaved(saved: Recipe, mode: ReviewMode, optimized: boolean) {
     setRecipes((current) => {
       if (mode === "create") {
         return sortRecipes([saved, ...current]);
@@ -814,16 +838,21 @@ export default function RecipesScreen() {
     setImageError(null);
     setSelectedImage(null);
     setSelectedImageDataUrl(null);
+    if (optimized) {
+      updateLibraryState((current) => ({
+        ...current,
+        optimizedRecipeIds: [saved.id, ...current.optimizedRecipeIds.filter((id) => id !== saved.id)],
+      }));
+    }
   }
 
   return (
     <>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl refreshing={isLoading} onRefresh={load} />}
-      >
-        {isCreateOpen ? (
+      {isCreateOpen ? (
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
           <>
             <View style={styles.createHeader}>
               <Pressable accessibilityRole="button" onPress={() => setIsCreateOpen(false)} style={styles.backButton}>
@@ -939,7 +968,7 @@ export default function RecipesScreen() {
             <View style={styles.currentListDivider}>
               <View style={styles.dividerLine} /><Text style={styles.dividerText}>{i18n.resolvedLanguage?.startsWith("en") ? "CURRENT LIST" : "DANH SÁCH HIỆN TẠI"}</Text><View style={styles.dividerLine} />
             </View>
-            {!displayedRecipes.length ? (
+            {!recipes.length ? (
               <View style={styles.createEmptyState}>
                 <View style={styles.emptyIllustration}><Sparkles color={colors.accentLavender} size={52} /></View>
                 <Text style={styles.emptyTitle}>{t("recipes:saved.emptyTitle")}</Text>
@@ -947,44 +976,21 @@ export default function RecipesScreen() {
               </View>
             ) : null}
           </>
-        ) : (
-          <>
-            <Text style={styles.pageTitle}>{t("recipes:title")}</Text>
-            <View style={styles.searchBox}>
-              <Search color={colors.textMuted} size={22} />
-              <TextInput autoCapitalize="none" onChangeText={setQuery} onSubmitEditing={load} placeholder={t("recipes:searchPlaceholder")} placeholderTextColor={colors.textMuted} style={styles.searchInput} value={query} />
-            </View>
-            {screenError || storeError ? <Text style={styles.error}>{screenError || storeError}</Text> : null}
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>{t("recipes:saved.title")}</Text>
-              {isLoading ? <ActivityIndicator color={colors.primary} /> : null}
-            </View>
-            <View style={styles.grid}>
-              {displayedRecipes.length ? displayedRecipes.map((recipe) => (
-                <View key={recipe.id} style={styles.recipeCard}>
-                  <Pressable accessibilityRole="button" accessibilityLabel={t("recipes:accessibility.openRecipe", { name: getRecipeDisplayName(recipe, language) })} onPress={() => handleOpenEdit(recipe)} style={styles.cardTapTarget}>
-                    {recipe.image_url ? <Image source={{ uri: recipe.image_url }} style={styles.cardImage} /> : <View style={styles.cardImageFallback}><ImagePlus color={colors.primary} size={42} /></View>}
-                    <View style={styles.cardText}>
-                      <Text numberOfLines={2} style={styles.cardTitle}>{getRecipeDisplayName(recipe, language)}</Text>
-                      <View style={styles.cardMetaRow}>
-                        <View style={styles.cardMetaItem}><Clock color={colors.textMuted} size={15} /><Text style={styles.cardMeta}>{recipe.cook_time_minutes ?? 0} {t("recipes:review.minutes")}</Text></View>
-                        <View style={styles.cardMetaItem}><Users color={colors.textMuted} size={15} /><Text style={styles.cardMeta}>{recipe.servings}</Text></View>
-                        <View style={[styles.cardMetaItem, styles.cardCaloriesItem]}><Flame color={colors.primaryCTA} size={15} /><Text style={styles.cardCalories}>{Math.round(recipe.kcal)} kcal</Text></View>
-                      </View>
-                    </View>
-                  </Pressable>
-                  <Pressable accessibilityRole="button" accessibilityLabel={recipe.pinned ? t("recipes:accessibility.unpin") : t("recipes:accessibility.pin")} onPress={() => handleTogglePin(recipe)} style={styles.pinButton}>
-                    <Bookmark color={colors.primaryCTA} fill={recipe.pinned ? colors.primaryCTA : "transparent"} size={22} />
-                  </Pressable>
-                </View>
-              )) : !isLoading ? (
-                <View style={styles.emptyState}><Text style={styles.emptyTitle}>{t("recipes:saved.emptyTitle")}</Text><Text style={styles.emptyText}>{t("recipes:saved.emptyText")}</Text></View>
-              ) : null}
-            </View>
-            <Pressable accessibilityRole="button" onPress={() => setIsCreateOpen(true)} style={styles.fab}><Plus color={colors.ctaText} size={30} /></Pressable>
-          </>
-        )}
-      </ScrollView>
+        </ScrollView>
+      ) : (
+        <RecipeLibrary
+          error={screenError || storeError}
+          isLoading={isLoading}
+          libraryState={libraryState}
+          locale={language}
+          onCreateRecipe={() => setIsCreateOpen(true)}
+          onLibraryStateChange={updateLibraryState}
+          onOpenRecipe={handleOpenEdit}
+          onRefresh={load}
+          onTogglePin={(recipe) => { void handleTogglePin(recipe); }}
+          recipes={recipes}
+        />
+      )}
 
       {nameConfirmation ? (
         <DishNameConfirmModal
@@ -1193,7 +1199,7 @@ function RecipeReviewModal({
   recipeId?: string;
   onClose: () => void;
   onLocalized: (recipeId: string, locale: string, recipeText: string) => void;
-  onSaved: (recipe: Recipe, mode: ReviewMode) => void;
+  onSaved: (recipe: Recipe, mode: ReviewMode, optimized: boolean) => void;
 }) {
   const { i18n, t } = useTranslation(["common", "recipes"]);
   const router = useRouter();
@@ -1423,7 +1429,7 @@ function RecipeReviewModal({
       const saved = mode === "edit" && recipeId
         ? await updateRecipe(recipeId, payload)
         : await createRecipe(payload);
-      onSaved(saved, mode);
+      onSaved(saved, mode, changes.length > 0);
     } catch (saveError) {
       setError(getApiErrorMessage(saveError));
     } finally {

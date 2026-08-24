@@ -134,6 +134,13 @@
     "updateWeightTitle": "Bạn muốn cập nhật cân nặng không?"
   },
   "dashboard": {
+    "activityAndMetrics": "Vận động & chỉ số",
+    "aiPersonalization": "Cá nhân hóa bằng AI",
+    "foodPreferences": "Ẩm thực, chế độ ăn & dị ứng",
+    "notConfigured": "Chưa thiết lập",
+    "coachAndWeekly": "AI Coach & báo cáo tuần",
+    "insightsReady": "Sẵn sàng xem gợi ý cá nhân hóa",
+    "insightsPremium": "Dành cho tài khoản Premium",
     "activitySettings": "Mức vận động",
     "activeStatus": "Đang hoạt động",
     "cancel": "Hủy",
@@ -173,6 +180,45 @@
     "weightProgress": "Tiến độ cân nặng"
   },
   "eyebrow": "Tài khoản",
+  "heatmap": {
+    "title": "7 ngày gần đây",
+    "subtitle": "Cuộn ngang để xem đủ 7 ngày; chạm một ô để xem nguồn đóng góp.",
+    "retry": "Tải lại dữ liệu 7 ngày",
+    "close": "Đóng chi tiết",
+    "loading": "Đang cập nhật dữ liệu 7 ngày...",
+    "partialError": "Một phần dữ liệu chưa tải được. Nhấn tải lại để thử lại.",
+    "noUlNote": "Không dùng màu đỏ khi chưa có ngưỡng UL chính thức trong dữ liệu nguồn.",
+    "cellLabel": "{{metric}}, {{date}}: {{status}}",
+    "metrics": {
+      "calories": "Năng lượng",
+      "protein": "Protein",
+      "fiber": "Chất xơ",
+      "micronutrients": "Vi lượng"
+    },
+    "status": {
+      "empty": "Chưa có dữ liệu",
+      "under": "Chưa đạt mục tiêu",
+      "met": "Đã đạt mục tiêu",
+      "tracked": "Đang theo dõi hoặc dữ liệu chưa đủ",
+      "locked": "Dành cho Premium",
+      "unavailable": "Chưa tải được; chạm để thử lại"
+    },
+    "noDataTitle": "Chưa có món ăn trong ngày này",
+    "noDataDescription": "Ghi món vào Nhật ký để bắt đầu theo dõi.",
+    "noMicronutrients": "Chưa có vi chất từ nguồn đã xác minh",
+    "sourceCoverageNote": "Chỉ đánh giá khi mọi món trong ngày có dữ liệu cho chỉ số đó; dữ liệu thiếu không đồng nghĩa thiếu chất.",
+    "micronutrientDetails": "Vi chất có dữ liệu",
+    "dataIncomplete": "Chưa đủ dữ liệu để đánh giá",
+    "referenceMet": "Đã đạt mốc tham chiếu",
+    "belowReference": "Chưa đạt mốc tham chiếu",
+    "topSource": "Đóng góp nhiều nhất: {{name}}",
+    "dayTotal": "Tổng trong ngày",
+    "savedGoal": "Mục tiêu đã lưu: {{goal}} {{unit}}",
+    "noSavedGoal": "Chưa có mục tiêu cá nhân cho chỉ số này.",
+    "topContributors": "Đóng góp nhiều nhất",
+    "noContributorData": "Chưa có dữ liệu đóng góp theo món.",
+    "medicalDisclaimer": "Thông tin mang tính hỗ trợ dinh dưỡng và không thay thế tư vấn của bác sĩ hoặc chuyên gia dinh dưỡng."
+  },
   "fields": {
     "age": "Tuổi",
     "currentWeight": "Cân nặng hiện tại",

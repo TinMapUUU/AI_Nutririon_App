@@ -134,6 +134,13 @@
     "updateWeightTitle": "Do you want to update your weight?"
   },
   "dashboard": {
+    "activityAndMetrics": "Activity & metrics",
+    "aiPersonalization": "AI personalization",
+    "foodPreferences": "Cuisine, diet & allergies",
+    "notConfigured": "Not configured",
+    "coachAndWeekly": "AI Coach & weekly report",
+    "insightsReady": "Personalized insights are ready",
+    "insightsPremium": "Available with Premium",
     "activitySettings": "Activity settings",
     "activeStatus": "Active",
     "cancel": "Cancel",
@@ -173,6 +180,45 @@
     "weightProgress": "Weight progress"
   },
   "eyebrow": "Account",
+  "heatmap": {
+    "title": "Last 7 days",
+    "subtitle": "Scroll to see all 7 days; tap a cell to view contributors.",
+    "retry": "Reload 7-day data",
+    "close": "Close details",
+    "loading": "Updating 7-day data...",
+    "partialError": "Some data could not be loaded. Tap reload to try again.",
+    "noUlNote": "Red is not used unless an official UL is available in the source data.",
+    "cellLabel": "{{metric}}, {{date}}: {{status}}",
+    "metrics": {
+      "calories": "Energy",
+      "protein": "Protein",
+      "fiber": "Fiber",
+      "micronutrients": "Micronutrients"
+    },
+    "status": {
+      "empty": "No data",
+      "under": "Goal not reached",
+      "met": "Goal reached",
+      "tracked": "Tracked or incomplete data",
+      "locked": "Premium only",
+      "unavailable": "Could not load; tap to retry"
+    },
+    "noDataTitle": "No foods logged on this day",
+    "noDataDescription": "Add a food to Diary to start tracking.",
+    "noMicronutrients": "No verified-source micronutrients are available",
+    "sourceCoverageNote": "A status is shown only when every food has data for that nutrient; missing data does not imply deficiency.",
+    "micronutrientDetails": "Micronutrients with data",
+    "dataIncomplete": "Not enough data to assess",
+    "referenceMet": "Reference target reached",
+    "belowReference": "Below reference target",
+    "topSource": "Top contributor: {{name}}",
+    "dayTotal": "Daily total",
+    "savedGoal": "Saved goal: {{goal}} {{unit}}",
+    "noSavedGoal": "No personal goal is saved for this metric.",
+    "topContributors": "Top contributors",
+    "noContributorData": "No per-food contribution data is available.",
+    "medicalDisclaimer": "This information supports nutrition awareness and does not replace advice from a doctor or registered dietitian."
+  },
   "fields": {
     "age": "Age",
     "currentWeight": "Current weight",

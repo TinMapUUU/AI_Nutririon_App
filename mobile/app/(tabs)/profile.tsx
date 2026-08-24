@@ -12,7 +12,7 @@ import {
   View,
 } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
-import { Activity, Calculator, ChevronRight, Flame, Save, Scale, Settings, Sparkles, Target, TrendingUp, UserRound, X } from "lucide-react-native";
+import { Activity, Calculator, ChevronRight, Save, Settings, Sparkles, Target, Utensils, UserRound, X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { Input } from "@/components/ui/Input";
+import { NutritionHeatmap } from "@/components/profile/NutritionHeatmap";
 import {
   ActivityHabitPicker,
   activityInfoEquals,
@@ -91,7 +92,6 @@ export default function ProfileScreen() {
     loadWeightGoalHistory,
     updateProfileMeasurement,
     updateWeightGoal,
-    weightGoalHistory,
     isLoading: authLoading,
   } = useAuthStore();
   const {
@@ -632,12 +632,8 @@ export default function ProfileScreen() {
   const displayWeight = profile?.weight_kg ?? activeWeightGoal?.current_weight_kg;
   const displayWeeklyGoal = parseOptionalNumber(weeklyGoal);
   const canConfirmTargetDate = Boolean(targetWeightValue) && deadlineValidation?.status !== "danger";
-  const remainingWeight =
-    displayWeight != null && targetWeightValue != null
-      ? Math.max(Math.abs(displayWeight - targetWeightValue), 0)
-      : null;
   const activityTypeLabel = activityInfo.activity_type.length
-    ? activityInfo.activity_type.map(formatEnum).join(", ")
+    ? activityInfo.activity_type.map((value) => formatActivityType(value, (i18n.resolvedLanguage ?? i18n.language ?? "vi").startsWith("en"))).join(", ")
     : "--";
   const usageLocale = i18n.resolvedLanguage ?? i18n.language ?? "vi";
   const usageResetDate = usageSummary
@@ -678,33 +674,15 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        <View style={styles.metricGrid}>
-          <ProfileMetric
-            icon={<Scale color={colors.primaryCTA} size={20} />}
-            label={t("dashboard.currentWeight")}
-            value={formatUnit(displayWeight, "kg")}
-          />
-          <ProfileMetric
-            icon={<Target color={colors.primaryCTA} size={20} />}
-            label={t("dashboard.targetWeight")}
-            value={formatUnit(targetWeightValue, "kg")}
-          />
-          <ProfileMetric
-            icon={<Flame color={colors.primaryCTA} size={20} />}
-            label={t("dashboard.dailyTarget")}
-            value={formatUnit(dailyTarget, "kcal")}
-          />
-          <ProfileMetric
-            icon={<TrendingUp color={colors.primaryCTA} size={20} />}
-            label={t("dashboard.weeklyRate")}
-            value={displayWeeklyGoal ? t("values.weeklyKg", { value: formatNumber(displayWeeklyGoal) }) : "--"}
-          />
-        </View>
-
         <Card style={styles.weightProgressCard}>
           <View style={styles.sectionHeading}>
             <Text style={styles.sectionTitle}>{t("dashboard.weightProgress")}</Text>
             <Text style={styles.goalBadge}>{localizedGoals.find((item) => item.value === goal)?.label}</Text>
+          </View>
+
+          <View style={styles.bodyMetricRow}>
+            <CompactStat label={t("dashboard.currentWeight")} value={formatUnit(displayWeight, "kg")} />
+            <CompactStat label={t("dashboard.targetWeight")} value={formatUnit(targetWeightValue, "kg")} />
           </View>
 
           {maintainingWeight ? (
@@ -730,15 +708,9 @@ export default function ProfileScreen() {
                 <View style={styles.goalPathLine} />
                 <View style={[styles.goalPoint, styles.goalPointTarget]} />
               </View>
-              <View style={styles.progressStats}>
-                <CompactStat label={t("dashboard.current")} value={formatUnit(displayWeight, "kg")} />
-                <CompactStat label={t("dashboard.target")} value={formatUnit(targetWeightValue, "kg")} />
-                <CompactStat label={t("dashboard.remaining")} value={formatUnit(remainingWeight, "kg")} />
-              </View>
-              <InfoRow
-                label={t("dashboard.targetDate")}
-                value={!targetDate ? "--" : formatDisplayDate(targetDate)}
-              />
+              <Text style={styles.goalSummaryLine}>
+                {formatUnit(dailyTarget, "kcal")} · {displayWeeklyGoal ? t("values.weeklyKg", { value: formatNumber(displayWeeklyGoal) }) : "--"} · {!targetDate ? "--" : formatDisplayDate(targetDate)}
+              </Text>
             </>
           )}
         </Card>
@@ -765,8 +737,13 @@ export default function ProfileScreen() {
               displayWeeklyGoal ? t("values.weeklyKg", { value: formatNumber(displayWeeklyGoal) }) : "--",
             ].join(" · ")}
           />
+        </View>
+
+        <Card style={styles.groupCard}>
+          <Text style={styles.sectionTitle}>{t("dashboard.activityAndMetrics")}</Text>
           <ProfileNavigationRow
             icon={<Activity color={colors.primaryCTA} size={22} />}
+            isFirst
             onPress={() => setEditSection("activity")}
             title={t("dashboard.activitySettings")}
             summary={`${t(`activityLevels.${activityLevel}`)} · ${activityTypeLabel}`}
@@ -777,7 +754,7 @@ export default function ProfileScreen() {
             title={t("dashboard.nutritionTargets")}
             summary={`BMR ${formatUnit(activeWeightGoal?.bmr, "kcal")} · TDEE ${formatUnit(activeWeightGoal?.tdee, "kcal")}`}
           />
-        </View>
+        </Card>
 
         {nutritionExpanded ? (
           <Card style={styles.compactCard}>
@@ -794,12 +771,26 @@ export default function ProfileScreen() {
           </Card>
         ) : null}
 
-        <Card style={styles.compactCard}>
-          <Text style={styles.sectionTitle}>{t("dashboard.recentHistory")}</Text>
-          {weightGoalHistory.slice(0, 3).map((item) => (
-            <InfoRow key={item.id} label={formatDisplayDate(item.calculated_at.slice(0, 10))} value={formatUnit(item.daily_calorie_goal, "kcal")} />
-          ))}
-          {weightGoalHistory.length === 0 ? <Text style={styles.meta}>{t("history.empty")}</Text> : null}
+        <NutritionHeatmap isPremium={isPremium} userId={backendUser?.id} />
+
+        <Card style={styles.groupCard}>
+          <View style={styles.sectionHeading}>
+            <Text style={styles.sectionTitle}>{t("dashboard.aiPersonalization")}</Text>
+            <View style={styles.premiumMarker}><Sparkles color={colors.lavenderText} size={18} /></View>
+          </View>
+          <ProfileNavigationRow
+            icon={<Utensils color={colors.primaryCTA} size={22} />}
+            isFirst
+            onPress={() => router.push("/preferences")}
+            title={t("dashboard.foodPreferences")}
+            summary={[...(profile?.cuisine_preferences ?? []), ...(profile?.dietary_preferences ?? []), ...(profile?.allergies ?? [])].slice(0, 3).join(" · ") || t("dashboard.notConfigured")}
+          />
+          <ProfileNavigationRow
+            icon={<Sparkles color={colors.lavenderText} size={22} />}
+            onPress={() => router.push("/nutrition-insights")}
+            title={t("dashboard.coachAndWeekly")}
+            summary={isPremium ? t("dashboard.insightsReady") : t("dashboard.insightsPremium")}
+          />
         </Card>
 
         <Card style={styles.compactCard}>
@@ -849,9 +840,7 @@ export default function ProfileScreen() {
               </Pressable>
             </View>
           )}
-        </Card>
-
-        <Card style={styles.compactCard}>
+          <View style={styles.cardDivider} />
           <View style={styles.sectionHeading}>
             <View>
               <Text style={styles.sectionTitle}>{t("dashboard.currentPlan")}</Text>
@@ -933,26 +922,6 @@ export default function ProfileScreen() {
         </View>
       </Modal>
     </ScrollView>
-  );
-}
-
-function ProfileMetric({
-  icon,
-  label,
-  value,
-}: {
-  icon: ReactNode;
-  label: string;
-  value: string;
-}) {
-  return (
-    <Card style={styles.metricCard}>
-      <View style={styles.metricHeader}>
-        <View style={styles.metricIcon}>{icon}</View>
-        <Text numberOfLines={2} style={styles.metricLabel}>{label}</Text>
-      </View>
-      <Text adjustsFontSizeToFit numberOfLines={1} style={styles.metricValue}>{value}</Text>
-    </Card>
   );
 }
 
@@ -1227,6 +1196,18 @@ function formatEnum(value: string | null | undefined): string {
   return value ? value.replace(/_/g, " ") : "--";
 }
 
+function formatActivityType(value: string, isEnglish: boolean): string {
+  const key = value.startsWith("sub:") ? value.split(":").at(-1) ?? "other" : value;
+  const labels: Record<string, [string, string]> = {
+    walking: ["Đi bộ", "Walking"], gym: ["Tập gym", "Gym"], running: ["Chạy bộ", "Running"],
+    cycling: ["Đạp xe", "Cycling"], swimming: ["Bơi", "Swimming"], yoga: ["Yoga", "Yoga"],
+    sports: ["Thể thao", "Sports"], martial_arts: ["Võ thuật", "Martial arts"],
+    home_workout: ["Tập tại nhà", "Home workout"], sedentary: ["Ít vận động", "Sedentary"], other: ["Khác", "Other"],
+  };
+  const label = labels[key];
+  return label ? label[isEnglish ? 1 : 0] : formatEnum(key);
+}
+
 function formatDate(value: string): string {
   return value.slice(0, 10);
 }
@@ -1475,36 +1456,6 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: typography.caption,
   },
-  metricGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.md,
-  },
-  metricCard: {
-    flexBasis: "46%",
-    flexGrow: 1,
-    minHeight: 118,
-    minWidth: 0,
-    gap: spacing.md,
-    justifyContent: "space-between",
-  },
-  metricHeader: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: spacing.sm,
-  },
-  metricIcon: {
-    alignItems: "center",
-    height: 28,
-    justifyContent: "center",
-    width: 28,
-  },
-  metricValue: {
-    color: colors.text,
-    fontSize: typography.heading,
-    fontWeight: "900",
-    textTransform: "capitalize",
-  },
   metricLabel: {
     color: colors.textMuted,
     flex: 1,
@@ -1524,6 +1475,16 @@ const styles = StyleSheet.create({
   },
   weightProgressCard: {
     gap: spacing.lg,
+  },
+  bodyMetricRow: {
+    flexDirection: "row",
+    gap: spacing.md,
+  },
+  goalSummaryLine: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
+    fontWeight: "700",
+    lineHeight: 18,
   },
   maintainPanel: {
     gap: spacing.md,
@@ -1600,10 +1561,6 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-  },
-  progressStats: {
-    flexDirection: "row",
-    gap: spacing.sm,
   },
   nutritionRow: {
     borderTopColor: colors.border,
@@ -1692,6 +1649,15 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     overflow: "hidden",
+  },
+  groupCard: {
+    gap: spacing.md,
+    padding: 0,
+    overflow: "hidden",
+  },
+  cardDivider: {
+    backgroundColor: colors.border,
+    height: 1,
   },
   navigationRow: {
     alignItems: "center",

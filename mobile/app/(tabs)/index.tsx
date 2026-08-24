@@ -12,8 +12,10 @@ import { useFocusEffect, useRouter } from "expo-router";
 import {
   Camera,
   CloudOff,
+  MessageCircle,
   Plus,
   RefreshCw,
+  Sparkles,
   Utensils,
 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
@@ -23,12 +25,13 @@ import Svg, { Circle } from "react-native-svg";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { colors, radius, spacing, typography } from "@/constants/theme";
-import { getProfile } from "@/lib/api";
+import { getCoachInsight, getProfile } from "@/lib/api";
 import { getCalorieState, getDaypart, normalizeNonnegativeNumber } from "@/lib/home";
 import { getRecipeDisplayName } from "@/lib/recipe";
 import { useAuthStore } from "@/stores/authStore";
 import { useFoodStore } from "@/stores/foodStore";
-import type { FoodLogResponse, UserProfile } from "@/types/api";
+import { useSubscriptionStore } from "@/stores/subscriptionStore";
+import type { CoachInsight, FoodLogResponse, UserProfile } from "@/types/api";
 
 export default function DashboardScreen() {
   const router = useRouter();
@@ -50,7 +53,9 @@ export default function DashboardScreen() {
   const selectedDateRef = useRef(selectedDate);
   const summaryFetchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(backendUser?.profile ?? null);
+  const [coach, setCoach] = useState<CoachInsight | null>(null);
   const [isProfileLoading, setIsProfileLoading] = useState(false);
+  const isPremium = useSubscriptionStore((state) => state.isPremium || state.backendEntitled);
   const language = (i18n.resolvedLanguage ?? i18n.language).startsWith("en") ? "en" : "vi";
   const locale = language === "en" ? "en-US" : "vi-VN";
 
@@ -89,6 +94,18 @@ export default function DashboardScreen() {
     void load();
   }, [load]));
 
+  useEffect(() => {
+    if (!isPremium) {
+      setCoach(null);
+      return;
+    }
+    let active = true;
+    void getCoachInsight(selectedDate)
+      .then((insight) => { if (active) setCoach(insight); })
+      .catch(() => { if (active) setCoach(null); });
+    return () => { active = false; };
+  }, [isPremium, selectedDate]);
+
   const calorieState = getCalorieState(
     dailySummary?.total_calories ?? 0,
     dailySummary?.calorie_goal ?? profile?.daily_calorie_goal ?? 0,
@@ -105,6 +122,14 @@ export default function DashboardScreen() {
   const fatGoal = profile?.daily_fat_goal_g ?? null;
   const hasCachedSummary = Boolean(dailySummary && lastFetchDate === selectedDate);
   const daypart = getDaypart(new Date().getHours());
+  const fallbackCoachText = !dailySummary?.logs.length
+    ? t("diary:home.coach.noMeals")
+    : remaining !== null && remaining < 0
+    ? t("diary:home.coach.overGoal")
+    : calorieGoal > 0 && remaining !== null && remaining > calorieGoal * 0.35
+    ? t("diary:home.coach.manyCaloriesLeft")
+    : t("diary:home.coach.onTrack");
+  const coachText = coach?.observations[0] ?? coach?.next_actions[0] ?? fallbackCoachText;
 
   function selectDate(date: string) {
     selectedDateRef.current = date;
@@ -214,6 +239,29 @@ export default function DashboardScreen() {
           <Button icon={<Utensils color={colors.primaryCTA} size={18} />} onPress={() => router.push("/(tabs)/diary")} title={t("diary:home.viewDiary")} variant="secondary" />
         </View>
 
+        <Card style={styles.coachCard}>
+          <Sparkles color={colors.accentLavender} size={72} style={styles.coachMark} />
+          <View style={styles.aiBadge}>
+            <Sparkles color={colors.lavenderText} size={14} />
+            <Text style={styles.aiBadgeText}>AI COACH</Text>
+          </View>
+          <Text style={styles.coachEyebrow}>{t("diary:home.coach.notice")}</Text>
+          <Text style={styles.coachText}>{coachText}</Text>
+          {coach?.next_actions.length ? (
+            <View style={styles.coachActions}>
+              {coach.next_actions.slice(0, 2).map((action) => (
+                <Pressable accessibilityRole="button" key={action} onPress={() => router.push("/nutrition-insights")} style={styles.coachAction}>
+                  <Text numberOfLines={2} style={styles.coachActionText}>{action}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          <Pressable accessibilityRole="button" onPress={() => router.push("/nutrition-insights")} style={styles.coachInput}>
+            <MessageCircle color={colors.primaryCTA} size={18} />
+            <Text style={styles.coachInputText}>{t("diary:home.coach.ask")}</Text>
+          </Pressable>
+        </Card>
+
         <View style={styles.mealsHeader}>
           <Text style={styles.sectionTitle}>{t("diary:home.mealsToday")}</Text>
         </View>
@@ -226,6 +274,7 @@ export default function DashboardScreen() {
                 locale={locale}
                 fallback={t("diary:home.deletedRecipe")}
                 mealLabel={t(`diary:mealTypes.${log.meal_type}`)}
+                onPress={() => router.push("/(tabs)/diary")}
               />
             ))
           ) : (
@@ -439,11 +488,13 @@ function MealRow({
   locale,
   log,
   mealLabel,
+  onPress,
 }: {
   fallback: string;
   locale: string;
   log: FoodLogResponse;
   mealLabel: string;
+  onPress: () => void;
 }) {
   const imageUrl = log.image_url ?? log.recipe?.image_url ?? log.food?.image_url;
   const localizedFoodName = locale.startsWith("en")
@@ -454,7 +505,7 @@ function MealRow({
     : localizedFoodName ?? fallback;
   const time = new Date(log.logged_at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
   return (
-    <Card style={styles.mealCard}>
+    <Pressable accessibilityRole="button" onPress={onPress} style={styles.mealCard}>
       {imageUrl ? (
         <Image source={{ uri: imageUrl }} style={styles.mealImage} />
       ) : (
@@ -470,7 +521,7 @@ function MealRow({
         <Text style={styles.mealKcal}>{Math.round(log.calories_total)}</Text>
         <Text style={styles.mealKcalUnit}>kcal</Text>
       </View>
-    </Card>
+    </Pressable>
   );
 }
 
@@ -622,16 +673,20 @@ const styles = StyleSheet.create({
   },
   skeletonMacroRow: { width: "100%", flexDirection: "row", gap: spacing.md },
   skeletonMacro: { flex: 1, height: 42, borderRadius: radius.sm, backgroundColor: colors.surfaceMuted },
-  coachCard: { minHeight: 188, borderColor: colors.accentLavender, borderWidth: 1.5, gap: 16, overflow: "hidden", padding: 20 },
+  coachCard: { minHeight: 188, borderColor: colors.accentLavender, borderWidth: 1.5, gap: spacing.md, overflow: "hidden", padding: 20 },
   aiBadge: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 5, borderRadius: radius.pill, backgroundColor: colors.accentLavender, paddingHorizontal: 11, paddingVertical: 6 },
   aiBadgeText: { color: colors.lavenderText, fontSize: 12, fontWeight: "900" },
   coachMark: { position: "absolute", right: 18, top: 8, opacity: 0.22 },
+  coachEyebrow: { color: colors.primaryCTA, fontSize: typography.caption, fontWeight: "900", textTransform: "uppercase" },
   coachText: { color: colors.text, fontSize: 16, lineHeight: 25, paddingRight: 10 },
+  coachActions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   coachAction: { alignSelf: "flex-start", minHeight: 40, justifyContent: "center", borderRadius: radius.pill, borderWidth: 1, borderColor: colors.accentLavender, paddingHorizontal: 14 },
   coachActionText: { color: colors.primaryCTA, fontSize: 12, fontWeight: "800" },
+  coachInput: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: spacing.sm, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface, paddingHorizontal: spacing.md },
+  coachInputText: { flex: 1, color: colors.textMuted, fontSize: typography.body },
   mealsHeader: { marginTop: 2 },
   mealList: { gap: 10 },
-  mealCard: { minHeight: 78, flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderColor: colors.border, padding: 12 },
+  mealCard: { minHeight: 78, flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, backgroundColor: colors.surface, padding: 12 },
   mealImage: { width: 54, height: 54, borderRadius: 10 },
   mealImageFallback: { width: 54, height: 54, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: colors.surfaceMuted },
   mealCopy: { flex: 1, gap: 4 },

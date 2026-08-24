@@ -65,6 +65,13 @@
     "proteinPer100g": "Protein/100g",
     "carbsPer100g": "Carbs/100g",
     "fatPer100g": "Fat/100g",
+    "contribution": "{{name}} \u0111\u00f3ng g\u00f3p {{percent}}% l\u01b0\u1ee3ng {{nutrient}} b\u1ea1n \u0111\u00e3 n\u1ea1p h\u00f4m nay.",
+    "nutrientSteady": "{{nutrient}} \u0111ang \u0111\u01b0\u1ee3c ghi nh\u1eadn \u2713",
+    "nutrientAvailable": "C\u00f3 d\u1eef li\u1ec7u {{nutrient}}",
+    "viewDetailedData": "Xem s\u1ed1 li\u1ec7u chi ti\u1ebft",
+    "hideDetailedData": "Thu g\u1ecdn s\u1ed1 li\u1ec7u",
+    "quickSuggestions": "M\u00f3n g\u1ea7n \u0111\u00e2y",
+    "optionalMacro": "{{label}} (kh\u00f4ng b\u1eaft bu\u1ed9c)",
     "fiber": "Chất xơ",
     "macros": "Dinh dưỡng đa lượng",
     "micronutrientsShort": "Vi lượng",
@@ -149,6 +156,8 @@
       "remaining": "Calories còn lại"
     },
     "coach": {
+      "notice": "M\u1ed9t \u0111i\u1ec1u \u0111\u00e1ng ch\u00fa \u00fd h\u00f4m nay",
+      "ask": "H\u1ecfi AI Coach...",
       "manyCaloriesLeft": "Lượng calo còn khá nhiều. Ưu tiên một bữa có protein và tinh bột vừa phải.",
       "noMeals": "Bạn chưa ghi nhận bữa nào. Nên bắt đầu bằng bữa gần nhất để AI có dữ liệu gợi ý.",
       "onTrack": "Tiến độ ổn. Giữ khẩu phần hiện tại và thêm nước trong các bữa còn lại.",

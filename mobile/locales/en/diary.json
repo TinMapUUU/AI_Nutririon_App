@@ -65,6 +65,13 @@
     "proteinPer100g": "Protein/100g",
     "carbsPer100g": "Carbs/100g",
     "fatPer100g": "Fat/100g",
+    "contribution": "{{name}} contributed {{percent}}% of the {{nutrient}} you logged today.",
+    "nutrientSteady": "{{nutrient}} is being tracked \u2713",
+    "nutrientAvailable": "{{nutrient}} data available",
+    "viewDetailedData": "View detailed data",
+    "hideDetailedData": "Hide detailed data",
+    "quickSuggestions": "Recent foods",
+    "optionalMacro": "{{label}} (optional)",
     "fiber": "Fiber",
     "macros": "Macronutrients",
     "micronutrientsShort": "Micronutrients",
@@ -149,6 +156,8 @@
       "remaining": "Remaining calories"
     },
     "coach": {
+      "notice": "One thing worth noticing today",
+      "ask": "Ask AI Coach...",
       "manyCaloriesLeft": "You still have a fair amount of calories left. Prioritize a meal with protein and moderate carbs.",
       "noMeals": "You have not logged any meals yet. Start with your most recent meal so AI has data to help.",
       "onTrack": "You are on track. Keep your current portions and add water with the remaining meals.",

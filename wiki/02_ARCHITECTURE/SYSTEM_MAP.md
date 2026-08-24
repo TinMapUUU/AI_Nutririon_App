@@ -8,6 +8,8 @@
 
 > 2026-08-18 · Status: PENDING_USER_TEST · Scope: V1 Recipe/Home/Profile and LAN development boundaries · Source: current code and local automated/runtime checks
 
+> 2026-08-21 · Status: PENDING_USER_TEST · Scope: mobile API public/LAN resolution boundary · Source: current resolver and executed local checks
+
 ## Component map
 
 ```mermaid
@@ -46,6 +48,7 @@ flowchart LR
 |---|---|---|
 | Mobile root | `mobile/app/_layout.tsx` | Initialize i18n/auth/subscription; guard login, verification, recovery, onboarding and tabs routes |
 | Mobile tabs/paywall | `mobile/app/(tabs)/*`, `mobile/app/paywall.tsx` | Dashboard, diary, scan, recipes, profile/settings and native purchase UI |
+| Mobile API transport | `mobile/lib/api-url.ts`, `mobile/lib/api.ts` | Prefer public HTTPS across networks; otherwise derive current Expo LAN host or use the Android emulator bridge |
 | API application | `backend/app/main.py` | Lifespan local-model load, CORS, `/health`, mount `/api/v1` |
 | API router | `backend/app/api/router.py` | Mount auth/profile/food/scan/recipe/subscription/payment/usage/language groups |
 | Database evolution | `backend/alembic/versions/001_*.py` … `013_*.py` | Ordered PostgreSQL schema intent |
@@ -55,6 +58,7 @@ flowchart LR
 
 - Required for basic backend boot: a valid `DATABASE_URL`; provider paths additionally depend on their named configuration.
 - Supabase verification supports HS256, JWKS and remote fallback as documented in [API Flow](API_FLOW.md).
+- A local FastAPI host remains LAN-scoped; arbitrary-network mobile access requires a deployed public HTTPS endpoint configured through `EXPO_PUBLIC_API_URL_PUBLIC`.
 - RevenueCat, Stripe and OpenAI failures are translated at API boundaries; no provider runtime success is asserted.
 - `ANTHROPIC_API_KEY` và S3 settings vẫn là declarations chưa có consumer; Redis có consumer là `backend/app/core/rate_limit.py`.
 

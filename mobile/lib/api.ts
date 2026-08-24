@@ -3,6 +3,7 @@ import Constants from "expo-constants";
 import type { ImagePickerAsset } from "expo-image-picker";
 import { Platform } from "react-native";
 
+import { getHostname, isLoopbackHost, resolveApiBaseUrl } from "@/lib/api-url";
 import { getCurrentAppLanguage } from "@/lib/i18n";
 import { getDeviceIdentity } from "@/lib/device";
 import { getFreshSupabaseSession } from "@/lib/supabase";
@@ -40,52 +41,12 @@ import type {
   WeightGoalResponse,
 } from "@/types/api";
 
-const DEFAULT_API_PORT = "8000";
-const DEFAULT_API_PATH = "/api/v1";
-
 type ExpoConstantsWithDevHosts = {
   expoConfig?: { hostUri?: string } | null;
   expoGoConfig?: { debuggerHost?: string } | null;
   manifest?: { debuggerHost?: string; hostUri?: string } | null;
   manifest2?: { extra?: { expoClient?: { hostUri?: string } } } | null;
 };
-
-function getHostname(value: string | undefined): string | null {
-  if (!value) {
-    return null;
-  }
-
-  const normalized = value.includes("://") ? value : `http://${value}`;
-
-  try {
-    return new URL(normalized).hostname;
-  } catch {
-    return null;
-  }
-}
-
-function isLocalhost(host: string | null): boolean {
-  return host === "localhost" || host === "127.0.0.1" || host === "0.0.0.0";
-}
-
-function isPrivateIPv4(host: string | null): boolean {
-  if (!host) {
-    return false;
-  }
-
-  const parts = host.split(".").map((part) => Number(part));
-  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) {
-    return false;
-  }
-
-  const first = parts[0];
-  const second = parts[1];
-  if (first === undefined || second === undefined) {
-    return false;
-  }
-
-  return first === 10 || (first === 172 && second >= 16 && second <= 31) || (first === 192 && second === 168);
-}
 
 function getExpoDevHost(): string | null {
   if (Platform.OS === "web" || !__DEV__) {
@@ -103,7 +64,7 @@ function getExpoDevHost(): string | null {
 
   for (const candidate of hostCandidates) {
     const host = getHostname(candidate);
-    if (host && !isLocalhost(host)) {
+    if (host && !isLoopbackHost(host)) {
       return host;
     }
   }
@@ -111,38 +72,14 @@ function getExpoDevHost(): string | null {
   return null;
 }
 
-function resolveApiBaseUrl(): string {
-  const envUrl = process.env.EXPO_PUBLIC_API_URL;
-  const nativeEnvUrl = process.env.EXPO_PUBLIC_API_URL_NATIVE?.trim();
-  const envHost = getHostname(envUrl);
-  const expoDevHost = getExpoDevHost();
-
-  if (Platform.OS !== "web" && nativeEnvUrl) {
-    const nativeHost = getHostname(nativeEnvUrl);
-    // `localhost` and Android's `10.0.2.2` are emulator-only routes. When
-    // Expo exposes the computer's LAN host, prefer that address so a physical
-    // device does not fail with the opaque "Network request failed" error.
-    if (
-      !expoDevHost ||
-      (!isLocalhost(nativeHost) && nativeHost !== "10.0.2.2")
-    ) {
-      return nativeEnvUrl;
-    }
-  }
-
-  if (
-    expoDevHost &&
-    (!envUrl ||
-      isLocalhost(envHost) ||
-      (isPrivateIPv4(envHost) && isPrivateIPv4(expoDevHost) && envHost !== expoDevHost))
-  ) {
-    return `http://${expoDevHost}:${DEFAULT_API_PORT}${DEFAULT_API_PATH}`;
-  }
-
-  return envUrl ?? `http://localhost:${DEFAULT_API_PORT}${DEFAULT_API_PATH}`;
-}
-
-export const API_BASE_URL = resolveApiBaseUrl();
+export const API_BASE_URL = resolveApiBaseUrl({
+  platform: Platform.OS,
+  isDev: __DEV__,
+  publicUrl: process.env.EXPO_PUBLIC_API_URL_PUBLIC,
+  webUrl: process.env.EXPO_PUBLIC_API_URL,
+  nativeUrl: process.env.EXPO_PUBLIC_API_URL_NATIVE,
+  expoHost: getExpoDevHost(),
+});
 
 if (__DEV__) {
   console.log(`[api] baseURL: ${API_BASE_URL}`);

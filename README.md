@@ -43,6 +43,7 @@ Chạy kiểm tra tự động trước:
 ```bash
 cd mobile
 npm run api:check
+npm run api:check:device
 ```
 
 Nếu kiểm tra thất bại:
@@ -57,15 +58,16 @@ Nếu kiểm tra thất bại:
 
 2. Mở `http://localhost:8000/health`. Backend phải trả HTTP 200.
 3. Nếu log báo `Extra inputs are not permitted`, xóa biến môi trường cũ không còn tồn tại trong `backend/app/core/config.py` khỏi `backend/.env`, rồi recreate backend.
-4. Android emulator dùng `EXPO_PUBLIC_API_URL_NATIVE=http://10.0.2.2:8000/api/v1`.
-5. iPhone Expo Go và thiết bị Android thật phải dùng IP LAN của máy tính, ví dụ `http://192.168.x.x:8000/api/v1`; thiết bị và máy tính phải cùng mạng, firewall phải cho phép cổng 8000.
-6. Sau khi sửa `.env`, khởi động lại Metro:
+4. Khi phát triển bằng Expo, để trống `EXPO_PUBLIC_API_URL_NATIVE`; app tự lấy host hiện tại của Metro nên không cần sửa IP sau khi đổi Wi-Fi. Android emulator vẫn có thể override bằng `http://10.0.2.2:8000/api/v1`.
+5. Thiết bị thật và backend local vẫn phải cùng mạng và firewall phải cho phép cổng `8000`. IP LAN không thể đi xuyên qua router/NAT.
+6. Để dùng qua mọi Wi-Fi/4G, triển khai backend bằng HTTPS công khai rồi đặt `EXPO_PUBLIC_API_URL_PUBLIC=https://api.example.com/api/v1`; kiểm tra bằng `npm run api:check:public`. URL này được ưu tiên cao nhất trên native và web.
+7. Sau khi sửa `.env`, khởi động lại Metro:
 
    ```bash
-   npx expo start --dev-client --clear
+   npm run start:clear
    ```
 
-Không dùng `localhost` làm API host trên Android emulator hoặc thiết bị thật.
+Không hardcode IP LAN trong bản release và không dùng `localhost` làm API host trên thiết bị thật.
 
 ### RevenueCat sync trả 503
 

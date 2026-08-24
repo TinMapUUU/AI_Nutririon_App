@@ -1,10 +1,42 @@
 # Test matrix
 
+## Profile heatmap evidence · 2026-08-24
+
+> 2026-08-24 · Status: PENDING_USER_TEST · Scope: rolling 7-day Profile heatmap · Source: focused tests, mobile gates and Android production export
+
+| Scenario | Expected | Evidence | Result |
+|---|---|---|---|
+| Rolling dates/status/contributors | Window slides by local day; Free locks micros; incomplete data stays neutral; real log contribution ranks correctly | 4 Node tests | `AUTOMATED_TESTED`: PASS |
+| Mobile regression | Type, locale, theme, quota/subscription contracts and production bundle remain valid | Six mobile gates + `test:v1` + Android export | `AUTOMATED_TESTED`: PASS, 20/20 tests; 3,185-module bundle |
+| Authenticated visual interaction | Correct horizontal scroll, cell taps, bottom sheet and dark mode on Free/Premium devices | No device evidence in this run | `PENDING_USER_TEST` |
+
+## Personalized nutrition UX evidence · 2026-08-21
+
+> 2026-08-21 · Status: PENDING_USER_TEST · Scope: glance-first mobile redesign · Source: current source and executed local checks
+
+| Scenario | Expected | Evidence | Result |
+|---|---|---|---|
+| Home/Diary/Profile/preferences/Coach contracts | Compile, locale parity, semantic theme, subscription and quota contracts remain valid | `typecheck`, `i18n:check`, `theme:check`, `ui:check`, `subscription:check`, `quota:check` | `AUTOMATED_TESTED`: PASS |
+| Existing mobile rules | No regression in URL/Home/Recipe pure rules | `test:v1` | `AUTOMATED_TESTED`: PASS 16/16 |
+| Authenticated Free/Premium interaction and visual states | Correct lock, accordion, keyboard/safe-area, light/dark rendering | No device evidence in this run | `PENDING_USER_TEST` |
+
+## Recipe Library evidence · 2026-08-21
+
+> 2026-08-21 · Status: PENDING_USER_TEST · Scope: virtualized Recipe Library and device-local collections · Source: current mobile source and executed local checks
+
+| Scenario | Expected | Evidence | Result |
+|---|---|---|---|
+| Search/filter/sort, multi-select membership, remove-only, malformed local state | Pure rules giữ đúng recipe membership và fallback an toàn | `npm.cmd run test:v1` | `AUTOMATED_TESTED`: PASS 16/16, gồm 4 library tests |
+| Type/i18n/design tokens | Không lỗi TypeScript, thiếu locale key hay raw theme contract | `typecheck`, `i18n:check`, `theme:check` | `AUTOMATED_TESTED`: PASS |
+| Authenticated visual, long-press và scroll restoration | Đúng grid/list, sheet, collection detail trên thiết bị | Chưa có device evidence | `PENDING_USER_TEST` |
+
 ## V2 evidence · 2026-08-20
 
 > 2026-08-20 · Status: PENDING_USER_TEST · Scope: V2 backend, mobile and migration · Source: executed local and Docker checks
 
 > 2026-08-21 · Status: PENDING_USER_TEST · Scope: Recipe Back and locale refresh regression · Source: user screenshot, current source and executed mobile checks
+
+> 2026-08-21 · Status: PENDING_USER_TEST · Scope: native API host rotation and public endpoint priority · Source: user screenshot, current source and executed mobile checks
 
 - `AUTOMATED_TESTED`: backend full suite 72 passed with real Redis 7.
 - `AUTOMATED_TESTED`: mobile typecheck, i18n, theme, subscription and V1 tests passed.
@@ -68,7 +100,7 @@
 | Rate-limit hosted CI gates | Ruff và full backend tests | GitHub Actions sau merge `a4f7f9f` | Lint/test workflow hoàn tất | `AUTOMATED_TESTED` | `PASSED`: lint và backend tests | 2026-08-03 |
 | PAY-03 RevenueCat webhook/config | Sandbox delivery qua public HTTPS, route, Authorization và secret boundary | RevenueCat Sandbox → public HTTPS → backend container | `POST /api/v1/payments/revenuecat/webhook` trả HTTP 200, không lộ secret | `RUNTIME_VERIFIED` | `PASS`: 8 request HTTP 200; Authorization probes pass; payment `3 passed`; secret không bị expose/track | 2026-08-05 |
 | Subscription lifecycle MVP mitigation | Active/unknown guard, pre-purchase entitlement re-check, manage CTA, renew/expiry/Lifetime copy | Local TypeScript/Node contract checks | Không external purchase khi active/unknown; không advertise switch-plan; locale/type contracts hợp lệ | `AUTOMATED_TESTED` | `PASS`: `typecheck`, `i18n:check`, `subscription:check`, `ui:check`; Development Build UAT pending | 2026-08-05 |
-| `BUG-2026-003` Expo Go iOS timeout | Metro LAN entry, physical-device API URL và backend LAN health | Windows host + Docker backend + mobile tooling | Không dùng Web-only start hoặc Android-emulator host cho iPhone | `AUTOMATED_TESTED` | `PASS`: `api:check:device`, `typecheck`, Expo config; LAN `/health` HTTP 200. iPhone UAT pending | 2026-08-11 |
+| `BUG-2026-003` native API timeout | Stale private IP rotation, public HTTPS priority, Android bridge và Expo host fallback | Windows host + Docker backend + pure Node resolver | Đổi Wi-Fi không giữ IP LAN cũ; endpoint public hoạt động trên mọi mạng | `AUTOMATED_TESTED` | `PASS`: resolver 4 tests, `typecheck`, `api:check`, `api:check:device`; device/public endpoint UAT pending | 2026-08-21 |
 | Mobile design system/dark mode | Semantic tokens, persisted light/dark setting, canonical tab order, Vietnamese fallback and native color resources | Local Node/Expo/Android Gradle | Type/i18n/quota/subscription contracts không regression; Android resources hợp lệ | `AUTOMATED_TESTED` | `PASS`: `typecheck`, `i18n:check`, `ui:check`, `subscription:check`, `quota:check`, Expo config, `:app:processDebugResources`; visual/device UAT pending | 2026-08-11 |
 | `BUG-2026-004` adaptive color compatibility | JS bundle mới chạy trên Android development build chưa chứa `theme_*` resources | Source contract + local Node/Android Gradle | Mỗi adaptive token có fallback resource resolvable; binary mới vẫn có light/dark resources đầy đủ | `AUTOMATED_TESTED` | `PASS`: `theme:check` xác nhận 18 resources; `typecheck`, `i18n:check`, `ui:check`; `:app:processDebugResources` BUILD SUCCESSFUL. Device Reload pending | 2026-08-11 |
 | Owner-reference mobile layouts | Home, Add Food, Diary, Scan empty/result/success, Recipe list/create/confirm/detail | Source review + Android bundle/emulator | Hierarchy/layout matches reference without changing API/quota/payment behavior | `STATIC_CHECKED` | Code, six contract checks and Expo Android export PASS; emulator launch has no `ColorPropConverter` crash but authenticated visual/pixel UAT is pending; full APK build stopped by host JVM memory exhaustion | 2026-08-11 |

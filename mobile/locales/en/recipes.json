@@ -119,5 +119,55 @@
       "label": "⚠ From video caption — review recommended",
       "message": "This recipe was generated from a TikTok video caption. AI cannot read the visuals, narration, or actions in the video, so ingredients and steps may be incomplete. Check the original video to confirm."
     }
+  },
+  "library": {
+    "title": "Recipe library",
+    "count": "{{count}} saved recipes",
+    "tabs": { "all": "All", "collections": "Collections" },
+    "searchPlaceholder": "Search hundreds of recipes...",
+    "filters": {
+      "all": "All",
+      "main": "Main dishes",
+      "dessert": "Desserts",
+      "drink": "Drinks",
+      "ai": "AI recipes",
+      "optimized": "Optimized",
+      "favorite": "Favorites"
+    },
+    "sort": {
+      "label": "Change sorting",
+      "newest": "Newest",
+      "calories": "Lowest calories",
+      "popular": "Most popular"
+    },
+    "view": { "grid": "Grid view", "list": "List view" },
+    "recent": "Recently viewed",
+    "allCount": "All ({{count}})",
+    "collectionCount": "{{count}} recipes",
+    "createCollection": "New collection",
+    "newCollectionPlaceholder": "Collection name",
+    "minutesShort": "min",
+    "origin": { "ai": "AI recipe", "optimized": "Optimized", "saved": "Saved" },
+    "collectionSheet": {
+      "title": "Save ‘{{name}}’ to",
+      "createTitle": "Create a collection",
+      "subtitle": "Select one or more collections",
+      "done": "Done",
+      "closeAfterCreate": "Done"
+    },
+    "empty": {
+      "recipes": { "title": "Build your recipe library", "text": "Save recipes from a link or food photo, then find them instantly here.", "action": "Create a recipe" },
+      "results": { "title": "No matching recipes", "text": "Try a different keyword or filter." },
+      "collections": { "title": "Organize recipes your way", "text": "Group recipes for meal prep, family favorites, or quick dinners.", "examples": "Examples: Weekly meals · High protein · Under 20 minutes", "action": "Create a collection" },
+      "collectionDetail": { "title": "This collection is empty", "text": "Long-press a recipe and add it to this collection.", "action": "Back to collections" }
+    },
+    "accessibility": {
+      "holdToOrganize": "Long-press to add this recipe to a collection",
+      "organize": "Add to collections",
+      "removeFromCollection": "Remove from this collection",
+      "close": "Close",
+      "back": "Back"
+    },
+    "errors": { "saveCollections": "Could not save collection changes on this device." }
   }
 }
