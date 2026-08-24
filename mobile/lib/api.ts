@@ -14,6 +14,9 @@ import type {
   WeeklyNutritionReport,
   MicronutrientPanel,
   PersonalizedMealSuggestions,
+  RecommendationResult,
+  CoachChatResponse,
+  CoachSessionContext,
   DeadlineValidationPayload,
   DeadlineValidationResult,
   DateWithLogStats,
@@ -438,6 +441,16 @@ export async function getRecipeMicronutrients(recipeId: string): Promise<Micronu
 
 export async function getPersonalizedMealSuggestions(date: string): Promise<PersonalizedMealSuggestions> {
   const { data } = await apiClient.get<PersonalizedMealSuggestions>("/nutrition/meal-suggestions", { params: { date } });
+  return data;
+}
+
+export async function getNextMealRecommendations(date: string): Promise<RecommendationResult> {
+  const { data } = await apiClient.get<RecommendationResult>("/nutrition/recommendations/next-meal", { params: { date } });
+  return data;
+}
+
+export async function askNutritionCoach(message: string, date: string, session: CoachSessionContext, requestId: string): Promise<CoachChatResponse> {
+  const { data } = await apiClient.post<CoachChatResponse>("/nutrition/coach/chat", { message, date, session, requestId });
   return data;
 }
 

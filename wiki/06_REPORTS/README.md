@@ -1,5 +1,7 @@
 # Reports
 
+> 2026-08-24 · Status: PENDING_USER_TEST · Scope: Recommendation Engine implementation report inventory · Source: current report and synchronized owner pages
+
 > 2026-07-29 · Status: TRIAGED · Scope: report inventory and supersession navigation · Source: controlled P2 migration, current report metadata
 
 Lưu báo cáo theo thời điểm:
@@ -25,3 +27,5 @@ Báo cáo không thay thế các trang owner ổn định.
 | 2026-08-05 | Subscription lifecycle feasibility review | `REVIEW` | MVP repurchase/switch guard implemented; automated checks pass; PAY-01 runtime boundary remains open | [Mở](2026-08-05-subscription-lifecycle-feasibility-review.md) |
 | 2026-08-09 | Pre-UI repository-wide bug rescan | `REVIEW` | Verification-only finding convergence; verdict `PARTIALLY_READY_FOR_GLOBAL_UI`; Auth/Paywall/Security remain non-final | [Mở](2026-08-09-pre-ui-repository-bug-rescan.md) |
 <!-- WIKIQA:REPORT_ROWS -->
+| 2026-08-24 | AI Coach conversational V2 review | `REVIEW` | Authenticated context, Redis state/idempotency, tools, safety, rollout and 24-case evidence; device/live-model UAT pending | [Mở](2026-08-24-ai-coach-conversational-v2.md) |
+| 2026-08-24 | Recommendation Engine + AI Coach implementation | IMPLEMENTATION | Deterministic safety/ranking pipeline; automated/runtime evidence passed, device UAT pending | [Mở](2026-08-24-recommendation-engine-ai-coach.md) |

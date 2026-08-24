@@ -7,6 +7,7 @@ from redis.asyncio import Redis
 from app.core.config import settings
 from app.api.router import api_router
 from app.services.local_model_service import LocalModelService
+from app.services.coach_provider import build_coach_provider
 
 logger = logging.getLogger(__name__)
 
@@ -15,6 +16,7 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     app.state.redis = Redis.from_url(settings.REDIS_URL, decode_responses=True)
     app.state.local_model = LocalModelService()
+    app.state.coach_provider = build_coach_provider(settings)
     try:
         app.state.local_model.load()
     except Exception as exc:
@@ -22,6 +24,8 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
+        if app.state.coach_provider is not None:
+            await app.state.coach_provider.aclose()
         await app.state.redis.aclose()
 
 

@@ -1,3 +1,4 @@
+import hashlib
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -25,6 +26,9 @@ def get_rate_limiter(
     endpoint_key: str,
     limit: int,
     window_seconds: int,
+    *,
+    fail_closed: bool = False,
+    hash_identity: bool = False,
 ) -> Callable[..., Awaitable[RateLimitStatus]]:
     if not endpoint_key or limit <= 0 or window_seconds <= 0:
         raise ValueError("Invalid rate limit configuration")
@@ -49,6 +53,9 @@ def get_rate_limiter(
             identity = f"ip:{client_host}"
             effective_limit = UNAUTHENTICATED_LIMIT
 
+        if hash_identity:
+            identity = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:32]
+
         key = f"rl:{identity}:{endpoint_key}:{window}"
         redis_client = getattr(request.app.state, "redis", None)
         if redis_client is None:
@@ -56,6 +63,11 @@ def get_rate_limiter(
                 "rate_limit_redis_unavailable",
                 extra={"endpoint_key": endpoint_key, "reason": "client_missing"},
             )
+            if fail_closed:
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail={"code": "rate_limit_unavailable", "message": "AI Coach is temporarily unavailable."},
+                )
             return RateLimitStatus(remaining=effective_limit, reset_at=reset_at)
 
         try:
@@ -75,6 +87,11 @@ def get_rate_limiter(
                     "error_type": type(exc).__name__,
                 },
             )
+            if fail_closed:
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail={"code": "rate_limit_unavailable", "message": "AI Coach is temporarily unavailable."},
+                ) from exc
             return RateLimitStatus(remaining=effective_limit, reset_at=reset_at)
 
         if request_count > effective_limit:

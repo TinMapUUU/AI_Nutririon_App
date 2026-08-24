@@ -1,5 +1,15 @@
 # Risks
 
+> 2026-08-24 · Status: TRIAGED · Scope: Recommendation Engine residual health-data/privacy risks · Source: current data model, runtime evidence and explicit data limitations
+
+## Recommendation residual risks · 2026-08-24
+
+| ID | Ngày | Risk | Area | Mức độ | Mitigation | Status | Link |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| RISK-2026-022 | 2026-08-24 | Health conditions/notes are sensitive JSONB profile data; specialist privacy/security review and production retention/access policy are not evidenced | Privacy/security | High | V2 minimizes model context and logs categories/counts only; complete specialist review before release | IN_PROGRESS | [V2 review](../06_REPORTS/2026-08-24-ai-coach-conversational-v2.md) |
+| RISK-2026-023 | 2026-08-24 | VN candidate data has macros but no sodium/micronutrients, limiting disease-context ranking | Nutrition/data | Medium | Keep Health Fit neutral, disclose missing data, add sourced nutrient data before stronger claims | IN_PROGRESS | [Data Flow](../02_ARCHITECTURE/DATA_FLOW.md#personalization-and-recommendation-data--2026-08-24) |
+| RISK-2026-024 | 2026-08-24 | Paid model quality/cost/latency, provider tool selection and safety-fallback rate lack live/shadow evidence | AI/release | High | Start shadow mode on allowlist, monitor versioned redacted traces, then staged percentage rollout | DETECTED | [V2 review](../06_REPORTS/2026-08-24-ai-coach-conversational-v2.md) |
+
 > 2026-07-29 · Status: DETECTED · Scope: P0 quota/payment/auth/test risks · Source: current code/config/migrations/tests and executed checks
 
 > 2026-07-30 · Status: TRIAGED · Scope: P0 auth closeout plus remaining security, integration and concurrency risks · Source: user-provided P0 evidence, current code/tests and explicit remaining-risk list

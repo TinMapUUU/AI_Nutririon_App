@@ -1,5 +1,11 @@
 # Kiến trúc hệ thống
 
+> 2026-08-24 · Status: PENDING_USER_TEST · Scope: Recommendation Engine/AI Coach system map · Source: current services, API contracts and mobile callers
+
+## Recommendation path · 2026-08-24
+
+Mobile Coach/Preferences → Premium nutrition/profile API → personalization safety + scientific rules + recommendation engine → PostgreSQL profile/diary and VN food macros. Recipe optimization may call OpenAI only after structured context exists; generated ingredients pass the shared safety gate before response completion.
+
 > 2026-07-29 · Status: TRIAGED · Scope: P1 current system boundaries · Source: user-approved P1, current backend/mobile/config/migrations
 
 > 2026-08-03 · Status: VERIFIED · Scope: merged Redis rate-limit and backend CI boundaries · Source: current master, merge `a4f7f9f` and user-provided hosted GitHub Actions results

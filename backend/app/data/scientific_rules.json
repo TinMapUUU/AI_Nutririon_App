@@ -1,0 +1,12 @@
+[
+  {"nutrient":"fiber","population":"adult_male_19_50","reference_type":"AI","value":38,"unit":"g/day","source_name":"NASEM DRI","publication_year":2005,"source_url":"https://nap.nationalacademies.org/read/10490/chapter/1"},
+  {"nutrient":"fiber","population":"adult_female_19_50","reference_type":"AI","value":25,"unit":"g/day","source_name":"NASEM DRI","publication_year":2005,"source_url":"https://nap.nationalacademies.org/read/10490/chapter/1"},
+  {"nutrient":"vitamin_c","population":"adult_male","reference_type":"RDA","value":90,"unit":"mg/day","source_name":"NIH ODS","publication_year":2025,"source_url":"https://ods.od.nih.gov/factsheets/VitaminC-HealthProfessional/"},
+  {"nutrient":"vitamin_c","population":"adult","reference_type":"UL","value":2000,"unit":"mg/day","source_name":"NIH ODS","publication_year":2025,"source_url":"https://ods.od.nih.gov/factsheets/VitaminC-HealthProfessional/"},
+  {"nutrient":"iron","population":"adult","reference_type":"UL","value":45,"unit":"mg/day","source_name":"NIH ODS","publication_year":2025,"source_url":"https://ods.od.nih.gov/factsheets/Iron-HealthProfessional/"},
+  {"nutrient":"calcium","population":"adult_19_50","reference_type":"RDA","value":1000,"unit":"mg/day","source_name":"NIH ODS","publication_year":2025,"source_url":"https://ods.od.nih.gov/factsheets/Calcium-HealthProfessional/"},
+  {"nutrient":"zinc","population":"adult","reference_type":"UL","value":40,"unit":"mg/day","source_name":"NIH ODS","publication_year":2025,"source_url":"https://ods.od.nih.gov/factsheets/Zinc-HealthProfessional/"},
+  {"nutrient":"potassium","population":"adult_male","reference_type":"AI","value":3400,"unit":"mg/day","source_name":"NASEM DRI","publication_year":2019,"source_url":"https://nap.nationalacademies.org/read/25353/chapter/28"},
+  {"nutrient":"potassium","population":"adult_female","reference_type":"AI","value":2600,"unit":"mg/day","source_name":"NASEM DRI","publication_year":2019,"source_url":"https://nap.nationalacademies.org/read/25353/chapter/28"},
+  {"nutrient":"sodium","population":"adult","reference_type":"AI","value":1500,"unit":"mg/day","source_name":"NASEM DRI","publication_year":2019,"source_url":"https://nap.nationalacademies.org/read/25353/chapter/28"}
+]

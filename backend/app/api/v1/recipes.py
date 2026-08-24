@@ -51,6 +51,8 @@ from app.services.usage_service import (
     resolve_plan_key,
 )
 from app.services.nutrition_service import APP_TIMEZONE, day_bounds, get_logs_between, sum_macros
+from app.services.personalization_service import assert_recipe_ingredients_safe, build_personalization_context
+from app.services.recommendation_engine import recommend_next_meal
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -1835,7 +1837,19 @@ async def optimize_recipe(
     current_user: User = Depends(get_premium_user),
     db: AsyncSession = Depends(get_db),
 ):
+    personalization = build_personalization_context(current_user.profile) if current_user.profile else None
+    if personalization and personalization.unresolved_hard_constraints:
+        assert_recipe_ingredients_safe([], personalization)
+    recommendation_context = await recommend_next_meal(
+        db, current_user, datetime.now(APP_TIMEZONE).date()
+    )
     profile_context = await build_profile_context(current_user.id, db)
+    structured_recommendation_context = {
+        "target": recommendation_context.target.model_dump(),
+        "context_summary": recommendation_context.context_summary.model_dump(),
+        "hard_constraints": recommendation_context.applied_personalization.hard_constraints,
+        "preferences": recommendation_context.applied_personalization.preferences,
+    }
     output_language = language_instruction(get_request_locale(request, body.locale))
     ingredient_context = json.dumps(
         [ingredient_to_prompt_payload(ingredient) for ingredient in body.ingredients],
@@ -1844,6 +1858,9 @@ async def optimize_recipe(
     prompt = f"""Tối ưu công thức sau theo hồ sơ cá nhân người dùng.
 Hồ sơ:
 {profile_context}
+
+Má»¥c tiÃªu bá»¯a tiáº¿p theo Ä‘Ã£ qua recommendation pipeline:
+{json.dumps(structured_recommendation_context, ensure_ascii=False)}
 
 Công thức hiện tại:
 {body.recipe_text}
@@ -1903,6 +1920,8 @@ changes phải viết đúng theo Ngôn ngữ output, ngắn gọn, giải thíc
             ]
         )
         optimized = normalize_optimize_response(data, body)
+        if personalization:
+            assert_recipe_ingredients_safe(optimized.ingredients or [], personalization)
         await complete_quota_reservation(
             db,
             reservation_id=reservation.reservation_id,

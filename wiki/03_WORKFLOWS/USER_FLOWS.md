@@ -1,5 +1,15 @@
 # User flows
 
+> 2026-08-24 · Status: PENDING_USER_TEST · Scope: Recommendation Engine/AI Coach user flow · Source: current mobile/API implementation and automated tests
+
+## Personalized next meal · 2026-08-24
+
+1. Premium user opens AI Coach; the app loads a deterministic safe next-meal result, then sends every chat turn with a unique request ID.
+2. Backend resolves JWT user, claims idempotency, loads fresh Profile/Diary plus Redis conversation and minimizes model context by intent.
+3. Hard allergies/diets filter before ranking. Optional history/reference tools are bounded/deduplicated; output passes deterministic safety validation before returning.
+4. “Không muốn cá” remains temporary; “không thích cá” may offer Save but never mutates Profile without confirmation. “Đổi món khác” keeps constraints and excludes prior IDs; snack intent returns snack-only candidates.
+5. Mobile shows server-applied constraints/quick replies and only shows medical disclaimer when required. Redis TTL expiry starts a new temporary conversation.
+
 ## Rolling 7-day heatmap · 2026-08-24
 
 > 2026-08-24 · Status: PENDING_USER_TEST · Scope: Profile heatmap and per-day contributor detail · Source: current mobile implementation and executed checks

@@ -1,5 +1,7 @@
 # AI Nutrition App — Wiki Index
 
+> 2026-08-24 · Status: PENDING_USER_TEST · Scope: Recommendation Engine/AI Coach owner synchronization · Source: current owner pages, implementation report and automated evidence
+
 > 2026-07-29 · Status: TRIAGED · Scope: project-wide migration/review with P0–P2 owner sync · Source: code, config, migrations 001–012, tests, canonical owners and preserved legacy sources
 
 ## Sơ đồ liên kết
@@ -60,6 +62,7 @@ flowchart TD
 - [Change requests](05_DECISIONS/CHANGE_REQUESTS.md)
 - [Deprecated](05_DECISIONS/DEPRECATED.md)
 - [Reports](06_REPORTS/README.md)
+- [Recommendation Engine + AI Coach implementation](06_REPORTS/2026-08-24-recommendation-engine-ai-coach.md)
 - [Changelog](07-changelog.md)
 - [RL-01/RL-03 rate limiting closeout](06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md)
 - [Recovery review, mapping và P0–P2 execution record](06_REPORTS/2026-07-29-legacy-recovery-migration-mapping.md)

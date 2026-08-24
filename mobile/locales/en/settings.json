@@ -39,9 +39,17 @@
     "goalPreview": "{{calories}} kcal/day · Protein {{protein}} g/day",
     "cuisineHint": "Example: Central Vietnamese food",
     "addCuisine": "Add cuisine preference",
+    "addAllergy": "Add allergy",
+    "addDiet": "Add dietary rule",
+    "health": "Health conditions",
+    "healthContext": "Health context",
+    "healthHint": "Example: hypertension",
+    "healthNotes": "Optional note",
+    "addHealth": "Add health condition",
     "medicalDisclaimer": "This information supports nutrition decisions and does not replace advice from a doctor or registered dietitian.",
     "allergyOptions": { "peanut": "Peanut", "shellfish": "Shellfish", "milk": "Milk", "egg": "Egg", "gluten": "Gluten", "soy": "Soy" },
-    "dietOptions": { "vegetarian": "Vegetarian", "vegan": "Vegan", "halal": "Halal", "lowCarb": "Low carb", "unrestricted": "Unrestricted" },
+    "dietOptions": { "vegetarian": "Vegetarian", "vegan": "Vegan", "pescatarian": "Pescatarian", "halal": "Halal", "gluten_free": "Gluten-free", "lowCarb": "Low carb", "unrestricted": "Unrestricted" },
+    "healthOptions": { "hypertension": "Hypertension", "diabetes": "Diabetes", "kidney_disease": "Kidney condition" },
     "cuisines": {
       "vietnamese": "Vietnamese",
       "asian": "Asian",
@@ -70,8 +78,10 @@
     "loading": "Summarizing your diary...",
     "loadFailed": "Insights are unavailable right now.",
     "retry": "Retry",
+    "nextMealPriority": "Next meal: prioritize {{nutrients}}",
     "medicalDisclaimer": "This information supports nutrition decisions and does not replace advice from a doctor or registered dietitian.",
-    "prompts": { "dinner": "What should I eat tonight?", "why": "What is worth noticing today?", "extra": "What could I adjust?" }
+    "constraintLabels": { "lose_weight": "Lose weight", "maintain": "Maintain weight", "gain_muscle": "Build muscle", "peanut": "Peanut", "shellfish": "Shellfish", "dairy": "Dairy", "milk": "Milk", "egg": "Egg", "gluten": "Gluten", "soy": "Soy", "fish": "Fish", "vegetarian": "Vegetarian", "vegan": "Vegan", "pescatarian": "Pescatarian", "halal": "Halal", "gluten_free": "Gluten-free", "low_carb": "Low carb", "exclude_pork": "No pork", "hypertension": "Hypertension", "diabetes": "Diabetes", "kidney_disease": "Kidney condition", "vietnamese": "Vietnamese food", "korean": "Korean food", "asian": "Asian food", "spicy": "Spicy food", "home_cooking": "Home cooking", "central_vietnam": "Central Vietnamese food", "light": "Light meals", "rice": "Avoid rice", "lower_calorie": "Lower calorie", "higher_protein": "Higher protein" },
+    "prompts": { "dinner": "What should I eat tonight?", "why": "What is worth noticing today?", "extra": "What could I adjust?", "lowerCalories": "Lower calories", "moreProtein": "More protein", "spicy": "Spicy food", "different": "Different meal" }
   },
   "rows": {
     "units": "Units",

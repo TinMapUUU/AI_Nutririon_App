@@ -1,5 +1,11 @@
 # Module workflows
 
+## Recommendation module · 2026-08-24
+
+JWT Premium user → request-id claim/rate limit → authoritative Profile + Diary + Redis state → intent-minimized context → unresolved-constraint fail-closed → allergy/diet exclusion → next-meal target → 24 verified-macro candidates → weighted safe set → optional bounded AI tools → safety validator/retry/fallback → structured client response + redacted trace.
+
+Session requests such as spicy, no rice, dislike fish, snack or different meal modify only Redis conversation state. Duplicate request IDs replay one committed response. Recipe optimization retains its separate target/context and shared ingredient safety gate.
+
 ## Profile heatmap module · 2026-08-24
 
 > 2026-08-24 · Status: PENDING_USER_TEST · Scope: rolling summaries and source-aware heatmap presentation · Source: current mobile source and executed checks

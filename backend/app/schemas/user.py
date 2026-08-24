@@ -4,6 +4,7 @@ from pydantic import BaseModel, EmailStr, Field, field_serializer, field_validat
 from datetime import date, datetime
 from typing import Literal, Optional
 from app.models.user import ActivityLevel, Gender, UserGoal
+from app.schemas.personalization import FoodPreference, HealthCondition
 
 ActivityType = str
 WorkoutStyle = Literal["light", "moderate", "hard", "intense", "interval", "continuous", "mixed"]
@@ -45,6 +46,8 @@ class UserProfileCreate(BaseModel):
     cuisine_preferences: Optional[list[str]] = Field(default=None, max_length=12)
     dietary_preferences: Optional[list[str]] = Field(default=None, max_length=20)
     allergies: Optional[list[str]] = Field(default=None, max_length=30)
+    health_conditions: Optional[list[HealthCondition]] = Field(default=None, max_length=12)
+    food_preferences: Optional[list[FoodPreference]] = Field(default=None, max_length=20)
 
     @field_validator("cuisine_preferences", "dietary_preferences", "allergies")
     @classmethod

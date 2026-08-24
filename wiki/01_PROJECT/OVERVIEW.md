@@ -1,5 +1,11 @@
 # Tổng thể project
 
+> 2026-08-24 · Status: PENDING_USER_TEST · Scope: personalized recommendation and Coach capability · Source: current backend/mobile code, migration 016 and tests
+
+## Recommendation capability · 2026-08-24
+
+The Premium nutrition flow now turns profile, diary and recent history into safe next-meal choices through a deterministic engine. LLM is not the recommendation authority. Production migration, provider runtime, privacy review and device UAT remain open.
+
 > 2026-07-29 · Status: TRIAGED · Scope: P1 project stack/config/runbook · Source: user-approved P1, current code, dependency manifests, env examples, Docker/CI config and README
 
 > 2026-08-03 · Status: VERIFIED · Scope: merged backend CI baseline and Redis integration gate · Source: master merge commits `e21750e`/`a4f7f9f`, current workflow and user-provided hosted CI results

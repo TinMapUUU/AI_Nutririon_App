@@ -1,5 +1,30 @@
 # Test matrix
 
+> 2026-08-24 · Status: PENDING_USER_TEST · Scope: Recommendation Engine/AI Coach evidence · Source: local and Docker Compose commands executed 2026-08-24
+
+## AI Coach conversational V2 evidence · 2026-08-24
+
+| Scope | Environment | Level | Result | Limitation |
+| --- | --- | --- | --- | --- |
+| Required Coach scenarios 1–24 | Local Python, fake provider/storage only where isolation required | AUTOMATED_TESTED | 24/24 PASS in `test_coach_v2.py` | Paid provider and device not exercised |
+| Focused Coach/recommendation/rate | Local Python | AUTOMATED_TESTED | 40 PASS | Unit/ASGI boundary |
+| Full backend + real Redis | Docker Compose, PostgreSQL 16, Redis 7 | AUTOMATED_TESTED | 113 PASS, 1 skipped in 8.00s | One generated mobile-manifest test skipped |
+| Mobile Coach/API contract | Local TypeScript/Node | AUTOMATED_TESTED | Typecheck + 7 gates PASS; 22/22 tests | Authenticated device UAT pending |
+| `BUG-2026-011` constraint labels | Local Python/Node | AUTOMATED_TESTED | Coach 27/27; known machine values localized for VI/EN; custom text preserved | Authenticated device locale-switch UAT pending |
+| Backend startup and API exposure | Persistent Compose backend | RUNTIME_VERIFIED | Health `200`; Coach OpenAPI request/response schemas present; provider config loaded | No paid model call |
+| Privacy/rollout boundary | Current source/tests | STATIC_CHECKED | Hashed Redis keys, redacted trace fields, kill switch/allowlist/%/shadow | Production log retention and shadow metrics unknown |
+
+## Recommendation Engine evidence · 2026-08-24
+
+| Scope | Environment | Level | Result | Limitation |
+| --- | --- | --- | --- | --- |
+| Original nine engine scenarios | Local Python | AUTOMATED_TESTED | 9/9 PASS | Pure engine/safety contract |
+| Personalization/recipe safety | Local Python | AUTOMATED_TESTED | 2/2 PASS | No provider call |
+| Full backend + real Redis | Docker Compose | AUTOMATED_TESTED | 113 PASS, 1 skipped | Production schema/provider not verified |
+| Migration 016 | Compose PostgreSQL 16 | RUNTIME_VERIFIED | Head 016, 54 VN food rows | Local database only |
+| Mobile contracts | Local Node/TypeScript | AUTOMATED_TESTED | Eight gates PASS; 22/22 tests | Device UAT pending |
+| `BUG-2026-010` route/personalization | Persistent Docker backend + affected profile | RUNTIME_VERIFIED | 404 → route present/403 auth gate; `cá thu` unresolved 0 → `fish`, 5 safe suggestions, confidence high; current full backend 113 pass | Authenticated device retry pending |
+
 ## Profile heatmap evidence · 2026-08-24
 
 > 2026-08-24 · Status: PENDING_USER_TEST · Scope: rolling 7-day Profile heatmap · Source: focused tests, mobile gates and Android production export

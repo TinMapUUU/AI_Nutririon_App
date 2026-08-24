@@ -1,0 +1,5 @@
+{
+  "weights": {"nutrition_fit": 0.35, "health_fit": 0.25, "preference_fit": 0.20, "meal_context": 0.10, "variety": 0.10},
+  "candidate_limit": 30,
+  "result_limit": 5
+}

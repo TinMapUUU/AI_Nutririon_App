@@ -1,5 +1,16 @@
 # API flow
 
+## Structured recommendation and Coach API · 2026-08-24
+
+> 2026-08-24 · Status: PENDING_USER_TEST · Scope: Premium next-meal/Coach contracts · Source: current route/schema/mobile caller and automated tests
+
+- GET /api/v1/nutrition/recommendations/next-meal returns context summary, target, scored recommendations, reusable reason codes, adjustments, applied personalization, safety notices and confidence.
+- POST /api/v1/nutrition/coach/chat accepts `message`, optional date/legacy session and `requestId`/`messageId`; authenticated JWT identity and Redis conversation are authoritative, so client `userId` is ignored.
+- Response preserves legacy `result/session` and adds recommendations, applied constraints, quick replies, confidence and conditional disclaimer. Trace/prompt/context never serialize to mobile.
+- `applied_constraints.label` is localized from known machine codes using the authenticated user's locale; unknown/custom profile text is returned unchanged.
+- Duplicate completed request IDs replay the stored response; per-user excess returns explicit `429`, unavailable required Redis returns explicit `503`, and an in-flight duplicate may return retryable `409`.
+- Legacy nutrition Coach/meal-suggestions retain response shapes behind the kill switch. Shadow V2 does not mutate conversation/idempotency state or change the user response.
+
 ## Recipe content localization · 2026-08-21
 
 > 2026-08-21 · Status: PENDING_USER_TEST · Scope: persisted VI/EN recipe content · Source: current API/mobile implementation, focused tests and Android emulator runtime

@@ -1,5 +1,9 @@
 # Bug và Success
 
+> 2026-08-24 · Status: PENDING_USER_TEST · Scope: AI Coach constraint-label localization · Source: user screenshot, source inspection and automated regression tests
+
+> 2026-08-24 · Status: PENDING_USER_TEST · Scope: AI Coach endpoint activation · Source: user screenshot, Docker access log and post-restart runtime probes
+
 > 2026-07-29 · Status: DETECTED · Scope: quality · Source: bootstrap
 
 > 2026-08-03 · Status: VERIFIED · Scope: merged Ruff baseline and bounded Redis AI rate-limit findings · Source: master merge commits, real-Redis suite and user-provided hosted GitHub Actions results
@@ -24,6 +28,8 @@
 
 > 2026-08-21 · Status: PENDING_USER_TEST · Scope: Recipe detail Back and locale-refresh regression · Source: user screenshot, current mobile patch and executed mobile checks
 
+> 2026-08-24 · Status: PENDING_USER_TEST · Scope: AI Coach endpoint activation · Source: user screenshot, Docker access log and post-restart OpenAPI/runtime probe
+
 ## Bug
 
 | Ngày xử lý | ID | Bug | Module | Severity | Plan | Status | User test | Kết quả test/report |
@@ -42,6 +48,8 @@
 | 2026-08-18 | BUG-2026-007 | Home clamp phần vượt về 0, đoán macro target, tái dùng cache sai ngày và hiển thị AI Coach tĩnh | Home/mobile | High | Signed state, target thật, same-day cache, skeleton/error disclosure; gỡ AI giả | `IN_PROGRESS` | Visual/offline/over-target: `PENDING_USER_TEST` | Mobile Home helper `3 passed`; type/theme/i18n PASS |
 | 2026-08-18 | BUG-2026-008 | `PUT /profiles/me` tự tạo snapshot và ghi đè mục tiêu calorie đã chọn | Profile/backend | High | Profile-only write; read-only recommendation; explicit keep/apply confirmation | `IN_PROGRESS` | Profile alert và hai nhánh lựa chọn: `PENDING_USER_TEST` | Backend Profile `2 passed`; backend non-Redis `56 passed`; typecheck PASS |
 | 2026-08-18 | BUG-2026-009 | Backend chạy model Recipe head `013` nhưng PostgreSQL còn revision `012`, làm `GET /recipes` trả 500 do thiếu `original_name` | Backend/database/runtime | High | Chạy migration additive `012 → 013`; xác minh head và truy vấn đúng user | `IN_PROGRESS` | Refresh Recipe screen: `PENDING_USER_TEST` | `RUNTIME_VERIFIED`: Alembic current `013`; ORM query user lỗi trước đó trả 1 row; health 200 |
+| 2026-08-24 | BUG-2026-010 | AI Coach không tải do backend chạy router cũ (404); sau khi nạp route, dị ứng `cá thu` chưa map sang `fish` nên safety gate trả 0 gợi ý | Backend/runtime/personalization | High | Restart backend; thêm alias bảo thủ `cá thu`/mackerel → `fish`; giữ fail-closed cho ràng buộc chưa biết | `FIXED` | Nhấn **Thử lại** trên màn AI Coach: `PENDING_USER_TEST` | `RUNTIME_VERIFIED`: 404 → route/auth gate đúng; đúng user 0 → 5 gợi ý, `fish`, confidence high; focused 12 và full backend 86 pass, 1 skipped |
+| 2026-08-24 | BUG-2026-011 | Chip AI Coach hiển thị mã máy như `gain_muscle` thay vì nhãn theo ngôn ngữ | Backend/mobile/i18n | Medium | Localize nhãn chuẩn ở backend; mobile phòng thủ cho hard constraints; giữ nguyên chuỗi tùy chỉnh | `FIXED` | Mở AI Coach bằng VI/EN và gửi một câu hỏi: `PENDING_USER_TEST` | `AUTOMATED_TESTED`: Coach 27/27; mobile 22/22; full backend Redis 113 pass, 1 skipped; mọi mobile gate PASS |
 <!-- WIKIQA:BUG_ROWS -->
 
 ## Success

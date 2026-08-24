@@ -25,6 +25,9 @@ export type RecipeNameSource = "AI" | "USER";
 export type SourceReliability = "high" | "medium" | "low";
 export type RecipeImageCategory = "meal" | "drink" | "snack" | "ingredient" | "not_food";
 
+export type HealthCondition = { condition: string; notes?: string | null };
+export type FoodPreference = { original_text: string; normalized_tags: string[] };
+
 export type UserProfile = {
   id: string;
   user_id: string;
@@ -46,6 +49,8 @@ export type UserProfile = {
   cuisine_preferences: string[] | null;
   dietary_preferences: string[] | null;
   allergies: string[] | null;
+  health_conditions: HealthCondition[] | null;
+  food_preferences: FoodPreference[] | null;
   updated_at: string;
 };
 
@@ -316,6 +321,80 @@ export type PersonalizedMealSuggestions = {
     source: string;
   }>;
   disclaimer: string;
+};
+
+export type RecommendationNutrition = {
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  fiber_g: number;
+};
+
+export type RecommendationItem = {
+  id: string;
+  name: string;
+  serving_label: string;
+  nutrition: RecommendationNutrition;
+  score: number;
+  score_breakdown: Record<string, number>;
+  reason_codes: string[];
+  reasons: string[];
+  why: string[];
+  adjustments: string[];
+  ingredient_tags: string[];
+  source: "food_database_vn";
+};
+
+export type CoachSessionContext = {
+  include_tags: string[];
+  exclude_tags: string[];
+  last_recommendation_ids: string[];
+  meal_context?: "breakfast" | "lunch" | "dinner" | "snack" | "unknown" | null;
+};
+
+export type CoachClientRecommendation = {
+  id?: string | null;
+  name: string;
+  reason: string;
+  personalized_because: string[];
+};
+
+export type CoachAppliedConstraint = {
+  type: "allergy" | "diet" | "health" | "goal" | "preference" | "temporary";
+  label: string;
+};
+
+export type RecommendationResult = {
+  date: string;
+  meal_context: string;
+  target: RecommendationNutrition & { remaining_meals: number; priority_nutrients: string[] };
+  context_summary: { priority_nutrients: string[]; watch_nutrients: string[] };
+  recommendations: RecommendationItem[];
+  applied_personalization: {
+    hard_constraints: string[];
+    allergies: string[];
+    diet_rules: string[];
+    health_considerations: string[];
+    preferences: string[];
+    preference_tags: string[];
+    session_constraints: string[];
+  };
+  safety_notices: string[];
+  data_confidence: "low" | "medium" | "high";
+  based_on: string[];
+};
+
+export type CoachChatResponse = {
+  answer: string;
+  result: RecommendationResult;
+  session: CoachSessionContext;
+  offer_profile_save: string[];
+  recommendations: CoachClientRecommendation[];
+  applied_constraints: CoachAppliedConstraint[];
+  quick_replies: string[];
+  confidence: "high" | "medium" | "low";
+  disclaimer_required: boolean;
 };
 
 export type DateWithLogStats = {

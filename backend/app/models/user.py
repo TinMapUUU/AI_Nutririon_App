@@ -154,6 +154,8 @@ class UserProfile(Base):
     cuisine_preferences: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
     dietary_preferences: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
     allergies: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
+    health_conditions: Mapped[list[dict] | None] = mapped_column(JSONB, nullable=True)
+    food_preferences: Mapped[list[dict] | None] = mapped_column(JSONB, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=datetime.utcnow,

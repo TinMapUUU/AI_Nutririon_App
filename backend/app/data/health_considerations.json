@@ -1,0 +1,3 @@
+[
+  {"condition_tags":["hypertension","high_blood_pressure"],"nutrient":"sodium","action":"limit","threshold":2000,"unit":"mg/day","source_name":"WHO sodium guideline","publication_year":2012,"source_url":"https://iris.who.int/bitstream/handle/10665/77985/9789241504836_eng.pdf","confidence":"high"}
+]

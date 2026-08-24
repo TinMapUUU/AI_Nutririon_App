@@ -1,5 +1,15 @@
 # Changelog
 
+> 2026-08-24 · Status: PENDING_USER_TEST · Scope: AI Coach endpoint activation · Source: user screenshot and Docker runtime verification
+
+- 2026-08-24 — `BUG-2026-011`: AI Coach localize mã ràng buộc như `gain_muscle` thành nhãn VI/EN, giữ nguyên chuỗi tùy chỉnh; Coach 27/27, mobile 22/22 và full backend Redis 113 pass + 1 skip; chờ device UAT.
+
+- 2026-08-24 — AI Coach V2 thêm authenticated/minimized context, Redis TTL + idempotency, provider/tools có budget, safety retry/fallback, rate limit, rollout/shadow và mobile quick replies; 24/24 case, full backend 112 pass + 1 skip, mọi mobile gate pass; live-model/device UAT pending.
+
+- 2026-08-24 — `BUG-2026-010`: nạp endpoint AI Coach mới và chuẩn hóa dị ứng `cá thu` thành nhóm `fish`; đúng hồ sơ lỗi chuyển từ 404/0 gợi ý sang 5 gợi ý an toàn, full backend 86 pass + 1 skip; chờ user nhấn Thử lại.
+
+- 2026-08-24 — Recommendation Engine/AI Coach chuyển sang pipeline deterministic với hard allergy/diet gate, 20 ứng viên macro đã xác minh, structured reasons/session follow-up; thêm migration 016, editor 4 nhóm, recipe safety, 86 backend + 20 mobile tests pass, device UAT pending.
+
 - 2026-08-24 — Profile thêm rolling heatmap 7 ngày và sheet đóng góp từ log thật; Free khóa vi chất, Premium chỉ đánh giá khi đủ coverage, không suy diễn UL; mobile gates, 20/20 tests và Android production export pass, device UAT pending.
 - 2026-08-21 — Làm mới Home, Diary/Add Food, Profile, Preferences và AI Coach theo hướng glance-first; giữ nguyên API/entitlement/quota, không giả lập UL hoặc dữ liệu y tế; mobile gates và 16/16 tests pass, device UAT pending.
 - 2026-08-21 — Recipe Library chuyển sang FlatList grid/list, thêm search/filter/sort, Recent, collection collage/detail và multi-select organizer lưu local theo user; type/i18n/theme và mobile 16/16 tests pass, device UAT pending.

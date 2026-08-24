@@ -21,6 +21,23 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     CORS_ORIGINS: str = "http://localhost:3000,http://localhost:8081"
     AI_SCAN_OPENAI_FALLBACK_ENABLED: bool = True
+    AI_COACH_PROVIDER: str = "openai"
+    AI_COACH_MODEL: str = "gpt-4o-mini"
+    AI_COACH_V2_ENABLED: bool = True
+    AI_COACH_SHADOW_MODE: bool = False
+    AI_COACH_V2_ROLLOUT_PERCENT: int = 100
+    AI_COACH_V2_ALLOWLIST: str = ""
+    AI_COACH_RATE_LIMIT_PER_MINUTE: int = 10
+    AI_COACH_MAX_TOOL_CALLS: int = 3
+    AI_COACH_TOOL_TIMEOUT_MS: int = 2000
+    AI_COACH_TOTAL_TIMEOUT_MS: int = 8000
+    AI_COACH_MAX_SAFETY_RETRIES: int = 1
+    AI_COACH_CONVERSATION_TTL_SECONDS: int = 3600
+    AI_COACH_IDEMPOTENCY_TTL_SECONDS: int = 86400
+    AI_COACH_PROMPT_VERSION: str = "coach-v2.1"
+    AI_COACH_CONTEXT_SCHEMA_VERSION: str = "2.0"
+    AI_COACH_TOOL_SCHEMA_VERSION: str = "1.0"
+    AI_COACH_SAFETY_RULE_VERSION: str = "2026-08-24"
     LOCAL_MODEL_CONFIDENCE_THRESHOLD: float = 0.25
     S3_BUCKET: str = ""
     S3_REGION: str = "ap-southeast-1"
@@ -30,6 +47,10 @@ class Settings(BaseSettings):
     @property
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.CORS_ORIGINS.split(",")]
+
+    @property
+    def ai_coach_allowlist(self) -> set[str]:
+        return {value.strip() for value in self.AI_COACH_V2_ALLOWLIST.split(",") if value.strip()}
 
     class Config:
         env_file = ".env"

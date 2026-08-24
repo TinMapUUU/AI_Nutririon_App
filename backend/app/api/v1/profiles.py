@@ -6,6 +6,7 @@ from app.core.dependencies import get_current_user
 from app.models.user import User, UserProfile
 from app.schemas.user import UserProfileResponse, UserProfileUpdate
 from app.services.calorie_calculator import estimate_activity_level
+from app.services.personalization_service import normalize_food_preference_items
 import uuid
 
 router = APIRouter()
@@ -40,6 +41,8 @@ async def update_my_profile(
         current_user.age = payload.pop("age")
     if "locale" in payload:
         current_user.locale = payload.pop("locale")
+    if "food_preferences" in payload:
+        payload["food_preferences"] = normalize_food_preference_items(payload["food_preferences"])
 
     for field, value in payload.items():
         setattr(profile, field, value)

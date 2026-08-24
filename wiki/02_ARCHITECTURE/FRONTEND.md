@@ -1,5 +1,15 @@
 # Frontend
 
+## Coach and Personalization Editor · 2026-08-24
+
+> 2026-08-24 · Status: PENDING_USER_TEST · Scope: Premium Coach and four-group editor · Source: current React Native code and mobile contract checks
+
+- Nutrition Insights sends a unique `requestId`, renders server quick replies/applied constraints and uses the backend Redis session rather than treating mobile session state as authoritative.
+- Known constraint codes from lower-level recommendation data pass through VI/EN i18n before rendering chips; custom user text remains unchanged.
+- Medical disclaimer appears only for a response flagged by the server; AI trace, prompt and tool data are never rendered. Technical/safety fallback stays readable in the existing card layout.
+- Preferences supports preset and editable custom entries for allergies, diets, health conditions/notes and food preferences, using existing adaptive tokens and minimum 48px touch targets.
+- Premium entitlement behavior is unchanged; device visual/accessibility UAT is pending.
+
 ## Profile rolling heatmap · 2026-08-24
 
 > 2026-08-24 · Status: PENDING_USER_TEST · Scope: rolling 7-day nutrition heatmap and contributor sheet · Source: current mobile code, local gates and Android production export

@@ -1,5 +1,7 @@
 # Báo cáo chức năng
 
+> 2026-08-24 · Status: PENDING_USER_TEST · Scope: Recommendation Engine/AI Coach · Source: current implementation, migration and automated evidence
+
 > 2026-07-29 · Status: DETECTED · Scope: features · Source: bootstrap
 
 ## Danh sách chức năng
@@ -7,8 +9,17 @@
 | ID | Chức năng | Module | Status | Verification | Release readiness | Chi tiết |
 |---|---|---|---|---|---|---|
 <!-- WIKIQA:FEATURE_ROWS -->
-| NUT-UX-01 | Glance-first Home, Diary, Profile heatmap, preferences và AI Coach | Mobile Nutrition | IMPLEMENTED | Mobile gates + 20/20 tests + Android export PASS | PENDING_USER_TEST | [Frontend](../02_ARCHITECTURE/FRONTEND.md#profile-rolling-heatmap--2026-08-24) |
+| NUT-UX-01 | Glance-first Home, Diary, Profile heatmap, preferences và AI Coach V2 | Mobile Nutrition | IMPLEMENTED | Backend 113 pass + mobile gates/22 tests PASS | PENDING_USER_TEST | [AI Coach V2 review](../06_REPORTS/2026-08-24-ai-coach-conversational-v2.md) |
 | REC-LIB-01 | Thư viện công thức quy mô lớn và bộ sưu tập local | Mobile Recipes | IMPLEMENTED | Type/i18n/theme + 16/16 mobile tests PASS | PENDING_USER_TEST | [Frontend](../02_ARCHITECTURE/FRONTEND.md#recipe-library-quy-mô-lớn--2026-08-21) |
+
+## Recommendation Engine + AI Coach · 2026-08-24
+
+> Status: PENDING_USER_TEST · Premium · Backend/mobile implemented
+
+- Deterministic hard-safety/ranking over 24 verified-macro candidates; AI may explain/select only from the safe set.
+- Server-owned Redis conversation TTL, request idempotency, intent-minimized context, bounded deep tools and one-retry safety validator.
+- Configurable provider/model, fail-closed Coach rate limit, kill switch, allowlist/percentage rollout and shadow mode.
+- Automated/local runtime evidence passed; paid live-model behavior, production rollout and device UAT remain pending.
 
 ## Nguyên tắc
 

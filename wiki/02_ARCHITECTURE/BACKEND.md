@@ -1,5 +1,16 @@
 # Backend
 
+## Recommendation Engine + AI Coach · 2026-08-24
+
+> 2026-08-24 · Status: PENDING_USER_TEST · Scope: deterministic recommendations, conversational Coach V2 and recipe safety · Source: current services/routes, 24-case Coach suite and Docker Compose runtime
+
+- recommendation_engine.py builds a next-meal target from Profile, today's diary and seven-day history, hydrates 24 curated candidates from food_database_vn, applies hard safety first, then ranks 3–5 results with config weights 35/25/20/10/10; snack intent excludes main meals.
+- personalization_service.py normalizes preset/free text, fails closed for unresolved allergy/diet constraints, and reuses ingredient checks after recipe optimization. The model can only select IDs from the deterministic safe set; server reconstructs client recommendations.
+- scientific_rules_service.py loads RDA/AI/UL and health considerations from versioned JSON. Only a published UL may produce above_ul; exceeding RDA/AI alone is not labeled dangerous.
+- food_database_vn lacks sodium/micronutrients, so Health Fit remains neutral when measurements are unavailable and the response discloses that limitation.
+- coach_service.py orchestrates authoritative context selection, configurable AIProvider, at most three deduplicated 2-second tools, 8-second provider budget, safety retry/fallback and redacted versioned traces. Redis owns conversation TTL and idempotency; Core Context always wins over conflicting tool fields.
+- `/nutrition/coach/chat` uses authenticated Premium identity, per-user fail-closed rate limiting and `legacy`/`shadow`/`v2` variants. Provider technical failure uses the deterministic minimum-safety response; repeated safety failure never falls back to legacy.
+
 > 2026-07-29 · Status: TRIAGED · Scope: backend P0+P1 current services/routes/config · Source: user-approved P0/P1, current code/config/migrations/tests
 
 > 2026-07-30 · Status: VERIFIED · Scope: P0 auth/sync service trust boundary · Source: current backend code, regression tests and compile check

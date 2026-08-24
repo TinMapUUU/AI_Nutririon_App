@@ -1,5 +1,12 @@
 # Test workflow
 
+## Recommendation/Coach verification · 2026-08-24
+
+- Focused: `test_coach_v2.py` covers all 24 required Coach cases; recommendation/personalization/V2 nutrition/profile/recipe regressions remain included.
+- Full backend with real Redis: docker compose one-off backend with TEST_REDIS_URL on database 15.
+- Mobile gates: typecheck, i18n, theme, UI, subscription, quota, API connectivity and test:v1.
+- UAT required: authenticated Premium conversation/follow-ups, VI/EN, Android/iOS accessibility, paid provider behavior, shadow metrics and recipe optimizer rejection.
+
 ## Profile heatmap checks · 2026-08-24
 
 > 2026-08-24 · Status: PENDING_USER_TEST · Scope: rolling dates, safe nutrient status and contributor ranking · Source: executed local mobile checks and Android export

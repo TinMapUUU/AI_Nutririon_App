@@ -12,7 +12,8 @@
     "cancelChanges": "Hủy thay đổi",
     "saveChanges": "Lưu thay đổi",
     "signOut": "Đăng xuất",
-    "confirm": "Xác nhận"
+    "confirm": "Xác nhận",
+    "delete": "Xóa"
   },
   "pronouns": {
     "you": "bạn"

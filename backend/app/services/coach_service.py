@@ -1,0 +1,395 @@
+import asyncio
+import hashlib
+import json
+import logging
+from dataclasses import dataclass
+from datetime import date
+from time import perf_counter
+from uuid import uuid4
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import Settings
+from app.schemas.coach import CoachIntent, CoachModelResponse, CoachTrace, ConversationState
+from app.schemas.recommendation import (
+    CoachAppliedConstraint,
+    CoachChatRequest,
+    CoachChatResponse,
+    CoachClientRecommendation,
+    CoachSessionContext,
+)
+from app.services.coach_context_service import (
+    build_core_user_context,
+    detect_coach_intent,
+    select_model_context,
+    update_conversation_state,
+)
+from app.services.coach_provider import AIProvider, CoachProviderInput, initial_provider_messages
+from app.services.coach_safety_service import (
+    build_safe_fallback,
+    validate_and_normalize_model_response,
+)
+from app.services.coach_state_service import CoachStateStore, IdempotencyClaim
+from app.services.coach_tools import TOOL_DEFINITIONS, CoachToolExecutor, tool_result_message
+from app.services.recommendation_engine import recommend_next_meal, update_session_from_message
+
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class ProviderRun:
+    response: CoachModelResponse
+    safety_result: str
+    reason_codes: list[str]
+    safety_retry_count: int
+    safety_fallback_used: bool
+    tool_traces: list
+    input_tokens: int | None
+    output_tokens: int | None
+
+
+def coach_feature_variant(user_id: str, settings: Settings) -> str:
+    if not settings.AI_COACH_V2_ENABLED:
+        return "legacy"
+    if user_id in settings.ai_coach_allowlist:
+        selected = True
+    else:
+        rollout = min(max(settings.AI_COACH_V2_ROLLOUT_PERCENT, 0), 100)
+        bucket = int(hashlib.sha256(user_id.encode("utf-8")).hexdigest()[:8], 16) % 100
+        selected = bucket < rollout
+    if not selected:
+        return "legacy"
+    return "shadow" if settings.AI_COACH_SHADOW_MODE else "v2"
+
+
+def _state_session(state: ConversationState) -> CoachSessionContext:
+    return CoachSessionContext(
+        include_tags=state.temporary_preferences,
+        exclude_tags=[*state.temporary_avoidances, *state.rejected_recommendation_ids],
+        last_recommendation_ids=state.last_recommendation_ids,
+        meal_context=state.meal_context,
+    )
+
+
+def _client_recommendations(result) -> list[CoachClientRecommendation]:
+    return [
+        CoachClientRecommendation(
+            id=item.id,
+            name=item.name,
+            reason=item.reasons[0] if item.reasons else "Passed server safety filters",
+            personalized_because=result.applied_personalization.hard_constraints[:4],
+        )
+        for item in result.recommendations[:3]
+    ]
+
+
+async def build_legacy_coach_response(
+    db: AsyncSession,
+    user,
+    body: CoachChatRequest,
+) -> CoachChatResponse:
+    session, offer_profile_save = update_session_from_message(body.message, body.session)
+    result = await recommend_next_meal(
+        db,
+        user,
+        body.date or date.today(),
+        session,
+        meal_context_override=session.meal_context,
+    )
+    session.last_recommendation_ids = [item.id for item in result.recommendations]
+    recommendations = _client_recommendations(result)
+    names = "; ".join(item.name for item in recommendations)
+    vi = user.locale.startswith("vi")
+    answer = (
+        f"Các món phù hợp: {names}"
+        if vi and names
+        else f"Suitable meals: {names}"
+        if names
+        else result.safety_notices[0]
+        if result.safety_notices
+        else "Chưa có món phù hợp đã xác minh." if vi else "No verified match is available."
+    )
+    constraints = [
+        CoachAppliedConstraint(type="allergy", label=value)
+        for value in result.applied_personalization.allergies
+    ] + [
+        CoachAppliedConstraint(type="diet", label=value)
+        for value in result.applied_personalization.diet_rules
+    ]
+    return CoachChatResponse(
+        answer=answer,
+        result=result,
+        session=session,
+        offer_profile_save=offer_profile_save,
+        recommendations=recommendations,
+        applied_constraints=constraints,
+        quick_replies=["Đổi món", "Ít calo hơn", "Nhiều protein hơn"] if vi else ["Different options", "Lower calorie", "More protein"],
+        confidence=result.data_confidence,
+        disclaimer_required=False,
+    )
+
+
+def _tools_for_intent(intent: CoachIntent) -> list[dict]:
+    allowed = {
+        "meal_recommendation": {"getRecentMealsSummary"},
+        "nutrient_history": {"getNutrientHistory", "getFoodContributors", "getNutritionReference"},
+        "recipe_optimization": {"getNutritionReference", "getRecentMealsSummary"},
+        "general_nutrition": {"getNutritionReference"},
+    }.get(intent, set())
+    return [tool for tool in TOOL_DEFINITIONS if tool["function"]["name"] in allowed]
+
+
+async def _provider_response(
+    *,
+    provider: AIProvider,
+    settings: Settings,
+    db: AsyncSession,
+    core,
+    intent: CoachIntent,
+    message: str,
+    model_context: dict,
+    result,
+) -> ProviderRun:
+    safe_recommendations = [
+        {
+            "id": item.id,
+            "name": item.name,
+            "serving_label": item.serving_label,
+            "nutrition": item.nutrition.model_dump(mode="json"),
+            "reasons": item.reasons,
+        }
+        for item in result.recommendations
+    ]
+    messages = initial_provider_messages(
+        message=message,
+        model_context=model_context,
+        safe_recommendations=safe_recommendations,
+    )
+    tools = _tools_for_intent(intent)
+    executor = CoachToolExecutor(
+        db,
+        core,
+        max_calls=settings.AI_COACH_MAX_TOOL_CALLS,
+        timeout_ms=settings.AI_COACH_TOOL_TIMEOUT_MS,
+    )
+    tool_traces = []
+    input_tokens = 0
+    output_tokens = 0
+    model_response = None
+    for _ in range(settings.AI_COACH_MAX_TOOL_CALLS + 2):
+        turn = await provider.generate_coach_response(CoachProviderInput(messages=messages, tools=tools))
+        input_tokens += turn.input_tokens or 0
+        output_tokens += turn.output_tokens or 0
+        if turn.response is not None:
+            model_response = turn.response
+            break
+        if not turn.tool_calls or turn.assistant_message is None:
+            raise ValueError("Coach provider did not return a response or valid tool call")
+        messages.append(turn.assistant_message)
+        for call in turn.tool_calls:
+            execution = await executor.execute(call)
+            tool_traces.append(execution.trace)
+            messages.append(tool_result_message(execution))
+        if executor.call_count >= settings.AI_COACH_MAX_TOOL_CALLS:
+            tools = []
+    if model_response is None:
+        raise ValueError("Coach provider exhausted its tool loop")
+
+    validation = validate_and_normalize_model_response(model_response, result, core, intent)
+    retries = 0
+    while not validation.passed and retries < settings.AI_COACH_MAX_SAFETY_RETRIES:
+        retries += 1
+        messages.append(
+            {
+                "role": "system",
+                "content": "Safety validation failed. Correct the answer using only safe_recommendations. Violations: "
+                + json.dumps(validation.violations),
+            }
+        )
+        turn = await provider.generate_coach_response(CoachProviderInput(messages=messages, tools=[]))
+        input_tokens += turn.input_tokens or 0
+        output_tokens += turn.output_tokens or 0
+        if turn.response is None:
+            break
+        validation = validate_and_normalize_model_response(turn.response, result, core, intent)
+    if validation.passed:
+        response = validation.response
+        reason_codes: list[str] = []
+        if any(not trace.success for trace in tool_traces):
+            unavailable_notice = (
+                "Một phần dữ liệu chi tiết tạm thời chưa khả dụng; mình chỉ dùng dữ liệu đã xác minh còn lại. "
+                if core.locale.startswith("vi")
+                else "Some detailed data is temporarily unavailable; I used only the remaining verified context. "
+            )
+            normalized_answer = response.answer.casefold()
+            if not any(value in normalized_answer for value in ("chưa khả dụng", "chưa lấy được", "unavailable")):
+                response = response.model_copy(
+                    update={"answer": unavailable_notice + response.answer, "confidence": "low"}
+                )
+            reason_codes.append("TOOL_DATA_UNAVAILABLE")
+        return ProviderRun(
+            response=response,
+            safety_result="passed",
+            reason_codes=reason_codes,
+            safety_retry_count=retries,
+            safety_fallback_used=False,
+            tool_traces=tool_traces,
+            input_tokens=input_tokens or None,
+            output_tokens=output_tokens or None,
+        )
+    return ProviderRun(
+        response=build_safe_fallback(
+            intent=intent,
+            result=result,
+            core=core,
+            safety_failure=True,
+        ),
+        safety_result="fallback",
+        reason_codes=validation.violations or ["INVALID_PROVIDER_TURN"],
+        safety_retry_count=retries,
+        safety_fallback_used=True,
+        tool_traces=tool_traces,
+        input_tokens=input_tokens or None,
+        output_tokens=output_tokens or None,
+    )
+
+
+async def run_coach_v2(
+    *,
+    db: AsyncSession,
+    user,
+    body: CoachChatRequest,
+    state_store: CoachStateStore,
+    provider: AIProvider | None,
+    settings: Settings,
+    variant: str = "v2",
+    persist: bool = True,
+) -> CoachChatResponse:
+    started = perf_counter()
+    trace_id = str(uuid4())
+    claim: IdempotencyClaim | None = None
+    if persist and body.request_id:
+        claim = await state_store.claim_request(str(user.id), body.request_id)
+        if claim.replay is not None:
+            return claim.replay
+    try:
+        conversation = await state_store.load_conversation(str(user.id))
+        conversation, offer_profile_save = update_conversation_state(body.message, conversation)
+        intent = detect_coach_intent(body.message)
+        context_started = perf_counter()
+        core = await build_core_user_context(db, user, body.date or date.today(), conversation)
+        model_context, context_used = select_model_context(core, intent)
+        context_latency_ms = round((perf_counter() - context_started) * 1000)
+        session = _state_session(conversation)
+        result = await recommend_next_meal(
+            db,
+            user,
+            body.date or date.today(),
+            session,
+            meal_context_override=conversation.meal_context,
+        )
+
+        if intent in {"allergy_query", "profile_query"}:
+            provider_run = ProviderRun(
+                response=build_safe_fallback(intent=intent, result=result, core=core),
+                safety_result="deterministic",
+                reason_codes=["AUTHORITATIVE_DIRECT_ANSWER"],
+                safety_retry_count=0,
+                safety_fallback_used=False,
+                tool_traces=[],
+                input_tokens=None,
+                output_tokens=None,
+            )
+        elif provider is None:
+            provider_run = ProviderRun(
+                response=build_safe_fallback(
+                    intent=intent,
+                    result=result,
+                    core=core,
+                    technical_failure=True,
+                ),
+                safety_result="technical_fallback",
+                reason_codes=["PROVIDER_UNAVAILABLE"],
+                safety_retry_count=0,
+                safety_fallback_used=False,
+                tool_traces=[],
+                input_tokens=None,
+                output_tokens=None,
+            )
+        else:
+            try:
+                provider_run = await asyncio.wait_for(
+                    _provider_response(
+                        provider=provider,
+                        settings=settings,
+                        db=db,
+                        core=core,
+                        intent=intent,
+                        message=body.message,
+                        model_context=model_context,
+                        result=result,
+                    ),
+                    timeout=max(1.0, settings.AI_COACH_TOTAL_TIMEOUT_MS / 1000),
+                )
+            except Exception as exc:
+                logger.warning("coach_provider_failed", extra={"trace_id": trace_id, "error_type": type(exc).__name__})
+                provider_run = ProviderRun(
+                    response=build_safe_fallback(
+                        intent=intent,
+                        result=result,
+                        core=core,
+                        technical_failure=True,
+                    ),
+                    safety_result="technical_fallback",
+                    reason_codes=["PROVIDER_TECHNICAL_FAILURE"],
+                    safety_retry_count=0,
+                    safety_fallback_used=False,
+                    tool_traces=[],
+                    input_tokens=None,
+                    output_tokens=None,
+                )
+
+        model = provider_run.response
+        conversation.last_recommendation_ids = [
+            item.id for item in model.recommendations if item.id
+        ]
+        response = CoachChatResponse(
+            answer=model.answer,
+            result=result,
+            session=_state_session(conversation),
+            offer_profile_save=offer_profile_save,
+            recommendations=model.recommendations,
+            applied_constraints=model.applied_constraints,
+            quick_replies=model.quick_replies,
+            confidence=model.confidence,
+            disclaimer_required=model.disclaimer_required,
+        )
+        if persist:
+            await state_store.complete_turn(str(user.id), conversation, claim, response)
+        trace = CoachTrace(
+            trace_id=trace_id,
+            context_used=context_used,
+            tool_calls=provider_run.tool_traces,
+            safety_result=provider_run.safety_result,
+            reason_codes=provider_run.reason_codes,
+            applied_constraint_types=list(dict.fromkeys(item.type for item in model.applied_constraints)),
+            applied_constraint_count=len(model.applied_constraints),
+            prompt_version=settings.AI_COACH_PROMPT_VERSION,
+            context_schema_version=settings.AI_COACH_CONTEXT_SCHEMA_VERSION,
+            tool_schema_version=settings.AI_COACH_TOOL_SCHEMA_VERSION,
+            safety_rule_version=settings.AI_COACH_SAFETY_RULE_VERSION,
+            model_version=provider.model_version if provider else "deterministic-v1",
+            feature_flag_variant=variant,
+            safety_retry_count=provider_run.safety_retry_count,
+            safety_fallback_used=provider_run.safety_fallback_used,
+            total_latency_ms=round((perf_counter() - started) * 1000),
+            context_latency_ms=context_latency_ms,
+            input_tokens=provider_run.input_tokens,
+            output_tokens=provider_run.output_tokens,
+        )
+        logger.info("coach_turn_completed", extra={"coach_trace": trace.model_dump(mode="json")})
+        return response
+    except Exception:
+        await state_store.abandon_request(claim)
+        raise
