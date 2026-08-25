@@ -8,11 +8,11 @@
 | --- | --- | --- | --- | --- |
 | Email-only/generic request, 5/hour IP hash | ASGI/unit | `AUTOMATED_TESTED` | PASS | No production request |
 | JWT-only identity, generic provider error, rollback, Redis purge | ASGI/unit | `AUTOMATED_TESTED` | PASS | Supabase provider mocked |
-| Full backend + real Redis/PostgreSQL | Docker Compose | `AUTOMATED_TESTED` | `125 passed, 1 skipped` | No production/provider deletion |
+| Full backend + isolated real Redis | Local Python | `AUTOMATED_TESTED` | `129 passed` | No production/provider deletion |
 | Migration 017 | Local PostgreSQL 16 | `RUNTIME_VERIFIED` | up/down/up PASS; local head 017 | Production not migrated |
 | Mobile | Local TS/Node | `AUTOMATED_TESTED` | typecheck, i18n, theme PASS; 22/22 tests | Device destructive UAT not run |
-| Local HTTP | Compose backend | `RUNTIME_VERIFIED` | health, CORS origin, queue insert PASS | Disposable row removed |
-| Public host | `nutritionhealth.id.vn` | `RUNTIME_CHECKED` | FAIL: expired TLS; both paths 302 to root | Hosting remediation required |
+| Public HTML routes | Local Uvicorn | `RUNTIME_VERIFIED` | both paths: `GET/HEAD 200`, `text/html` | Docker image build for this patch not completed |
+| Public host | `nutritionhealth.id.vn` | `RUNTIME_CHECKED` | HTTPS valid; both paths JSON `404` from Uvicorn | Updated backend not deployed |
 
 ## Render backend compatibility evidence · 2026-08-25
 

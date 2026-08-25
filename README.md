@@ -117,7 +117,7 @@ Nếu vẫn lỗi, xem structured log `revenuecat_payment_sync_configuration_err
 | POST | /api/v1/subscriptions/checkout | Tạo Stripe checkout |
 | POST | /api/v1/subscriptions/webhook/stripe | Stripe webhook |
 
-Trang public nằm tại `docs/delete-account.html`. API base của form được cấu hình một lần qua meta `mupy-api-base-url`; production hiện trỏ tới `https://ai-nutrition-app.onrender.com/api/v1`. Backend CORS cần chứa `https://nutritionhealth.id.vn`. Migration cần triển khai là `017`; không chạy production nếu chưa có xác nhận owner.
+Trang public có nguồn tại `docs/delete-account.html`, bản đồng bộ trong Docker context tại `backend/app/static/delete-account.html`, và được FastAPI phục vụ qua `GET/HEAD /delete-account` cùng `/delete-account.html`. API base của form được cấu hình một lần qua meta `mupy-api-base-url`; production hiện trỏ tới `https://ai-nutrition-app.onrender.com/api/v1`. Backend CORS cần chứa `https://nutritionhealth.id.vn`. Migration cần triển khai là `017`; không chạy production nếu chưa có xác nhận owner.
 
 ## Roadmap
 

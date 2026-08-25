@@ -18,7 +18,10 @@
       "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#FAF7F5"
-      }
+      },
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "plugins": [
       "expo-router",
@@ -37,6 +40,9 @@
     "extra": {
       "router": {
         "origin": false
+      },
+      "eas": {
+        "projectId": "b9be0965-ff15-4ca1-9ab0-7b807bbed3b8"
       }
     }
   }

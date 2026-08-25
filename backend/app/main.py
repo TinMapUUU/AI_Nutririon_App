@@ -1,8 +1,10 @@
 from contextlib import asynccontextmanager
 import logging
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from redis.asyncio import Redis
 from app.core.config import settings
 from app.api.router import api_router
@@ -10,6 +12,7 @@ from app.services.local_model_service import LocalModelService
 from app.services.coach_provider import build_coach_provider
 
 logger = logging.getLogger(__name__)
+DELETE_ACCOUNT_PAGE = Path(__file__).resolve().parent / "static" / "delete-account.html"
 
 
 @asynccontextmanager
@@ -46,6 +49,22 @@ app.add_middleware(
 )
 
 app.include_router(api_router, prefix="/api/v1")
+
+
+@app.api_route(
+    "/delete-account",
+    methods=["GET", "HEAD"],
+    include_in_schema=False,
+    response_class=FileResponse,
+)
+@app.api_route(
+    "/delete-account.html",
+    methods=["GET", "HEAD"],
+    include_in_schema=False,
+    response_class=FileResponse,
+)
+async def delete_account_page():
+    return FileResponse(DELETE_ACCOUNT_PAGE, media_type="text/html")
 
 
 @app.get("/health")

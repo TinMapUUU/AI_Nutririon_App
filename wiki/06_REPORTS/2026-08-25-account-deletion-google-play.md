@@ -1,25 +1,24 @@
 # Báo cáo triển khai xóa tài khoản Mupy cho Google Play
 
-> 2026-08-25 · Status: PENDING_USER_TEST · Scope: web request, authenticated deletion, mobile UX, migration 017, CORS, hosting và retention · Source: current code, local PostgreSQL/Redis runtime, automated tests và kiểm tra HTTP public domain
-
-> Record: IMPLEMENTATION
+> 2026-08-25 · Record: REVIEW · Scope: web request, authenticated deletion, mobile UX, migration 017, CORS, hosting và retention · Source: current code, local runtime, automated tests và kiểm tra HTTPS public domain
 
 ## Kết luận
 
-Code xóa tài khoản đã hoàn thành và được kiểm chứng local. Web form chỉ tạo yêu cầu theo email; nó không tự xóa và luôn trả cùng một thông báo. Xóa thật chỉ đi qua `DELETE /api/v1/account`, lấy identity từ live Supabase session/JWT, không nhận `userId` làm quyết định. Migration mới là `017` nối trực tiếp `016`. Production migration, Render deploy, Render environment và web hosting chưa được thay đổi. URL Google Play `https://nutritionhealth.id.vn/delete-account` hiện **chưa sẵn sàng** vì chứng chỉ hết hạn và host đang redirect cả URL extensionless lẫn `.html` về trang chủ.
+Code xóa tài khoản và public FastAPI page đã hoàn thành, được kiểm chứng local. Web form chỉ tạo yêu cầu theo email; nó không tự xóa và luôn trả cùng một thông báo. Xóa thật chỉ đi qua `DELETE /api/v1/account`, lấy identity từ live Supabase session/JWT, không nhận `userId` làm quyết định. Migration mới là `017` nối trực tiếp `016`. Production migration, Render deploy và Render environment chưa được thay đổi. HTTPS public hiện hợp lệ và domain trỏ tới Uvicorn, nhưng bản production đang chạy chưa có route nên cả hai URL vẫn trả JSON `404`.
 
 ## File đã tạo và sửa
 
 Tạo mới:
 
 - Backend: `app/api/v1/account.py`, `app/models/account_deletion_request.py`, `app/schemas/account.py`, `app/services/account_service.py`, migration `017_account_deletion_requests.py`, `tests/test_account.py`.
+- Public hosting: `app/main.py`, `app/static/delete-account.html`, `tests/test_public_pages.py`.
 - Wiki: báo cáo hiện tại.
 
 Sửa:
 
 - Backend: `.env.example`, local `.env` (gitignored), `api/router.py`, `api/v1/auth.py`, `core/config.py`, `core/rate_limit.py`, `core/security.py`, `models/__init__.py`, `services/coach_state_service.py`.
 - Mobile: `app/settings.tsx`, `lib/api.ts`, `lib/recipe-library-storage.ts`, `stores/authStore.ts`, `stores/foodStore.ts`, locale `en/vi/settings.json`.
-- Web/runbook: `docs/index.html`, `docs/delete-account.html`, `README.md`.
+- Web/runbook: `docs/index.html`, `docs/delete-account.html` (đồng bộ với bản packaged), `README.md`.
 - Wiki owners: Overview, Release Status, Backend, API/Data/Frontend/System/Integration maps, Module/User/Test workflows, Test Matrix, Risks, Reports index và Changelog.
 
 ## 1. Phạm vi đã triển khai
@@ -64,18 +63,13 @@ Không có biến môi trường mới. Feature dùng các biến đã có: `DAT
 1. Render: thêm `https://nutritionhealth.id.vn` vào `CORS_ORIGINS`, giữ các origin hiện có, rồi redeploy.
 2. Chạy migration 017 theo bước đã xác nhận riêng; task này không tự chạy production.
 3. Deploy backend code; xác minh OPTIONS/POST từ đúng origin và không dùng email thật trong smoke test.
-4. Web: upload `docs/delete-account.html`; API base hiện là `https://ai-nutrition-app.onrender.com/api/v1`. Khi có custom API domain, chỉ đổi meta `mupy-api-base-url` sang `https://api.nutritionhealth.id.vn/api/v1`.
+4. Không cần Apache/static host riêng: backend image chứa `app/static/delete-account.html` và FastAPI phục vụ trực tiếp. API base hiện là `https://ai-nutrition-app.onrender.com/api/v1`; khi có custom API domain, chỉ đổi meta `mupy-api-base-url` sang `https://api.nutritionhealth.id.vn/api/v1` ở cả file nguồn và bản packaged.
 
 ## 6. Kiểm tra hosting `nutritionhealth.id.vn`
 
-Kiểm tra ngày 2026-08-25 cho thấy:
+Kiểm tra lại ngày 2026-08-25 cho thấy TLS được curl xác thực bình thường và response có `x-render-origin-server: uvicorn`. Cả `/delete-account` và `/delete-account.html` đều trả `404`, `Content-Type: application/json`; không còn dấu hiệu Apache redirect hoặc redirect loop.
 
-- TLS thông thường thất bại với `SEC_E_CERT_EXPIRED`;
-- bỏ kiểm tra TLS: `/` trả `200` từ Apache/PHP 7.4.33;
-- `/delete-account` trả `302 Location: https://nutritionhealth.id.vn` và `X-Robots-Tag: noindex,nofollow`;
-- `/delete-account.html` cũng trả cùng `302` về root.
-
-Vì vậy host hiện không map extensionless URL và cũng chưa phục vụ file HTML. Cần sửa/gia hạn certificate, upload file, bỏ rule redirect hiện tại cho path này, rồi cấu hình Apache rewrite nội bộ `^delete-account/?$ -> /delete-account.html`. Chỉ dùng URL Google Play sau khi HTTPS trả `200`, không redirect về root, form tải được và POST nhận `202`.
+Domain hiện trỏ trực tiếp vào FastAPI trên Render, nên không cần mapping `delete-account.html` hay rewrite ở host khác. Patch mới phục vụ cả extensionless và `.html` trực tiếp; local Uvicorn trả `200 text/html` cho `GET/HEAD` ở cả hai path. Production vẫn `404` vì patch chưa được deploy. Sau deploy phải chạy lại `curl -I` và `curl -L`; chỉ ghi nhận Google Play URL hoạt động khi response thật là `200 text/html` và form POST được xác minh.
 
 ## 7. Retention và Privacy Policy
 
@@ -92,24 +86,25 @@ Không được công bố phương án 1 là đã có cho tới khi worker, mon
 
 | Check | Kết quả | Boundary |
 | --- | --- | --- |
-| Backend full suite, PostgreSQL 16 + Redis 7 | `125 passed, 1 skipped` | Local Docker; production/provider deletion không gọi |
-| Account/auth/rate focused | `27 passed` | ASGI/unit |
+| Backend full suite + Redis 7 cô lập | `129 passed` | Local Python; production/provider deletion không gọi |
+| Public page + account focused | `12 passed` | ASGI/unit; kiểm tra đồng bộ HTML và GET/HEAD hai path |
 | Mobile TypeScript | PASS | Static |
 | Mobile Node | `22 passed` | Pure logic |
 | i18n/theme | PASS | Contract/static |
 | Migration up/down/up | PASS, current local `017` | Local DB only |
-| Local health/CORS/request | `/health` OK; CORS origin đúng; request ghi `pending`, test row đã xóa | Local runtime |
-| Production URL | BLOCKED: expired TLS + 302-to-root | Không phải deployment success |
+| Local public HTTP | Hai path `GET/HEAD 200`, `text/html; charset=utf-8` | Local Uvicorn |
+| Docker build patch hiện tại | Chưa hoàn tất; dừng khi tải dependency ML lớn | Không dùng làm deployment evidence |
+| Production URL | HTTPS hợp lệ; hai path JSON `404` từ Uvicorn | Updated backend chưa deploy |
 
 ## 9. Residual risks và release gate
 
 - Supabase deletion và PostgreSQL commit không có distributed transaction; nếu provider đã xóa nhưng DB commit hiếm khi thất bại, cần operator reconciliation bằng hashed user evidence.
 - Request queue chưa có admin workflow, notification SLA hoặc retention cleanup.
 - Client IP semantics của limiter phía sau Render proxy chưa được production-verified; smoke test phải xác nhận không gom mọi visitor vào cùng một proxy identity.
-- Render production migration/CORS/deploy và authenticated device deletion chưa được kiểm chứng.
+- Render production migration/CORS/deploy, public HTML route và authenticated device deletion chưa được kiểm chứng.
 - Privacy Policy vẫn trỏ tới data-request URL cũ và có cam kết retention chưa được code thực thi.
 
-Verdict: `PENDING_USER_TEST`; riêng Google Play deletion URL là `BLOCKED` cho tới khi production deploy, migration 017, Render CORS, TLS và Apache route đều được xác minh.
+Verdict: `PENDING_USER_TEST`; riêng Google Play deletion URL là `BLOCKED` cho tới khi production deploy, migration 017, Render CORS, public HTML response và form POST đều được xác minh.
 
 URL chính xác dự kiến dán vào Google Play Console → Data safety → Account deletion là:
 

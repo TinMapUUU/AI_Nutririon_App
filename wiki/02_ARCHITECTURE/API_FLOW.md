@@ -6,6 +6,8 @@
 
 Public flow: browser reads one `mupy-api-base-url` meta setting → posts `{email}` → Redis applies 5/hour by hashed IP → PostgreSQL upserts `account_deletion_requests` → API returns the same `202` copy regardless of account existence. It never deletes from email input.
 
+Hosting flow: FastAPI serves the packaged HTML directly for `GET/HEAD /delete-account` and `/delete-account.html`; neither route requires authentication or changes the `/api/v1` mount.
+
 Authenticated flow: mobile interceptor sends Bearer token → backend verifies the live Supabase session and extracts `sub` → Redis user state is removed → user-owned PostgreSQL rows and matching provider-event/request rows are staged for deletion → Supabase Admin user is removed → DB commit succeeds → mobile clears user-scoped storage/stores and local session. No body `userId` controls deletion.
 
 ## Structured recommendation and Coach API · 2026-08-24

@@ -4,7 +4,7 @@
 
 > 2026-08-25 · Status: PENDING_USER_TEST · Scope: Google Play account deletion across public web, authenticated mobile/backend and data cleanup · Source: current code, migration 017, local runtime/tests and public-domain HTTP probe
 
-Mupy now has two distinct paths: a public email form that only queues a verification request, and an in-app authenticated flow that deletes the JWT owner. Backend, mobile, web page and local migration are implemented and tested. Production migration/CORS/deploy are not executed. `https://nutritionhealth.id.vn/delete-account` is currently blocked by expired TLS and host redirects, so it is not yet a valid Google Play URL.
+Mupy now has two distinct paths: a public email form that only queues a verification request, and an in-app authenticated flow that deletes the JWT owner. FastAPI serves the packaged form at `GET/HEAD /delete-account` and `/delete-account.html`; local runtime and regression tests pass. Production migration/CORS/deploy are not executed. The public domain now has valid HTTPS and reaches Uvicorn, but the deployed version still returns JSON `404`, so it is not yet a valid Google Play URL.
 
 > 2026-08-24 · Status: PENDING_USER_TEST · Scope: personalized recommendation and Coach capability · Source: current backend/mobile code, migration 016 and tests
 

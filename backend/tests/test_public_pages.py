@@ -1,0 +1,31 @@
+from pathlib import Path
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+
+from app.main import app
+
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+DOCS_PAGE = REPOSITORY_ROOT / "docs" / "delete-account.html"
+PACKAGED_PAGE = REPOSITORY_ROOT / "backend" / "app" / "static" / "delete-account.html"
+
+
+def test_packaged_delete_account_page_matches_existing_docs_page():
+    assert PACKAGED_PAGE.read_bytes() == DOCS_PAGE.read_bytes()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("path", ["/delete-account", "/delete-account.html"])
+async def test_delete_account_page_supports_get_and_head(path: str):
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        get_response = await client.get(path)
+        head_response = await client.head(path)
+
+    assert get_response.status_code == 200
+    assert get_response.headers["content-type"].startswith("text/html")
+    assert "Mupy — Your AI Nutrition Coach" in get_response.text
+    assert "/account/delete-request" in get_response.text
+    assert head_response.status_code == 200
+    assert head_response.headers["content-type"].startswith("text/html")
+    assert head_response.content == b""

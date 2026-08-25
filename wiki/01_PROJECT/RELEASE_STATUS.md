@@ -8,12 +8,12 @@
 | --- | --- | --- |
 | Backend/mobile/web implementation | JWT-only delete, non-enumerating email request, real web form, two-step mobile UX | `AUTOMATED_TESTED` |
 | Migration | Local PostgreSQL up/down/up `016 ↔ 017` passed | `RUNTIME_VERIFIED_LOCAL` |
-| Regression | Backend `125 passed, 1 skipped`; mobile type/i18n/theme and 22 Node tests pass | `AUTOMATED_TESTED` |
-| Production backend | Migration 017, Render CORS/env, deployment and provider deletion not executed | `PENDING_USER_TEST` |
-| Public Google Play URL | TLS expired; `/delete-account` and `.html` return 302 to root | `BLOCKED` |
+| Regression | Backend `129 passed`; mobile type/i18n/theme and 22 Node tests pass | `AUTOMATED_TESTED` |
+| Production backend | Domain reaches Render/Uvicorn; migration 017, CORS/env update, new deployment and provider deletion not executed | `PENDING_USER_TEST` |
+| Public Google Play URL | HTTPS valid, but deployed `/delete-account` and `.html` return JSON `404` | `BLOCKED` |
 | Retention policy | Privacy Policy promises at most one month; no retention worker exists | `BLOCKED` |
 
-Do not submit the deletion URL to Google Play until HTTPS, extensionless routing, form POST, Render CORS and production migration are all verified.
+Do not submit the deletion URL to Google Play until the updated backend is deployed and extensionless HTML, form POST, Render CORS and production migration are all verified.
 
 ## Render backend compatibility gate · 2026-08-25
 

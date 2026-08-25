@@ -7,6 +7,7 @@
 - `POST /api/v1/account/delete-request` accepts only email, upserts a `pending` request without checking `users`, returns one generic `202` response and uses fail-closed Redis IP-hash limiting at 5/hour.
 - `DELETE /api/v1/account` accepts no deletion identity from the client. It remotely verifies the Supabase session, derives `sub`, purges user Redis state, deletes JWT-owned DB data and Supabase Auth, and exposes only generic failures.
 - `/auth/sync` now requires live remote Supabase verification so a stale JWT cannot recreate a deleted user mirror.
+- `backend/app/main.py` serves the existing deletion form as HTML for `GET/HEAD /delete-account` and `/delete-account.html`; `pathlib.Path` resolves the packaged `app/static/delete-account.html` independently of the process working directory.
 - CORS source/default includes `https://nutritionhealth.id.vn`; Render's environment value must still be updated and redeployed.
 - Repository migration head is `017`, directly after `016`. Production migration was not run.
 
