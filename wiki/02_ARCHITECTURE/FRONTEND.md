@@ -1,5 +1,14 @@
 # Frontend
 
+## Account deletion UI · 2026-08-25
+
+> 2026-08-25 · Status: PENDING_USER_TEST · Scope: Settings destructive flow and public deletion page · Source: current Expo/docs source and local contract checks
+
+- Settings Danger Zone opens a two-step modal, explains irreversible data deletion and separate store-subscription cancellation, disables both actions during the request, and keeps the user signed in on failure.
+- Success clears recipe-library SecureStore, Food/Usage/Subscription Zustand state and the local Supabase session, then routes to Login.
+- `docs/delete-account.html` is a real accessible form. It posts only email to `${API_BASE_URL}/account/delete-request`; the production base exists once in `mupy-api-base-url`, ready for a later custom API-domain swap.
+- Device/browser visual UAT and production web submission are pending. The target domain currently does not serve the extensionless route.
+
 ## Coach and Personalization Editor · 2026-08-24
 
 > 2026-08-24 · Status: PENDING_USER_TEST · Scope: Premium Coach and four-group editor · Source: current React Native code and mobile contract checks

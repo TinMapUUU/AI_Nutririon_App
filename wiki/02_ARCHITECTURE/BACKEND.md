@@ -1,5 +1,15 @@
 # Backend
 
+## Account deletion · 2026-08-25
+
+> 2026-08-25 · Status: PENDING_USER_TEST · Scope: request queue, authenticated hard delete, Supabase/Redis/PostgreSQL cleanup · Source: current code, migration 017 and local Docker tests
+
+- `POST /api/v1/account/delete-request` accepts only email, upserts a `pending` request without checking `users`, returns one generic `202` response and uses fail-closed Redis IP-hash limiting at 5/hour.
+- `DELETE /api/v1/account` accepts no deletion identity from the client. It remotely verifies the Supabase session, derives `sub`, purges user Redis state, deletes JWT-owned DB data and Supabase Auth, and exposes only generic failures.
+- `/auth/sync` now requires live remote Supabase verification so a stale JWT cannot recreate a deleted user mirror.
+- CORS source/default includes `https://nutritionhealth.id.vn`; Render's environment value must still be updated and redeployed.
+- Repository migration head is `017`, directly after `016`. Production migration was not run.
+
 ## Render backend compatibility · 2026-08-25
 
 > 2026-08-25 · Status: PENDING_USER_TEST · Scope: Docker startup, Render port contract and async PostgreSQL URL · Source: current patch, local Docker image/runtime, focused config test and Alembic offline execution
@@ -116,7 +126,7 @@
 - Full code-confirmed backend/mobile env-name inventory and run commands are owned by [Project Overview](../01_PROJECT/OVERVIEW.md).
 - `backend/app/core/config.py` hiện có `SUPABASE_JWT_SECRET`, `SUPABASE_SERVICE_KEY`, `REVENUECAT_API_KEY`, `REVENUECAT_WEBHOOK_SECRET` và các RevenueCat product alias settings. Không còn `AI_SCAN_FREE_LIMIT_ENABLED` hoặc `AI_SCAN_DAILY_FREE_LIMIT`.
 - `LOCAL_MODEL_CONFIDENCE_THRESHOLD` và `AI_SCAN_OPENAI_FALLBACK_ENABLED` chỉ điều khiển đường local/GPT; quota enforcement do `quota_manifest.py`/`usage_service.py`.
-- Không ghi secret/token/key value vào wiki. Repository migration head là `016`; Alembic offline đã load URL percent-encoded, còn production configuration/schema vẫn `UNKNOWN`.
+- Không ghi secret/token/key value vào wiki. Repository migration head là `017`; migration mới chỉ chạy local, còn production configuration/schema vẫn `UNKNOWN`.
 
 ## Jobs/workers
 
@@ -124,7 +134,7 @@
 
 ## Mapping đến data, integration và test
 
-- Data: current models map the ordered Alembic chain `001`–`016`; effective tables/constraints and per-revision effects are owned by [DATA_FLOW](DATA_FLOW.md).
+- Data: current models map the ordered Alembic chain `001`–`017`; effective tables/constraints and per-revision effects are owned by [DATA_FLOW](DATA_FLOW.md).
 - Integrations: Supabase Auth (`security.py`), RevenueCat REST/webhook (`payment_service.py`, `payments.py`), OpenAI/local PTH trong scan/recipes.
 - Backend evidence: AUTH-02 focused auth suite `12 passed`; Docker Compose full backend suite với real Redis `53 passed, 1 skipped`; xem [TEST_MATRIX](../04_QUALITY/TEST_MATRIX.md). Đây là automated container evidence, chưa phải Supabase production evidence.
 - SEC-01 bounded evidence: auth/AI errors được sanitize tại API boundary; recipe logs dùng 8-character user suffix và bỏ content labels. Focused security/auth `16 passed`; Docker backend `57 passed, 1 skipped`. Payment/Stripe, entitlement schema và production logging config ngoài scope.

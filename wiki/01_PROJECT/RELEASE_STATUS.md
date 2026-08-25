@@ -1,5 +1,20 @@
 # Release status
 
+## Account deletion release gate · 2026-08-25
+
+> 2026-08-25 · Status: BLOCKED · Scope: Google Play deletion URL and authenticated account deletion · Source: implementation report, local automated/runtime evidence and public host probe
+
+| Area | Evidence | Status |
+| --- | --- | --- |
+| Backend/mobile/web implementation | JWT-only delete, non-enumerating email request, real web form, two-step mobile UX | `AUTOMATED_TESTED` |
+| Migration | Local PostgreSQL up/down/up `016 ↔ 017` passed | `RUNTIME_VERIFIED_LOCAL` |
+| Regression | Backend `125 passed, 1 skipped`; mobile type/i18n/theme and 22 Node tests pass | `AUTOMATED_TESTED` |
+| Production backend | Migration 017, Render CORS/env, deployment and provider deletion not executed | `PENDING_USER_TEST` |
+| Public Google Play URL | TLS expired; `/delete-account` and `.html` return 302 to root | `BLOCKED` |
+| Retention policy | Privacy Policy promises at most one month; no retention worker exists | `BLOCKED` |
+
+Do not submit the deletion URL to Google Play until HTTPS, extensionless routing, form POST, Render CORS and production migration are all verified.
+
 ## Render backend compatibility gate · 2026-08-25
 
 > 2026-08-25 · Status: PENDING_USER_TEST · Scope: backend Docker startup and PostgreSQL configuration for Render · Source: current patch, full local regression, clean image build and two local container probes

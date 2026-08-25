@@ -256,6 +256,10 @@ export async function submitOnboarding(payload: OnboardingPayload): Promise<User
   return data;
 }
 
+export async function deleteAccount(): Promise<void> {
+  await apiClient.delete("/account");
+}
+
 export async function updateWeightGoal(payload: WeightGoalPayload): Promise<WeightGoalResponse> {
   const { data } = await apiClient.put<WeightGoalResponse>("/profile/weight-goal", payload);
   return data;

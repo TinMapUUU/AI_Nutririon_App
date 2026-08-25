@@ -1,5 +1,16 @@
 # Risks
 
+## Account deletion risks · 2026-08-25
+
+> 2026-08-25 · Status: TRIAGED · Scope: deletion release/privacy/operations · Source: current implementation, policy text and public host probe
+
+| ID | Ngày | Risk | Area | Mức độ | Mitigation | Status | Link |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| RISK-2026-025 | 2026-08-25 | Privacy Policy cam kết tối đa một tháng nhưng không có retention worker/TTL cho queue hoặc dữ liệu đủ điều kiện | Privacy/legal | High | Owner/legal chọn: triển khai 30-day worker + monitoring/test, hoặc sửa policy đúng implementation trước release | `BLOCKED` | [Report](../06_REPORTS/2026-08-25-account-deletion-google-play.md#7-retention-và-privacy-policy) |
+| RISK-2026-026 | 2026-08-25 | Public deletion domain có TLS hết hạn và redirect `/delete-account`/`.html` về root | Release/web | High | Gia hạn cert, deploy file, cấu hình Apache route nội bộ, bỏ redirect/noindex và retest HTTP 200 | `BLOCKED` | [Report](../06_REPORTS/2026-08-25-account-deletion-google-play.md#6-kiểm-tra-hosting-nutritionhealthidvn) |
+| RISK-2026-027 | 2026-08-25 | Supabase Auth delete và PostgreSQL commit không có distributed transaction; rare post-provider commit failure cần reconcile | Auth/data | High | Alert/hashed correlation + operator reconciliation; cân nhắc durable deletion job/outbox trong task riêng | `DETECTED` | [Report](../06_REPORTS/2026-08-25-account-deletion-google-play.md#9-residual-risks-và-release-gate) |
+| RISK-2026-028 | 2026-08-25 | Email request queue chưa có admin workflow, SLA hoặc cleanup; production migration/CORS chưa áp dụng | Operations/privacy | High | Chốt runbook/admin handling/retention, migrate 017 và set Render CORS theo approval | `IN_PROGRESS` | [Report](../06_REPORTS/2026-08-25-account-deletion-google-play.md) |
+
 > 2026-08-24 · Status: TRIAGED · Scope: Recommendation Engine residual health-data/privacy risks · Source: current data model, runtime evidence and explicit data limitations
 
 ## Recommendation residual risks · 2026-08-24

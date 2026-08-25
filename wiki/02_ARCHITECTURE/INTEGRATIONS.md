@@ -1,5 +1,11 @@
 # Integrations
 
+## Account deletion integration boundary · 2026-08-25
+
+> 2026-08-25 · Status: PENDING_USER_TEST · Scope: Supabase Admin delete, public CORS and external subscription records · Source: current backend/web code and local tests
+
+Supabase is the live-session authority for both account deletion and `/auth/sync`; deletion uses the server-only service key and accepts provider `404` as idempotent. PostgreSQL holds application data, while App Store/Google Play/RevenueCat records and subscription cancellation remain provider-owned. `nutritionhealth.id.vn` is an allowed source value in code/examples, but the existing Render `CORS_ORIGINS` environment must be changed manually before the public form can work.
+
 > 2026-07-29 · Status: TRIAGED · Scope: integrations P0 Supabase/RevenueCat/OpenAI · Source: user-approved P0, current code/config/migrations/checks
 
 > 2026-08-10 · Status: PENDING_USER_TEST · Scope: Supabase email confirmation, resend and password recovery redirect · Source: current mobile implementation and executed local checks

@@ -29,8 +29,10 @@ def get_rate_limiter(
     *,
     fail_closed: bool = False,
     hash_identity: bool = False,
+    unauthenticated_limit: int = UNAUTHENTICATED_LIMIT,
+    unavailable_message: str = "AI Coach is temporarily unavailable.",
 ) -> Callable[..., Awaitable[RateLimitStatus]]:
-    if not endpoint_key or limit <= 0 or window_seconds <= 0:
+    if not endpoint_key or limit <= 0 or window_seconds <= 0 or unauthenticated_limit <= 0:
         raise ValueError("Invalid rate limit configuration")
 
     async def rate_limit_dependency(
@@ -51,7 +53,7 @@ def get_rate_limiter(
         else:
             client_host = request.client.host if request.client else "unknown"
             identity = f"ip:{client_host}"
-            effective_limit = UNAUTHENTICATED_LIMIT
+            effective_limit = unauthenticated_limit
 
         if hash_identity:
             identity = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:32]
@@ -66,7 +68,7 @@ def get_rate_limiter(
             if fail_closed:
                 raise HTTPException(
                     status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                    detail={"code": "rate_limit_unavailable", "message": "AI Coach is temporarily unavailable."},
+                    detail={"code": "rate_limit_unavailable", "message": unavailable_message},
                 )
             return RateLimitStatus(remaining=effective_limit, reset_at=reset_at)
 
@@ -90,7 +92,7 @@ def get_rate_limiter(
             if fail_closed:
                 raise HTTPException(
                     status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                    detail={"code": "rate_limit_unavailable", "message": "AI Coach is temporarily unavailable."},
+                    detail={"code": "rate_limit_unavailable", "message": unavailable_message},
                 ) from exc
             return RateLimitStatus(remaining=effective_limit, reset_at=reset_at)
 

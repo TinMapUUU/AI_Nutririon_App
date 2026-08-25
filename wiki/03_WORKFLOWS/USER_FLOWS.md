@@ -1,5 +1,14 @@
 # User flows
 
+## Xóa tài khoản · 2026-08-25
+
+> 2026-08-25 · Status: PENDING_USER_TEST · Scope: signed-in deletion and signed-out request flow · Source: current mobile/web/API code and automated/local runtime evidence
+
+1. User đang đăng nhập mở Hồ sơ → Cài đặt → Vùng nguy hiểm, chọn Xóa tài khoản, đọc dữ liệu bị xóa và cảnh báo subscription, rồi xác nhận lần hai.
+2. Backend lấy user từ live JWT session, không đọc client `userId`. Nếu bất kỳ bước bắt buộc nào thất bại, app báo lỗi và giữ user đăng nhập; khi thành công, app xóa cache/session và về Login.
+3. User không đăng nhập được có thể dùng public form. Form chỉ gửi email để tạo yêu cầu xác minh; phản hồi không cho biết account có tồn tại và không tự xóa.
+4. Xóa account không hủy App Store/Google Play subscription; user thực hiện việc đó riêng trong store.
+
 > 2026-08-24 · Status: PENDING_USER_TEST · Scope: Recommendation Engine/AI Coach user flow · Source: current mobile/API implementation and automated tests
 
 ## Personalized next meal · 2026-08-24

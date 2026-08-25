@@ -102,6 +102,19 @@
   },
   "securityNote": "Th\u00f4ng tin \u0111\u0103ng nh\u1eadp \u0111\u01b0\u1ee3c b\u1ea3o v\u1ec7. T\u00ednh n\u0103ng \u0111\u1ed5i email, S\u0110T v\u00e0 m\u1eadt kh\u1ea9u s\u1ebd \u0111\u01b0\u1ee3c m\u1edf sau.",
   "signOutNote": "\u0110\u0103ng xu\u1ea5t s\u1ebd x\u00f3a phi\u00ean \u0111\u0103ng nh\u1eadp tr\u00ean thi\u1ebft b\u1ecb hi\u1ec7n t\u1ea1i.",
+  "deleteAccount": {
+    "action": "Xóa tài khoản",
+    "note": "Xóa vĩnh viễn tài khoản Mupy và dữ liệu dinh dưỡng của bạn. Hành động này không thể hoàn tác.",
+    "confirmTitle": "Xóa tài khoản của bạn?",
+    "confirmMessage": "Việc xóa tài khoản Mupy sẽ xóa vĩnh viễn hồ sơ và dữ liệu cá nhân liên quan, bao gồm lịch sử dinh dưỡng và các tùy chọn của bạn. Thao tác này không thể hoàn tác.",
+    "subscriptionWarning": "Việc xóa tài khoản không tự động hủy gói đăng ký trên App Store hoặc Google Play.",
+    "confirmAction": "Xóa tài khoản",
+    "deleting": "Đang xóa...",
+    "successTitle": "Đã xóa tài khoản",
+    "successMessage": "Tài khoản của bạn đã được xóa.",
+    "failedTitle": "Không thể xóa tài khoản",
+    "failedMessage": "Không thể xóa tài khoản. Vui lòng thử lại."
+  },
   "alerts": {
     "signOutFailedTitle": "\u0110\u0103ng xu\u1ea5t th\u1ea5t b\u1ea1i",
     "signOutFailedMessage": "Th\u1eed l\u1ea1i sau v\u00e0i gi\u00e2y."

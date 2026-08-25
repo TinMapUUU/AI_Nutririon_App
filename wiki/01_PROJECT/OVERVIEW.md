@@ -1,5 +1,11 @@
 # Tổng thể project
 
+## Account deletion capability · 2026-08-25
+
+> 2026-08-25 · Status: PENDING_USER_TEST · Scope: Google Play account deletion across public web, authenticated mobile/backend and data cleanup · Source: current code, migration 017, local runtime/tests and public-domain HTTP probe
+
+Mupy now has two distinct paths: a public email form that only queues a verification request, and an in-app authenticated flow that deletes the JWT owner. Backend, mobile, web page and local migration are implemented and tested. Production migration/CORS/deploy are not executed. `https://nutritionhealth.id.vn/delete-account` is currently blocked by expired TLS and host redirects, so it is not yet a valid Google Play URL.
+
 > 2026-08-24 · Status: PENDING_USER_TEST · Scope: personalized recommendation and Coach capability · Source: current backend/mobile code, migration 016 and tests
 
 ## Recommendation capability · 2026-08-24
@@ -45,7 +51,7 @@ The Premium nutrition flow now turns profile, diary and recent history into safe
 | Layer | CODE_CONFIRMED stack | Evidence |
 |---|---|---|
 | Backend runtime | Python 3.12, FastAPI 0.111, Uvicorn 0.30, Pydantic 2.7 | `backend/Dockerfile`, `backend/requirements.txt` |
-| Persistence | PostgreSQL 16, SQLAlchemy 2.0 async, asyncpg, Alembic 1.13 | `docker-compose.yml`, `backend/app/core/database.py`, migrations `001`–`013` |
+| Persistence | PostgreSQL 16, SQLAlchemy 2.0 async, asyncpg, Alembic 1.13 | `docker-compose.yml`, `backend/app/core/database.py`, migrations `001`–`017` |
 | Mobile | Expo 54, React Native 0.81, React 19, Expo Router 6, TypeScript 5.9, Zustand 4.5 | `mobile/package.json`, `mobile/app.json` |
 | Identity/i18n | Supabase JS 2.45, backend JWT verification, i18next/react-i18next | mobile dependencies, `security.py`, `mobile/lib/i18n.ts` |
 | AI | OpenAI client 1.30 + GPT-4o flows; Torch/Torchvision local `.pth` classifier | `ai_service.py`, `recipes.py`, `local_model_service.py`, requirements |
@@ -81,7 +87,7 @@ Chỉ ghi tên biến; không ghi hoặc xác nhận giá trị secret.
 ## Nguồn sự thật
 
 - Runtime shape: current application code and manifests.
-- Database intent: ordered Alembic migrations `001`–`013`, then current SQLAlchemy models for code alignment.
+- Database intent: ordered Alembic migrations `001`–`017`, then current SQLAlchemy models for code alignment.
 - API contract: FastAPI route decorators, Pydantic schemas and service error construction.
 - Mobile contract: Expo routes, Zustand stores, `mobile/lib/api.ts` and `mobile/types/api.ts`.
 - README is runbook evidence only; stale roadmap or historical claims are not promoted into owner pages.

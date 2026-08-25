@@ -96,6 +96,8 @@ Nếu vẫn lỗi, xem structured log `revenuecat_payment_sync_configuration_err
 | GET | /health | Health check |
 | POST | /api/v1/auth/sync | Đồng bộ user từ Supabase |
 | POST | /api/v1/auth/onboarding | Hoàn tất onboarding |
+| POST | /api/v1/account/delete-request | Tạo yêu cầu xác minh xóa bằng email; không tự xóa và không tiết lộ account tồn tại |
+| DELETE | /api/v1/account | Xóa account của live JWT session; không nhận client userId |
 | GET | /api/v1/auth/me | Lấy thông tin user |
 | GET | /api/v1/profiles/me | Lấy profile |
 | PUT | /api/v1/profiles/me | Cập nhật profile |
@@ -114,6 +116,8 @@ Nếu vẫn lỗi, xem structured log `revenuecat_payment_sync_configuration_err
 | GET | /api/v1/usage/summary | Xem quota AI của user đang đăng nhập |
 | POST | /api/v1/subscriptions/checkout | Tạo Stripe checkout |
 | POST | /api/v1/subscriptions/webhook/stripe | Stripe webhook |
+
+Trang public nằm tại `docs/delete-account.html`. API base của form được cấu hình một lần qua meta `mupy-api-base-url`; production hiện trỏ tới `https://ai-nutrition-app.onrender.com/api/v1`. Backend CORS cần chứa `https://nutritionhealth.id.vn`. Migration cần triển khai là `017`; không chạy production nếu chưa có xác nhận owner.
 
 ## Roadmap
 

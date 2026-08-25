@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     STRIPE_PREMIUM_PRICE_ID: str = ""
     STRIPE_FAMILY_PRICE_ID: str = ""
     ENVIRONMENT: str = "development"
-    CORS_ORIGINS: str = "http://localhost:3000,http://localhost:8081"
+    CORS_ORIGINS: str = "http://localhost:3000,http://localhost:8081,https://nutritionhealth.id.vn"
     AI_SCAN_OPENAI_FALLBACK_ENABLED: bool = True
     AI_COACH_PROVIDER: str = "openai"
     AI_COACH_MODEL: str = "gpt-4o-mini"

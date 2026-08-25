@@ -163,3 +163,22 @@ class CoachStateStore:
             await self.redis.delete(claim.key)
         except Exception:
             return
+
+    async def purge_user(self, user_id: str) -> None:
+        redis = self._require_redis()
+        identity_hash = self._identity_hash(user_id)
+        patterns = (
+            f"coach:v2:conversation:{identity_hash}",
+            f"coach:v2:idempotency:{identity_hash}:*",
+            f"rl:{identity_hash}:*",
+            f"rl:{user_id}:*",
+        )
+        try:
+            keys: set[str] = set()
+            for pattern in patterns:
+                async for key in redis.scan_iter(match=pattern, count=100):
+                    keys.add(key)
+            if keys:
+                await redis.unlink(*keys)
+        except Exception as exc:
+            raise CoachStateUnavailable("Account cache cleanup is unavailable") from exc

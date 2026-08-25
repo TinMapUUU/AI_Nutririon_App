@@ -52,6 +52,7 @@ type FoodState = {
   fetchRecipes: (query?: string, locale?: string) => Promise<void>;
   createRecipe: (payload: RecipeCreatePayload) => Promise<Recipe>;
   resetScan: () => void;
+  resetUserData: () => void;
   clearError: () => void;
 };
 
@@ -353,5 +354,25 @@ export const useFoodStore = create<FoodState>((set, get) => ({
   },
 
   resetScan: () => set({ scanResult: null }),
+  resetUserData: () => {
+    dailySummaryController?.abort();
+    datesWithLogsController?.abort();
+    dailySummaryController = null;
+    datesWithLogsController = null;
+    dailySummaryRequestId += 1;
+    recipesRequestId += 1;
+    set({
+      selectedDate: formatDateInput(new Date()),
+      datesWithLogs: [],
+      dailySummary: null,
+      lastFetchTime: null,
+      lastFetchDate: null,
+      recipes: [],
+      scanResult: null,
+      isLoading: false,
+      isRefreshing: false,
+      error: null,
+    });
+  },
   clearError: () => set({ error: null }),
 }));

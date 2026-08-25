@@ -19,3 +19,7 @@ export async function loadRecipeLibraryState(userId: string): Promise<RecipeLibr
 export async function saveRecipeLibraryState(userId: string, state: RecipeLibraryState): Promise<void> {
   await secureStorage.setItem(getStorageKey(userId), JSON.stringify(state));
 }
+
+export async function clearRecipeLibraryState(userId: string): Promise<void> {
+  await secureStorage.removeItem(getStorageKey(userId));
+}

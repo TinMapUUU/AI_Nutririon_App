@@ -1,5 +1,13 @@
 # API flow
 
+## Account deletion API · 2026-08-25
+
+> 2026-08-25 · Status: PENDING_USER_TEST · Scope: public request and authenticated deletion contracts · Source: routes/schemas/services and executed ASGI/local runtime tests
+
+Public flow: browser reads one `mupy-api-base-url` meta setting → posts `{email}` → Redis applies 5/hour by hashed IP → PostgreSQL upserts `account_deletion_requests` → API returns the same `202` copy regardless of account existence. It never deletes from email input.
+
+Authenticated flow: mobile interceptor sends Bearer token → backend verifies the live Supabase session and extracts `sub` → Redis user state is removed → user-owned PostgreSQL rows and matching provider-event/request rows are staged for deletion → Supabase Admin user is removed → DB commit succeeds → mobile clears user-scoped storage/stores and local session. No body `userId` controls deletion.
+
 ## Structured recommendation and Coach API · 2026-08-24
 
 > 2026-08-24 · Status: PENDING_USER_TEST · Scope: Premium next-meal/Coach contracts · Source: current route/schema/mobile caller and automated tests

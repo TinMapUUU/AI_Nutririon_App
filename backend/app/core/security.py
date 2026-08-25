@@ -1,5 +1,6 @@
 import asyncio
 import time
+from urllib.parse import quote
 
 import httpx
 from jose import JWTError, jwt
@@ -169,6 +170,25 @@ async def verify_supabase_token_remotely(token: str) -> dict:
         "email": user.get("email"),
         "user_metadata": user.get("user_metadata") or {},
     }
+
+
+async def delete_supabase_user(user_id: str) -> None:
+    if not settings.SUPABASE_URL or not settings.SUPABASE_SERVICE_KEY:
+        raise ValueError("Supabase admin API is not configured")
+
+    auth_url = settings.SUPABASE_URL.rstrip("/") + f"/auth/v1/admin/users/{quote(user_id, safe='')}"
+    headers = {
+        "apikey": settings.SUPABASE_SERVICE_KEY,
+        "Authorization": f"Bearer {settings.SUPABASE_SERVICE_KEY}",
+    }
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            response = await client.delete(auth_url, headers=headers)
+    except httpx.RequestError as exc:
+        raise ValueError("Supabase account deletion unavailable") from exc
+
+    if response.status_code not in {httpx.codes.OK, httpx.codes.NO_CONTENT, httpx.codes.NOT_FOUND}:
+        raise ValueError("Supabase account deletion failed")
 
 
 def validate_supabase_payload(payload: dict) -> None:

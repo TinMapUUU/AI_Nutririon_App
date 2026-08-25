@@ -1,5 +1,9 @@
 # Test workflow
 
+## Account deletion verification · 2026-08-25
+
+Run backend account/auth/rate tests, full Docker suite with real Redis, mobile typecheck/Node/i18n/theme gates, then migration `016 → 017 → 016 → 017` only on local PostgreSQL. Local smoke must verify health, CORS origin and one disposable queued email, then remove that test row. Production migration/deletion and real email use require separate owner approval. Hosting acceptance requires valid TLS plus HTTP 200 for `/delete-account` and a generic `202` form response; a redirect-to-root is failure.
+
 ## Render backend verification · 2026-08-25
 
 > 2026-08-25 · Status: PENDING_USER_TEST · Scope: Render-compatible backend startup and database URL configuration · Source: focused pytest, full backend suite, local Docker runtime and Alembic offline command

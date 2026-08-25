@@ -5,6 +5,7 @@ import type { Session, User as SupabaseUser } from "@supabase/supabase-js";
 
 import {
   apiClient,
+  deleteAccount as deleteAccountRequest,
   getActiveWeightGoal,
   getApiErrorMessage,
   getApiStatusCode,
@@ -14,6 +15,7 @@ import {
   updateWeightGoal as updateWeightGoalRequest,
 } from "@/lib/api";
 import { getCurrentAppLanguage, setAppLanguage } from "@/lib/i18n";
+import { clearRecipeLibraryState } from "@/lib/recipe-library-storage";
 import {
   assertSupabaseConfigured,
   clearSupabaseSessionLocally,
@@ -24,6 +26,9 @@ import {
   supabase,
 } from "@/lib/supabase";
 import type { OnboardingPayload, UserProfileUpdatePayload, UserResponse, WeightGoalPayload, WeightGoalResponse } from "@/types/api";
+import { useFoodStore } from "@/stores/foodStore";
+import { useSubscriptionStore } from "@/stores/subscriptionStore";
+import { useUsageStore } from "@/stores/usageStore";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -31,6 +36,7 @@ let authStateListenerRegistered = false;
 let backendSyncPromise: Promise<{ session: Session; user: UserResponse }> | null = null;
 let backendSyncUserId: string | null = null;
 let passwordRecoveryAuthEventInProgress = false;
+let accountDeletionInProgress = false;
 
 type AuthState = {
   session: Session | null;
@@ -52,6 +58,7 @@ type AuthState = {
   updatePassword: (password: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
+  deleteAccount: () => Promise<void>;
   syncBackend: (session: Session) => Promise<UserResponse>;
   completeOnboarding: (payload: OnboardingPayload) => Promise<WeightGoalResponse | null>;
   finishOnboarding: () => void;
@@ -474,6 +481,46 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         locale: data.locale ?? getCurrentAppLanguage(),
       });
     return data;
+  },
+
+  deleteAccount: async () => {
+    if (accountDeletionInProgress) {
+      return;
+    }
+    accountDeletionInProgress = true;
+    set({ isLoading: true, error: null });
+    try {
+      const userId = get().session?.user.id ?? get().supabaseUser?.id;
+      await deleteAccountRequest();
+
+      await Promise.allSettled([
+        userId ? clearRecipeLibraryState(userId) : Promise.resolve(),
+        useSubscriptionStore.getState().resetSubscription(),
+      ]);
+      useFoodStore.getState().resetUserData();
+      useUsageStore.getState().resetUsage();
+      try {
+        await clearSupabaseSessionLocally();
+      } catch {
+        // The server already removed the Supabase user; local auth state is cleared below.
+      }
+      backendSyncPromise = null;
+      backendSyncUserId = null;
+      set({
+        session: null,
+        supabaseUser: null,
+        backendUser: null,
+        activeWeightGoal: null,
+        weightGoalHistory: [],
+        isOnboarded: false,
+      });
+    } catch (error) {
+      set({ error: getApiErrorMessage(error) });
+      throw error;
+    } finally {
+      accountDeletionInProgress = false;
+      set({ isLoading: false });
+    }
   },
 
   completeOnboarding: async (payload) => {

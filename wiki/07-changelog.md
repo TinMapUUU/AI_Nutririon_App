@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-08-25 — Triển khai xóa tài khoản Mupy: email-only non-enumerating request queue, JWT-only hard delete qua PostgreSQL/Redis/Supabase, mobile confirmation + local cleanup, real public web form, CORS và migration 017. Backend full suite 125 pass + 1 skip; mobile gates/22 tests pass; production migration/deploy chưa chạy. Google Play URL vẫn BLOCKED do TLS hết hạn và 302 về root; Privacy Policy retention chưa khớp code.
+
 > 2026-08-24 · Status: PENDING_USER_TEST · Scope: AI Coach endpoint activation · Source: user screenshot and Docker runtime verification
 
 - 2026-08-24 — `BUG-2026-011`: AI Coach localize mã ràng buộc như `gain_muscle` thành nhãn VI/EN, giữ nguyên chuỗi tùy chỉnh; Coach 27/27, mobile 22/22 và full backend Redis 113 pass + 1 skip; chờ device UAT.

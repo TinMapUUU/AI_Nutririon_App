@@ -3,7 +3,11 @@ from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.dependencies import bearer_scheme, get_current_user
-from app.core.security import AUTHENTICATION_ERROR_DETAIL, extract_user_id, verify_supabase_token
+from app.core.security import (
+    AUTHENTICATION_ERROR_DETAIL,
+    extract_user_id,
+    verify_supabase_token_remotely as verify_supabase_token,
+)
 from app.models.user import User
 from app.schemas.user import UserResponse, OnboardingRequest, validate_phone_number
 from app.services.auth_service import get_or_create_user, complete_onboarding

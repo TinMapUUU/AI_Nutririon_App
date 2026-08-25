@@ -1,6 +1,7 @@
-import { type ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import {
   Alert,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,6 +21,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sun,
+  Trash2,
 } from "lucide-react-native";
 
 import { Button } from "@/components/ui/Button";
@@ -33,7 +35,8 @@ export default function SettingsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { i18n, t } = useTranslation(["common", "settings", "errors"]);
-  const { backendUser, signOut, isLoading, setLocale } = useAuthStore();
+  const { backendUser, deleteAccount, signOut, isLoading, setLocale } = useAuthStore();
+  const [deleteModalVisible, setDeleteModalVisible] = useState(false);
   const themeMode = useThemeStore((state) => state.mode);
   const setThemeMode = useThemeStore((state) => state.setThemeMode);
   const activeLanguage = (i18n.resolvedLanguage ?? i18n.language).slice(0, 2);
@@ -44,6 +47,23 @@ export default function SettingsScreen() {
       await signOut();
     } catch {
       Alert.alert(t("settings:alerts.signOutFailedTitle"), t("settings:alerts.signOutFailedMessage"));
+    }
+  }
+
+  async function handleDeleteAccount() {
+    try {
+      await deleteAccount();
+      setDeleteModalVisible(false);
+      Alert.alert(
+        t("settings:deleteAccount.successTitle"),
+        t("settings:deleteAccount.successMessage"),
+        [{ text: t("common:actions.close"), onPress: () => router.replace("/(auth)/login") }],
+      );
+    } catch {
+      Alert.alert(
+        t("settings:deleteAccount.failedTitle"),
+        t("settings:deleteAccount.failedMessage"),
+      );
     }
   }
 
@@ -196,8 +216,53 @@ export default function SettingsScreen() {
             title={t("common:actions.signOut")}
             variant="danger"
           />
+          <View style={styles.dangerDivider} />
+          <Text style={styles.meta}>{t("settings:deleteAccount.note")}</Text>
+          <Button
+            disabled={isLoading}
+            icon={<Trash2 color={colors.ctaText} size={18} />}
+            onPress={() => setDeleteModalVisible(true)}
+            title={t("settings:deleteAccount.action")}
+            variant="danger"
+          />
         </Card>
       </View>
+
+      <Modal
+        animationType="fade"
+        onRequestClose={() => {
+          if (!isLoading) setDeleteModalVisible(false);
+        }}
+        transparent
+        visible={deleteModalVisible}
+      >
+        <View style={styles.modalBackdrop}>
+          <View accessibilityViewIsModal style={styles.modalCard}>
+            <View style={styles.modalIcon}>
+              <Trash2 color={colors.danger} size={24} />
+            </View>
+            <Text style={styles.modalTitle}>{t("settings:deleteAccount.confirmTitle")}</Text>
+            <Text style={styles.meta}>{t("settings:deleteAccount.confirmMessage")}</Text>
+            <Text style={styles.deleteWarning}>{t("settings:deleteAccount.subscriptionWarning")}</Text>
+            <View style={styles.modalActions}>
+              <Button
+                disabled={isLoading}
+                onPress={() => setDeleteModalVisible(false)}
+                style={styles.modalButton}
+                title={t("common:actions.cancel")}
+                variant="secondary"
+              />
+              <Button
+                loading={isLoading}
+                onPress={() => void handleDeleteAccount()}
+                style={styles.modalButton}
+                title={t("settings:deleteAccount.confirmAction")}
+                variant="danger"
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -453,5 +518,52 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: typography.body,
     lineHeight: 22,
+  },
+  dangerDivider: {
+    height: 1,
+    backgroundColor: colors.border,
+  },
+  modalBackdrop: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(0,0,0,0.48)",
+    padding: spacing.xl,
+  },
+  modalCard: {
+    width: "100%",
+    maxWidth: 480,
+    gap: spacing.md,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    padding: spacing.xl,
+  },
+  modalIcon: {
+    width: 48,
+    height: 48,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceMuted,
+  },
+  modalTitle: {
+    color: colors.text,
+    fontSize: typography.heading,
+    fontWeight: "900",
+  },
+  deleteWarning: {
+    color: colors.danger,
+    fontSize: typography.caption,
+    fontWeight: "800",
+    lineHeight: 18,
+  },
+  modalActions: {
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  modalButton: {
+    flex: 1,
   },
 });

@@ -1,5 +1,11 @@
 # Module workflows
 
+> 2026-08-25 · Status: PENDING_USER_TEST · Scope: account deletion module workflow · Source: current backend/mobile/web implementation and local tests
+
+## Account deletion module · 2026-08-25
+
+Public module: `delete-account.html` central config → email-only POST → anonymous Redis limit → idempotent pending queue → non-enumerating response. Authenticated module: Settings confirmation → `authStore.deleteAccount` → JWT-only API → Redis/PostgreSQL/Supabase cleanup → user-scoped local cleanup → Login. Invariants: email never authorizes deletion; client `userId` never selects the target; subscription cancellation is separate; local cleanup never runs when server deletion fails.
+
 ## Recommendation module · 2026-08-24
 
 JWT Premium user → request-id claim/rate limit → authoritative Profile + Diary + Redis state → intent-minimized context → unresolved-constraint fail-closed → allergy/diet exclusion → next-meal target → 24 verified-macro candidates → weighted safe set → optional bounded AI tools → safety validator/retry/fallback → structured client response + redacted trace.

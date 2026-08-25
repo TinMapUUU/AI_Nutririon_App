@@ -1,5 +1,19 @@
 # Test matrix
 
+## Account deletion evidence · 2026-08-25
+
+> 2026-08-25 · Status: PENDING_USER_TEST · Scope: backend/mobile/web/migration/hosting deletion contracts · Source: commands executed on current patch
+
+| Check | Environment | Level | Result | Limitation |
+| --- | --- | --- | --- | --- |
+| Email-only/generic request, 5/hour IP hash | ASGI/unit | `AUTOMATED_TESTED` | PASS | No production request |
+| JWT-only identity, generic provider error, rollback, Redis purge | ASGI/unit | `AUTOMATED_TESTED` | PASS | Supabase provider mocked |
+| Full backend + real Redis/PostgreSQL | Docker Compose | `AUTOMATED_TESTED` | `125 passed, 1 skipped` | No production/provider deletion |
+| Migration 017 | Local PostgreSQL 16 | `RUNTIME_VERIFIED` | up/down/up PASS; local head 017 | Production not migrated |
+| Mobile | Local TS/Node | `AUTOMATED_TESTED` | typecheck, i18n, theme PASS; 22/22 tests | Device destructive UAT not run |
+| Local HTTP | Compose backend | `RUNTIME_VERIFIED` | health, CORS origin, queue insert PASS | Disposable row removed |
+| Public host | `nutritionhealth.id.vn` | `RUNTIME_CHECKED` | FAIL: expired TLS; both paths 302 to root | Hosting remediation required |
+
 ## Render backend compatibility evidence · 2026-08-25
 
 > 2026-08-25 · Status: PENDING_USER_TEST · Scope: Docker port expansion, async database URL normalization and Alembic interpolation · Source: commands executed against the local patch and clean Docker image

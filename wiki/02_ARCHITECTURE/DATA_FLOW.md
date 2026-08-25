@@ -1,5 +1,15 @@
 # Data flow
 
+## Account deletion data · 2026-08-25
+
+> 2026-08-25 · Status: PENDING_USER_TEST · Scope: deletion queue and authenticated data cleanup · Source: models, FK rules, migration 017, Redis keys and local PostgreSQL runtime
+
+- Migration `017` adds unique normalized-email queue `account_deletion_requests`; repeated public requests update one pending row and never query account existence.
+- Deleting the JWT user cascades profile, goals, logs, recipes, scans, plans, subscription, usage/quota and device rows. Matching `revenuecat_events` and request email are deleted explicitly; Redis Coach/idempotency/rate-limit user keys are purged.
+- Shared `foods` rows survive with `created_by = NULL`. External store/provider records and subscription cancellation remain outside the local delete transaction.
+- Current implementation deletes local account data immediately, but has no worker/TTL for pending request emails or a general 30-day retention mechanism. This conflicts with the current Privacy Policy and remains an open release risk.
+- Ordered migration chain now ends `016 → 017`; local upgrade, downgrade and re-upgrade passed. Production remains at an unverified revision.
+
 ## Personalization and recommendation data · 2026-08-24
 
 > 2026-08-24 · Status: PENDING_USER_TEST · Scope: migration 016 and data-driven rules · Source: Alembic runtime, ORM/schema and JSON datasets
@@ -83,7 +93,7 @@
 
 ## Validation và consistency
 
-- Ordered migration chain is linear: `001 → 002 → 003 → 004 → 005 → 006 → 007 → 008 → 009 → 010 → 011 → 012 → 013`.
+- Ordered migration chain is linear: `001 → 002 → 003 → 004 → 005 → 006 → 007 → 008 → 009 → 010 → 011 → 012 → 013 → 014 → 015 → 016 → 017`.
 - Migration `003` converts persisted timestamps across core tables to timezone-aware UTC. Diary daily reads translate the requested UTC+7 day to UTC; month aggregation uses `Asia/Ho_Chi_Minh`.
 - `user_profiles.user_id` and `subscriptions.user_id` are unique. User-owned core rows generally cascade on user delete; `foods.created_by` and `food_logs.recipe_id` use `SET NULL`.
 - `food_logs.ck_food_logs_source_xor` allows a food source, a recipe source, or the migration-defined fallback with both IDs null and `servings_logged` present.
@@ -129,8 +139,12 @@
 | `011_i18n_user_security` | `010` | Adds phone/verification/locale and `language_packs` | Identity security fields and remote i18n |
 | `012_atomic_ai_quota_reservations` | `011` | Adds recipe action enum values, subscription period start and checked/indexed reservations | Concurrent check-and-reserve lifecycle |
 | `013_recipe_localized_names` | `012` | Adds nullable original/localized/source metadata and AI/USER check | Backward-compatible locale-aware Recipe titles |
+| `014_nutrition_depth` | `013` | Adds V2 nutrition and device-session persistence | Current V2 nutrition/session foundation |
+| `015_recipe_localized_content` | `014` | Adds locale-keyed Recipe body cache | Persisted VI/EN Recipe content |
+| `016_personalization_recommendations` | `015` | Adds profile health conditions and food preferences JSONB | Recommendation personalization inputs |
+| `017_account_deletion_requests` | `016` | Adds unique normalized-email deletion request queue | Public request storage; does not authorize deletion |
 
-Repository schema intent and local PostgreSQL are at Alembic head `013`. Upgrade `012 → 013` and a Recipe ORM read were runtime verified; downgrade and production schema remain `UNKNOWN`.
+Repository schema intent and local PostgreSQL are at Alembic head `017`. Migration `017` upgrade/downgrade/re-upgrade was runtime verified locally; production schema remains `UNKNOWN`.
 
 ## Nguồn legacy được bảo toàn
 

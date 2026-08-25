@@ -102,6 +102,19 @@
   },
   "securityNote": "Sign-in details are protected. Email, phone, and password changes will be available soon.",
   "signOutNote": "Signing out removes the session from this device.",
+  "deleteAccount": {
+    "action": "Delete Account",
+    "note": "Permanently delete your Mupy account and nutrition data. This action cannot be undone.",
+    "confirmTitle": "Delete your account?",
+    "confirmMessage": "Deleting your Mupy account will permanently remove your profile and associated personal data, including your nutrition history and preferences. This action cannot be undone.",
+    "subscriptionWarning": "Deleting your account does not automatically cancel an App Store or Google Play subscription.",
+    "confirmAction": "Delete Account",
+    "deleting": "Deleting...",
+    "successTitle": "Account deleted",
+    "successMessage": "Your account has been deleted.",
+    "failedTitle": "Could not delete account",
+    "failedMessage": "We couldn't delete your account. Please try again."
+  },
   "alerts": {
     "signOutFailedTitle": "Sign-out failed",
     "signOutFailedMessage": "Try again in a few seconds."
