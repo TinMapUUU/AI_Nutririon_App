@@ -1,5 +1,14 @@
 # Backend
 
+## Render backend compatibility · 2026-08-25
+
+> 2026-08-25 · Status: PENDING_USER_TEST · Scope: Docker startup, Render port contract and async PostgreSQL URL · Source: current patch, local Docker image/runtime, focused config test and Alembic offline execution
+
+- Docker starts Uvicorn through `sh -c` plus `exec`, binds `0.0.0.0` and reads `${PORT:-8000}`. Local containers returned `/health` HTTP 200 on fallback port `8000` and injected port `8765`.
+- `Settings.DATABASE_URL` remains environment-owned and normalizes only `postgres://` or `postgresql://` to `postgresql+asyncpg://`; an existing asyncpg URL is unchanged.
+- Alembic reuses the normalized setting and doubles `%` only when placing the URL into `ConfigParser`. Offline SQL generation completed through migration `016` with percent-encoded credentials; no production database migration was run.
+- `docker-compose.yml` remains unchanged and continues to override the image command with local port `8000`. Production Render build/runtime and rollback evidence remain pending.
+
 ## Recommendation Engine + AI Coach · 2026-08-24
 
 > 2026-08-24 · Status: PENDING_USER_TEST · Scope: deterministic recommendations, conversational Coach V2 and recipe safety · Source: current services/routes, 24-case Coach suite and Docker Compose runtime
@@ -107,7 +116,7 @@
 - Full code-confirmed backend/mobile env-name inventory and run commands are owned by [Project Overview](../01_PROJECT/OVERVIEW.md).
 - `backend/app/core/config.py` hiện có `SUPABASE_JWT_SECRET`, `SUPABASE_SERVICE_KEY`, `REVENUECAT_API_KEY`, `REVENUECAT_WEBHOOK_SECRET` và các RevenueCat product alias settings. Không còn `AI_SCAN_FREE_LIMIT_ENABLED` hoặc `AI_SCAN_DAILY_FREE_LIMIT`.
 - `LOCAL_MODEL_CONFIDENCE_THRESHOLD` và `AI_SCAN_OPENAI_FALLBACK_ENABLED` chỉ điều khiển đường local/GPT; quota enforcement do `quota_manifest.py`/`usage_service.py`.
-- Không ghi secret/token/key value vào wiki. Local PostgreSQL migration head `013` và Recipe read đã được runtime verified; production configuration/schema vẫn `UNKNOWN`.
+- Không ghi secret/token/key value vào wiki. Repository migration head là `016`; Alembic offline đã load URL percent-encoded, còn production configuration/schema vẫn `UNKNOWN`.
 
 ## Jobs/workers
 
@@ -115,7 +124,7 @@
 
 ## Mapping đến data, integration và test
 
-- Data: current models map the ordered Alembic chain `001`–`013`; effective tables/constraints and per-revision effects are owned by [DATA_FLOW](DATA_FLOW.md).
+- Data: current models map the ordered Alembic chain `001`–`016`; effective tables/constraints and per-revision effects are owned by [DATA_FLOW](DATA_FLOW.md).
 - Integrations: Supabase Auth (`security.py`), RevenueCat REST/webhook (`payment_service.py`, `payments.py`), OpenAI/local PTH trong scan/recipes.
 - Backend evidence: AUTH-02 focused auth suite `12 passed`; Docker Compose full backend suite với real Redis `53 passed, 1 skipped`; xem [TEST_MATRIX](../04_QUALITY/TEST_MATRIX.md). Đây là automated container evidence, chưa phải Supabase production evidence.
 - SEC-01 bounded evidence: auth/AI errors được sanitize tại API boundary; recipe logs dùng 8-character user suffix và bỏ content labels. Focused security/auth `16 passed`; Docker backend `57 passed, 1 skipped`. Payment/Stripe, entitlement schema và production logging config ngoài scope.

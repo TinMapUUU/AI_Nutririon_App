@@ -1,5 +1,19 @@
 # Release status
 
+## Render backend compatibility gate · 2026-08-25
+
+> 2026-08-25 · Status: PENDING_USER_TEST · Scope: backend Docker startup and PostgreSQL configuration for Render · Source: current patch, full local regression, clean image build and two local container probes
+
+| Area | Evidence | Status |
+| --- | --- | --- |
+| Render port contract | Uvicorn binds `0.0.0.0`; fallback `8000` and injected `8765` both returned `/health` 200 | `RUNTIME_VERIFIED` |
+| Render PostgreSQL URL | Three schemes normalized to asyncpg; percent-encoded Alembic offline chain `001`–`016` passed | `AUTOMATED_TESTED` |
+| Backend regression | Full suite with isolated Redis 7: 117 passed | `AUTOMATED_TESTED` |
+| Production boundary | Render service, environment values, migration, health check and rollback not executed | `PENDING_USER_TEST` |
+| Build cost risk | Local image build passed but produced an approximately 3.03 GB image because current PyTorch dependencies include CUDA packages | `IN_PROGRESS` |
+
+The backend compatibility patch is locally verified, but this record does not declare the application deployed or production-ready.
+
 ## V2 implementation gate · 2026-08-20
 
 > 2026-08-20 · Status: PENDING_USER_TEST · Scope: nutrition depth, Premium insights and one-device session · Source: code, automated tests and local Docker runtime

@@ -1,5 +1,18 @@
 # Test matrix
 
+## Render backend compatibility evidence · 2026-08-25
+
+> 2026-08-25 · Status: PENDING_USER_TEST · Scope: Docker port expansion, async database URL normalization and Alembic interpolation · Source: commands executed against the local patch and clean Docker image
+
+| Check | Environment | Level | Result | Limitation |
+| --- | --- | --- | --- | --- |
+| URL normalization | Local Python and built image | `AUTOMATED_TESTED` | PASS: 3/3 URL forms | No Render database connection |
+| Full backend regression | Local Python + isolated Redis 7 | `AUTOMATED_TESTED` | PASS: 117 tests | Existing deprecation warnings retained |
+| Docker build | `python:3.12-slim`, backend context | `AUTOMATED_TESTED` | PASS: image `ai-nutrition-backend:render-check-20260825` | Image is about 3.03 GB; Render build not run |
+| Uvicorn fallback | Local Docker, no `PORT` | `RUNTIME_VERIFIED` | PASS: `0.0.0.0:8000`, `/health` 200 | Local container only |
+| Uvicorn injected port | Local Docker, `PORT=8765` | `RUNTIME_VERIFIED` | PASS: `0.0.0.0:8765`, `/health` 200 | Local container only |
+| Alembic percent URL | Built image, offline SQL generation | `AUTOMATED_TESTED` | PASS: migrations `001`–`016` loaded | No database mutation or production migration |
+
 > 2026-08-24 · Status: PENDING_USER_TEST · Scope: Recommendation Engine/AI Coach evidence · Source: local and Docker Compose commands executed 2026-08-24
 
 ## AI Coach conversational V2 evidence · 2026-08-24

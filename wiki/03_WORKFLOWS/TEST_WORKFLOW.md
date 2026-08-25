@@ -1,5 +1,14 @@
 # Test workflow
 
+## Render backend verification · 2026-08-25
+
+> 2026-08-25 · Status: PENDING_USER_TEST · Scope: Render-compatible backend startup and database URL configuration · Source: focused pytest, full backend suite, local Docker runtime and Alembic offline command
+
+- Run `python -B -m pytest tests/test_config.py -q` for the three supported PostgreSQL URL schemes.
+- Build from `backend/` with `docker build -t <tag> .`; verify `/health` once without `PORT` and once with a non-default `PORT`.
+- Run Alembic only in offline SQL mode with a non-secret percent-encoded test URL when checking interpolation. Production migration is a separate deploy step.
+- Full regression requires an isolated Redis 7 through `TEST_REDIS_URL`; the 2026-08-25 run passed all 117 backend tests.
+
 ## Recommendation/Coach verification · 2026-08-24
 
 - Focused: `test_coach_v2.py` covers all 24 required Coach cases; recommendation/personalization/V2 nutrition/profile/recipe regressions remain included.
