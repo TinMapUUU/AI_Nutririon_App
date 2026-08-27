@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,6 +17,7 @@ from app.services.device_session_service import register_or_transfer_device
 from pydantic import BaseModel, EmailStr, field_validator
 
 router = APIRouter()
+logger = logging.getLogger("uvicorn.error")
 
 
 class SyncUserRequest(BaseModel):
@@ -58,16 +61,19 @@ async def sync_user(
     x_device_id: str | None = Header(default=None, alias="X-Device-ID"),
     x_device_label: str | None = Header(default=None, alias="X-Device-Label"),
 ):
+    logger.info("AUTH_SYNC_START")
     try:
         payload = await verify_supabase_token(credentials.credentials)
         token_user_id = extract_user_id(payload)
     except ValueError as exc:
+        logger.warning("AUTH_SYNC_REJECTED reason=invalid_token")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=AUTHENTICATION_ERROR_DETAIL,
         ) from exc
 
     if token_user_id != body.supabase_uid:
+        logger.warning("AUTH_SYNC_REJECTED reason=uid_mismatch")
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Identity mismatch")
 
     verified_email = payload.get("email")
@@ -76,7 +82,10 @@ async def sync_user(
         or not verified_email
         or verified_email.casefold() != str(body.email).casefold()
     ):
+        logger.warning("AUTH_SYNC_REJECTED reason=email_mismatch")
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Identity mismatch")
+
+    logger.info("AUTH_SYNC_IDENTITY_VERIFIED")
 
     email_verified = _get_verified_boolean_claim(payload, "email_verified")
     phone_verified = (
@@ -96,16 +105,23 @@ async def sync_user(
             locale=body.locale,
         )
     except ValueError as exc:
+        logger.warning("AUTH_SYNC_REJECTED reason=identity_conflict")
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Identity mismatch") from exc
     if not x_device_id:
+        logger.warning("AUTH_SYNC_REJECTED reason=missing_device_id")
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="X-Device-ID is required")
-    await register_or_transfer_device(
-        db,
-        user_id=token_user_id,
-        device_id=x_device_id,
-        device_label=x_device_label,
-        token_payload=payload,
-    )
+    try:
+        await register_or_transfer_device(
+            db,
+            user_id=token_user_id,
+            device_id=x_device_id,
+            device_label=x_device_label,
+            token_payload=payload,
+        )
+    except HTTPException as exc:
+        logger.warning("AUTH_SYNC_REJECTED reason=device_policy status=%d", exc.status_code)
+        raise
+    logger.info("AUTH_SYNC_SUCCESS")
     return user
 
 

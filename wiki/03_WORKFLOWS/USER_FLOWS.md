@@ -1,5 +1,22 @@
 # User flows
 
+> 2026-08-26 · Status: PENDING_USER_TEST · Scope: password recovery/change and backend-sync recovery · Source: current mobile implementation and automated evidence
+
+## Account recovery and session errors · 2026-08-26
+
+```text
+Forgot password → generic email acknowledgement → deep link reset-password
+→ validate 8+ chars/confirmation → Supabase update → clear session/cache → Login
+
+Authenticated Settings → Change password → validate → Supabase update
+→ success feedback → user may logout/login with new password
+
+Recovered session → backend sync transient failure → Retry screen
+Recovered session → backend returns 401 → clear session/cache → Login
+```
+
+Các link hết hạn/đã dùng, cold-start deep links, Google callback, logout A→B và password E2E chưa được chạy trên signed production artifact; xem [UAT](../04_QUALITY/USER_ACCEPTANCE.md).
+
 ## Xóa tài khoản · 2026-08-25
 
 > 2026-08-25 · Status: PENDING_USER_TEST · Scope: signed-in deletion and signed-out request flow · Source: current mobile/web/API code and automated/local runtime evidence
@@ -97,3 +114,9 @@
 ## Nguồn legacy được bảo toàn
 
 - [Legacy business flows](../_archive/legacy-2026-07-29/04-flows.md) giữ mô tả và evidence theo thời điểm. Luồng hiện hành do trang này sở hữu; kết quả historical không được coi là UAT mới.
+
+## Auth callback/network stabilization · 2026-08-27
+
+- Signup/resend luôn gửi `emailRedirectTo` qua centralized production-safe builder; forgot-password và Google dùng cùng cơ chế, không còn localhost fallback trong production.
+- Verify-email nhận deep link thật và đổi callback thành Supabase session; lỗi backend sau provider success giữ session, cho phép retry bounded. Login không còn gộp lỗi backend thành “sai mật khẩu”.
+- Evidence: auth-flow/backend-sync tests và mobile gates PASS; Supabase redirect allow-list, email template, cold-start device và provider UAT vẫn `PENDING_USER_TEST`.

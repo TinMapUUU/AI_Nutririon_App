@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "AI Nutrition",
+    "name": "Mupy",
     "slug": "ai-nutrition",
     "scheme": "ainutrition",
     "version": "1.0.0",
@@ -20,7 +20,7 @@
         "backgroundColor": "#FAF7F5"
       },
       "permissions": [
-        "android.permission.RECORD_AUDIO"
+        "android.permission.CAMERA"
       ]
     },
     "plugins": [
@@ -30,8 +30,9 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Cho phep AI Nutrition truy cap anh bua an.",
-          "cameraPermission": "Cho phep AI Nutrition chup anh bua an."
+          "photosPermission": "Cho phep Mupy truy cap anh bua an.",
+          "cameraPermission": "Cho phep Mupy chup anh bua an.",
+          "microphonePermission": false
         }
       ],
       "expo-font",

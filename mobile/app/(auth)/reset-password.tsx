@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { colors, spacing, typography } from "@/constants/theme";
+import { getNewPasswordIssue } from "@/lib/password-validation";
 import { useAuthStore } from "@/stores/authStore";
 
 export default function ResetPasswordScreen() {
@@ -67,7 +68,12 @@ export default function ResetPasswordScreen() {
 
   async function handleUpdatePassword() {
     setFeedback(null);
-    if (password !== confirmPassword) {
+    const passwordIssue = getNewPasswordIssue(password, confirmPassword);
+    if (passwordIssue === "too_short") {
+      setFeedback(t("resetPassword.passwordTooShort"));
+      return;
+    }
+    if (passwordIssue === "mismatch") {
       setFeedback(t("resetPassword.passwordMismatch"));
       return;
     }
@@ -85,8 +91,7 @@ export default function ResetPasswordScreen() {
     }
   }
 
-  const canSubmit =
-    isRecoveryReady && password.length >= 6 && confirmPassword.length >= 6;
+  const canSubmit = isRecoveryReady && getNewPasswordIssue(password, confirmPassword) === null;
 
   return (
     <KeyboardAvoidingView

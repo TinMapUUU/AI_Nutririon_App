@@ -14,11 +14,22 @@ import {
   updateProfile,
   updateWeightGoal as updateWeightGoalRequest,
 } from "@/lib/api";
+import {
+  AUTH_REDIRECT_PATHS,
+  getUrlScheme,
+  validateAuthRedirectUrl,
+  type AuthRedirectFlow,
+} from "@/lib/auth-flow";
+import {
+  runBackendSyncWithRetry,
+  type BackendSyncDiagnostic,
+} from "@/lib/backend-sync";
 import { getCurrentAppLanguage, setAppLanguage } from "@/lib/i18n";
 import { clearRecipeLibraryState } from "@/lib/recipe-library-storage";
 import {
   assertSupabaseConfigured,
   clearSupabaseSessionLocally,
+  establishEmailVerificationSession,
   establishPasswordRecoverySession,
   getFreshSupabaseSession,
   isSupabaseConfigured,
@@ -53,9 +64,11 @@ type AuthState = {
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, name: string, phone: string) => Promise<boolean>;
   resendSignUpConfirmation: (email: string) => Promise<void>;
+  completeEmailVerification: (url: string) => Promise<void>;
   requestPasswordReset: (email: string) => Promise<void>;
   preparePasswordRecovery: (url: string | null) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
+  changePassword: (password: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
@@ -90,6 +103,51 @@ function getDisplayName(user: SupabaseUser, fallbackEmail: string): string {
   return String(metadataName || "Nutrition User");
 }
 
+function logAuthDiagnostic(marker: string, fields: Record<string, string | number | boolean | null> = {}): void {
+  const details = Object.entries(fields)
+    .map(([key, value]) => `${key}=${String(value)}`)
+    .join(" ");
+  console.info(`[auth] ${marker}${details ? ` ${details}` : ""}`);
+}
+
+function createAuthRedirectUrl(flow: AuthRedirectFlow): string {
+  const redirectUrl = validateAuthRedirectUrl(
+    Linking.createURL(AUTH_REDIRECT_PATHS[flow]),
+    __DEV__,
+  );
+  logAuthDiagnostic("REDIRECT_RESOLVED", {
+    flow,
+    scheme: getUrlScheme(redirectUrl) ?? "unknown",
+  });
+  return redirectUrl;
+}
+
+function reportBackendSyncDiagnostic(diagnostic: BackendSyncDiagnostic): void {
+  let marker: string;
+  if (diagnostic.event === "failure") {
+    marker = {
+      network: "BACKEND_NETWORK_ERROR",
+      timeout: "BACKEND_TIMEOUT",
+      backend_5xx: "BACKEND_5XX",
+      auth_401: "BACKEND_401",
+      auth_403: "BACKEND_403",
+      backend_4xx: "BACKEND_4XX",
+      unknown: "BACKEND_SYNC_FAIL",
+    }[diagnostic.failureKind ?? "unknown"];
+  } else {
+    marker = {
+      attempt: "BACKEND_SYNC_START",
+      success: "BACKEND_SYNC_SUCCESS",
+      retry: "BACKEND_SYNC_RETRY",
+    }[diagnostic.event];
+  }
+  logAuthDiagnostic(marker, {
+    attempt: diagnostic.attempt,
+    class: diagnostic.failureKind ?? "none",
+    status: diagnostic.status ?? "none",
+  });
+}
+
 async function postSyncUser(session: Session): Promise<UserResponse> {
   const payload = {
     supabase_uid: session.user.id,
@@ -101,8 +159,15 @@ async function postSyncUser(session: Session): Promise<UserResponse> {
     locale: getCurrentAppLanguage(),
   };
 
-  const { data } = await apiClient.post<UserResponse>("/auth/sync", payload);
-  return data;
+  return runBackendSyncWithRetry(
+    async () => {
+      const { data } = await apiClient.post<UserResponse>("/auth/sync", payload, {
+        timeout: 15000,
+      });
+      return data;
+    },
+    { onDiagnostic: reportBackendSyncDiagnostic },
+  );
 }
 
 async function syncUserWithFreshToken(session: Session): Promise<{ session: Session; user: UserResponse }> {
@@ -122,6 +187,17 @@ async function syncUserWithFreshToken(session: Session): Promise<{ session: Sess
       backendSyncUserId = null;
     }
   }
+}
+
+async function clearUserScopedLocalState(userId: string | null): Promise<void> {
+  useFoodStore.getState().resetUserData();
+  useUsageStore.getState().resetUsage();
+  backendSyncPromise = null;
+  backendSyncUserId = null;
+  await Promise.allSettled([
+    userId ? clearRecipeLibraryState(userId) : Promise.resolve(),
+    useSubscriptionStore.getState().resetSubscription(),
+  ]);
 }
 
 async function performBackendSync(session: Session): Promise<{ session: Session; user: UserResponse }> {
@@ -172,9 +248,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       return;
     }
 
+    let recoveredSession: Session | null = null;
     set({ isLoading: true, error: null });
     try {
       const session = await getFreshSupabaseSession();
+      recoveredSession = session;
+      logAuthDiagnostic("SESSION_RESTORE_RESULT", { hasSession: Boolean(session) });
+      logAuthDiagnostic(session ? "SESSION_READY" : "SESSION_MISSING");
       set({
         session,
         supabaseUser: session?.user ?? null,
@@ -219,14 +299,21 @@ export const useAuthStore = create<AuthState>((set, get) => ({
               void get().syncBackend(nextSession).catch((error) => {
                 if (getApiStatusCode(error) === 401) {
                   void clearSupabaseSessionLocally().catch(() => undefined);
+                  void clearUserScopedLocalState(nextSession.user.id);
+                  set({
+                    session: null,
+                    supabaseUser: null,
+                    backendUser: null,
+                    activeWeightGoal: null,
+                    weightGoalHistory: [],
+                    isOnboarded: false,
+                    error: getApiErrorMessage(error),
+                  });
+                  return;
                 }
                 set({
-                  session: null,
-                  supabaseUser: null,
-                  backendUser: null,
-                  activeWeightGoal: null,
-                  weightGoalHistory: [],
-                  isOnboarded: false,
+                  session: nextSession,
+                  supabaseUser: nextSession.user,
                   error: getApiErrorMessage(error),
                 });
               });
@@ -239,10 +326,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     } catch (error) {
       if (getApiStatusCode(error) === 401) {
         await clearSupabaseSessionLocally().catch(() => undefined);
+        await clearUserScopedLocalState(recoveredSession?.user.id ?? null);
+        recoveredSession = null;
       }
       set({
-        session: null,
-        supabaseUser: null,
+        session: recoveredSession,
+        supabaseUser: recoveredSession?.user ?? null,
         backendUser: null,
         activeWeightGoal: null,
         weightGoalHistory: [],
@@ -256,8 +345,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   signIn: async (email, password) => {
     set({ isLoading: true, error: null });
+    let providerSucceeded = false;
     try {
       assertSupabaseConfigured();
+      logAuthDiagnostic("SUPABASE_LOGIN_START");
       const { data, error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password,
@@ -268,8 +359,17 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       if (!data.session) {
         throw new Error("No session returned from Supabase.");
       }
+      providerSucceeded = true;
+      logAuthDiagnostic("SUPABASE_LOGIN_SUCCESS");
       await get().syncBackend(data.session);
     } catch (error) {
+      if (!providerSucceeded) {
+        const candidate = error as { code?: unknown; status?: unknown };
+        logAuthDiagnostic("SUPABASE_AUTH_ERROR", {
+          code: typeof candidate?.code === "string" ? candidate.code : "unknown",
+          status: typeof candidate?.status === "number" ? candidate.status : "none",
+        });
+      }
       set({ error: getApiErrorMessage(error) });
       throw error;
     } finally {
@@ -279,18 +379,25 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   signUp: async (email, password, name, phone) => {
     set({ isLoading: true, error: null });
+    let providerSucceeded = false;
     try {
       assertSupabaseConfigured();
+      logAuthDiagnostic("SUPABASE_SIGNUP_START");
+      const emailRedirectTo = createAuthRedirectUrl("emailVerification");
       const { data, error } = await supabase.auth.signUp({
         email: email.trim(),
         password,
         options: {
           data: { name: name.trim(), phone: phone.trim() },
+          emailRedirectTo,
         },
       });
       if (error) {
         throw error;
       }
+
+      providerSucceeded = true;
+      logAuthDiagnostic("SUPABASE_SIGNUP_SUCCESS", { hasSession: Boolean(data.session) });
 
       if (data.session) {
         await get().syncBackend(data.session);
@@ -299,6 +406,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
       return false;
     } catch (error) {
+      if (!providerSucceeded) {
+        const candidate = error as { code?: unknown; status?: unknown };
+        logAuthDiagnostic("SUPABASE_AUTH_ERROR", {
+          code: typeof candidate?.code === "string" ? candidate.code : "unknown",
+          status: typeof candidate?.status === "number" ? candidate.status : "none",
+        });
+      }
       set({ error: getApiErrorMessage(error) });
       throw error;
     } finally {
@@ -310,9 +424,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       assertSupabaseConfigured();
+      const emailRedirectTo = createAuthRedirectUrl("emailVerification");
       const { error } = await supabase.auth.resend({
         type: "signup",
         email: email.trim(),
+        options: { emailRedirectTo },
       });
       if (error) {
         throw error;
@@ -322,11 +438,26 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
+  completeEmailVerification: async (url) => {
+    set({ isLoading: true, error: null });
+    try {
+      assertSupabaseConfigured();
+      const session = await establishEmailVerificationSession(url);
+      set({ session, supabaseUser: session.user });
+      await get().syncBackend(session);
+    } catch (error) {
+      set({ error: getApiErrorMessage(error) });
+      throw error;
+    } finally {
+      set({ isLoading: false });
+    }
+  },
+
   requestPasswordReset: async (email) => {
     set({ isLoading: true, error: null });
     try {
       assertSupabaseConfigured();
-      const redirectTo = Linking.createURL("reset-password");
+      const redirectTo = createAuthRedirectUrl("passwordRecovery");
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
         redirectTo,
       });
@@ -362,7 +493,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         throw error;
       }
 
-      await clearSupabaseSessionLocally();
+      const userId = get().session?.user.id ?? null;
+      await clearSupabaseSessionLocally().catch(() => undefined);
+      await clearUserScopedLocalState(userId);
       set({
         session: null,
         supabaseUser: null,
@@ -377,11 +510,30 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
+  changePassword: async (password) => {
+    set({ isLoading: true, error: null });
+    try {
+      assertSupabaseConfigured();
+      if (!get().session) {
+        throw new Error("Authentication is required to change the password.");
+      }
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) {
+        throw error;
+      }
+    } catch (error) {
+      set({ error: getApiErrorMessage(error) });
+      throw error;
+    } finally {
+      set({ isLoading: false });
+    }
+  },
+
   signInWithGoogle: async () => {
     set({ isLoading: true, error: null });
     try {
       assertSupabaseConfigured();
-      const redirectTo = Linking.createURL("auth/callback");
+      const redirectTo = createAuthRedirectUrl("googleOAuth");
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
@@ -441,11 +593,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   signOut: async () => {
     set({ isLoading: true, error: null });
+    const userId = get().session?.user.id ?? get().supabaseUser?.id ?? null;
+    let signOutError: unknown = null;
     try {
       const { error } = await supabase.auth.signOut();
       if (error) {
         throw error;
       }
+    } catch (error) {
+      signOutError = error;
+      await clearSupabaseSessionLocally().catch(() => undefined);
+    } finally {
+      await clearUserScopedLocalState(userId);
       set({
         session: null,
         supabaseUser: null,
@@ -454,11 +613,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         weightGoalHistory: [],
         isOnboarded: false,
       });
-    } catch (error) {
-      set({ error: getApiErrorMessage(error) });
-      throw error;
-    } finally {
       set({ isLoading: false });
+    }
+    if (signOutError) {
+      set({ error: getApiErrorMessage(signOutError) });
     }
   },
 
@@ -493,19 +651,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const userId = get().session?.user.id ?? get().supabaseUser?.id;
       await deleteAccountRequest();
 
-      await Promise.allSettled([
-        userId ? clearRecipeLibraryState(userId) : Promise.resolve(),
-        useSubscriptionStore.getState().resetSubscription(),
-      ]);
-      useFoodStore.getState().resetUserData();
-      useUsageStore.getState().resetUsage();
+      await clearUserScopedLocalState(userId ?? null);
       try {
         await clearSupabaseSessionLocally();
       } catch {
         // The server already removed the Supabase user; local auth state is cleared below.
       }
-      backendSyncPromise = null;
-      backendSyncUserId = null;
       set({
         session: null,
         supabaseUser: null,

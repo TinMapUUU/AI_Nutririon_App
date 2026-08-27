@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 from io import BytesIO
 from pathlib import Path
@@ -8,7 +9,7 @@ from typing import Any
 
 from PIL import Image
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("uvicorn.error")
 
 MODEL_PATH = Path(__file__).resolve().parents[2] / "models" / "vn_food_classifier.pth"
 
@@ -78,6 +79,8 @@ class LocalModelService:
         self.transform: Any | None = None
         self._torch: Any | None = None
         self._loaded = False
+        self._load_attempted = False
+        self._load_lock = asyncio.Lock()
 
     @property
     def is_loaded(self) -> bool:
@@ -86,6 +89,42 @@ class LocalModelService:
     @property
     def is_available(self) -> bool:
         return self._loaded and self.model is not None and self.transform is not None
+
+    async def ensure_loaded(self) -> bool:
+        """Load the optional classifier once without blocking the event loop."""
+        if self.is_available:
+            return True
+
+        async with self._load_lock:
+            if self.is_available:
+                return True
+            if self._load_attempted:
+                return False
+
+            self._load_attempted = True
+            started_at = perf_counter()
+            logger.info("LOCAL_MODEL_WARMUP_STARTED")
+            try:
+                loaded = await asyncio.to_thread(self.load)
+            except Exception as exc:
+                logger.warning(
+                    "LOCAL_MODEL_WARMUP_FAILED error_type=%s",
+                    type(exc).__name__,
+                )
+                return False
+
+            if loaded:
+                logger.info(
+                    "LOCAL_MODEL_WARMUP_SUCCEEDED duration_ms=%d",
+                    int((perf_counter() - started_at) * 1000),
+                )
+                return True
+
+            logger.warning(
+                "LOCAL_MODEL_WARMUP_UNAVAILABLE duration_ms=%d",
+                int((perf_counter() - started_at) * 1000),
+            )
+            return False
 
     def load(self) -> bool:
         if self.is_available:

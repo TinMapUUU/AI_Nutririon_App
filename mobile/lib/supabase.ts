@@ -1,9 +1,10 @@
 import "react-native-url-polyfill/auto";
 
 import { createClient } from "@supabase/supabase-js";
-import type { Session } from "@supabase/supabase-js";
+import type { EmailOtpType, Session } from "@supabase/supabase-js";
 
 import { secureStorage } from "@/lib/storage";
+import { parseAuthCallbackParams } from "@/lib/auth-flow";
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
@@ -85,43 +86,33 @@ export async function clearSupabaseSessionLocally(): Promise<void> {
   await supabase.auth.signOut({ scope: "local" });
 }
 
-function parseAuthCallbackParams(url: string): Map<string, string> {
-  const params = new Map<string, string>();
-  const queryStart = url.indexOf("?");
-  const fragmentStart = url.indexOf("#");
-  const queryEnd = fragmentStart >= 0 ? fragmentStart : url.length;
-  const encodedSections = [
-    queryStart >= 0 ? url.slice(queryStart + 1, queryEnd) : "",
-    fragmentStart >= 0 ? url.slice(fragmentStart + 1) : "",
-  ];
-
-  for (const section of encodedSections) {
-    for (const pair of section.split("&")) {
-      if (!pair) {
-        continue;
-      }
-
-      const [encodedKey, ...encodedValueParts] = pair.split("=");
-      if (!encodedKey) {
-        continue;
-      }
-
-      const key = decodeURIComponent(encodedKey.replace(/\+/g, " "));
-      const value = decodeURIComponent(encodedValueParts.join("=").replace(/\+/g, " "));
-      params.set(key, value);
-    }
-  }
-
-  return params;
-}
-
-export async function establishPasswordRecoverySession(url: string | null): Promise<Session> {
+async function establishAuthCallbackSession(
+  url: string | null,
+  acceptedTypes: ReadonlySet<string>,
+): Promise<Session> {
   if (url) {
     const params = parseAuthCallbackParams(url);
     const callbackType = params.get("type");
 
-    if (callbackType && callbackType !== "recovery") {
-      throw new Error("Invalid password recovery link.");
+    if (params.get("error") || params.get("error_code")) {
+      throw new Error("The authentication link is invalid or has expired.");
+    }
+    if (callbackType && !acceptedTypes.has(callbackType)) {
+      throw new Error("The authentication link has the wrong purpose.");
+    }
+
+    const tokenHash = params.get("token_hash");
+    if (tokenHash && callbackType) {
+      const { data, error } = await supabase.auth.verifyOtp({
+        token_hash: tokenHash,
+        type: callbackType as EmailOtpType,
+      });
+      if (error) {
+        throw error;
+      }
+      if (data.session) {
+        return data.session;
+      }
     }
 
     const code = params.get("code");
@@ -151,5 +142,13 @@ export async function establishPasswordRecoverySession(url: string | null): Prom
     }
   }
 
-  throw new Error("Password recovery session is missing.");
+  throw new Error("Authentication callback session is missing.");
+}
+
+export async function establishPasswordRecoverySession(url: string | null): Promise<Session> {
+  return establishAuthCallbackSession(url, new Set(["recovery"]));
+}
+
+export async function establishEmailVerificationSession(url: string | null): Promise<Session> {
+  return establishAuthCallbackSession(url, new Set(["signup", "email", "email_change"]));
 }

@@ -1,5 +1,21 @@
 # Release status
 
+## Google Play Closed Testing audit · 2026-08-26
+
+> 2026-08-26 · Status: BLOCKED · Scope: signed Android release, core E2E, production API, auth, AI, Premium and deletion · Source: [full audit](../06_REPORTS/2026-08-26-google-play-closed-testing-audit.md), automated/local runtime checks and public HTTPS probes
+
+| Area | Evidence | Status |
+| --- | --- | --- |
+| Backend regression | Docker Compose + PostgreSQL + isolated real Redis: `136 passed, 2 skipped` | `AUTOMATED_TESTED` |
+| Mobile regression | TypeScript/gates PASS; Node `29/29`; Android release manifest build PASS | `AUTOMATED_TESTED` |
+| Public deletion URL | Extensionless và `.html` hiện trả `200 text/html`; exact-origin CORS PASS | `RUNTIME_VERIFIED` |
+| Production API | Custom health phục hồi sau cold start; direct Render hostname timeout 120 giây | `BLOCKED` |
+| Signed artifact / core E2E | Chưa có EAS AAB/Play install; `0/10` essential E2E hoàn tất | `BLOCKED` |
+| Migration/config/providers | Local head 017; production revision, EAS env/signing, Supabase/RevenueCat provider state chưa xác minh | `BLOCKED` |
+| Privacy/retention | Policy cam kết một tháng nhưng code không có retention worker; deployed privacy link còn hỏng | `BLOCKED` |
+
+Verdict hiện tại: `NOT READY`. Không deploy hoặc chạy migration production trong audit này. URL dự kiến cho Play Console vẫn là `https://nutritionhealth.id.vn/delete-account`, nhưng chỉ submit sau khi đóng các gate trên.
+
 ## Account deletion release gate · 2026-08-25
 
 > 2026-08-25 · Status: BLOCKED · Scope: Google Play deletion URL and authenticated account deletion · Source: implementation report, local automated/runtime evidence and public host probe
@@ -143,3 +159,15 @@ Backend JWT verification and `/auth/sync` were not changed by this feature. The 
 V1 code and local migration are implemented, but the application release remains blocked on device/UAT. No V2 capability is counted as delivered.
 
 The current Git history contains no reset/revert after the subscription mitigation commit. The later commit only changed active-subscription copy. Direct cancel-renewal CTA, app-resume cancellation refresh, expiration notification and a new subscription-management UI have no current source evidence and are not counted as implemented. See the [pre-UI rescan](../06_REPORTS/2026-08-09-pre-ui-repository-bug-rescan.md).
+
+## Production stabilization follow-up · 2026-08-27
+
+| Area | Evidence | Status |
+| --- | --- | --- |
+| Backend startup | Background local-model warm-up; app emits `APP_STARTUP_READY` before model success; CPU image build ~516.8 MB (old image ~3.03 GB) | `AUTOMATED_TESTED` / local runtime |
+| Auth/network | Central redirect builder, callback parser, bounded `/auth/sync` retry and failure classification | `AUTOMATED_TESTED`; provider/device UAT pending |
+| Local regression | Backend `139 passed, 2 skipped`; mobile `38/38`; type/i18n/theme/UI/subscription/quota PASS | `VERIFIED` local |
+| Production availability | Direct Render health timed out 3/3; custom health timed out 3/3; deletion HTML returned 200 but deployed privacy link is stale | `BLOCKED` |
+| Release gate | No deploy, production migration, EAS AAB or Play E2E in this task | `NOT_READY` |
+
+See [stabilization follow-up](../06_REPORTS/2026-08-26-google-play-closed-testing-audit.md#i-production-stabilization-follow-up--2026-08-27). No production mutation was performed.

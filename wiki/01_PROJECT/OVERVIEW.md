@@ -1,5 +1,11 @@
 # Tổng thể project
 
+> 2026-08-26 · Status: BLOCKED · Scope: Google Play Closed Testing stabilization · Source: current code, automated/local runtime evidence and production probes
+
+## Closed Testing stabilization · 2026-08-26
+
+Mupy hiện có mobile Expo/React Native, FastAPI, PostgreSQL, Redis, Supabase Auth, RevenueCat, AI Scan/Coach và account deletion. Audit local đã harden auth/session/cache, password recovery/change, profile/AI validation, production URL và Android permissions. Automated evidence PASS nhưng release vẫn `BLOCKED` bởi direct production API timeout, migration/provider/EAS state chưa xác minh và signed-artifact E2E `0/10`. Xem [full audit](../06_REPORTS/2026-08-26-google-play-closed-testing-audit.md).
+
 ## Account deletion capability · 2026-08-25
 
 > 2026-08-25 · Status: PENDING_USER_TEST · Scope: Google Play account deletion across public web, authenticated mobile/backend and data cleanup · Source: current code, migration 017, local runtime/tests and public-domain HTTP probe

@@ -1,5 +1,17 @@
 # Module workflows
 
+> 2026-08-26 · Status: PENDING_USER_TEST · Scope: auth/session/cache cleanup workflow · Source: current implementation and automated regressions
+
+## Auth/session cleanup workflow · 2026-08-26
+
+1. Refresh/recover Supabase session.
+2. Sync verified identity với backend; transient failure giữ session và cho retry, `401` mới revoke local state.
+3. Change Password giữ authenticated session sau success; recovery password change quay về login.
+4. Logout/delete luôn reset mọi user-scoped mobile store, recipe storage và subscription identity.
+5. User B chỉ được hydrate dữ liệu sau khi backend identity mới sync xong.
+
+Google OAuth giữ flow Supabase hiện có nhưng provider/client/SHA/redirect và signed-device UAT là external gate. SMS OTP không thuộc workflow hiện tại.
+
 > 2026-08-25 · Status: PENDING_USER_TEST · Scope: account deletion module workflow · Source: current backend/mobile/web implementation and local tests
 
 ## Account deletion module · 2026-08-25

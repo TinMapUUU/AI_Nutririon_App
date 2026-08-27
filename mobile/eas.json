@@ -11,7 +11,12 @@
       "distribution": "internal"
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL_PUBLIC": "https://ai-nutrition-app.onrender.com/api/v1",
+        "EXPO_PUBLIC_TERMS_OF_USE_URL": "https://tinmapuuu.github.io/ai-nutrition-legal/terms-of-use.html",
+        "EXPO_PUBLIC_PRIVACY_POLICY_URL": "https://tinmapuuu.github.io/ai-nutrition-legal/privacy-policy.html"
+      }
     }
   }
 }

@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-08-26 — Closed Testing audit sửa fail-closed AI/API, session/logout cache isolation, remote auth claims, Change Password, strict profile/scan validation, production EAS/legal config, branding và Android permissions; backend `136 passed, 2 skipped`, mobile `29/29` + gates PASS, Android manifest build PASS. Verdict vẫn `NOT READY`: direct Render timeout, migration/provider/EAS credentials và signed-artifact E2E `0/10` chưa xác minh. [Report](06_REPORTS/2026-08-26-google-play-closed-testing-audit.md).
+
 - 2026-08-25 — FastAPI phục vụ trang xóa tài khoản tại `GET/HEAD /delete-account` và `.html` từ file nằm trong Docker context; local Uvicorn trả HTML 200, backend 129 tests pass. HTTPS production đã hợp lệ nhưng bản deploy hiện vẫn JSON 404; migration 017/deploy chưa chạy và Privacy Policy retention chưa khớp code.
 
 > 2026-08-24 · Status: PENDING_USER_TEST · Scope: AI Coach endpoint activation · Source: user screenshot and Docker runtime verification
@@ -31,3 +33,5 @@
 - 2026-08-18 — `BUG-2026-009`: xử lý schema drift Recipe bằng migration PostgreSQL `012 → 013`; Alembic current, ORM read của user bị ảnh hưởng và health đều pass; UI refresh còn chờ user xác nhận.
 - 2026-08-21 — Diary liên kết vi chất từ AI scan vào từng món và tổng ngày; Premium xem đầy đủ theo khẩu phần, Free chỉ thấy khóa trong chi tiết món.
 - 2026-08-21 — Mobile API bỏ phụ thuộc IP Wi-Fi cố định: ưu tiên public HTTPS, tự nhận host Expo khi đổi LAN và giữ bridge riêng cho Android emulator.
+
+- 2026-08-27 — Production stabilization: backend chuyển Torch/model warm-up sang background one-shot có lock và `to_thread`, giữ `/health` nhẹ; mobile thêm centralized auth redirects, callback parser (PKCE/implicit/token_hash), bounded `/auth/sync` retry và diagnostic-safe errors. Local Docker `139 passed, 2 skipped`; mobile `38/38` + all contract gates PASS. Direct/custom production health vẫn timeout, không deploy/migrate production.

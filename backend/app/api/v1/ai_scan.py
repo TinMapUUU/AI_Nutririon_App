@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import uuid
 from datetime import datetime, date, timezone
@@ -116,11 +117,11 @@ async def _try_local_model_scan(
     locale: str = "vi",
 ) -> tuple[AIScanResult, ScanModel, int, int | None] | None:
     local_model = getattr(request.app.state, "local_model", None)
-    if local_model is None or not local_model.is_available:
+    if local_model is None or not await local_model.ensure_loaded():
         return None
 
     try:
-        prediction = local_model.predict(image_bytes)
+        prediction = await asyncio.to_thread(local_model.predict, image_bytes)
     except Exception as exc:
         logger.warning("local_prediction_failed", extra={"error_type": type(exc).__name__})
         return None
@@ -280,14 +281,14 @@ async def test_local_scan(request: Request, file: UploadFile = File(...)):
         raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Image too large (max 10MB)")
 
     local_model = getattr(request.app.state, "local_model", None)
-    if local_model is None or not local_model.is_available:
+    if local_model is None or not await local_model.ensure_loaded():
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=PREDICTION_UNAVAILABLE_DETAIL,
         )
 
     try:
-        return local_model.predict(image_bytes)
+        return await asyncio.to_thread(local_model.predict, image_bytes)
     except UnidentifiedImageError:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid image file")
     except RuntimeError as exc:

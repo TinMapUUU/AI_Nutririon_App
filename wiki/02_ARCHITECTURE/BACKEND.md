@@ -1,5 +1,16 @@
 # Backend
 
+> 2026-08-26 · Status: BLOCKED · Scope: auth, validation, AI scan and deletion production boundary · Source: current backend patch and Docker Compose regression
+
+## Closed Testing hardening · 2026-08-26
+
+- Supabase remote token verification trả identity/confirmation claims từ provider response; client vẫn không quyết định verified state.
+- AI scan schema reject non-finite/negative confidence, quantity, macro và micronutrient values; disabled AI provider fail closed, không sinh mock food.
+- Profile/weight-goal schema reject invalid numeric values và giữ `weekly_goal_kg = 0` hợp lệ cho maintain.
+- Account deletion architecture không đổi: public request chỉ enqueue generic response; authenticated `DELETE /account` lấy user từ JWT/session. Migration head vẫn là 017.
+
+Verification: Docker Compose PostgreSQL + isolated real Redis đạt `136 passed, 2 skipped`. Production migration/provider operations chưa thực hiện.
+
 ## Account deletion · 2026-08-25
 
 > 2026-08-25 · Status: PENDING_USER_TEST · Scope: request queue, authenticated hard delete, Supabase/Redis/PostgreSQL cleanup · Source: current code, migration 017 and local Docker tests
@@ -141,3 +152,9 @@
 - SEC-01 bounded evidence: auth/AI errors được sanitize tại API boundary; recipe logs dùng 8-character user suffix và bỏ content labels. Focused security/auth `16 passed`; Docker backend `57 passed, 1 skipped`. Payment/Stripe, entitlement schema và production logging config ngoài scope.
 - Mobile contract evidence: `npm.cmd run typecheck`, `i18n:check`, `ui:check`, `subscription:check`, `quota:check` đã pass trong phiên sync; đây là automated/static checks, không phải device/UAT evidence.
 - P1 additions are `CODE_CONFIRMED` by source inspection. No migration, backend test, provider request or runtime flow was executed for P1.
+
+## Production startup stabilization · 2026-08-27
+
+- `app.main.lifespan` khởi tạo Redis/provider rồi tạo task background cho `LocalModelService.ensure_loaded()`, phát `APP_STARTUP_READY` và yield ngay; shutdown hủy task an toàn trước khi đóng dependency.
+- `ensure_loaded()` có `asyncio.Lock`, one-shot attempt và chạy Torch `load()` ngoài event loop; AI scan/recipe chạy prediction qua `asyncio.to_thread`. Khi model không khả dụng, route giữ fail-closed hiện hành.
+- `/health` không phụ thuộc model/OpenAI/DB business. Local runtime chứng minh startup complete trước warm-up success; production Render chưa deploy/probe ổn định.

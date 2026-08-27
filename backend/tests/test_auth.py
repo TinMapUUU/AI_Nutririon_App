@@ -95,6 +95,45 @@ async def test_verify_supabase_token_falls_back_to_remote_when_local_rejects(mon
 
 
 @pytest.mark.asyncio
+async def test_remote_verification_maps_confirmed_identity_claims(monkeypatch):
+    monkeypatch.setattr(security.settings, "SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setattr(security.settings, "SUPABASE_SERVICE_KEY", "service-key")
+
+    class FakeResponse:
+        status_code = 200
+
+        @staticmethod
+        def json():
+            return {
+                "id": "user-verified",
+                "email": "verified@example.com",
+                "phone": "+84912345678",
+                "email_confirmed_at": "2026-08-25T00:00:00Z",
+                "phone_confirmed_at": None,
+                "user_metadata": {"name": "Verified User"},
+            }
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        async def get(self, *_args, **_kwargs):
+            return FakeResponse()
+
+    monkeypatch.setattr(security.httpx, "AsyncClient", lambda **_kwargs: FakeClient())
+
+    payload = await security.verify_supabase_token_remotely("verified-token")
+
+    assert payload["sub"] == "user-verified"
+    assert payload["phone"] == "+84912345678"
+    assert payload["email_verified"] is True
+    assert payload["phone_verified"] is False
+
+
+@pytest.mark.asyncio
 async def test_verify_supabase_token_uses_es256_jwks(monkeypatch):
     supabase_url = "https://example.supabase.co"
     key_id = "test-es256-key"

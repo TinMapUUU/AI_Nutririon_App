@@ -28,21 +28,21 @@ def mask_phone_number(value: str | None) -> str | None:
 
 
 class UserProfileCreate(BaseModel):
-    height_cm: Optional[float] = None
-    weight_kg: Optional[float] = None
-    target_weight_kg: Optional[float] = None
+    height_cm: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
+    weight_kg: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
+    target_weight_kg: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
     target_date: Optional[date] = None
-    weekly_goal_kg: Optional[float] = None
+    weekly_goal_kg: Optional[float] = Field(default=None, ge=0, allow_inf_nan=False)
     goal: Optional[UserGoal] = None
     activity_level: Optional[ActivityLevel] = None
     activity_type: Optional[list[ActivityType]] = None
     sessions_per_week: Optional[int] = Field(default=None, ge=1, le=7)
     minutes_per_session: Optional[WorkoutMinutes] = None
     workout_style: Optional[WorkoutStyle] = None
-    daily_calorie_goal: Optional[int] = None
-    daily_protein_goal_g: Optional[int] = None
-    daily_carbs_goal_g: Optional[int] = None
-    daily_fat_goal_g: Optional[int] = None
+    daily_calorie_goal: Optional[int] = Field(default=None, ge=0)
+    daily_protein_goal_g: Optional[int] = Field(default=None, ge=0)
+    daily_carbs_goal_g: Optional[int] = Field(default=None, ge=0)
+    daily_fat_goal_g: Optional[int] = Field(default=None, ge=0)
     cuisine_preferences: Optional[list[str]] = Field(default=None, max_length=12)
     dietary_preferences: Optional[list[str]] = Field(default=None, max_length=20)
     allergies: Optional[list[str]] = Field(default=None, max_length=30)
@@ -71,7 +71,7 @@ class UserProfileResponse(UserProfileCreate):
 
 class UserCreate(BaseModel):
     email: EmailStr
-    name: str
+    name: str = Field(min_length=2, max_length=100)
     phone: str
     age: Optional[int] = Field(default=None, ge=10, le=100)
     gender: Optional[Gender] = None
@@ -107,15 +107,15 @@ class UserResponse(BaseModel):
 
 
 class OnboardingRequest(BaseModel):
-    name: str
+    name: str = Field(min_length=2, max_length=100)
     phone: Optional[str] = None
     age: Optional[int] = Field(default=None, ge=10, le=100)
     gender: Optional[Gender] = None
-    height_cm: Optional[float] = None
-    weight_kg: Optional[float] = None
-    target_weight_kg: Optional[float] = None
+    height_cm: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
+    weight_kg: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
+    target_weight_kg: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
     target_date: Optional[date] = None
-    weekly_goal_kg: Optional[float] = None
+    weekly_goal_kg: Optional[float] = Field(default=None, ge=0, allow_inf_nan=False)
     goal: Optional[UserGoal] = None
     activity_level: Optional[ActivityLevel] = None
     activity_type: Optional[list[ActivityType]] = None
@@ -135,11 +135,11 @@ class UserProfileUpdate(UserProfileCreate):
 
 
 class WeightGoalRequest(BaseModel):
-    height_cm: Optional[float] = None
-    weight_kg: float
-    target_weight_kg: Optional[float] = None
+    height_cm: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
+    weight_kg: float = Field(gt=0, allow_inf_nan=False)
+    target_weight_kg: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
     target_date: Optional[date] = None
-    weekly_goal_kg: Optional[float] = None
+    weekly_goal_kg: Optional[float] = Field(default=None, ge=0, allow_inf_nan=False)
     goal: UserGoal
     activity_level: ActivityLevel
     activity_type: Optional[list[ActivityType]] = None
@@ -149,9 +149,9 @@ class WeightGoalRequest(BaseModel):
 
 
 class DeadlineValidationRequest(BaseModel):
-    current_weight_kg: float
-    target_weight_kg: float
-    weekly_goal_kg: float
+    current_weight_kg: float = Field(gt=0, allow_inf_nan=False)
+    target_weight_kg: float = Field(gt=0, allow_inf_nan=False)
+    weekly_goal_kg: float = Field(ge=0, allow_inf_nan=False)
     deadline_date: date
     goal: UserGoal
 

@@ -18,11 +18,12 @@ import { Input } from "@/components/ui/Input";
 import { colors, spacing, typography } from "@/constants/theme";
 import { useAuthStore } from "@/stores/authStore";
 import { getApiErrorCode } from "@/lib/api";
+import { isBackendSyncFailure } from "@/lib/backend-sync";
 
 export default function LoginScreen() {
   const router = useRouter();
   const { t } = useTranslation(["auth", "common"]);
-  const { clearError, signIn, signInWithGoogle, isLoading, error } = useAuthStore();
+  const { clearError, signIn, signInWithGoogle, isLoading } = useAuthStore();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
@@ -43,6 +44,13 @@ export default function LoginScreen() {
           pathname: "/(auth)/verify-email",
           params: { email: email.trim(), reason: "login" },
         });
+        return;
+      }
+      if (isBackendSyncFailure(caughtError)) {
+        Alert.alert(
+          t("auth:login.alerts.backendUnavailableTitle"),
+          t("auth:login.alerts.backendUnavailableMessage"),
+        );
         return;
       }
       Alert.alert(t("auth:login.alerts.emailFailedTitle"), t("auth:login.alerts.emailFailedMessage"));
@@ -90,7 +98,6 @@ export default function LoginScreen() {
           <Link href="/(auth)/forgot-password" style={styles.forgotPasswordLink}>
             {t("auth:login.forgotPassword")}
           </Link>
-          {error ? <Text style={styles.error}>{error}</Text> : null}
           <Button disabled={!canSubmit} loading={isLoading} onPress={handleEmailLogin} title={t("auth:login.submit")} />
           <Button
             icon={<Chrome color={colors.text} size={18} />}
@@ -144,11 +151,6 @@ const styles = StyleSheet.create({
   },
   form: {
     gap: spacing.md,
-  },
-  error: {
-    color: colors.danger,
-    fontSize: typography.caption,
-    fontWeight: "700",
   },
   footer: {
     color: colors.textMuted,

@@ -120,7 +120,7 @@
     "currentWeight": "Cân nặng hiện tại: {{value}}kg",
     "deadlineTooSoonMessage": "Chọn ngày muộn hơn để giữ tốc độ thay đổi cân nặng an toàn.",
     "deadlineTooSoonTitle": "Hạn mục tiêu quá gấp",
-    "developmentBuildRequiredMessage": "Expo Go chỉ dùng để xem trước giao diện. Để test mua gói, hãy mở AI Nutrition bằng EAS Development Build.",
+    "developmentBuildRequiredMessage": "Expo Go chỉ dùng để xem trước giao diện. Để test mua gói, hãy mở Mupy bằng EAS Development Build.",
     "developmentBuildRequiredTitle": "Cần Development Build",
     "invalidHeight": "Nhập chiều cao từ 100 đến 250cm.",
     "invalidValueTitle": "Giá trị không hợp lệ",

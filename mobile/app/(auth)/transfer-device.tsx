@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { colors, spacing, typography } from "@/constants/theme";
+import { AUTH_REDIRECT_PATHS, validateAuthRedirectUrl } from "@/lib/auth-flow";
 import { supabase } from "@/lib/supabase";
 import { useAuthStore } from "@/stores/authStore";
 
@@ -43,7 +44,10 @@ export default function TransferDeviceScreen() {
     setLoading(true);
     setError(null);
     try {
-      const redirectTo = Linking.createURL("transfer-device", { queryParams: { email } });
+      const redirectTo = validateAuthRedirectUrl(
+        Linking.createURL(AUTH_REDIRECT_PATHS.deviceTransfer, { queryParams: { email } }),
+        __DEV__,
+      );
       const { error: otpError } = await supabase.auth.signInWithOtp({
         email,
         options: { emailRedirectTo: redirectTo, shouldCreateUser: false },

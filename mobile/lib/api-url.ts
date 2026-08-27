@@ -71,10 +71,35 @@ export function resolveApiBaseUrl({
 
   // A public HTTPS endpoint is the only option that can work across unrelated
   // Wi-Fi/mobile networks, so it has explicit highest priority when configured.
-  if (configuredPublicUrl) return configuredPublicUrl;
+  if (configuredPublicUrl) {
+    const publicHost = getHostname(configuredPublicUrl);
+    if (
+      !isDev &&
+      (!configuredPublicUrl.startsWith("https://") ||
+        isLoopbackHost(publicHost) ||
+        isPrivateIPv4(publicHost))
+    ) {
+      throw new Error("Production API URL must be public HTTPS.");
+    }
+    return configuredPublicUrl;
+  }
 
   if (platform === "web") {
     return configuredWebUrl ?? `http://localhost:${DEFAULT_API_PORT}${DEFAULT_API_PATH}`;
+  }
+
+  if (!isDev) {
+    const releaseUrl = configuredNativeUrl ?? configuredWebUrl;
+    const releaseHost = getHostname(releaseUrl ?? undefined);
+    if (
+      !releaseUrl ||
+      !releaseUrl.startsWith("https://") ||
+      isLoopbackHost(releaseHost) ||
+      isPrivateIPv4(releaseHost)
+    ) {
+      throw new Error("Production API URL is missing or is not public HTTPS.");
+    }
+    return releaseUrl;
   }
 
   if (configuredNativeUrl) {

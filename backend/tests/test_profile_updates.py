@@ -1,6 +1,7 @@
 from datetime import date
 
 import pytest
+from pydantic import ValidationError
 
 from app.api.v1.profile import preview_weight_goal_recommendation
 from app.api.v1.profiles import update_my_profile
@@ -99,3 +100,26 @@ async def test_recommendation_preview_is_non_mutating() -> None:
     assert recommendation.daily_calorie_goal > 0
     assert db.flush_count == 0
     assert profile.daily_calorie_goal == 1800
+
+
+@pytest.mark.parametrize("invalid_weight", [-1, 0, float("nan"), float("inf")])
+def test_weight_goal_rejects_non_positive_or_non_finite_weight(invalid_weight: float) -> None:
+    with pytest.raises(ValidationError):
+        WeightGoalRequest(
+            weight_kg=invalid_weight,
+            goal="maintain",
+            activity_level="moderate",
+        )
+
+
+def test_profile_update_rejects_negative_nutrition_targets() -> None:
+    with pytest.raises(ValidationError):
+        UserProfileUpdate(weight_kg=-10)
+    with pytest.raises(ValidationError):
+        UserProfileUpdate(daily_calorie_goal=-1)
+
+
+def test_maintain_profile_allows_zero_weekly_goal() -> None:
+    payload = UserProfileUpdate(weekly_goal_kg=0)
+
+    assert payload.weekly_goal_kg == 0

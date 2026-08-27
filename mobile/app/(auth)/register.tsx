@@ -14,12 +14,13 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { colors, spacing, typography } from "@/constants/theme";
+import { getNewPasswordIssue } from "@/lib/password-validation";
 import { useAuthStore } from "@/stores/authStore";
 
 export default function RegisterScreen() {
   const router = useRouter();
   const { t } = useTranslation("auth");
-  const { signUp, isLoading, error } = useAuthStore();
+  const { signUp, isLoading } = useAuthStore();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -30,7 +31,7 @@ export default function RegisterScreen() {
     name.trim().length >= 2 &&
     email.includes("@") &&
     validatePhone(phone) &&
-    password.length >= 6;
+    getNewPasswordIssue(password) === null;
 
   async function handleRegister() {
     if (!phone.trim()) {
@@ -94,7 +95,6 @@ export default function RegisterScreen() {
             secureTextEntry
             value={password}
           />
-          {error ? <Text style={styles.error}>{error}</Text> : null}
           <Button disabled={!canSubmit} loading={isLoading} onPress={handleRegister} title={t("register.submit")} />
         </Card>
 

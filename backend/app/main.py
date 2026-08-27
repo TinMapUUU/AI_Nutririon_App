@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 import logging
 from pathlib import Path
@@ -11,7 +12,7 @@ from app.api.router import api_router
 from app.services.local_model_service import LocalModelService
 from app.services.coach_provider import build_coach_provider
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("uvicorn.error")
 DELETE_ACCOUNT_PAGE = Path(__file__).resolve().parent / "static" / "delete-account.html"
 
 
@@ -20,13 +21,17 @@ async def lifespan(app: FastAPI):
     app.state.redis = Redis.from_url(settings.REDIS_URL, decode_responses=True)
     app.state.local_model = LocalModelService()
     app.state.coach_provider = build_coach_provider(settings)
-    try:
-        app.state.local_model.load()
-    except Exception as exc:
-        logger.warning("Local food classifier disabled: %s", exc)
+    local_model_warmup = asyncio.create_task(
+        app.state.local_model.ensure_loaded(),
+        name="local-model-warmup",
+    )
+    logger.info("APP_STARTUP_READY local_model_warmup=background")
     try:
         yield
     finally:
+        if not local_model_warmup.done():
+            local_model_warmup.cancel()
+        await asyncio.gather(local_model_warmup, return_exceptions=True)
         if app.state.coach_provider is not None:
             await app.state.coach_provider.aclose()
         await app.state.redis.aclose()

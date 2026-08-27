@@ -1,21 +1,51 @@
-from pydantic import BaseModel, ConfigDict
+import math
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 
 
 class AIScanResult(BaseModel):
-    food_name: str
-    food_name_vi: Optional[str] = None
-    confidence: float
-    estimated_quantity_g: float
-    serving_size_g: Optional[float] = None
-    calories_per_100g: float
-    protein_g: float
-    carbs_g: float
-    fat_g: float
+    food_name: str = Field(min_length=1, max_length=200)
+    food_name_vi: Optional[str] = Field(default=None, max_length=200)
+    confidence: float = Field(ge=0, le=1, allow_inf_nan=False)
+    estimated_quantity_g: float = Field(gt=0, allow_inf_nan=False)
+    serving_size_g: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
+    calories_per_100g: float = Field(ge=0, allow_inf_nan=False)
+    protein_g: float = Field(ge=0, allow_inf_nan=False)
+    carbs_g: float = Field(ge=0, allow_inf_nan=False)
+    fat_g: float = Field(ge=0, allow_inf_nan=False)
     vitamins: dict | None = None
     minerals: dict | None = None
-    alternatives: list[dict] = []
+    alternatives: list[dict] = Field(default_factory=list, max_length=10)
+
+    @field_validator("vitamins", "minerals")
+    @classmethod
+    def validate_micronutrients(cls, value: dict | None) -> dict | None:
+        if value is None:
+            return None
+        for amount in value.values():
+            if amount is None:
+                continue
+            if isinstance(amount, bool) or not isinstance(amount, (int, float)):
+                raise ValueError("Micronutrient values must be numeric or null")
+            if not math.isfinite(float(amount)) or amount < 0:
+                raise ValueError("Micronutrient values must be finite and non-negative")
+        return value
+
+    @field_validator("alternatives")
+    @classmethod
+    def validate_alternatives(cls, value: list[dict]) -> list[dict]:
+        for alternative in value:
+            confidence = alternative.get("confidence")
+            if confidence is not None and (
+                isinstance(confidence, bool)
+                or not isinstance(confidence, (int, float))
+                or not math.isfinite(float(confidence))
+                or not 0 <= confidence <= 1
+            ):
+                raise ValueError("Alternative confidence must be between 0 and 1")
+        return value
 
 
 class AIScanResponse(BaseModel):
@@ -32,9 +62,9 @@ class AIScanResponse(BaseModel):
 
 
 class ConfirmScanRequest(BaseModel):
-    scan_id: str
+    scan_id: str = Field(min_length=1, max_length=100)
     food_id: Optional[str] = None
-    quantity_g: float
-    meal_type: str
+    quantity_g: float = Field(gt=0, allow_inf_nan=False)
+    meal_type: Literal["breakfast", "lunch", "dinner", "snack"]
     logged_at: Optional[datetime] = None
     create_log: bool = True

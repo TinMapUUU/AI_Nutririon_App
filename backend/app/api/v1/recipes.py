@@ -1,3 +1,4 @@
+import asyncio
 import json
 import ipaddress
 import logging
@@ -1035,11 +1036,11 @@ async def try_identify_recipe_with_local_model(
     image_bytes: bytes,
 ) -> tuple[FoodDatabaseVN, float, list[str], int] | None:
     local_model = getattr(request.app.state, "local_model", None)
-    if local_model is None or not local_model.is_available:
+    if local_model is None or not await local_model.ensure_loaded():
         return None
 
     try:
-        prediction = local_model.predict(image_bytes)
+        prediction = await asyncio.to_thread(local_model.predict, image_bytes)
     except Exception as exc:
         logger.warning(
             "recipe_local_prediction_failed",

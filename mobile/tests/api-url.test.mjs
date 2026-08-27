@@ -51,3 +51,25 @@ test("native development falls back to the detected Expo host", () => {
     "http://10.10.0.24:8000/api/v1",
   );
 });
+
+test("a native production build fails closed instead of using localhost", () => {
+  assert.throws(
+    () => resolveApiBaseUrl({
+      platform: "android",
+      isDev: false,
+      webUrl: "http://localhost:8000/api/v1",
+    }),
+    /public HTTPS/,
+  );
+});
+
+test("a native production build accepts the configured Render API", () => {
+  assert.equal(
+    resolveApiBaseUrl({
+      platform: "android",
+      isDev: false,
+      publicUrl: "https://ai-nutrition-app.onrender.com/api/v1",
+    }),
+    "https://ai-nutrition-app.onrender.com/api/v1",
+  );
+});

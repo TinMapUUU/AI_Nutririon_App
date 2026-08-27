@@ -100,7 +100,20 @@
     "changePassword": "\u0110\u1ed5i m\u1eadt kh\u1ea9u",
     "comingSoon": "S\u1eafp ra m\u1eaft"
   },
-  "securityNote": "Th\u00f4ng tin \u0111\u0103ng nh\u1eadp \u0111\u01b0\u1ee3c b\u1ea3o v\u1ec7. T\u00ednh n\u0103ng \u0111\u1ed5i email, S\u0110T v\u00e0 m\u1eadt kh\u1ea9u s\u1ebd \u0111\u01b0\u1ee3c m\u1edf sau.",
+  "changePassword": {
+    "title": "\u0110\u1ed5i m\u1eadt kh\u1ea9u",
+    "subtitle": "Ch\u1ecdn m\u1eadt kh\u1ea9u m\u1edbi cho t\u00e0i kho\u1ea3n Mupy \u0111ang \u0111\u0103ng nh\u1eadp.",
+    "newPassword": "M\u1eadt kh\u1ea9u m\u1edbi",
+    "confirmPassword": "X\u00e1c nh\u1eadn m\u1eadt kh\u1ea9u m\u1edbi",
+    "placeholder": "T\u1ed1i thi\u1ec3u 8 k\u00fd t\u1ef1",
+    "too_short": "H\u00e3y d\u00f9ng \u00edt nh\u1ea5t 8 k\u00fd t\u1ef1.",
+    "mismatch": "M\u1eadt kh\u1ea9u x\u00e1c nh\u1eadn kh\u00f4ng kh\u1edbp.",
+    "submit": "C\u1eadp nh\u1eadt m\u1eadt kh\u1ea9u",
+    "successTitle": "\u0110\u00e3 c\u1eadp nh\u1eadt m\u1eadt kh\u1ea9u",
+    "successMessage": "M\u1eadt kh\u1ea9u c\u1ee7a b\u1ea1n \u0111\u00e3 \u0111\u01b0\u1ee3c thay \u0111\u1ed5i.",
+    "failed": "Kh\u00f4ng th\u1ec3 \u0111\u1ed5i m\u1eadt kh\u1ea9u. Vui l\u00f2ng th\u1eed l\u1ea1i."
+  },
+  "securityNote": "Th\u00f4ng tin \u0111\u0103ng nh\u1eadp \u0111\u01b0\u1ee3c b\u1ea3o v\u1ec7. B\u1ea1n c\u00f3 th\u1ec3 \u0111\u1ed5i m\u1eadt kh\u1ea9u t\u1ea1i \u0111\u00e2y; \u0111\u1ed5i email v\u00e0 S\u0110T ch\u01b0a \u0111\u01b0\u1ee3c h\u1ed7 tr\u1ee3.",
   "signOutNote": "\u0110\u0103ng xu\u1ea5t s\u1ebd x\u00f3a phi\u00ean \u0111\u0103ng nh\u1eadp tr\u00ean thi\u1ebft b\u1ecb hi\u1ec7n t\u1ea1i.",
   "deleteAccount": {
     "action": "Xóa tài khoản",

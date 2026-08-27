@@ -1,5 +1,17 @@
 # Frontend
 
+> 2026-08-26 · Status: PENDING_USER_TEST · Scope: auth recovery, cache isolation and Android release UI · Source: current mobile patch, static gates and merged manifest
+
+## Auth/release stabilization · 2026-08-26
+
+- Settings mở root Stack route `change-password`; màn hình dùng safe area, keyboard avoidance, design tokens, 8-char/confirm validation, loading và localized feedback.
+- Tabs không còn spinner vô hạn khi Supabase session có nhưng backend sync lỗi; hiển thị retry state và giữ session với lỗi không phải 401.
+- Logout/delete/recovery clear Food, Usage, Recipe Library, Subscription và sync state theo user để tránh cross-account cache bleed.
+- Login/register không render raw provider exception; production settings bỏ localhost demo.
+- Android native manifest giữ Camera và loại audio/storage/overlay permission dư thừa. Merged release manifest không có dev-menu entry.
+
+Device UX/deep-link/provider acceptance vẫn `PENDING_USER_TEST`.
+
 ## Account deletion UI · 2026-08-25
 
 > 2026-08-25 · Status: PENDING_USER_TEST · Scope: Settings destructive flow and public deletion page · Source: current Expo/docs source and local contract checks
@@ -190,3 +202,9 @@
 | Global mobile theme/navigation | No backend contract change | `typecheck`, `i18n:check`, `ui:check`, `subscription:check`, `quota:check` PASS; Android `:app:processDebugResources` PASS; device visual UAT pending |
 
 Các PASS nêu trên là P0 automated/static evidence đã ghi trong Test Matrix. P1 chỉ source-inspected và không chuyển thành `VERIFIED`, UAT hoặc production evidence.
+
+## Auth callback và backend availability · 2026-08-27
+
+- `mobile/lib/auth-flow.ts` là nguồn duy nhất cho path redirect (`verify-email`, `reset-password`, `auth/callback`, `transfer-device`) và từ chối scheme ngoài `ainutrition` ở production.
+- `mobile/lib/supabase.ts` đổi callback thành session thật qua `exchangeCodeForSession`, `setSession` hoặc `verifyOtp(token_hash)`; callback thiếu/sai/hết hạn hiển thị trạng thái an toàn.
+- Verify-email có trạng thái đang xác minh, backend pending và retry; login phân biệt provider error với backend sync failure. Đây là local implementation evidence, chưa phải email/device/provider UAT.

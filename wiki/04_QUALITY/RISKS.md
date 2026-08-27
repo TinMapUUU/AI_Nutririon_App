@@ -1,5 +1,16 @@
 # Risks
 
+## Closed Testing residual risks · 2026-08-26
+
+> 2026-08-26 · Status: BLOCKED · Scope: production network, signed build, providers, dependency and privacy gates · Source: current audit and runtime evidence
+
+| ID | Ngày | Risk | Area | Mức độ | Mitigation | Status | Link |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| RISK-2026-029 | 2026-08-26 | Direct Render API hostname dùng bởi mobile/form timeout 120 giây; custom domain chỉ phục hồi sau cold start | Production/network | Critical | Điều tra Render/DNS/routing; chỉ đổi centralized API base sau owner approval; probe từ thiết bị/mạng thật | `BLOCKED` | [Audit](../06_REPORTS/2026-08-26-google-play-closed-testing-audit.md#f-remaining-blockers) |
+| RISK-2026-030 | 2026-08-26 | Chưa có signed EAS AAB/Play install và essential E2E hiện `0/10` | Release/UAT | Critical | Build bằng production profile/remote credentials, cài từ test track và chạy đủ 10 scenario với test accounts | `BLOCKED` | [Audit](../06_REPORTS/2026-08-26-google-play-closed-testing-audit.md#essential-e2e) |
+| RISK-2026-031 | 2026-08-26 | Production migration 017, EAS env, Supabase providers và RevenueCat Android products chưa có runtime evidence | Config/integration | High | Verify SET/MISSING không lộ secret; migrate chỉ sau approval; sandbox purchase/restore/webhook UAT | `BLOCKED` | [Audit](../06_REPORTS/2026-08-26-google-play-closed-testing-audit.md#f-remaining-blockers) |
+| RISK-2026-032 | 2026-08-26 | Expo/Metro dependency tree còn 23 npm advisories; non-breaking fixes đã hết, force sẽ nâng Expo 57 | Supply chain | High | Không force major; theo dõi SDK-compatible upstream patches, rerun audit và threat-model build-time exposure | `IN_PROGRESS` | [Audit](../06_REPORTS/2026-08-26-google-play-closed-testing-audit.md#f-remaining-blockers) |
+
 ## Account deletion risks · 2026-08-25
 
 > 2026-08-25 · Status: TRIAGED · Scope: deletion release/privacy/operations · Source: current implementation, policy text and public host probe
@@ -7,9 +18,16 @@
 | ID | Ngày | Risk | Area | Mức độ | Mitigation | Status | Link |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | RISK-2026-025 | 2026-08-25 | Privacy Policy cam kết tối đa một tháng nhưng không có retention worker/TTL cho queue hoặc dữ liệu đủ điều kiện | Privacy/legal | High | Owner/legal chọn: triển khai 30-day worker + monitoring/test, hoặc sửa policy đúng implementation trước release | `BLOCKED` | [Report](../06_REPORTS/2026-08-25-account-deletion-google-play.md#7-retention-và-privacy-policy) |
-| RISK-2026-026 | 2026-08-25 | Public deletion domain có TLS hết hạn và redirect `/delete-account`/`.html` về root | Release/web | High | Gia hạn cert, deploy file, cấu hình Apache route nội bộ, bỏ redirect/noindex và retest HTTP 200 | `BLOCKED` | [Report](../06_REPORTS/2026-08-25-account-deletion-google-play.md#6-kiểm-tra-hosting-nutritionhealthidvn) |
+| RISK-2026-026 | 2026-08-25 | Public deletion page từng 404; hiện routes/CORS đã hoạt động nhưng deployed privacy link còn 404 và form trỏ direct Render đang timeout | Release/web | High | Deploy local legal-link fix; ổn định/đổi centralized API base theo approval; test form bằng test account | `IN_PROGRESS` | [Current audit](../06_REPORTS/2026-08-26-google-play-closed-testing-audit.md#f-remaining-blockers) |
 | RISK-2026-027 | 2026-08-25 | Supabase Auth delete và PostgreSQL commit không có distributed transaction; rare post-provider commit failure cần reconcile | Auth/data | High | Alert/hashed correlation + operator reconciliation; cân nhắc durable deletion job/outbox trong task riêng | `DETECTED` | [Report](../06_REPORTS/2026-08-25-account-deletion-google-play.md#9-residual-risks-và-release-gate) |
-| RISK-2026-028 | 2026-08-25 | Email request queue chưa có admin workflow, SLA hoặc cleanup; production migration/CORS chưa áp dụng | Operations/privacy | High | Chốt runbook/admin handling/retention, migrate 017 và set Render CORS theo approval | `IN_PROGRESS` | [Report](../06_REPORTS/2026-08-25-account-deletion-google-play.md) |
+| RISK-2026-028 | 2026-08-25 | Email request queue chưa có admin workflow, SLA hoặc cleanup; production migration chưa xác minh | Operations/privacy | High | Chốt runbook/admin handling/retention; verify revision và migrate 017 chỉ theo approval. CORS exact origin đã runtime-verified 2026-08-26 | `IN_PROGRESS` | [Current audit](../06_REPORTS/2026-08-26-google-play-closed-testing-audit.md) |
+
+## Production stabilization follow-up · 2026-08-27
+
+| ID | Ngày | Risk | Area | Mức độ | Mitigation | Status | Link |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| RISK-2026-033 | 2026-08-27 | Direct Render và custom `/health` đều timeout trong probe mới; deletion HTML 200 không chứng minh API POST usable | Production/network | Critical | Owner kiểm tra Render service/health-check path/logs, cold-start và deployment; không đổi base URL hoặc service trong task này | `BLOCKED` | [Stabilization follow-up](../06_REPORTS/2026-08-26-google-play-closed-testing-audit.md#i-production-stabilization-follow-up--2026-08-27) |
+| RISK-2026-034 | 2026-08-27 | Source đã sửa privacy URL nhưng deployed deletion page còn relative link và chưa xác minh CORS/POST production | Release/web/privacy | High | Deploy sau approval; GET/HEAD/OPTIONS và POST bằng test account; chốt retention-policy/code trước Google Play | `BLOCKED` | [Stabilization follow-up](../06_REPORTS/2026-08-26-google-play-closed-testing-audit.md#i-production-stabilization-follow-up--2026-08-27) |
 
 > 2026-08-24 · Status: TRIAGED · Scope: Recommendation Engine residual health-data/privacy risks · Source: current data model, runtime evidence and explicit data limitations
 

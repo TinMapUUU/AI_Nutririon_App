@@ -154,14 +154,26 @@ function normalizeErrorMessage(value: unknown): string | null {
   return null;
 }
 
+function findAxiosError(error: unknown): unknown {
+  let current = error;
+  const seen = new Set<unknown>();
+  for (let depth = 0; depth < 4 && current && !seen.has(current); depth += 1) {
+    if (axios.isAxiosError(current)) return current;
+    seen.add(current);
+    current = typeof current === "object" ? (current as { cause?: unknown }).cause : null;
+  }
+  return error;
+}
+
 export function getApiErrorMessage(error: unknown): string {
-  if (axios.isAxiosError(error)) {
-    if (!error.response && (error.code === "ERR_NETWORK" || /network request failed|failed to fetch/i.test(error.message))) {
+  const apiError = findAxiosError(error);
+  if (axios.isAxiosError(apiError)) {
+    if (!apiError.response && (apiError.code === "ERR_NETWORK" || /network request failed|failed to fetch/i.test(apiError.message))) {
       return __DEV__ ? `${NETWORK_ERROR_MESSAGE} (${API_BASE_URL})` : NETWORK_ERROR_MESSAGE;
     }
     return (
-      normalizeErrorMessage(error.response?.data) ??
-      normalizeErrorMessage(error.message) ??
+      normalizeErrorMessage(apiError.response?.data) ??
+      normalizeErrorMessage(apiError.message) ??
       DEFAULT_API_ERROR_MESSAGE
     );
   }
@@ -177,12 +189,14 @@ export function getApiErrorMessage(error: unknown): string {
 }
 
 export function getApiStatusCode(error: unknown): number | null {
-  return axios.isAxiosError(error) ? error.response?.status ?? null : null;
+  const apiError = findAxiosError(error);
+  return axios.isAxiosError(apiError) ? apiError.response?.status ?? null : null;
 }
 
 export function getApiErrorCode(error: unknown): string | null {
-  if (!axios.isAxiosError(error)) return null;
-  const data = error.response?.data as { detail?: { error?: unknown } } | undefined;
+  const apiError = findAxiosError(error);
+  if (!axios.isAxiosError(apiError)) return null;
+  const data = apiError.response?.data as { detail?: { error?: unknown } } | undefined;
   return typeof data?.detail?.error === "string" ? data.detail.error : null;
 }
 

@@ -1,19 +1,48 @@
+import { useState } from "react";
 import { Redirect, Tabs } from "expo-router";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { BookOpen, CalendarDays, Camera, Home, UserRound } from "lucide-react-native";
 
-import { colors, radius } from "@/constants/theme";
+import { Button } from "@/components/ui/Button";
+import { colors, radius, spacing, typography } from "@/constants/theme";
 import { useAuthStore } from "@/stores/authStore";
 
 export default function TabsLayout() {
-  const { t } = useTranslation("common");
-  const { backendUser, initialized, isOnboarded, session } = useAuthStore();
+  const { t } = useTranslation(["common", "errors"]);
+  const { backendUser, initialized, isOnboarded, session, syncBackend } = useAuthStore();
+  const [syncing, setSyncing] = useState(false);
 
-  if (!initialized || (session && !backendUser)) {
+  if (!initialized) {
     return (
       <View style={styles.loading}>
         <ActivityIndicator color={colors.primary} size="large" />
+      </View>
+    );
+  }
+
+  if (session && !backendUser) {
+    const currentSession = session;
+    async function retrySync() {
+      setSyncing(true);
+      try {
+        await syncBackend(currentSession);
+      } catch {
+        // Keep the recovery state visible without exposing a raw backend error.
+      } finally {
+        setSyncing(false);
+      }
+    }
+
+    return (
+      <View style={styles.syncError}>
+        <Text style={styles.syncTitle}>{t("common:appName")}</Text>
+        <Text style={styles.syncMessage}>{t("errors:default")}</Text>
+        <Button
+          loading={syncing}
+          onPress={() => void retrySync()}
+          title={t("common:actions.retry")}
+        />
       </View>
     );
   }
@@ -100,5 +129,25 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: colors.background,
+  },
+  syncError: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.md,
+    backgroundColor: colors.background,
+    padding: spacing.xl,
+  },
+  syncTitle: {
+    color: colors.text,
+    fontSize: typography.heading,
+    fontWeight: "900",
+    textAlign: "center",
+  },
+  syncMessage: {
+    color: colors.textMuted,
+    fontSize: typography.body,
+    lineHeight: 22,
+    textAlign: "center",
   },
 });

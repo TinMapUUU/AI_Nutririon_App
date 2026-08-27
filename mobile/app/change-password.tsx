@@ -1,0 +1,118 @@
+import { useState } from "react";
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { ArrowLeft } from "lucide-react-native";
+import { useRouter } from "expo-router";
+import { useTranslation } from "react-i18next";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Input } from "@/components/ui/Input";
+import { colors, spacing, typography } from "@/constants/theme";
+import { getNewPasswordIssue } from "@/lib/password-validation";
+import { useAuthStore } from "@/stores/authStore";
+
+export default function ChangePasswordScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { t } = useTranslation(["settings", "common"]);
+  const { changePassword, isLoading } = useAuthStore();
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const passwordIssue = getNewPasswordIssue(password, confirmation);
+
+  async function handleSubmit() {
+    if (passwordIssue) {
+      setFeedback(t(`settings:changePassword.${passwordIssue}`));
+      return;
+    }
+    setFeedback(null);
+    try {
+      await changePassword(password);
+      Alert.alert(
+        t("settings:changePassword.successTitle"),
+        t("settings:changePassword.successMessage"),
+        [{ text: t("common:actions.close"), onPress: () => router.back() }],
+      );
+    } catch {
+      setFeedback(t("settings:changePassword.failed"));
+    }
+  }
+
+  return (
+    <KeyboardAvoidingView
+      behavior={Platform.select({ ios: "padding", android: undefined })}
+      style={styles.container}
+    >
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingBottom: Math.max(insets.bottom, spacing.xl),
+            paddingTop: Math.max(insets.top, spacing.lg),
+          },
+        ]}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.header}>
+          <Button
+            icon={<ArrowLeft color={colors.text} size={18} />}
+            onPress={() => router.back()}
+            title={t("common:actions.back")}
+            variant="ghost"
+            style={styles.backButton}
+          />
+          <Text style={styles.title}>{t("settings:changePassword.title")}</Text>
+          <Text style={styles.subtitle}>{t("settings:changePassword.subtitle")}</Text>
+        </View>
+        <Card style={styles.form}>
+          <Input
+            autoCapitalize="none"
+            autoComplete="new-password"
+            label={t("settings:changePassword.newPassword")}
+            onChangeText={setPassword}
+            placeholder={t("settings:changePassword.placeholder")}
+            secureTextEntry
+            value={password}
+          />
+          <Input
+            autoCapitalize="none"
+            autoComplete="new-password"
+            label={t("settings:changePassword.confirmPassword")}
+            onChangeText={setConfirmation}
+            placeholder={t("settings:changePassword.placeholder")}
+            secureTextEntry
+            value={confirmation}
+          />
+          {feedback ? <Text style={styles.error}>{feedback}</Text> : null}
+          <Button
+            disabled={passwordIssue !== null}
+            loading={isLoading}
+            onPress={() => void handleSubmit()}
+            title={t("settings:changePassword.submit")}
+          />
+        </Card>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
+  content: { flexGrow: 1, paddingHorizontal: spacing.xl, gap: spacing.lg },
+  header: { gap: spacing.sm },
+  backButton: { alignSelf: "flex-start", paddingHorizontal: 0 },
+  title: { color: colors.text, fontSize: typography.title, fontWeight: "900" },
+  subtitle: { color: colors.textMuted, fontSize: typography.body, lineHeight: 22 },
+  form: { gap: spacing.md },
+  error: { color: colors.danger, fontSize: typography.caption, fontWeight: "800" },
+});

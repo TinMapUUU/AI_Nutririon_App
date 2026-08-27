@@ -1,5 +1,7 @@
 # AI Nutrition App — Wiki Index
 
+> 2026-08-26 · Status: BLOCKED · Scope: Google Play Closed Testing audit · Source: [release audit](06_REPORTS/2026-08-26-google-play-closed-testing-audit.md) and synchronized owner pages
+
 > 2026-08-24 · Status: PENDING_USER_TEST · Scope: Recommendation Engine/AI Coach owner synchronization · Source: current owner pages, implementation report and automated evidence
 
 > 2026-07-29 · Status: TRIAGED · Scope: project-wide migration/review with P0–P2 owner sync · Source: code, config, migrations 001–012, tests, canonical owners and preserved legacy sources

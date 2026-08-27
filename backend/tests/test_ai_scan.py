@@ -2,8 +2,10 @@ import json
 from types import SimpleNamespace
 
 import pytest
+from pydantic import ValidationError
 
 from app.services import ai_service
+from app.schemas.ai_scan import AIScanResult
 
 
 @pytest.mark.asyncio
@@ -57,3 +59,35 @@ async def test_gpt_scan_prompt_and_result_include_micronutrients(monkeypatch):
     assert result.vitamins == response_payload["vitamins"]
     assert result.minerals == response_payload["minerals"]
     assert result.vitamins["vitamin_a_mcg"] is None
+
+
+@pytest.mark.asyncio
+async def test_disabled_ai_scan_fails_closed_instead_of_returning_mock_food(monkeypatch):
+    monkeypatch.setattr(ai_service.settings, "AI_SCAN_OPENAI_FALLBACK_ENABLED", False)
+
+    with pytest.raises(RuntimeError, match="disabled"):
+        await ai_service.analyze_food_image("data:image/jpeg;base64,test")
+
+
+def test_ai_scan_result_rejects_negative_or_non_finite_nutrition():
+    with pytest.raises(ValidationError):
+        AIScanResult(
+            food_name="Invalid",
+            confidence=0.8,
+            estimated_quantity_g=100,
+            calories_per_100g=-1,
+            protein_g=10,
+            carbs_g=10,
+            fat_g=5,
+        )
+
+    with pytest.raises(ValidationError):
+        AIScanResult(
+            food_name="Invalid",
+            confidence=float("nan"),
+            estimated_quantity_g=100,
+            calories_per_100g=100,
+            protein_g=10,
+            carbs_g=10,
+            fat_g=5,
+        )

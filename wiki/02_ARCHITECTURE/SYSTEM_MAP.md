@@ -1,5 +1,21 @@
 # Kiến trúc hệ thống
 
+> 2026-08-26 · Status: BLOCKED · Scope: production release verification boundary · Source: system inspection, local build and HTTPS probes
+
+## Release verification boundary · 2026-08-26
+
+```text
+Mupy Android (EAS production config)
+  → direct Render API base (currently timeout in audit environment)
+  → FastAPI / PostgreSQL / Redis / Supabase / RevenueCat / AI provider
+
+Public deletion custom domain
+  → same FastAPI routes (health, HTML and CORS verified)
+  → form still targets direct Render API base
+```
+
+Local code/build evidence không thay thế EAS signing, Play installation, production migrations hay provider E2E. Current verdict và external gates nằm tại [Release Status](../01_PROJECT/RELEASE_STATUS.md).
+
 ## Account deletion path · 2026-08-25
 
 Public web → CORS-protected FastAPI request endpoint → Redis IP-hash limiter → PostgreSQL request queue. Authenticated mobile → live Supabase token verification → Redis cleanup + PostgreSQL FK deletion + Supabase Admin deletion → device-local cache/session cleanup. App Store/Google Play/RevenueCat subscription cancellation remains a separate user/provider action.

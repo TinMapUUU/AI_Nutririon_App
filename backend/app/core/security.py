@@ -168,6 +168,9 @@ async def verify_supabase_token_remotely(token: str) -> dict:
     return {
         "sub": user_id,
         "email": user.get("email"),
+        "phone": user.get("phone"),
+        "email_verified": bool(user.get("email_confirmed_at")),
+        "phone_verified": bool(user.get("phone_confirmed_at")),
         "user_metadata": user.get("user_metadata") or {},
     }
 

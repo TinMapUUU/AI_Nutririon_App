@@ -1,5 +1,24 @@
 # Test workflow
 
+> 2026-08-26 · Status: BLOCKED · Scope: Closed Testing automated and signed-artifact gates · Source: executed commands and UAT boundary
+
+## Closed Testing gate · 2026-08-26
+
+```text
+docker compose run --rm -e TEST_REDIS_URL=redis://redis:6379/15 backend pytest -q
+npm run typecheck
+npm run test:v1
+npm run i18n:check
+npm run theme:check
+npm run ui:check
+npm run subscription:check
+npm run quota:check
+npx expo-doctor
+android/gradlew.bat :app:processReleaseMainManifest --no-daemon
+```
+
+Không chạy backend integration tests nếu `TEST_REDIS_URL` trỏ production. Sau automated gates phải build signed EAS production AAB, cài từ Play test track và chạy đủ E2E-01…10 với test accounts. Không chuyển automated/component evidence thành UAT.
+
 ## Account deletion verification · 2026-08-25
 
 Run backend account/auth/rate tests, full Docker suite with real Redis, mobile typecheck/Node/i18n/theme gates, then migration `016 → 017 → 016 → 017` only on local PostgreSQL. Local smoke must verify health, CORS origin and one disposable queued email, then remove that test row. Production migration/deletion and real email use require separate owner approval. Hosting acceptance requires valid TLS plus HTTP 200 for `/delete-account` and a generic `202` form response; a redirect-to-root is failure.
@@ -165,3 +184,11 @@ Run backend account/auth/rate tests, full Docker suite with real Redis, mobile t
 ## Nguồn legacy được bảo toàn
 
 - [Legacy conventions](../_archive/legacy-2026-07-29/06-conventions.md) là historical workflow/runbook source. Wiki Gate và test evidence hiện hành phải theo owner pages, không theo mapping flat-wiki cũ.
+
+## Production stabilization runbook · 2026-08-27
+
+1. Chạy backend Compose với Redis test DB riêng: `docker compose exec -T -e TEST_REDIS_URL=redis://redis:6379/15 backend pytest -q`.
+2. Chạy mobile `typecheck`, `test:v1`, `i18n:check`, `theme:check`, `ui:check`, `subscription:check`, `quota:check`.
+3. Probe local `/health`, `/delete-account`, `.html` và exact-origin CORS; probe production direct/custom health độc lập, không POST deletion khi chưa có test account/approval.
+4. Ghi rõ migration `017 (head)` local và production `UNKNOWN`; chỉ owner chạy `alembic upgrade 017` sau phê duyệt rồi verify `alembic current`.
+5. Chỉ tạo UAT/Success sau signed AAB + provider/device evidence; không dùng HTML 200 hoặc source contract để claim deletion POST/Closed Testing.

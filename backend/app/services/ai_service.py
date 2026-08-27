@@ -76,22 +76,11 @@ def _language_instruction(locale: str) -> str:
 
 async def analyze_food_image(image_url: str, locale: str = "vi") -> AIScanResult:
     if not settings.AI_SCAN_OPENAI_FALLBACK_ENABLED:
-        logger.info("DEV MODE: GPT-4o mock response — không gọi API thật")
-        return AIScanResult(
-            food_name="Mock Food (dev mode)",
-            food_name_vi="Món ăn thử nghiệm",
-            confidence=0.5,
-            estimated_quantity_g=150,
-            calories_per_100g=120,
-            protein_g=8.0,
-            carbs_g=15.0,
-            fat_g=3.0,
-            alternatives=[],
-        )
+        raise RuntimeError("AI image analysis is disabled")
 
     api_key = (settings.OPENAI_API_KEY or "").strip()
     if not api_key:
-        raise ValueError("OPENAI_API_KEY is not configured. Set it or disable AI_SCAN_OPENAI_FALLBACK_ENABLED.")
+        raise ValueError("OPENAI_API_KEY is not configured for AI image analysis.")
 
     if api_key.startswith("sk-sk-"):
         raise ValueError("OPENAI_API_KEY is invalid: remove the duplicate 'sk-' prefix or create a new key.")

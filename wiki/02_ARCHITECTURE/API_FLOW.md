@@ -1,5 +1,19 @@
 # API flow
 
+> 2026-08-26 · Status: BLOCKED · Scope: auth/session, validation and production API flow · Source: current source, automated tests and HTTPS probes
+
+## Auth, validation and production boundary · 2026-08-26
+
+```text
+Supabase session → refresh if needed → POST /auth/sync
+  ├─ 401 verified by backend → clear local session and user-scoped caches
+  └─ transient/network error → preserve Supabase session → show explicit Retry
+```
+
+`changePassword` gọi authenticated Supabase `updateUser`; recovery update password kết thúc bằng local sign-out/cache clear. AI scan và profile request/response values được Pydantic validate finite/range trước khi dùng. Native production resolver chỉ chấp nhận public HTTPS và không fallback localhost/private IP.
+
+Production evidence hiện bất đối xứng: custom-domain health/CORS/deletion routes trả 200 sau cold start, nhưng configured direct Render hostname timeout 120 giây; chưa coi API production là verified.
+
 ## Account deletion API · 2026-08-25
 
 > 2026-08-25 · Status: PENDING_USER_TEST · Scope: public request and authenticated deletion contracts · Source: routes/schemas/services and executed ASGI/local runtime tests
@@ -189,6 +203,12 @@ All AI route HTTP/error exits refund a live reservation. `RecipeGeneratedRespons
 - Patch đã `MERGED` tại `a4f7f9f`, verification `VERIFIED`, hosted GitHub Actions lint/test `PASSED`.
 - Scope này không đóng toàn bộ rate limiting, raw identity key risk, account/device abuse, IP rotation hoặc AI cost exposure khi Redis outage.
 - [RL-01/RL-03 closeout report](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md)
+
+## Auth sync/network stabilization · 2026-08-27
+
+- Mobile `/auth/sync` dùng centralized public API resolver, timeout 15 giây cho từng request và tối đa ba attempts. Chỉ network/timeout/5xx được retry với delay bounded; 401/403/4xx giữ nguyên để UI xử lý đúng trust boundary.
+- Backend `/auth/sync` vẫn lấy identity/verification từ verified JWT, không nhận user ID quyết định từ client. Diagnostic markers chỉ chứa event, attempt, status/kind; không ghi JWT, email hay secret.
+- Email verification, password recovery và Google callback dùng explicit redirect; parser xử lý PKCE query, implicit fragment và token-hash. Supabase allow-list/template vẫn cần dashboard UAT.
 
 ## Nguồn legacy được bảo toàn
 

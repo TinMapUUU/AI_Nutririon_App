@@ -1,5 +1,23 @@
 # Test matrix
 
+## Google Play Closed Testing audit evidence · 2026-08-26
+
+> 2026-08-26 · Status: BLOCKED · Scope: production release gates and core regression · Source: commands executed on current worktree and public HTTPS probes
+
+| Check | Result | Evidence boundary |
+| --- | --- | --- |
+| Backend full, PostgreSQL, isolated Redis | `136 passed, 2 skipped` | No production mutation/provider deletion |
+| Mobile TypeScript + i18n/theme/UI/subscription/quota | PASS | Static/contract |
+| Mobile Node tests | `29/29 passed` | Includes auth cleanup, API fail-closed, password and permissions |
+| Expo Doctor | `17/18` | SDK patches aligned; native config sync warning remains |
+| Android release manifest | BUILD SUCCESSFUL; no audio/storage/overlay/dev-menu entries | Local `.env`; not signed EAS AAB |
+| Public deletion routes/CORS | Both `200 text/html`; exact custom origin allowed | Form POST intentionally not sent |
+| Health | Custom domain `200` after cold start; Render hostname timeout 120 seconds | Production API availability blocker |
+| Legal pages | Privacy and Terms `200 text/html` | Deployed deletion-page relative privacy link remains stale |
+| Essential E2E | `0/10` completed on signed production artifact | All remain `PENDING_USER_TEST` |
+
+Chi tiết, feature matrix và exact commands boundary: [Closed Testing audit](../06_REPORTS/2026-08-26-google-play-closed-testing-audit.md).
+
 ## Account deletion evidence · 2026-08-25
 
 > 2026-08-25 · Status: PENDING_USER_TEST · Scope: backend/mobile/web/migration/hosting deletion contracts · Source: commands executed on current patch
@@ -215,3 +233,15 @@
 | Supabase method/deep-link contract | Source inspection: resend, reset email, callback session, update password, local sign-out | Current mobile source | `STATIC_CHECKED` | PASS | Provider redirect/email delivery chưa chạy |
 | Email/deep-link UAT | Signup confirm, unverified login, resend, forgot email, Android/iOS reset link, new-password login | Supabase project + Development Build/device | `IMPLEMENTED` | `PENDING_USER_TEST` | Cần allow-list `ainutrition://reset-password` và email thật |
 | Account/sync runtime diagnosis | Supabase user state, backend UID collision và cleanup dependents | Supabase Admin API + PostgreSQL Compose | `RUNTIME_VERIFIED` | Current Supabase account HTTP 200 và đã confirmed; stale backend mirror cùng profile/subscription/weight goal đã xóa, hậu kiểm 0 row | Fresh sign-in và `/auth/sync` HTTP 200 vẫn `PENDING_USER_TEST`; onboarding phải tạo lại |
+
+## Production stabilization evidence · 2026-08-27
+
+| Feature/Bug | Command/scenario | Environment | Verification level | Result | Limitation |
+| --- | --- | --- | --- | --- | --- |
+| Startup/model warm-up | `docker compose build backend`; runtime logs; synthetic 224x224 JPEG inference | Docker Compose, CPU Torch 2.3.1 | `RUNTIME_VERIFIED` | `APP_STARTUP_READY` và `Application startup complete` xuất hiện trước warm-up success; image ~516.8 MB; prediction hợp lệ | Chưa deploy Render; cold-start production pending |
+| Backend full suite | `docker compose exec -T -e TEST_REDIS_URL=redis://redis:6379/15 backend pytest -q` | PostgreSQL 16 + Redis 7 test DB | `AUTOMATED_TESTED` | `139 passed, 2 skipped, 45 warnings` | Không chạy production Redis |
+| Mobile auth/network | `npm.cmd run typecheck`; `npm.cmd run test:v1` | Local Node/TypeScript | `AUTOMATED_TESTED` | `38/38`; typecheck PASS | Provider/email/device UAT pending |
+| Mobile contracts | `i18n:check`, `theme:check`, `ui:check`, `subscription:check`, `quota:check` | Local Node | `AUTOMATED_TESTED` | Tất cả PASS | Không thay thế signed AAB |
+| Migration chain | `alembic current`; `alembic heads` | Local Compose PostgreSQL | `RUNTIME_VERIFIED` | `017 (head)` cho current và heads | Production revision `UNKNOWN`; không migrate production |
+| Public deletion route | HEAD `/delete-account`, `/delete-account.html`; OPTIONS exact CORS | Local backend | `RUNTIME_VERIFIED` | `200 text/html`; CORS allow-origin exact | Production POST/CORS chưa gửi |
+| Production probes | 3 direct/custom health attempts; 3 GET attempts mỗi deletion URL | Public HTTPS, read-only | `RUNTIME_VERIFIED` | Health direct/custom timeout; deletion URLs `200 text/html`, no loop | Stale deployed privacy link; edge/cold-start cần owner verify |

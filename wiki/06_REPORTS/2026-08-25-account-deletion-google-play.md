@@ -1,5 +1,7 @@
 # Báo cáo triển khai xóa tài khoản Mupy cho Google Play
 
+> Superseded for current production status by [Closed Testing audit 2026-08-26](2026-08-26-google-play-closed-testing-audit.md). Nội dung dưới đây được giữ như point-in-time evidence ngày 2026-08-25.
+
 > 2026-08-25 · Record: REVIEW · Scope: web request, authenticated deletion, mobile UX, migration 017, CORS, hosting và retention · Source: current code, local runtime, automated tests và kiểm tra HTTPS public domain
 
 ## Kết luận

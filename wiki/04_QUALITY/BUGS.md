@@ -1,5 +1,7 @@
 # Bug và Success
 
+> 2026-08-26 · Status: PENDING_USER_TEST · Scope: Closed Testing P0/P1 stabilization · Source: current patch, backend/mobile regression and Android release-manifest evidence
+
 > 2026-08-24 · Status: PENDING_USER_TEST · Scope: AI Coach constraint-label localization · Source: user screenshot, source inspection and automated regression tests
 
 > 2026-08-24 · Status: PENDING_USER_TEST · Scope: AI Coach endpoint activation · Source: user screenshot, Docker access log and post-restart runtime probes
@@ -50,7 +52,22 @@
 | 2026-08-18 | BUG-2026-009 | Backend chạy model Recipe head `013` nhưng PostgreSQL còn revision `012`, làm `GET /recipes` trả 500 do thiếu `original_name` | Backend/database/runtime | High | Chạy migration additive `012 → 013`; xác minh head và truy vấn đúng user | `IN_PROGRESS` | Refresh Recipe screen: `PENDING_USER_TEST` | `RUNTIME_VERIFIED`: Alembic current `013`; ORM query user lỗi trước đó trả 1 row; health 200 |
 | 2026-08-24 | BUG-2026-010 | AI Coach không tải do backend chạy router cũ (404); sau khi nạp route, dị ứng `cá thu` chưa map sang `fish` nên safety gate trả 0 gợi ý | Backend/runtime/personalization | High | Restart backend; thêm alias bảo thủ `cá thu`/mackerel → `fish`; giữ fail-closed cho ràng buộc chưa biết | `FIXED` | Nhấn **Thử lại** trên màn AI Coach: `PENDING_USER_TEST` | `RUNTIME_VERIFIED`: 404 → route/auth gate đúng; đúng user 0 → 5 gợi ý, `fish`, confidence high; focused 12 và full backend 86 pass, 1 skipped |
 | 2026-08-24 | BUG-2026-011 | Chip AI Coach hiển thị mã máy như `gain_muscle` thay vì nhãn theo ngôn ngữ | Backend/mobile/i18n | Medium | Localize nhãn chuẩn ở backend; mobile phòng thủ cho hard constraints; giữ nguyên chuỗi tùy chỉnh | `FIXED` | Mở AI Coach bằng VI/EN và gửi một câu hỏi: `PENDING_USER_TEST` | `AUTOMATED_TESTED`: Coach 27/27; mobile 22/22; full backend Redis 113 pass, 1 skipped; mọi mobile gate PASS |
+| 2026-08-26 | BUG-2026-012 | AI Scan trả món mock khi provider bị disable và schema nhận giá trị âm/non-finite | Backend/AI safety | Critical | Fail closed; validate confidence, quantity, macros và micronutrients | `FIXED` | Live-provider/device scan pending | Backend full `136 passed, 2 skipped` |
+| 2026-08-26 | BUG-2026-013 | Logout lỗi mạng có thể để lại cache user cũ cho phiên sau | Mobile/auth/privacy | Critical | Shared cleanup cho Food, Usage, Recipe, Subscription và sync state kể cả remote sign-out lỗi | `FIXED` | User A→logout offline→User B pending | Mobile `29/29`; release-safety PASS |
+| 2026-08-26 | BUG-2026-014 | Backend sync lỗi tạm thời xóa session hoặc giữ spinner vô hạn | Mobile/auth/network | High | Preserve Supabase session, clear chỉ khi 401, render retry state | `FIXED` | Cold start/slow Render device UAT pending | Typecheck + mobile gates PASS |
+| 2026-08-26 | BUG-2026-015 | Supabase remote token fallback bỏ phone/email verification claims | Backend/auth | High | Map confirmed fields từ verified provider response | `FIXED` | Production provider UAT pending | Auth regression + full backend PASS |
+| 2026-08-26 | BUG-2026-016 | Authenticated user không có Change Password; reset password dùng ngưỡng yếu hơn | Mobile/auth | High | Settings route + Supabase update + shared 8-char validation | `FIXED` | E2E-03/04 pending | Password tests, i18n, typecheck PASS |
+| 2026-08-26 | BUG-2026-017 | Profile/AI input có thể nhận negative, NaN hoặc Infinity | Backend/validation | High | Pydantic finite/range validation; preserve maintain rate 0 | `FIXED` | No device UAT required for schema; UI persistence pending | Full backend PASS |
+| 2026-08-26 | BUG-2026-018 | Native production có thể fallback localhost/private API | Mobile/release | Critical | Fail closed unless public HTTPS; production base centralized in EAS | `FIXED` | Direct configured host currently timeout | Resolver 6/6 PASS |
+| 2026-08-26 | BUG-2026-019 | Release manifest có permission audio/storage dư thừa; Settings hiện localhost demo | Android/privacy/UX | Medium | Manifest `tools:node=remove`, remove demo row, regression gate | `FIXED` | Play Data Safety review pending | Merged manifest + release-safety PASS |
 <!-- WIKIQA:BUG_ROWS -->
+
+## Production stabilization follow-up · 2026-08-27
+
+| Ngày xử lý | ID | Bug | Module | Severity | Plan | Status | User test | Kết quả test/report |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-08-27 | BUG-2026-020 | Torch/local food model load đồng bộ trong FastAPI lifespan làm chậm bind/readiness và có thể tạo cold-start timeout | Backend/runtime | Critical | Background warm-up, lazy one-time lock, `to_thread` cho load/predict, giữ fail-closed khi model unavailable | `FIXED` | Render deploy/cold-start UAT pending | Docker runtime marker ordering; CPU inference pass; full backend `139 passed, 2 skipped` |
+| 2026-08-27 | BUG-2026-021 | Auth flows không truyền redirect production tập trung và lỗi backend sync dễ bị hiển thị như login/provider failure | Mobile/auth/network | High | Central `auth-flow.ts`, callback parser/token_hash, explicit Supabase redirects, bounded retry + typed diagnostics | `FIXED` | Supabase email/device UAT pending | `test:v1` `38/38`, typecheck, i18n PASS; no production provider evidence |
 
 ## Success
 

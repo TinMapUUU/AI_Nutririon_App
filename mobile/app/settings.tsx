@@ -175,7 +175,6 @@ export default function SettingsScreen() {
             })}
           </View>
           <SettingRow label={t("settings:rows.units")} value={t("common:units.metric")} />
-          <SettingRow label={t("settings:rows.webDemo")} value="localhost:3000" />
         </Card>
 
         <Card style={styles.panel}>
@@ -201,6 +200,8 @@ export default function SettingsScreen() {
             actionLabel={t("settings:account.changePassword")}
             icon={<KeyRound color={colors.primary} size={18} />}
             label={t("settings:account.password")}
+            onPress={() => router.push("/change-password")}
+            showComingSoon={false}
             value="********"
           />
           <Text style={styles.meta}>{t("settings:securityNote")}</Text>
@@ -280,12 +281,16 @@ function SecurityRow({
   actionLabel,
   icon,
   label,
+  onPress,
+  showComingSoon = true,
   value,
   verified,
 }: {
   actionLabel: string;
   icon: ReactNode;
   label: string;
+  onPress?: () => void;
+  showComingSoon?: boolean;
   value: string;
   verified?: boolean;
 }) {
@@ -304,11 +309,18 @@ function SecurityRow({
               {verified ? t("account.verified") : t("account.unverified")}
             </Text>
           ) : null}
-          <Text style={[styles.badge, styles.badgeMuted]}>{t("account.comingSoon")}</Text>
+          {showComingSoon ? (
+            <Text style={[styles.badge, styles.badgeMuted]}>{t("account.comingSoon")}</Text>
+          ) : null}
         </View>
       </View>
-      <Pressable disabled style={styles.disabledAction}>
-        <Text style={styles.disabledActionText}>{actionLabel}</Text>
+      <Pressable
+        accessibilityRole="button"
+        disabled={!onPress}
+        onPress={onPress}
+        style={styles.disabledAction}
+      >
+        <Text style={onPress ? styles.actionText : styles.disabledActionText}>{actionLabel}</Text>
       </Pressable>
     </View>
   );
@@ -503,7 +515,7 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   disabledAction: {
-    minHeight: 34,
+    minHeight: 48,
     borderRadius: radius.pill,
     justifyContent: "center",
     backgroundColor: colors.surfaceMuted,
@@ -513,6 +525,11 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: typography.caption,
     fontWeight: "800",
+  },
+  actionText: {
+    color: colors.primaryCTA,
+    fontSize: typography.caption,
+    fontWeight: "900",
   },
   meta: {
     color: colors.textMuted,
