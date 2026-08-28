@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-08-28 — Mobile password fields thêm toggle `Eye`/`EyeOff` dùng chung trong `Input`, state độc lập từng field, nhãn accessibility VI/EN và touch target 48pt; áp dụng cho login/register/reset/change-password. `npx tsc --noEmit`, mobile `test:v1` (38/38) và `i18n:check` PASS; device/UAT còn pending, không chạy EAS Build.
+
 - 2026-08-26 — Closed Testing audit sửa fail-closed AI/API, session/logout cache isolation, remote auth claims, Change Password, strict profile/scan validation, production EAS/legal config, branding và Android permissions; backend `136 passed, 2 skipped`, mobile `29/29` + gates PASS, Android manifest build PASS. Verdict vẫn `NOT READY`: direct Render timeout, migration/provider/EAS credentials và signed-artifact E2E `0/10` chưa xác minh. [Report](06_REPORTS/2026-08-26-google-play-closed-testing-audit.md).
 
 - 2026-08-25 — FastAPI phục vụ trang xóa tài khoản tại `GET/HEAD /delete-account` và `.html` từ file nằm trong Docker context; local Uvicorn trả HTML 200, backend 129 tests pass. HTTPS production đã hợp lệ nhưng bản deploy hiện vẫn JSON 404; migration 017/deploy chưa chạy và Privacy Policy retention chưa khớp code.

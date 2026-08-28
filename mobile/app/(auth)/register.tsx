@@ -91,6 +91,7 @@ export default function RegisterScreen() {
             autoCapitalize="none"
             label={t("register.password")}
             onChangeText={setPassword}
+            passwordToggle
             placeholder={t("register.passwordPlaceholder")}
             secureTextEntry
             value={password}

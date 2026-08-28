@@ -13,7 +13,9 @@
     "saveChanges": "Save changes",
     "signOut": "Sign out",
     "confirm": "Confirm",
-    "delete": "Delete"
+    "delete": "Delete",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
   },
   "pronouns": {
     "you": "you"

@@ -118,6 +118,7 @@ export default function ResetPasswordScreen() {
                 autoComplete="new-password"
                 label={t("resetPassword.password")}
                 onChangeText={setPassword}
+                passwordToggle
                 placeholder={t("resetPassword.passwordPlaceholder")}
                 secureTextEntry
                 value={password}
@@ -127,6 +128,7 @@ export default function ResetPasswordScreen() {
                 autoComplete="new-password"
                 label={t("resetPassword.confirmPassword")}
                 onChangeText={setConfirmPassword}
+                passwordToggle
                 placeholder={t("resetPassword.passwordPlaceholder")}
                 secureTextEntry
                 value={confirmPassword}

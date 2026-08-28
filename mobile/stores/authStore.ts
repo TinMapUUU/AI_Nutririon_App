@@ -68,7 +68,10 @@ type AuthState = {
   requestPasswordReset: (email: string) => Promise<void>;
   preparePasswordRecovery: (url: string | null) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
-  changePassword: (password: string) => Promise<void>;
+  changePassword: (
+  currentPassword: string,
+  newPassword: string,
+) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
@@ -510,24 +513,31 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  changePassword: async (password) => {
-    set({ isLoading: true, error: null });
-    try {
-      assertSupabaseConfigured();
-      if (!get().session) {
-        throw new Error("Authentication is required to change the password.");
-      }
-      const { error } = await supabase.auth.updateUser({ password });
-      if (error) {
-        throw error;
-      }
-    } catch (error) {
-      set({ error: getApiErrorMessage(error) });
-      throw error;
-    } finally {
-      set({ isLoading: false });
+  changePassword: async (currentPassword, newPassword) => {
+  set({ isLoading: true, error: null });
+
+  try {
+    assertSupabaseConfigured();
+
+    if (!get().session) {
+      throw new Error("Authentication is required to change the password.");
     }
-  },
+
+    const { error } = await supabase.auth.updateUser({
+      password: newPassword,
+      current_password: currentPassword,
+    });
+
+    if (error) {
+      throw error;
+    }
+  } catch (error) {
+    set({ error: getApiErrorMessage(error) });
+    throw error;
+  } finally {
+    set({ isLoading: false });
+  }
+},
 
   signInWithGoogle: async () => {
     set({ isLoading: true, error: null });

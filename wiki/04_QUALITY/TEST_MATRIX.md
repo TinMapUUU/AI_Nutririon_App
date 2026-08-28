@@ -234,6 +234,15 @@ Chi tiết, feature matrix và exact commands boundary: [Closed Testing audit](.
 | Email/deep-link UAT | Signup confirm, unverified login, resend, forgot email, Android/iOS reset link, new-password login | Supabase project + Development Build/device | `IMPLEMENTED` | `PENDING_USER_TEST` | Cần allow-list `ainutrition://reset-password` và email thật |
 | Account/sync runtime diagnosis | Supabase user state, backend UID collision và cleanup dependents | Supabase Admin API + PostgreSQL Compose | `RUNTIME_VERIFIED` | Current Supabase account HTTP 200 và đã confirmed; stale backend mirror cùng profile/subscription/weight goal đã xóa, hậu kiểm 0 row | Fresh sign-in và `/auth/sync` HTTP 200 vẫn `PENDING_USER_TEST`; onboarding phải tạo lại |
 
+## Password visibility controls · 2026-08-28
+
+| Check | Command/scenario | Environment | Verification level | Result | Limitation |
+| --- | --- | --- | --- | --- | --- |
+| Mobile TypeScript | `npx tsc --noEmit` | Local mobile TypeScript | `AUTOMATED_TESTED` | PASS | Không phải device runtime |
+| Mobile regression | `npm.cmd run test:v1` | Local Node | `AUTOMATED_TESTED` | PASS: 38/38 | Existing suite; không mô phỏng tap icon |
+| Password toggle localization | `npm.cmd run i18n:check` | Local Node, `vi`/`en` resources | `AUTOMATED_TESTED` | PASS | Chỉ kiểm tra parity/key contract |
+| Password visibility tap/accessibility | Tap each eye/eye-off on login, register, reset and change-password fields; verify independent state/value retention | Development Client/Metro, iOS + Android | `IMPLEMENTED` | `PENDING_USER_TEST` | Chưa chạy device trong task; không chạy EAS Build |
+
 ## Production stabilization evidence · 2026-08-27
 
 | Feature/Bug | Command/scenario | Environment | Verification level | Result | Limitation |

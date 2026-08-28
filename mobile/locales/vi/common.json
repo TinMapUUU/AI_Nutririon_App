@@ -13,7 +13,9 @@
     "saveChanges": "Lưu thay đổi",
     "signOut": "Đăng xuất",
     "confirm": "Xác nhận",
-    "delete": "Xóa"
+    "delete": "Xóa",
+    "showPassword": "Hiện mật khẩu",
+    "hidePassword": "Ẩn mật khẩu"
   },
   "pronouns": {
     "you": "bạn"

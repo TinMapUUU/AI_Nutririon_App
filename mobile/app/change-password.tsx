@@ -25,32 +25,57 @@ export default function ChangePasswordScreen() {
   const insets = useSafeAreaInsets();
   const { t } = useTranslation(["settings", "common"]);
   const { changePassword, isLoading } = useAuthStore();
+
+  const [currentPassword, setCurrentPassword] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [feedback, setFeedback] = useState<string | null>(null);
+
   const passwordIssue = getNewPasswordIssue(password, confirmation);
 
   async function handleSubmit() {
+    if (!currentPassword.trim()) {
+      setFeedback("Vui lòng nhập mật khẩu hiện tại.");
+      return;
+    }
+
     if (passwordIssue) {
       setFeedback(t(`settings:changePassword.${passwordIssue}`));
       return;
     }
+
     setFeedback(null);
+
     try {
-      await changePassword(password);
+      await changePassword(currentPassword, password);
+
       Alert.alert(
         t("settings:changePassword.successTitle"),
         t("settings:changePassword.successMessage"),
-        [{ text: t("common:actions.close"), onPress: () => router.back() }],
+        [
+          {
+            text: t("common:actions.close"),
+            onPress: () => router.back(),
+          },
+        ],
       );
-    } catch {
-      setFeedback(t("settings:changePassword.failed"));
+    } catch (error) {
+      console.error("CHANGE_PASSWORD_FAILED", error);
+
+      setFeedback(
+        error instanceof Error
+          ? error.message
+          : t("settings:changePassword.failed"),
+      );
     }
   }
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.select({ ios: "padding", android: undefined })}
+      behavior={Platform.select({
+        ios: "padding",
+        android: undefined,
+      })}
       style={styles.container}
     >
       <ScrollView
@@ -71,31 +96,56 @@ export default function ChangePasswordScreen() {
             variant="ghost"
             style={styles.backButton}
           />
-          <Text style={styles.title}>{t("settings:changePassword.title")}</Text>
-          <Text style={styles.subtitle}>{t("settings:changePassword.subtitle")}</Text>
+
+          <Text style={styles.title}>
+            {t("settings:changePassword.title")}
+          </Text>
+
+          <Text style={styles.subtitle}>
+            {t("settings:changePassword.subtitle")}
+          </Text>
         </View>
+
         <Card style={styles.form}>
+          <Input
+            autoCapitalize="none"
+            autoComplete="current-password"
+            label="Mật khẩu hiện tại"
+            onChangeText={setCurrentPassword}
+            passwordToggle
+            placeholder="Nhập mật khẩu hiện tại"
+            secureTextEntry
+            value={currentPassword}
+          />
+
           <Input
             autoCapitalize="none"
             autoComplete="new-password"
             label={t("settings:changePassword.newPassword")}
             onChangeText={setPassword}
+            passwordToggle
             placeholder={t("settings:changePassword.placeholder")}
             secureTextEntry
             value={password}
           />
+
           <Input
             autoCapitalize="none"
             autoComplete="new-password"
             label={t("settings:changePassword.confirmPassword")}
             onChangeText={setConfirmation}
+            passwordToggle
             placeholder={t("settings:changePassword.placeholder")}
             secureTextEntry
             value={confirmation}
           />
-          {feedback ? <Text style={styles.error}>{feedback}</Text> : null}
+
+          {feedback ? (
+            <Text style={styles.error}>{feedback}</Text>
+          ) : null}
+
           <Button
-            disabled={passwordIssue !== null}
+            disabled={!currentPassword.trim() || passwordIssue !== null}
             loading={isLoading}
             onPress={() => void handleSubmit()}
             title={t("settings:changePassword.submit")}
@@ -107,12 +157,38 @@ export default function ChangePasswordScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  content: { flexGrow: 1, paddingHorizontal: spacing.xl, gap: spacing.lg },
-  header: { gap: spacing.sm },
-  backButton: { alignSelf: "flex-start", paddingHorizontal: 0 },
-  title: { color: colors.text, fontSize: typography.title, fontWeight: "900" },
-  subtitle: { color: colors.textMuted, fontSize: typography.body, lineHeight: 22 },
-  form: { gap: spacing.md },
-  error: { color: colors.danger, fontSize: typography.caption, fontWeight: "800" },
+  container: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  content: {
+    flexGrow: 1,
+    paddingHorizontal: spacing.xl,
+    gap: spacing.lg,
+  },
+  header: {
+    gap: spacing.sm,
+  },
+  backButton: {
+    alignSelf: "flex-start",
+    paddingHorizontal: 0,
+  },
+  title: {
+    color: colors.text,
+    fontSize: typography.title,
+    fontWeight: "900",
+  },
+  subtitle: {
+    color: colors.textMuted,
+    fontSize: typography.body,
+    lineHeight: 22,
+  },
+  form: {
+    gap: spacing.md,
+  },
+  error: {
+    color: colors.danger,
+    fontSize: typography.caption,
+    fontWeight: "800",
+  },
 });

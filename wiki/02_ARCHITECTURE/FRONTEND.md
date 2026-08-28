@@ -2,6 +2,15 @@
 
 > 2026-08-26 · Status: PENDING_USER_TEST · Scope: auth recovery, cache isolation and Android release UI · Source: current mobile patch, static gates and merged manifest
 
+## Password visibility controls · 2026-08-28
+
+> 2026-08-28 · Status: PENDING_USER_TEST · Scope: password visibility toggle across auth, reset and change-password forms · Source: current mobile code and executed TypeScript/i18n/regression checks
+
+- Shared `mobile/components/ui/Input.tsx` accepts optional `passwordToggle`. Each input owns independent visibility state, starts secure, renders `Eye`/`EyeOff`, keeps the controlled value unchanged and reserves a 48pt right-side touch target with matching text padding.
+- The toggle is enabled for login, registration, reset-password new/confirmation and change-password current/new/confirmation fields. Forgot-password remains email-only; registration has no confirmation field.
+- Labels use `common:actions.showPassword` / `common:actions.hidePassword` in Vietnamese and English. AuthStore, Supabase recovery/session logic, change-password contract and backend calls are unchanged.
+- `npx tsc --noEmit`, `npm.cmd run test:v1` (38/38) and `npm.cmd run i18n:check` pass. Device tap/visual/accessibility acceptance remains `PENDING_USER_TEST`.
+
 ## Auth/release stabilization · 2026-08-26
 
 - Settings mở root Stack route `change-password`; màn hình dùng safe area, keyboard avoidance, design tokens, 8-char/confirm validation, loading và localized feedback.

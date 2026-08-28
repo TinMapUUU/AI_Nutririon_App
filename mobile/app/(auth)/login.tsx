@@ -91,6 +91,7 @@ export default function LoginScreen() {
             autoCapitalize="none"
             label={t("auth:login.password")}
             onChangeText={setPassword}
+            passwordToggle
             placeholder={t("auth:login.passwordPlaceholder")}
             secureTextEntry
             value={password}
