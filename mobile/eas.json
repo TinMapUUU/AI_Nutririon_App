@@ -15,7 +15,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL_PUBLIC": "https://ai-nutrition-app.onrender.com/api/v1",
+        "EXPO_PUBLIC_API_URL_PUBLIC": "https://nutritionhealth.id.vn/api/v1",
 
         "EXPO_PUBLIC_SUPABASE_URL": "https://oxqmvrwgtkclbmevuzob.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im94cW12cndndGtjbGJtZXZ1em9iIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4MTk3NTM5NywiZXhwIjoyMDk3NTUxMzk3fQ.6o1LN2MXLJ9CcMy9OFgBl4gSnOt1lODBRB8QuHChlxM",
@@ -28,7 +28,7 @@
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL_PUBLIC": "https://ai-nutrition-app.onrender.com/api/v1",
+        "EXPO_PUBLIC_API_URL_PUBLIC": "https://nutritionhealth.id.vn/api/v1",
 
         "EXPO_PUBLIC_SUPABASE_URL": "https://oxqmvrwgtkclbmevuzob.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im94cW12cndndGtjbGJtZXZ1em9iIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4MTk3NTM5NywiZXhwIjoyMDk3NTUxMzk3fQ.6o1LN2MXLJ9CcMy9OFgBl4gSnOt1lODBRB8QuHChlxM",
