@@ -182,7 +182,6 @@ async def delete_supabase_user(user_id: str) -> None:
     auth_url = settings.SUPABASE_URL.rstrip("/") + f"/auth/v1/admin/users/{quote(user_id, safe='')}"
     headers = {
         "apikey": settings.SUPABASE_SERVICE_KEY,
-        "Authorization": f"Bearer {settings.SUPABASE_SERVICE_KEY}",
     }
     try:
         async with httpx.AsyncClient(timeout=10) as client:
