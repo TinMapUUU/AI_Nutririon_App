@@ -86,9 +86,15 @@ export default function ResetPasswordScreen() {
           text: t("resetPassword.backToLogin"),
         },
       ]);
-    } catch {
-      setFeedback(t("resetPassword.failedMessage"));
-    }
+    } catch (error) {
+  console.error("PASSWORD_UPDATE_FAILED", error);
+
+  setFeedback(
+    error instanceof Error
+      ? error.message
+      : t("resetPassword.failedMessage"),
+  );
+}
   }
 
   const canSubmit = isRecoveryReady && getNewPasswordIssue(password, confirmPassword) === null;
