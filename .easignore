@@ -1,0 +1,16 @@
+backend/
+.git/
+.github/
+**/.pytest_cache/
+**/__pycache__/
+**/*.pyc
+**/.mypy_cache/
+**/.ruff_cache/
+**/node_modules/
+**/.expo/
+**/dist/
+**/build/
+**/coverage/
+**/*.log
+
+mobile/android-backup/
