@@ -59,8 +59,21 @@ export default function LoginScreen() {
 
   async function handleGoogleLogin() {
     try {
-      await signInWithGoogle();
-    } catch {
+      const outcome = await signInWithGoogle();
+      if (outcome === "cancelled") {
+        Alert.alert(
+          t("auth:login.alerts.googleCancelledTitle"),
+          t("auth:login.alerts.googleCancelledMessage"),
+        );
+      }
+    } catch (caughtError) {
+      if (isBackendSyncFailure(caughtError)) {
+        Alert.alert(
+          t("auth:login.alerts.backendUnavailableTitle"),
+          t("auth:login.alerts.backendUnavailableMessage"),
+        );
+        return;
+      }
       Alert.alert(t("auth:login.alerts.googleFailedTitle"), t("auth:login.alerts.googleFailedMessage"));
     }
   }

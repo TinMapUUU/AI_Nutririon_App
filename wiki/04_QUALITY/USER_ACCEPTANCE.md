@@ -1,5 +1,13 @@
 # User acceptance
 
+> 2026-08-29 · Status: IN_PROGRESS · Scope: verify CASE-B Android password-recovery root-to-screen handoff · Source: owner-provided real UAT, current mobile fix and no local `adb`/device/email access
+
+Required operator evidence: use an existing Supabase password account, force-close then request a reset, open the newest real email and capture the complete `RECOVERY_*` sequence from Metro; repeat with the app backgrounded for warm-start delivery. Record whether DevLauncher or MainActivity handled the intent. Do not substitute synthetic intents, manually built URLs or automated tests for this UAT.
+
+> 2026-08-29 · Status: PENDING_USER_TEST · Scope: Android password recovery and Google-only profile/password UX · Source: local mobile implementation and automated regression gates; physical device/email provider unavailable
+
+> 2026-08-28 - Status: PENDING_USER_TEST - Scope: Google Sign-In end-to-end Android dev-client matrix - Source: local code/tests pass; provider and device execution unavailable
+
 > 2026-08-26 · Status: PENDING_USER_TEST · Scope: Google Play signed-artifact essential E2E · Source: automated audit completed; no physical-device/provider E2E executed
 
 > 2026-07-29 · Status: DETECTED · Scope: uat · Source: bootstrap
@@ -20,4 +28,6 @@
 | 2026-08-10 | UAT-AUTH-EMAIL-01 | Email verification và `/auth/sync` | Development Build + Supabase + backend Compose | Tài khoản Supabase hiện tại đã confirmed nên không cần email xác nhận; `403` đến từ backend mirror UID cũ. Mirror cũ đã xóa, đăng nhập mới chưa được người dùng thử lại. | PENDING_USER_TEST | Supabase UID suffix `f8f6d982`: HTTP 200, confirmed; backend UID suffix `f7313ee4` và dependents: 0 row sau transaction |
 | 2026-08-11 | UAT-MOBILE-CONN-01 | Native API connectivity | Android/iPhone + Windows backend | User retest 2026-08-21 vẫn fail do IP `192.168.1.9` bị cố định; resolver đã chuyển sang Expo auto-host và hỗ trợ public HTTPS ưu tiên | PENDING_USER_TEST | Resolver 4 tests, `api:check`, `api:check:device`, `typecheck` PASS; cần retest sau `npm run start:clear` và test public endpoint nếu khác mạng |
 | 2026-08-16 | UAT-SETTINGS-NAV-01 | Profile → Settings | Expo Go/Development Build | User báo nhấn Cài đặt không mở giao diện; route đã chuyển từ hidden tab sang root Stack | PENDING_USER_TEST | `typecheck`, `i18n:check`, iOS export PASS; cần xác nhận tap, render và Back/swipe-back |
+| 2026-08-28 | UAT-GOOGLE-01 | Google Sign-In TEST 1-14: provider, callback, sync, onboarding/Home, restart/logout, same-email and auth regressions | Configured Supabase + Google OAuth + Android dev-client | `0/14` executed in this session; lifecycle/duplicate/account-chooser regressions are automated, but provider/device credentials are still required | `PENDING_USER_TEST` | [UX finalization](../06_REPORTS/2026-08-28-google-oauth-ux-finalization.md); [Callback lifecycle fix](../06_REPORTS/2026-08-28-google-oauth-callback-lifecycle-fix.md) |
+| 2026-08-29 | UAT-AUTH-PASSWORD-01 | Forgot/reset password callback; Google-only status/create password; change password | Android Development Client/Metro + real Supabase email | Real reset-link run proved Android → `MainActivity` → root JS callback (`scheme=ainutrition`, `path=reset-password`) but Router params were empty and `getInitialURL` returned `expDevClient`; no exchange/session, then `callback_timeout`. CASE-B transient root handoff is now implemented; cold and warm reruns must prove the existing processing path and new-password login. Profile/password subflows remain pending. | `IN_PROGRESS` | [Password/profile recovery report](../06_REPORTS/2026-08-29-password-profile-recovery-ux.md) |
 <!-- WIKIQA:UAT_ROWS -->

@@ -4,7 +4,12 @@ import { createClient } from "@supabase/supabase-js";
 import type { EmailOtpType, Session } from "@supabase/supabase-js";
 
 import { secureStorage } from "@/lib/storage";
-import { parseAuthCallbackParams } from "@/lib/auth-flow";
+import {
+  isPasswordRecoveryCallbackRouteUrl,
+  isPasswordRecoveryCallbackUrl,
+  logPasswordRecoveryDiagnostic,
+  parseAuthCallbackParams,
+} from "@/lib/auth-flow";
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
@@ -86,10 +91,48 @@ export async function clearSupabaseSessionLocally(): Promise<void> {
   await supabase.auth.signOut({ scope: "local" });
 }
 
+const passwordRecoveryCompletionPromises = new Map<string, Promise<Session>>();
+
+function getRecoveryErrorName(error: unknown): string {
+  if (error instanceof Error && error.name) {
+    return error.name;
+  }
+  if (typeof error === "object" && error !== null && "name" in error) {
+    const name = (error as { name?: unknown }).name;
+    if (typeof name === "string" && /^[a-z0-9_.-]{1,64}$/i.test(name)) {
+      return name;
+    }
+  }
+  return "unknown";
+}
+
+function getRecoveryErrorStatus(error: unknown): string | number {
+  if (typeof error === "object" && error !== null && "status" in error) {
+    const status = (error as { status?: unknown }).status;
+    if (typeof status === "number" && Number.isFinite(status)) {
+      return status;
+    }
+    if (typeof status === "string" && /^\d{3}$/.test(status)) {
+      return status;
+    }
+  }
+  return "none";
+}
+
+function logRecoveryExchangeError(error: unknown): void {
+  logPasswordRecoveryDiagnostic("RECOVERY_EXCHANGE_STATE", {
+    state: "error",
+    errorName: getRecoveryErrorName(error),
+    errorStatus: getRecoveryErrorStatus(error),
+  });
+}
+
 async function establishAuthCallbackSession(
   url: string | null,
   acceptedTypes: ReadonlySet<string>,
 ): Promise<Session> {
+  const isPasswordRecovery = acceptedTypes.has("recovery");
+
   if (url) {
     const params = parseAuthCallbackParams(url);
     const callbackType = params.get("type");
@@ -103,10 +146,42 @@ async function establishAuthCallbackSession(
 
     const tokenHash = params.get("token_hash");
     if (tokenHash && callbackType) {
-      const { data, error } = await supabase.auth.verifyOtp({
-        token_hash: tokenHash,
-        type: callbackType as EmailOtpType,
-      });
+      if (isPasswordRecovery) {
+        logPasswordRecoveryDiagnostic("PASSWORD_RECOVERY_TOKEN_HASH_FOUND");
+        logPasswordRecoveryDiagnostic("PASSWORD_RECOVERY_EXCHANGE_START", {
+          method: "token_hash",
+        });
+        logPasswordRecoveryDiagnostic("RECOVERY_EXCHANGE_STATE", { state: "start" });
+      }
+      let data: Awaited<ReturnType<typeof supabase.auth.verifyOtp>>["data"];
+      let error: Awaited<ReturnType<typeof supabase.auth.verifyOtp>>["error"];
+      try {
+        ({ data, error } = await supabase.auth.verifyOtp({
+          token_hash: tokenHash,
+          type: callbackType as EmailOtpType,
+        }));
+      } catch (caughtError) {
+        if (isPasswordRecovery) {
+          logRecoveryExchangeError(caughtError);
+          logPasswordRecoveryDiagnostic("PASSWORD_RECOVERY_EXCHANGE_RESULT", {
+            hasSession: false,
+          });
+        }
+        throw caughtError;
+      }
+      if (isPasswordRecovery) {
+        if (error) {
+          logRecoveryExchangeError(error);
+        } else {
+          logPasswordRecoveryDiagnostic("RECOVERY_EXCHANGE_STATE", {
+            state: "success",
+            hasSession: Boolean(data.session),
+          });
+        }
+        logPasswordRecoveryDiagnostic("PASSWORD_RECOVERY_EXCHANGE_RESULT", {
+          hasSession: Boolean(data.session),
+        });
+      }
       if (error) {
         throw error;
       }
@@ -117,7 +192,39 @@ async function establishAuthCallbackSession(
 
     const code = params.get("code");
     if (code) {
-      const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+      if (isPasswordRecovery) {
+        logPasswordRecoveryDiagnostic("PASSWORD_RECOVERY_CODE_FOUND");
+        logPasswordRecoveryDiagnostic("PASSWORD_RECOVERY_EXCHANGE_START", {
+          method: "code",
+        });
+        logPasswordRecoveryDiagnostic("RECOVERY_EXCHANGE_STATE", { state: "start" });
+      }
+      let data: Awaited<ReturnType<typeof supabase.auth.exchangeCodeForSession>>["data"];
+      let error: Awaited<ReturnType<typeof supabase.auth.exchangeCodeForSession>>["error"];
+      try {
+        ({ data, error } = await supabase.auth.exchangeCodeForSession(code));
+      } catch (caughtError) {
+        if (isPasswordRecovery) {
+          logRecoveryExchangeError(caughtError);
+          logPasswordRecoveryDiagnostic("PASSWORD_RECOVERY_EXCHANGE_RESULT", {
+            hasSession: false,
+          });
+        }
+        throw caughtError;
+      }
+      if (isPasswordRecovery) {
+        if (error) {
+          logRecoveryExchangeError(error);
+        } else {
+          logPasswordRecoveryDiagnostic("RECOVERY_EXCHANGE_STATE", {
+            state: "success",
+            hasSession: Boolean(data.session),
+          });
+        }
+        logPasswordRecoveryDiagnostic("PASSWORD_RECOVERY_EXCHANGE_RESULT", {
+          hasSession: Boolean(data.session),
+        });
+      }
       if (error) {
         throw error;
       }
@@ -129,10 +236,41 @@ async function establishAuthCallbackSession(
     const accessToken = params.get("access_token");
     const refreshToken = params.get("refresh_token");
     if (accessToken && refreshToken) {
-      const { data, error } = await supabase.auth.setSession({
-        access_token: accessToken,
-        refresh_token: refreshToken,
-      });
+      if (isPasswordRecovery) {
+        logPasswordRecoveryDiagnostic("PASSWORD_RECOVERY_EXCHANGE_START", {
+          method: "token_pair",
+        });
+        logPasswordRecoveryDiagnostic("RECOVERY_EXCHANGE_STATE", { state: "start" });
+      }
+      let data: Awaited<ReturnType<typeof supabase.auth.setSession>>["data"];
+      let error: Awaited<ReturnType<typeof supabase.auth.setSession>>["error"];
+      try {
+        ({ data, error } = await supabase.auth.setSession({
+          access_token: accessToken,
+          refresh_token: refreshToken,
+        }));
+      } catch (caughtError) {
+        if (isPasswordRecovery) {
+          logRecoveryExchangeError(caughtError);
+          logPasswordRecoveryDiagnostic("PASSWORD_RECOVERY_EXCHANGE_RESULT", {
+            hasSession: false,
+          });
+        }
+        throw caughtError;
+      }
+      if (isPasswordRecovery) {
+        if (error) {
+          logRecoveryExchangeError(error);
+        } else {
+          logPasswordRecoveryDiagnostic("RECOVERY_EXCHANGE_STATE", {
+            state: "success",
+            hasSession: Boolean(data.session),
+          });
+        }
+        logPasswordRecoveryDiagnostic("PASSWORD_RECOVERY_EXCHANGE_RESULT", {
+          hasSession: Boolean(data.session),
+        });
+      }
       if (error) {
         throw error;
       }
@@ -146,7 +284,85 @@ async function establishAuthCallbackSession(
 }
 
 export async function establishPasswordRecoverySession(url: string | null): Promise<Session> {
-  return establishAuthCallbackSession(url, new Set(["recovery"]));
+  const key = url ?? "__password_recovery_existing_session__";
+  const inFlight = passwordRecoveryCompletionPromises.get(key);
+  if (inFlight) {
+    return inFlight;
+  }
+
+  const completion = (async () => {
+    const readCurrentSession = async (): Promise<Session | null> => {
+      const { data, error } = await supabase.auth.getSession();
+      if (error) {
+        throw error;
+      }
+      logPasswordRecoveryDiagnostic("PASSWORD_RECOVERY_EXISTING_SESSION", {
+        hasSession: Boolean(data.session),
+      });
+      return data.session;
+    };
+
+    if (!url) {
+      const currentSession = await readCurrentSession();
+      if (currentSession) {
+        return currentSession;
+      }
+      throw new Error("Authentication callback session is missing.");
+    }
+
+    if (!isPasswordRecoveryCallbackRouteUrl(url)) {
+      throw new Error("Authentication callback URL is not a password recovery link.");
+    }
+
+    const params = parseAuthCallbackParams(url);
+    if (params.get("error") || params.get("error_code")) {
+      throw new Error("The password reset link is invalid or has expired.");
+    }
+    const callbackType = params.get("type");
+    if (callbackType && callbackType !== "recovery") {
+      throw new Error("The authentication callback has the wrong purpose.");
+    }
+    if (params.get("token_hash") && callbackType !== "recovery") {
+      throw new Error("The password recovery token is missing its recovery type.");
+    }
+    if (
+      (params.get("access_token") || params.get("refresh_token")) &&
+      callbackType !== "recovery"
+    ) {
+      throw new Error("The password recovery session is missing its recovery type.");
+    }
+    if (!isPasswordRecoveryCallbackUrl(url)) {
+      // A route-only deep link can arrive before Supabase has emitted its
+      // PASSWORD_RECOVERY event. Use the session that event may have created.
+      const currentSession = await readCurrentSession();
+      if (currentSession) {
+        return currentSession;
+      }
+      throw new Error("Authentication callback session is missing.");
+    }
+
+    try {
+      return await establishAuthCallbackSession(url, new Set(["recovery"]));
+    } catch (error) {
+      // Android can deliver the callback after Supabase has already consumed
+      // it. A valid session is authoritative and wins over that stale error.
+      const currentSession = await readCurrentSession();
+      if (currentSession) {
+        return currentSession;
+      }
+      throw error;
+    }
+  })();
+
+  const tracked = completion.catch((error) => {
+    logPasswordRecoveryDiagnostic("PASSWORD_RECOVERY_ERROR", {
+      reason: "session_completion_failed",
+    });
+    passwordRecoveryCompletionPromises.delete(key);
+    throw error;
+  });
+  passwordRecoveryCompletionPromises.set(key, tracked);
+  return tracked;
 }
 
 export async function establishEmailVerificationSession(url: string | null): Promise<Session> {

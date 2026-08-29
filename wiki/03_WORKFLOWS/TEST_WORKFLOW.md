@@ -1,5 +1,17 @@
 # Test workflow
 
+## Real password-recovery callback and CASE-B handoff · 2026-08-29
+
+> 2026-08-29 · Status: IN_PROGRESS · Scope: Android recovery deep-link root-to-screen handoff · Source: owner-provided real UAT, current mobile fix, local checks and missing device/`adb`
+
+The root layout and reset route emit non-sensitive `RECOVERY_*` metadata at mount/unmount, root/screen Linking handoff, Router params, auth guard, `PASSWORD_RECOVERY`, session truth and PKCE/token exchange. CASE-B keeps one valid root callback in JS memory and the reset route consumes it once; the unrelated dev-client bootstrap cannot replace it. Capture the complete sequence from Metro for both a force-closed (cold-start) and backgrounded (warm-start) app using a real newest recovery email. Never use a synthetic intent as UAT evidence. The required pass remains: root callback → one `preparePasswordRecovery` call → session/ready state, followed by new-password login and old-password rejection.
+
+## Password/profile auth UX and recovery callback checks · 2026-08-29
+
+The mobile regression run covers the recovery route state machine (null initial URL, initial/live callback, duplicate delivery, transient root handoff, dev-client bootstrap precedence, PKCE/token forms, `PASSWORD_RECOVERY`, final session truth and stale-error suppression), Google-only provider detection, missing-phone disclosure, create-password fields and the empty current-password contract. Device UAT is still required for the real email link and new-password login.
+
+Executed from `mobile/`: `npx.cmd tsc --noEmit`, focused password-recovery tests (14/14), `npm.cmd run test:v1` (69/69) and `git diff --check` all pass. No EAS Build/native config change was made; the real cold/warm email UAT remains the release gate.
+
 > 2026-08-26 · Status: BLOCKED · Scope: Closed Testing automated and signed-artifact gates · Source: executed commands and UAT boundary
 
 ## Closed Testing gate · 2026-08-26

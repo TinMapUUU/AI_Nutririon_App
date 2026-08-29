@@ -17,6 +17,10 @@ Recovered session → backend returns 401 → clear session/cache → Login
 
 Các link hết hạn/đã dùng, cold-start deep links, Google callback, logout A→B và password E2E chưa được chạy trên signed production artifact; xem [UAT](../04_QUALITY/USER_ACCEPTANCE.md).
 
+## Password-recovery UAT evidence gate · 2026-08-29
+
+For the real email flow, capture Metro markers `RECOVERY_NATIVE_HANDOFF` (root/screen, scheme/path and credential booleans), `RECOVERY_ROUTER_STATE`, `RECOVERY_URL_REPLACED`, `RECOVERY_ROUTE_ENTERED`, `RECOVERY_SOURCE`, `RECOVERY_CALLBACK_SHAPE`, `RECOVERY_CALLBACK_PATH`, `RECOVERY_CALLBACK_SCHEME`, `RECOVERY_GUARD_STATE`, `RECOVERY_AUTH_EVENT`, `RECOVERY_SESSION_STATE`, `RECOVERY_EXCHANGE_STATE`, `RECOVERY_DECISION` and `RECOVERY_ROUTE_UNMOUNTED`. Run once after force-closing the app and once after backgrounding it. A missing root handoff or `PASSWORD_RECOVERY_PROCESS_START source=rootLinking` means CASE-B remains unresolved; automated or synthetic deep links are not acceptance evidence.
+
 ## Xóa tài khoản · 2026-08-25
 
 > 2026-08-25 · Status: PENDING_USER_TEST · Scope: signed-in deletion and signed-out request flow · Source: current mobile/web/API code and automated/local runtime evidence
@@ -120,3 +124,9 @@ Các link hết hạn/đã dùng, cold-start deep links, Google callback, logout
 - Signup/resend luôn gửi `emailRedirectTo` qua centralized production-safe builder; forgot-password và Google dùng cùng cơ chế, không còn localhost fallback trong production.
 - Verify-email nhận deep link thật và đổi callback thành Supabase session; lỗi backend sau provider success giữ session, cho phép retry bounded. Login không còn gộp lỗi backend thành “sai mật khẩu”.
 - Evidence: auth-flow/backend-sync tests và mobile gates PASS; Supabase redirect allow-list, email template, cold-start device và provider UAT vẫn `PENDING_USER_TEST`.
+
+## Password recovery callback race remediation · 2026-08-29
+
+Forgot Password keeps the existing Supabase email flow. Reset Password now waits for an app-owned `ainutrition://reset-password` callback, a live `PASSWORD_RECOVERY` session or an already valid session before rendering the form. PKCE `code`, recovery token fragments and token-hash links share one completion path; duplicate delivery is idempotent and a final Supabase session read runs before invalid-link UI. Success remains terminal and stale failures are ignored.
+
+Google-only Settings uses Supabase provider metadata to show `Chưa thiết lập`/`Not set` and opens a create-password form with new-password plus confirmation only. Missing phone remains visible as `Chưa thêm`/`Not added`; the existing no-SMS/no-phone-edit boundary is unchanged.

@@ -1,5 +1,37 @@
 # Risks
 
+## Password recovery/profile UX residual risk · 2026-08-29
+
+> 2026-08-29 · Status: PENDING_USER_TEST · Scope: real Supabase email deep-link timing and account-method metadata on Android · Source: current mobile implementation and local regression gates
+
+| ID | Date | Risk | Area | Severity | Mitigation | Status | Link |
+|---|---|---|---|---|---|---|---|
+| RISK-2026-038 | 2026-08-29 | Android may deliver the reset route, Linking event and `PASSWORD_RECOVERY` event in different orders; Supabase provider metadata for a newly created password needs device confirmation | Mobile/auth UX | High | Wait for callback/session, validate route/params, dedupe completion, final `getSession()` truth check, provider-based status and explicit UAT checklist | `PENDING_USER_TEST` | [Password/profile recovery report](../06_REPORTS/2026-08-29-password-profile-recovery-ux.md) |
+
+## Android Google OAuth callback lifecycle · 2026-08-28
+
+> 2026-08-28 · Status: VERIFIED · Scope: Android dev-client callback delivery after JS runtime reload · Source: source inspection and mobile regression A-F
+
+| ID | Date | Risk | Area | Severity | Mitigation | Status | Link |
+|---|---|---|---|---|---|---|---|
+| RISK-2026-036 | 2026-08-28 | `openAuthSessionAsync()` promise could be lost when the Android dev-client recreated the JS runtime, leaving a valid Google callback unconsumed | Mobile/auth lifecycle | High | `/auth/callback` consumes initial/live URLs through the shared validated idempotent completer; session/backend retry behavior is covered by regression tests | `PENDING_USER_TEST` | [Lifecycle report](../06_REPORTS/2026-08-28-google-oauth-callback-lifecycle-fix.md) |
+
+## Google OAuth UX race and account reuse - 2026-08-28
+
+> 2026-08-28 - Status: PENDING_USER_TEST - Scope: provider account chooser and duplicate callback UI before Closed Testing - Source: current mobile source, regression tests and local quality gates
+
+| ID | Date | Risk | Area | Severity | Mitigation | Status | Link |
+|---|---|---|---|---|---|---|---|
+| RISK-2026-037 | 2026-08-28 | Browser account reuse after Mupy logout and duplicate Android callback could select the wrong Google account or show a false expired-link screen | Mobile/auth UX | High | Send `prompt=select_account`; use idempotent callback completion and current Supabase session truth before visible error; keep provider errors fail-closed | `PENDING_USER_TEST` | [UX finalization](../06_REPORTS/2026-08-28-google-oauth-ux-finalization.md) |
+
+## Supabase client-key exposure audit - 2026-08-28
+
+> 2026-08-28 · Status: BLOCKED · Scope: mobile/EAS Supabase client key and Git history exposure · Source: current key metadata scan, HEAD comparison and local auth/mobile tests
+
+| ID | Date | Risk | Area | Severity | Mitigation | Status | Link |
+|---|---|---|---|---|---|---|---|
+| RISK-2026-035 | 2026-08-28 | Legacy `service_role` JWT metadata remains in Git history under old `mobile/eas.json` preview/production `EXPO_PUBLIC_SUPABASE_ANON_KEY`; current working-tree values are publishable | Security/configuration | Critical | Revoke/rotate the exposed service credential, verify no client/EAS service-role value remains, and perform approved history cleanup before release | `BLOCKED` | [Client-key audit](../06_REPORTS/2026-08-28-supabase-key-google-config-audit.md) |
+
 ## Closed Testing residual risks · 2026-08-26
 
 > 2026-08-26 · Status: BLOCKED · Scope: production network, signed build, providers, dependency and privacy gates · Source: current audit and runtime evidence

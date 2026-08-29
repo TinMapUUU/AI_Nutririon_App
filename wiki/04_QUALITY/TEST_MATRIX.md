@@ -1,5 +1,45 @@
 # Test matrix
 
+## Supabase client key and Google configuration audit - 2026-08-28
+
+> 2026-08-28 · Record: AUDIT · Scope: client key metadata, API URL resolution and Google Sign-In wiring · Source: current config/source scan, Git comparison and local checks
+
+| Check | Environment | Level | Result | Limitation |
+|---|---|---|---|---|
+| Mobile/EAS Supabase key | `.env` and EAS preview/production metadata | `STATIC_CHECKED` | PASS: `sb_publishable_` prefix; no client service-role/secret marker | Old service-role JWT metadata remains in Git history; owner rotation/cleanup required |
+| Supabase client creation | `mobile/lib/supabase.ts` | `CODE_CONFIRMED` | `createClient()` receives Supabase URL + `EXPO_PUBLIC_SUPABASE_ANON_KEY`; secure storage/persistence unchanged | No live Supabase request |
+| API URL profiles | `.env`, `eas.json`, `api-url.ts` | `AUTOMATED_TESTED` | Public HTTPS production URL consistently configured; resolver tests pass | No production health/deployment claim |
+| Google OAuth code | `authStore.ts`, `auth-flow.ts`, Login | `AUTOMATED_TESTED` | Existing browser/code-or-token/session/sync flow and safety tests pass | No provider/device UAT |
+
+## Google Sign-In callback and sync evidence - 2026-08-28
+
+> 2026-08-28 - Status: BLOCKED_BY_EXTERNAL_CONFIG - Scope: Supabase Google OAuth callback, backend sync boundary and Android dev-client UAT - Source: current code and commands executed on this worktree
+
+| Check | Environment | Level | Result | Limitation |
+|---|---|---|---|---|
+| Google callback parser | Local TypeScript/Node source contract | `AUTOMATED_TESTED` | PASS: query PKCE code and implicit fragment credentials are consumed; token values are not logged | No provider callback received |
+| Google backend-error UX | Local source contract | `AUTOMATED_TESTED` | PASS: Login distinguishes `BackendSyncError` from provider failure | No live outage injection |
+| Google callback lifecycle | Local Node handler + Expo Router source contract | `AUTOMATED_TESTED` | PASS: browser result, initial URL, live URL event, exact route/scheme validation and duplicate delivery coverage | No physical Android runtime callback |
+| Google backend-outage retry | Local Node handler | `AUTOMATED_TESTED` | PASS: established session is retained and retry does not re-exchange PKCE code | No live backend outage |
+| Mobile TypeScript | Local Node | `AUTOMATED_TESTED` | `npx tsc --noEmit` PASS | No native build |
+| Mobile regression/i18n/theme | Local Node | `AUTOMATED_TESTED` | `test:v1` 54/54, `i18n:check`, `theme:check` and `ui:check` PASS | No physical device |
+| Backend auth contract | Local Python | `AUTOMATED_TESTED` | `tests/test_auth.py`: 14 passed | Supabase provider mocked; no Google account |
+| Google Android UAT | Android dev-client + configured provider | `PENDING_USER_TEST` | 0/14 | Provider credentials, tester allow-list and live device callback not available in this run |
+
+Detailed handoff, lifecycle root cause and blockers: [Google OAuth callback lifecycle fix](../06_REPORTS/2026-08-28-google-oauth-callback-lifecycle-fix.md). Provider/configuration handoff: [Google Sign-In closeout](../06_REPORTS/2026-08-28-google-sign-in-closeout.md).
+
+## Google OAuth UX finalization evidence - 2026-08-28
+
+> 2026-08-28 - Status: PENDING_USER_TEST - Scope: account chooser and duplicate callback race - Source: current mobile source and executed local gates
+
+| Check | Environment | Level | Result | Limitation |
+|---|---|---|---|---|
+| Account chooser | `authStore.signInWithGoogle()` source contract | `AUTOMATED_TESTED` | PASS: existing Supabase OAuth request includes `prompt=select_account` with browser redirect preserved | Google browser/account-switch UAT pending |
+| Duplicate callback | Local Node handler + callback route source contract | `AUTOMATED_TESTED` | PASS: duplicate/in-flight callback reuses completion, emits duplicate/existing-session markers, terminal UI guards suppress stale errors and no exchange/sync duplicates occur | No physical Android runtime |
+| Already-consumed code | Local Node handler | `AUTOMATED_TESTED` | PASS: exchange failure with valid current session completes successfully; no session remains a visible error | Supabase provider error not live-injected |
+| Provider/route safety | Local Node + source contract | `AUTOMATED_TESTED` | PASS: access denial and invalid scheme/path fail closed; logout has no Google-global sign-out | Provider/device UAT pending |
+| Current local gates | Mobile | `AUTOMATED_TESTED` | `tsc`, `test:v1` 54/54, `i18n:check`, `theme:check`, `ui:check`, `git diff --check` PASS | No native/EAS build |
+
 ## Google Play Closed Testing audit evidence · 2026-08-26
 
 > 2026-08-26 · Status: BLOCKED · Scope: production release gates and core regression · Source: commands executed on current worktree and public HTTPS probes
@@ -242,6 +282,18 @@ Chi tiết, feature matrix và exact commands boundary: [Closed Testing audit](.
 | Mobile regression | `npm.cmd run test:v1` | Local Node | `AUTOMATED_TESTED` | PASS: 38/38 | Existing suite; không mô phỏng tap icon |
 | Password toggle localization | `npm.cmd run i18n:check` | Local Node, `vi`/`en` resources | `AUTOMATED_TESTED` | PASS | Chỉ kiểm tra parity/key contract |
 | Password visibility tap/accessibility | Tap each eye/eye-off on login, register, reset and change-password fields; verify independent state/value retention | Development Client/Metro, iOS + Android | `IMPLEMENTED` | `PENDING_USER_TEST` | Chưa chạy device trong task; không chạy EAS Build |
+
+## Password/profile UX and recovery callback race · 2026-08-29
+
+| Check | Command/scenario | Environment | Verification level | Result | Limitation |
+| --- | --- | --- | --- | --- | --- |
+| Recovery instrumentation | Route mount/unmount, guard, initial/live Linking, Router params, auth event, session and exchange markers | Mobile source | `STATIC_CHECKED` | PASS: required non-sensitive `RECOVERY_*` markers are wired without URL/token/password logging | Marker sequence still needs real cold/warm email UAT |
+| Recovery lifecycle | Initial URL null, live Linking URL, PKCE code, token fragment, PASSWORD_RECOVERY and existing session | Mobile source + static regression tests | `AUTOMATED_TESTED` | PASS: waiting/processing/ready/submitting/success/error states; final `getSession()` check; duplicate URL in-flight dedupe | No real email/device callback in this run |
+| Recovery safety | Invalid/unrelated route, provider error, stale failure after success | Node static tests | `AUTOMATED_TESTED` | PASS: no arbitrary URL consumption; safe localized error; success wins | Runtime timing not simulated on device |
+| Provider/profile status | Supabase identities/app metadata distinguish Google-only vs email/password; missing phone remains visible | Mobile source + static regression tests | `STATIC_CHECKED` | PASS: `Not set`/`Create password`, `Not added`/`Add phone number`; no password value exposure | Supabase account metadata/device UAT pending |
+| Password actions | Google-only create-password (new + confirmation only); password change current field empty; Forgot current password routes to recovery | Mobile source + TypeScript | `AUTOMATED_TESTED` | PASS: existing `current_password` contract preserved; `updateUser({ password })` create/recovery paths | Real Supabase password login UAT pending |
+| Mobile gates | `npx tsc --noEmit`; `node --test tests/password-recovery.test.mjs`; `npm.cmd run test:v1`; `git diff --check` | Local mobile | `AUTOMATED_TESTED` | PASS: focused recovery 14/14 and full 69/69; typecheck/diff pass | No EAS Build/native artifact; provider/device acceptance remains open |
+| Android recovery UAT | Force-close and background app, open newest real recovery email, capture root→screen Metro `RECOVERY_*` sequence, set/login with new password | Android Development Client + Supabase email | `IN_PROGRESS` | Prior REAL UAT failed at root→screen handoff; CASE-B transient callback fix is implemented and awaits cold/warm retest | Do not infer pass from synthetic intents or Node tests |
 
 ## Production stabilization evidence · 2026-08-27
 

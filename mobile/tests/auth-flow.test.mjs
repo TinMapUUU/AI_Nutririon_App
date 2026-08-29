@@ -3,6 +3,8 @@ import test from "node:test";
 
 import {
   hasAuthCallbackCredentials,
+  isPasswordRecoveryCallbackRouteUrl,
+  isPasswordRecoveryCallbackUrl,
   parseAuthCallbackParams,
   validateAuthRedirectUrl,
 } from "../lib/auth-flow.ts";
@@ -28,6 +30,14 @@ test("auth callback parser recognizes Supabase token-hash links", () => {
 
 test("ordinary verify-email navigation is not mistaken for an auth callback", () => {
   assert.equal(hasAuthCallbackCredentials("ainutrition://verify-email?email=user%40example.com"), false);
+});
+
+test("password recovery accepts only the app route and supported callback credentials", () => {
+  const valid = "ainutrition://reset-password?code=abc&type=recovery";
+  assert.equal(isPasswordRecoveryCallbackRouteUrl(valid), true);
+  assert.equal(isPasswordRecoveryCallbackUrl(valid), true);
+  assert.equal(isPasswordRecoveryCallbackRouteUrl("ainutrition://auth/callback?code=abc"), false);
+  assert.equal(isPasswordRecoveryCallbackUrl("https://example.com/reset-password?code=abc"), false);
 });
 
 test("production auth redirects fail closed outside the Mupy scheme", () => {

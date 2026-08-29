@@ -1,5 +1,61 @@
 # Release status
 
+## Password/profile auth UX and recovery callback fix - 2026-08-29
+
+> 2026-08-29 · Status: PENDING_USER_TEST · Scope: password recovery deep-link lifecycle and Google-only account security UX · Source: current mobile source and local regression gates
+
+| Area | Evidence | Status |
+|---|---|---|
+| Recovery root cause | Reset route consumed `null` initial URL before Linking/PASSWORD_RECOVERY/session restore | `FIXED` in source |
+| Recovery lifecycle | `ainutrition://reset-password` validation, PKCE/token/token-hash completion, shared dedupe and final `getSession()` truth | `AUTOMATED_TESTED` |
+| Profile/password UX | Supabase provider metadata distinguishes Google-only/password-enabled; create-password has no current field; missing phone remains visible | `AUTOMATED_TESTED` |
+| Local gates | `tsc`, `test:v1` 63/63, i18n/theme/UI and diff checks pass | `VERIFIED` locally |
+| Device/native boundary | Real email-link Android UAT, provider metadata confirmation and new-password login remain pending; scheme unchanged | `PENDING_USER_TEST` |
+
+This TS/TSX/tests/i18n-only change requires no native rebuild and does not alter backend, Supabase/Google dashboards, secrets, deployment or EAS Build state. See [password/profile recovery report](../06_REPORTS/2026-08-29-password-profile-recovery-ux.md).
+
+## Android Google OAuth callback lifecycle fix - 2026-08-28
+
+> 2026-08-28 · Status: PENDING_USER_TEST · Scope: callback delivery after Android dev-client reload · Source: current mobile implementation and local regression gates
+
+| Area | Evidence | Status |
+|---|---|---|
+| Root cause | Browser-only `openAuthSessionAsync()` promise could be lost when Android recreated the JS runtime; no `/auth/callback` route existed | `FIXED` in source |
+| Lifecycle handling | Expo Router `/auth/callback` consumes `useURL`, `getInitialURL` and URL events through shared completer | `AUTOMATED_TESTED` |
+| Session/backend safety | PKCE/token fallback, callback dedupe, existing backend sync dedupe and retry-safe session preservation | `AUTOMATED_TESTED` |
+| Local gates | Mobile `tsc`, `test:v1` 54/54, i18n/theme/UI checks; backend unchanged in this UX patch | `VERIFIED` locally |
+| Native/provider boundary | `ainutrition` scheme already exists; Google dashboard and real Android dev-client callback not exercised | `PENDING_USER_TEST` |
+
+This bounded TS/TSX/router patch does not require a native rebuild and does not change Supabase Auth, password/recovery flows, backend API contracts or deployment state. See [callback lifecycle report](../06_REPORTS/2026-08-28-google-oauth-callback-lifecycle-fix.md).
+
+## Google OAuth UX finalization - 2026-08-28
+
+> 2026-08-28 - Status: PENDING_USER_TEST - Scope: account chooser and duplicate callback race before Closed Testing - Source: current mobile source and local regression gates
+
+| Area | Evidence | Status |
+|---|---|---|
+| Account selection | Existing Supabase OAuth options include `queryParams.prompt=select_account`; no Google-global logout added | `AUTOMATED_TESTED` |
+| Callback race | Shared completer and callback route use terminal `processing -> success|error` guards, current Supabase session truth and stale-error suppression for duplicate/already-consumed callbacks | `AUTOMATED_TESTED` |
+| Failure boundary | Provider/invalid-route errors still fail closed without session; backend outage keeps session and retry path | `AUTOMATED_TESTED` |
+| Local gates | `tsc`, `test:v1` 54/54, i18n/theme/UI and diff checks pass | `VERIFIED` locally |
+| Device/native boundary | `ainutrition` scheme unchanged; no signed Android/provider UAT in this run | `PENDING_USER_TEST` |
+
+This TS/TSX-only UX patch does not require a native rebuild and does not change Supabase Auth, backend contracts, recovery, verification, change-password, deletion or deployment state. See [Google OAuth UX report](../06_REPORTS/2026-08-28-google-oauth-ux-finalization.md).
+
+## Supabase client-key and Google configuration audit - 2026-08-28
+
+> 2026-08-28 · Record: AUDIT · Scope: client-facing Supabase key, API URL profiles and Google Sign-In release gate · Source: current metadata scan, Git comparison, source inspection and local tests
+
+| Area | Evidence | Status |
+|---|---|---|
+| Mobile/EAS client key | Current `.env` and EAS preview/production values use `sb_publishable_`; no client service-role marker | `AUTOMATED_TESTED` |
+| Git history secret exposure | Old `mobile/eas.json` preview/production values decode as `service_role` JWT metadata | `BLOCKED` |
+| API URL | Local dev-client and EAS preview/production use `https://nutritionhealth.id.vn/api/v1`; resolver rejects unsafe production fallback | `AUTOMATED_TESTED` |
+| Google Sign-In code | Existing Supabase browser callback, query/fragment restore and `/auth/sync` path pass local tests | `READY_FOR_UAT` |
+| Provider/device | Google Cloud/Supabase dashboard state and Android dev-client login not exercised | `PENDING_USER_TEST` |
+
+Current audit verdict: `SECURITY_BLOCKER` until the legacy service credential is revoked/rotated and approved history cleanup is complete. This record does not authorize dashboard changes, credential rotation, deployment or EAS Build.
+
 ## Google Play Closed Testing audit · 2026-08-26
 
 > 2026-08-26 · Status: BLOCKED · Scope: signed Android release, core E2E, production API, auth, AI, Premium and deletion · Source: [full audit](../06_REPORTS/2026-08-26-google-play-closed-testing-audit.md), automated/local runtime checks and public HTTPS probes

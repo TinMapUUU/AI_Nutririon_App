@@ -1,6 +1,27 @@
 # Frontend
 
+> 2026-08-28 · Record: AUDIT · Scope: Google Sign-In mobile flow and client-facing configuration handoff · Source: current source/config inspection and local checks
+
+## Google Sign-In callback hardening - 2026-08-28
+
+> 2026-08-28 - Status: BLOCKED_BY_EXTERNAL_CONFIG - Scope: Supabase Google OAuth callback, backend sync and Android dev-client UAT - Source: current mobile code, static regression checks and backend auth tests
+
+- Login's existing Google button remains wired to `useAuthStore().signInWithGoogle()`. The flow is still Supabase browser OAuth with `skipBrowserRedirect: true`, then `WebBrowser.openAuthSessionAsync`.
+- `signInWithGoogle()` now consumes the shared `parseAuthCallbackParams()` result, so both PKCE `?code=` callbacks and implicit `#access_token=&refresh_token=` callbacks are handled. It requires a Supabase session before calling the existing `syncBackend(session)` path.
+- Callback/provider errors, missing credentials and missing sessions fail with localized safe retry copy. Browser cancellation returns to Login without clearing an existing session and uses a localized non-error notice. Backend sync failures remain distinguishable in Login and preserve the Supabase session according to the existing retry policy.
+- Diagnostics use allowlisted markers only; access tokens, refresh tokens, authorization codes, JWTs and Google credentials are never logged.
+- No native configuration change was needed: `app.json` already declares scheme `ainutrition`, so no EAS rebuild was run. Provider configuration, signed Android dev-client execution and the 14-case UAT matrix remain external gates.
+
 > 2026-08-26 · Status: PENDING_USER_TEST · Scope: auth recovery, cache isolation and Android release UI · Source: current mobile patch, static gates and merged manifest
+
+## Google OAuth UX finalization - 2026-08-28
+
+> 2026-08-28 - Status: PENDING_USER_TEST - Scope: account chooser and duplicate callback race before Closed Testing - Source: current mobile source, regression tests and local quality gates
+
+- `signInWithGoogle()` preserves the existing Supabase browser flow and adds `queryParams.prompt=select_account`; logout remains Supabase/local only and does not attempt Google-global sign-out.
+- The shared completer marks duplicate callbacks, checks `supabase.auth.getSession()` through an injected session reader, and treats an already-established session as success. An exchange/set-session error is still surfaced when no valid session exists.
+- The callback screen is an explicit `processing -> success|error` state machine with completed/navigation/mounted guards and URL dedupe. It performs a final session-truth check before committing invalid-link UI, so a browser-result/Linking race does not show a stale error; null or unrelated initial URLs remain processing. Existing backend sync dedupe, retry and onboarding/Home routing are unchanged.
+- Local gates now pass at 54/54 Node tests; provider/device UAT remains pending. This is TS/TSX-only and requires no native rebuild.
 
 ## Password visibility controls · 2026-08-28
 
@@ -9,7 +30,24 @@
 - Shared `mobile/components/ui/Input.tsx` accepts optional `passwordToggle`. Each input owns independent visibility state, starts secure, renders `Eye`/`EyeOff`, keeps the controlled value unchanged and reserves a 48pt right-side touch target with matching text padding.
 - The toggle is enabled for login, registration, reset-password new/confirmation and change-password current/new/confirmation fields. Forgot-password remains email-only; registration has no confirmation field.
 - Labels use `common:actions.showPassword` / `common:actions.hidePassword` in Vietnamese and English. AuthStore, Supabase recovery/session logic, change-password contract and backend calls are unchanged.
+
+## Password/profile auth UX and recovery callback · 2026-08-29
+
+> 2026-08-29 · Status: PENDING_USER_TEST · Scope: Google-only password creation, account security status and email recovery deep-link race · Source: current mobile implementation and executed local gates
+
+- `settings.tsx` derives provider labels from Supabase `identities`/`app_metadata.providers`; it never infers password state from email alone and never renders a password value. A successful authenticated `createPassword` update provides the local positive state used immediately by the profile settings screen.
+- Missing phone remains visible as `Not added`/`Chưa thêm`; the action keeps the existing unsupported/no-SMS boundary. Existing phone values are masked.
+- `reset-password.tsx` owns an explicit waiting/processing/ready/submitting/success/error state machine. It accepts only `ainutrition://reset-password`, consumes query/fragment/token-hash forms through the shared Supabase helper, observes existing session state (including `PASSWORD_RECOVERY`) and checks `getSession()` before committing invalid-link UI.
+- Current-password input remains empty and only the existing `changePassword(currentPassword, newPassword)` path sends `current_password`. Forgot current password routes to the existing reset-email flow.
 - `npx tsc --noEmit`, `npm.cmd run test:v1` (38/38) and `npm.cmd run i18n:check` pass. Device tap/visual/accessibility acceptance remains `PENDING_USER_TEST`.
+
+## Recovery callback CASE-B handoff fix · 2026-08-29
+
+> 2026-08-29 · Record: REVIEW · Scope: Android password-recovery root-to-screen handoff · Source: owner-provided UAT, current mobile fix and local automated checks
+
+- `reset-password.tsx`, the root layout, auth guard, `authStore` and `supabase.ts` emit non-sensitive `RECOVERY_*` markers for root/screen handoff, route lifecycle, callback source/shape/path/scheme, guard/session state, auth events, decisions and exchange state; access/refresh values are represented only as booleans.
+- CASE-B preserves one valid `ainutrition://reset-password` callback in a module-level memory slot and consumes it once before selecting Router params or `getInitialURL()`. The existing recovery parser/session path remains the only consumer; `exp+ai-nutrition://expo-development-client/...` cannot replace a pending callback. The 10-second duration is unchanged, but the waiting timer is not re-armed after `processingCallback` begins.
+- Real cold-start and warm-start email UAT is still required to prove `preparePasswordRecovery` and new-password login; the code is not marked device-verified.
 
 ## Auth/release stabilization · 2026-08-26
 
@@ -116,7 +154,7 @@ Device UX/deep-link/provider acceptance vẫn `PENDING_USER_TEST`.
 | `mobile/app/(tabs)/profile.tsx` | Profile/goal editing with read-only recommendation confirmation plus current plan/quota | profile/weight-goal APIs, usage/subscription stores |
 | `mobile/app/(tabs)/scan.tsx` | Empty scan, hero result sheet and saved-success states; preserves quota/paywall/confirm behavior | `getAIQuotaExhaustedDetail`, `PaywallModal` web hoặc `/paywall` native |
 | `mobile/app/(tabs)/recipes.tsx` | Recipe list/detail, locale-aware title/body cache, create/confirm/optimize/save/pin | Recipe API, `foodStore`, `localized_recipe_texts` |
-| `mobile/app/settings.tsx` | Root Stack child for language, global light/dark appearance, policy links and sign-out | `authStore.setLocale/signOut`, `themeStore`, i18n |
+| `mobile/app/settings.tsx` | Root Stack child for language, global light/dark appearance, auth provider/password/phone status, password actions and sign-out | `authStore` session/provider state, `themeStore`, i18n |
 | `mobile/app/paywall.tsx` | Render current product/lifecycle, lock active/unknown purchase, manage plan, purchase/restore khi eligible | RevenueCat store + generated `quotaPolicy` |
 | `mobile/app/(tabs)/_layout.tsx` | Tab-level auth/onboarding guard and five canonical visible tabs | Supabase session + backend user state |
 
@@ -217,3 +255,10 @@ Các PASS nêu trên là P0 automated/static evidence đã ghi trong Test Matrix
 - `mobile/lib/auth-flow.ts` là nguồn duy nhất cho path redirect (`verify-email`, `reset-password`, `auth/callback`, `transfer-device`) và từ chối scheme ngoài `ainutrition` ở production.
 - `mobile/lib/supabase.ts` đổi callback thành session thật qua `exchangeCodeForSession`, `setSession` hoặc `verifyOtp(token_hash)`; callback thiếu/sai/hết hạn hiển thị trạng thái an toàn.
 - Verify-email có trạng thái đang xác minh, backend pending và retry; login phân biệt provider error với backend sync failure. Đây là local implementation evidence, chưa phải email/device/provider UAT.
+
+## Google OAuth callback lifecycle · 2026-08-28
+
+- `mobile/app/(auth)/auth/callback.tsx` là route `/auth/callback` cho custom scheme `ainutrition`. Route đọc `Linking.useURL()`, `Linking.getInitialURL()` và URL event để không phụ thuộc vào runtime/promise đã tạo browser session.
+- `mobile/lib/google-oauth.ts` là completion path dùng chung cho browser result và deep-link callback. Nó validate scheme/path/parameter, exchange PKCE code hoặc restore token fallback, cập nhật session trước khi sync backend và deduplicate callback cùng nội dung.
+- Cache session tách khỏi cache completion: backend outage giữ Supabase session và cho phép retry `/auth/sync` mà không exchange code lại. Root guard cho phép callback route và tiếp tục quyết định Onboarding/Home theo `backendUser`/`isOnboarded` hiện có.
+- Đây là TypeScript/TSX-only change; scheme đã có trong `mobile/app.json`, không yêu cầu native rebuild. Provider và Android dev-client UAT vẫn là evidence ngoài repository.

@@ -32,6 +32,12 @@
 
 > 2026-08-24 · Status: PENDING_USER_TEST · Scope: AI Coach endpoint activation · Source: user screenshot, Docker access log and post-restart OpenAPI/runtime probe
 
+> 2026-08-28 - Status: IN_PROGRESS - Scope: false Google OAuth callback error after Android callback race - Source: Android dev-client UAT, current mobile implementation and regression tests
+
+> 2026-08-29 · Status: IN_PROGRESS · Scope: password-recovery callback race and Google-only password/profile UX · Source: Android deep-link report, current mobile source and executed regression gates
+
+> 2026-08-29 · Status: IN_PROGRESS · Scope: real Android password-recovery CASE-B handoff verification · Source: owner-provided real UAT, current mobile fix and no local `adb`/device/email access
+
 ## Bug
 
 | Ngày xử lý | ID | Bug | Module | Severity | Plan | Status | User test | Kết quả test/report |
@@ -60,6 +66,8 @@
 | 2026-08-26 | BUG-2026-017 | Profile/AI input có thể nhận negative, NaN hoặc Infinity | Backend/validation | High | Pydantic finite/range validation; preserve maintain rate 0 | `FIXED` | No device UAT required for schema; UI persistence pending | Full backend PASS |
 | 2026-08-26 | BUG-2026-018 | Native production có thể fallback localhost/private API | Mobile/release | Critical | Fail closed unless public HTTPS; production base centralized in EAS | `FIXED` | Direct configured host currently timeout | Resolver 6/6 PASS |
 | 2026-08-26 | BUG-2026-019 | Release manifest có permission audio/storage dư thừa; Settings hiện localhost demo | Android/privacy/UX | Medium | Manifest `tools:node=remove`, remove demo row, regression gate | `FIXED` | Play Data Safety review pending | Merged manifest + release-safety PASS |
+| 2026-08-28 | BUG-2026-022 | Callback Google hợp lệ vẫn có thể flicker màn hình invalid/expired link sau duplicate lifecycle delivery | Mobile/auth UX | High | Terminal `processing -> success|error` state, final `getSession()` truth check, stale-error suppression và shared callback dedupe | `IN_PROGRESS` | Android dev-client new/existing account, reload và logout/account-switch UAT pending | `AUTOMATED_TESTED`: mobile `test:v1` 54/54, type/i18n/theme/UI PASS; [UX report](../06_REPORTS/2026-08-28-google-oauth-ux-finalization.md) |
+| 2026-08-29 | BUG-2026-023 | Email reset deep link mở app nhưng reset screen không nhận được callback/session/PASSWORD_RECOVERY và kết thúc bằng timeout | Mobile/auth UX | High | Recovery state machine chờ callback, route/parameter validation, PKCE/token completion dedupe và final Supabase session truth check; root Linking giữ callback hợp lệ transient trước khi màn reset consume | `IN_PROGRESS` | Android email reset → new-password → login với mật khẩu mới; Google-only profile/create-password/change-password UAT pending | `REAL_UAT_FAILED`: Android `MainActivity` nhận `ainutrition://reset-password`; root JS nhận callback hợp lệ nhưng Router params rỗng và `getInitialURL` là bootstrap dev-client, không exchange, `callback_timeout`. `AUTOMATED_TESTED`: focused recovery 14/14, mobile `test:v1` 69/69, `tsc`, diff PASS; behavioral patch cần real cold/warm retest. [Recovery report](../06_REPORTS/2026-08-29-password-profile-recovery-ux.md) |
 <!-- WIKIQA:BUG_ROWS -->
 
 ## Production stabilization follow-up · 2026-08-27

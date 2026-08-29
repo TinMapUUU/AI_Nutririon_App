@@ -27,6 +27,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { colors, radius, spacing, typography } from "@/constants/theme";
+import { getSupabaseAuthProviders, hasPasswordAuthMethod } from "@/lib/auth-methods";
 import { supportedLanguages } from "@/lib/i18n";
 import { useAuthStore } from "@/stores/authStore";
 import { type ThemeMode, useThemeStore } from "@/stores/themeStore";
@@ -35,12 +36,34 @@ export default function SettingsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { i18n, t } = useTranslation(["common", "settings", "errors"]);
-  const { backendUser, deleteAccount, signOut, isLoading, setLocale } = useAuthStore();
+  const {
+    backendUser,
+    deleteAccount,
+    isLoading,
+    passwordAuthEnabled,
+    setLocale,
+    signOut,
+    supabaseUser,
+  } = useAuthStore();
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
   const themeMode = useThemeStore((state) => state.mode);
   const setThemeMode = useThemeStore((state) => state.setThemeMode);
   const activeLanguage = (i18n.resolvedLanguage ?? i18n.language).slice(0, 2);
   const languageOptions = supportedLanguages.filter((language) => ["vi", "en"].includes(language.code));
+  const providers = getSupabaseAuthProviders(supabaseUser);
+  const hasPassword = passwordAuthEnabled || hasPasswordAuthMethod(supabaseUser);
+  const phone = backendUser?.phone ?? supabaseUser?.phone ?? null;
+  const providerLabel = providers
+    .map((provider) => provider === "google" ? t("settings:account.google") : provider === "email" || provider === "password" ? t("settings:account.emailPassword") : t("settings:account.unknownProvider"))
+    .join(", ") || t("settings:account.unknownProvider");
+
+  function openPasswordSettings() {
+    if (hasPassword) {
+      router.push("/change-password");
+      return;
+    }
+    router.push("/change-password?mode=create");
+  }
 
   async function handleSignOut() {
     try {
@@ -183,6 +206,12 @@ export default function SettingsScreen() {
             <Text style={styles.sectionTitle}>{t("settings:security")}</Text>
           </View>
           <SecurityRow
+            icon={<ShieldCheck color={colors.primary} size={18} />}
+            label={t("settings:rows.authProvider")}
+            showComingSoon={false}
+            value={providerLabel}
+          />
+          <SecurityRow
             actionLabel={t("settings:account.changeEmail")}
             icon={<Mail color={colors.primary} size={18} />}
             label={t("settings:account.email")}
@@ -190,19 +219,19 @@ export default function SettingsScreen() {
             verified={Boolean(backendUser?.email_verified)}
           />
           <SecurityRow
-            actionLabel={t("settings:account.changePhone")}
+            actionLabel={phone ? t("settings:account.changePhone") : t("settings:account.addPhone")}
             icon={<Phone color={colors.primary} size={18} />}
             label={t("settings:account.phone")}
-            value={maskPhone(backendUser?.phone)}
-            verified={Boolean(backendUser?.phone_verified)}
+            value={phone ? maskPhone(phone) : t("settings:account.notAdded")}
+            verified={phone ? Boolean(backendUser?.phone_verified) : undefined}
           />
           <SecurityRow
-            actionLabel={t("settings:account.changePassword")}
+            actionLabel={hasPassword ? t("settings:account.changePassword") : t("settings:account.createPassword")}
             icon={<KeyRound color={colors.primary} size={18} />}
             label={t("settings:account.password")}
-            onPress={() => router.push("/change-password")}
+            onPress={openPasswordSettings}
             showComingSoon={false}
-            value="********"
+            value={hasPassword ? t("settings:account.set") : t("settings:account.notSet")}
           />
           <Text style={styles.meta}>{t("settings:securityNote")}</Text>
         </Card>
@@ -286,7 +315,7 @@ function SecurityRow({
   value,
   verified,
 }: {
-  actionLabel: string;
+  actionLabel?: string;
   icon: ReactNode;
   label: string;
   onPress?: () => void;
@@ -314,14 +343,16 @@ function SecurityRow({
           ) : null}
         </View>
       </View>
-      <Pressable
-        accessibilityRole="button"
-        disabled={!onPress}
-        onPress={onPress}
-        style={styles.disabledAction}
-      >
-        <Text style={onPress ? styles.actionText : styles.disabledActionText}>{actionLabel}</Text>
-      </Pressable>
+      {actionLabel ? (
+        <Pressable
+          accessibilityRole="button"
+          disabled={!onPress}
+          onPress={onPress}
+          style={styles.disabledAction}
+        >
+          <Text style={onPress ? styles.actionText : styles.disabledActionText}>{actionLabel}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }

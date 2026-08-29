@@ -1,5 +1,9 @@
 # Reports
 
+> 2026-08-28 · Record: AUDIT · Scope: Supabase client key, API URL and Google Sign-In configuration · Source: current worktree metadata scan, Git comparison, source inspection and executed local tests
+
+> 2026-08-28 - Status: BLOCKED_BY_EXTERNAL_CONFIG - Scope: Google Sign-In callback, provider handoff and Android dev-client UAT - Source: current mobile/backend code and executed local tests
+
 > 2026-08-26 · Status: BLOCKED · Scope: Google Play Closed Testing audit · Source: current report and synchronized owner pages
 
 > 2026-08-25 · Status: PENDING_USER_TEST · Scope: account deletion and Recommendation Engine report inventory · Source: current reports and synchronized owner pages
@@ -29,6 +33,11 @@ Báo cáo không thay thế các trang owner ổn định.
 | 2026-08-05 | Subscription lifecycle feasibility review | `REVIEW` | MVP repurchase/switch guard implemented; automated checks pass; PAY-01 runtime boundary remains open | [Mở](2026-08-05-subscription-lifecycle-feasibility-review.md) |
 | 2026-08-09 | Pre-UI repository-wide bug rescan | `REVIEW` | Verification-only finding convergence; verdict `PARTIALLY_READY_FOR_GLOBAL_UI`; Auth/Paywall/Security remain non-final | [Mở](2026-08-09-pre-ui-repository-bug-rescan.md) |
 <!-- WIKIQA:REPORT_ROWS -->
+| 2026-08-28 | Hoàn thiện UX Google OAuth trước Closed Testing | `REVIEW` | Account chooser `select_account`, duplicate callback/session truth và logout boundary; automated gates pass, Android/provider UAT pending | [Mở](2026-08-28-google-oauth-ux-finalization.md) |
+| 2026-08-28 | Sửa callback Google OAuth bị mất sau Android reload | `REVIEW` | Callback route lifecycle-safe, completer idempotent và backend outage retry-safe; provider/device UAT vẫn pending | [Mở](2026-08-28-google-oauth-callback-lifecycle-fix.md) |
+| 2026-08-28 | Supabase client key and Google Sign-In configuration audit | `AUDIT` | Current client/EAS values are publishable; legacy service-role history exposure remains a security blocker; Google provider/device UAT pending | [Mở](2026-08-28-supabase-key-google-config-audit.md) |
+| 2026-08-28 | Google Sign-In end-to-end closeout | `IMPLEMENTATION` | Callback hardening and backend-error distinction pass locally; Google provider/device configuration and 14-case UAT remain blocked | [Mở](2026-08-28-google-sign-in-closeout.md) |
+| 2026-08-29 | Hoàn thiện UX password/profile và sửa recovery callback | `REVIEW` | Recovery null/deep-link race, PKCE/token dedupe, Google-only password status/create flow và phone disclosure; mobile gates pass, Android email-link UAT pending | [Mở](2026-08-29-password-profile-recovery-ux.md) |
 | 2026-08-26 | Google Play Closed Testing audit | `REVIEW` | P0/P1 local stabilization complete; production API, provider config, migration and signed-artifact E2E remain blocked | [Mở](2026-08-26-google-play-closed-testing-audit.md) |
 | 2026-08-27 | Production stabilization follow-up | `REVIEW` | Background model warm-up và auth callback/backend retry đã có local evidence; Render health, deployed link, provider/migration/signed UAT vẫn blocked | [Mở](2026-08-26-google-play-closed-testing-audit.md#i-production-stabilization-follow-up--2026-08-27) |
 | 2026-08-25 | Google Play account deletion implementation | `IMPLEMENTATION` | FastAPI public route and deletion flows complete locally; production deploy/route and retention alignment remain blocked | [Mở](2026-08-25-account-deletion-google-play.md) |

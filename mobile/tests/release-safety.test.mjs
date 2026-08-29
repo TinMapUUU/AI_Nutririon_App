@@ -30,6 +30,79 @@ test("email auth flows always pass an explicit production-safe redirect", async 
   assert.match(flow, /productionScheme = "ainutrition"/);
 });
 
+test("Google OAuth consumes query and fragment callback credentials without logging them", async () => {
+  const source = await readFile(new URL("../stores/authStore.ts", import.meta.url), "utf8");
+  const flow = await readFile(new URL("../lib/auth-flow.ts", import.meta.url), "utf8");
+  const oauth = await readFile(new URL("../lib/google-oauth.ts", import.meta.url), "utf8");
+
+  assert.match(source, /completeGoogleOAuth\(result\.url\)/);
+  assert.doesNotMatch(source, /Linking\.parse\(result\.url\)/);
+  assert.match(oauth, /parseAuthCallbackParams\(url\)/);
+  assert.match(oauth, /exchangeCodeForSession\(code\)/);
+  assert.match(oauth, /setSession\(\{[\s\S]*access_token: accessToken/);
+  assert.match(flow, /fragmentStart/);
+  assert.doesNotMatch(`${source}\n${oauth}`, /console\.(log|info|debug).*\b(access_token|refresh_token|authorization code|JWT)\b/i);
+});
+
+test("Google OAuth asks the provider to show the account chooser", async () => {
+  const source = await readFile(new URL("../stores/authStore.ts", import.meta.url), "utf8");
+
+  assert.match(source, /queryParams:\s*\{[\s\S]*prompt:\s*["']select_account["']/);
+  assert.match(source, /provider:\s*["']google["']/);
+  assert.match(source, /skipBrowserRedirect:\s*true/);
+});
+
+test("Google callback duplicate handling checks existing session before reporting an error", async () => {
+  const oauth = await readFile(new URL("../lib/google-oauth.ts", import.meta.url), "utf8");
+  const route = await readFile(new URL("../app/(auth)/auth/callback.tsx", import.meta.url), "utf8");
+  const store = await readFile(new URL("../stores/authStore.ts", import.meta.url), "utf8");
+
+  assert.match(oauth, /GOOGLE_AUTH_CALLBACK_DUPLICATE/);
+  assert.match(oauth, /GOOGLE_AUTH_EXISTING_SESSION/);
+  assert.match(oauth, /GOOGLE_AUTH_CALLBACK_IN_FLIGHT/);
+  assert.match(oauth, /getCurrentSession\?:/);
+  assert.match(route, /completedRef/);
+  assert.match(route, /navigatingRef/);
+  assert.match(route, /processedUrlsRef/);
+  assert.match(route, /completedRef\.current \|\| navigatingRef\.current/);
+  assert.match(route, /markSuccess\(\)/);
+  assert.match(route, /GOOGLE_AUTH_STALE_ERROR_IGNORED/);
+  assert.match(route, /if \(active\) acceptUrl\(initialUrl\)/);
+  assert.doesNotMatch(route, /if \(!currentUrl\)/);
+  assert.match(route, /supabase\.auth\.getSession\(\)/);
+  assert.match(store, /currentSession: Session \| null/);
+  assert.match(store, /GOOGLE_AUTH_STALE_ERROR_IGNORED/);
+});
+
+test("Mupy logout stays scoped to Supabase and local state", async () => {
+  const source = await readFile(new URL("../stores/authStore.ts", import.meta.url), "utf8");
+  const settings = await readFile(new URL("../app/settings.tsx", import.meta.url), "utf8");
+
+  assert.doesNotMatch(`${source}\n${settings}`, /GoogleSignin|google\.accounts|revokeAccess|global.?logout/i);
+  assert.match(source, /supabase\.auth\.signOut\(\)/);
+});
+
+test("Google callback route consumes initial and live lifecycle URLs", async () => {
+  const route = await readFile(new URL("../app/(auth)/auth/callback.tsx", import.meta.url), "utf8");
+  const root = await readFile(new URL("../app/_layout.tsx", import.meta.url), "utf8");
+
+  assert.match(route, /Linking\.useURL\(\)/);
+  assert.match(route, /Linking\.getInitialURL\(\)/);
+  assert.match(route, /Linking\.addEventListener\("url"/);
+  assert.match(route, /completeGoogleOAuth\(callbackUrl\)/);
+  assert.match(root, /isGoogleOAuthCallbackRoute/);
+});
+
+test("Google backend sync failures keep the provider error distinct", async () => {
+  const source = await readFile(new URL("../app/(auth)/login.tsx", import.meta.url), "utf8");
+
+  assert.match(source, /isBackendSyncFailure\(caughtError\)/);
+  assert.match(source, /backendUnavailableTitle/);
+  assert.match(source, /backendUnavailableMessage/);
+  assert.match(source, /googleCancelledTitle/);
+  assert.match(source, /googleCancelledMessage/);
+});
+
 test("Android requests camera but not unrelated sensitive permissions", async () => {
   const manifest = await readFile(
     new URL("../android/app/src/main/AndroidManifest.xml", import.meta.url),

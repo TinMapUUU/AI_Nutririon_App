@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import { ArrowLeft } from "lucide-react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -17,14 +17,17 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { colors, spacing, typography } from "@/constants/theme";
+import { isCurrentPasswordRequiredError } from "@/lib/auth-methods";
 import { getNewPasswordIssue } from "@/lib/password-validation";
 import { useAuthStore } from "@/stores/authStore";
 
 export default function ChangePasswordScreen() {
   const router = useRouter();
+  const { mode } = useLocalSearchParams<{ mode?: string }>();
+  const isCreateMode = mode === "create";
   const insets = useSafeAreaInsets();
   const { t } = useTranslation(["settings", "common"]);
-  const { changePassword, isLoading } = useAuthStore();
+  const { changePassword, createPassword, isLoading } = useAuthStore();
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [password, setPassword] = useState("");
@@ -34,8 +37,8 @@ export default function ChangePasswordScreen() {
   const passwordIssue = getNewPasswordIssue(password, confirmation);
 
   async function handleSubmit() {
-    if (!currentPassword.trim()) {
-      setFeedback("Vui lòng nhập mật khẩu hiện tại.");
+    if (!isCreateMode && !currentPassword.trim()) {
+      setFeedback(t("settings:changePassword.currentPasswordRequired"));
       return;
     }
 
@@ -47,11 +50,15 @@ export default function ChangePasswordScreen() {
     setFeedback(null);
 
     try {
-      await changePassword(currentPassword, password);
+      if (isCreateMode) {
+        await createPassword(password);
+      } else {
+        await changePassword(currentPassword, password);
+      }
 
       Alert.alert(
-        t("settings:changePassword.successTitle"),
-        t("settings:changePassword.successMessage"),
+        t(isCreateMode ? "settings:changePassword.createSuccessTitle" : "settings:changePassword.successTitle"),
+        t(isCreateMode ? "settings:changePassword.createSuccessMessage" : "settings:changePassword.successMessage"),
         [
           {
             text: t("common:actions.close"),
@@ -60,11 +67,9 @@ export default function ChangePasswordScreen() {
         ],
       );
     } catch (error) {
-      console.error("CHANGE_PASSWORD_FAILED", error);
-
       setFeedback(
-        error instanceof Error
-          ? error.message
+        isCreateMode && isCurrentPasswordRequiredError(error)
+          ? t("settings:changePassword.alreadySet")
           : t("settings:changePassword.failed"),
       );
     }
@@ -98,25 +103,34 @@ export default function ChangePasswordScreen() {
           />
 
           <Text style={styles.title}>
-            {t("settings:changePassword.title")}
+            {t(isCreateMode ? "settings:changePassword.createTitle" : "settings:changePassword.title")}
           </Text>
 
           <Text style={styles.subtitle}>
-            {t("settings:changePassword.subtitle")}
+            {t(isCreateMode ? "settings:changePassword.createSubtitle" : "settings:changePassword.subtitle")}
           </Text>
         </View>
 
         <Card style={styles.form}>
-          <Input
-            autoCapitalize="none"
-            autoComplete="current-password"
-            label="Mật khẩu hiện tại"
-            onChangeText={setCurrentPassword}
-            passwordToggle
-            placeholder="Nhập mật khẩu hiện tại"
-            secureTextEntry
-            value={currentPassword}
-          />
+          {!isCreateMode ? (
+            <>
+              <Input
+                autoCapitalize="none"
+                autoComplete="current-password"
+                label={t("settings:changePassword.currentPassword")}
+                onChangeText={setCurrentPassword}
+                passwordToggle
+                placeholder={t("settings:changePassword.currentPasswordPlaceholder")}
+                secureTextEntry
+                value={currentPassword}
+              />
+              <Button
+                onPress={() => router.replace("/(auth)/forgot-password")}
+                title={t("settings:changePassword.forgotCurrentPassword")}
+                variant="ghost"
+              />
+            </>
+          ) : null}
 
           <Input
             autoCapitalize="none"
@@ -145,10 +159,10 @@ export default function ChangePasswordScreen() {
           ) : null}
 
           <Button
-            disabled={!currentPassword.trim() || passwordIssue !== null}
+            disabled={(!isCreateMode && !currentPassword.trim()) || passwordIssue !== null}
             loading={isLoading}
             onPress={() => void handleSubmit()}
-            title={t("settings:changePassword.submit")}
+            title={t(isCreateMode ? "settings:changePassword.createSubmit" : "settings:changePassword.submit")}
           />
         </Card>
       </ScrollView>

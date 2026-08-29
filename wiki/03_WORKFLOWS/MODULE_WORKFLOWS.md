@@ -12,6 +12,12 @@
 
 Google OAuth giữ flow Supabase hiện có nhưng provider/client/SHA/redirect và signed-device UAT là external gate. SMS OTP không thuộc workflow hiện tại.
 
+## Password recovery and account-method workflow · 2026-08-29
+
+Recovery callback delivery is lifecycle-safe: route validation → PKCE/token/token-hash completion → current-session truth check → new-password form. Initial/live/duplicate callback sources share one in-flight completion and `PASSWORD_RECOVERY` is not sent through ordinary backend sync. Settings derives Google-only/password-enabled status from Supabase provider metadata; `createPassword` calls authenticated `updateUser({ password })` without a current password. Phone remains profile data with the existing no-SMS/no-phone-edit boundary.
+
+The current CASE-B fix adds metadata-only `RECOVERY_*` logging at root/screen handoff, route, guard, Linking/Router/auth sources and exchange boundaries. A valid root callback is held transiently in JS memory, consumed once by Reset Password, and preferred over empty Router params or the unrelated dev-client bootstrap. It must be exercised with a real newest email on both force-closed and backgrounded Android starts; automated tests do not establish device callback delivery.
+
 > 2026-08-25 · Status: PENDING_USER_TEST · Scope: account deletion module workflow · Source: current backend/mobile/web implementation and local tests
 
 ## Account deletion module · 2026-08-25
@@ -58,7 +64,7 @@ Session requests such as spicy, no rice, dislike fish, snack or different meal m
 
 | Module | Entry | Biến/state | Function/service | Điều hướng/caller | API/data | Feature |
 |---|---|---|---|---|---|---|
-| Auth/session | `mobile/app/_layout.tsx`, `(auth)/*` | `session`, recovery session, `backendUser`, `initialized`, `isOnboarded` | `signIn/signUp/resendSignUpConfirmation/requestPasswordReset/preparePasswordRecovery/updatePassword/syncBackend` | Root guard → login/verify/reset/onboarding/tabs | Supabase email/recovery; unchanged `/auth/sync`, `/auth/onboarding`, `/auth/me`; users/profile/subscription | Auth/onboarding |
+| Auth/session | `mobile/app/_layout.tsx`, `(auth)/*`, Settings | `session`, recovery state, provider/password status, `backendUser`, `initialized`, `isOnboarded` | `signIn/signUp/resendSignUpConfirmation/requestPasswordReset/preparePasswordRecovery/updatePassword/createPassword/changePassword/syncBackend` | Root guard → login/verify/reset/onboarding/tabs; Settings → create/change/recovery | Supabase email/recovery/provider metadata; unchanged `/auth/sync`, `/auth/onboarding`, `/auth/me`; users/profile/subscription | Auth/onboarding |
 | Onboarding/deadline | `(auth)/onboarding.tsx` | target weight/date, weekly rate, risk acceptance, activity info | local `validateTargetDeadline`; `completeOnboarding`; `create_weight_goal_snapshot`; `calculate_weight_goal` | Multi-step onboarding → result → tabs | `/auth/onboarding`; `user_profiles`, `weight_goals` | Initial nutrition goal |
 | Profile/weight goal | `(tabs)/profile.tsx` | selected goal + body/activity drafts | preview recommendation; keep via profile write; apply via explicit goal update | Profile confirmation/retry | recommendation, `/profile/weight-goal`, `/profiles/me` | Goal maintenance |
 | Food/diary | Dashboard, Diary, Scan confirm | selected date, same-day daily cache, totals | food store + pure Home state helpers | Dashboard/Diary/Scan | `/foods/*`, `/food-logs/*`; foods/logs/profile goal | Nutrition diary |

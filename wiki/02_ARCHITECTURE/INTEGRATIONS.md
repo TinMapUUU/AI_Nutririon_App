@@ -1,5 +1,26 @@
 # Integrations
 
+> 2026-08-28 · Record: AUDIT · Scope: Supabase client key, Google OAuth provider boundary and API URL configuration · Source: current metadata scan, Git comparison and local tests
+
+## Supabase Google OAuth boundary - 2026-08-28
+
+> 2026-08-28 - Status: BLOCKED_BY_EXTERNAL_CONFIG - Scope: Google provider configuration, mobile callback and `/auth/sync` - Source: current source/config inspection and executed local tests
+
+- Google authentication stays inside the existing Supabase Auth boundary: Google -> Supabase callback -> `ainutrition://auth/callback` -> mobile code exchange/session restore -> existing `/api/v1/auth/sync`.
+- The mobile client supports the PKCE authorization-code query and the existing implicit token fragment fallback. `syncBackend(session)` remains the only backend account-sync path; the backend derives identity from the verified Supabase JWT and rejects UID/email mismatches without client-side merging.
+- Android callback completion is lifecycle-safe: the `/auth/callback` route consumes initial and live Linking URLs, while browser results call the same idempotent completer. A repeated callback is not exchanged/synced twice; a backend outage preserves the established Supabase session for retry.
+- Google Web OAuth client credentials belong in Supabase Provider settings. They must not be copied into `mobile/.env`, `EXPO_PUBLIC_*`, `app.json`, `eas.json` or React Native source. No dashboard mutation was performed.
+- The app scheme/package are already present in `app.json`; this bounded TypeScript patch requires no native rebuild. Google provider/client setup and real Android dev-client execution are still required before release readiness.
+- Current mobile `.env` and EAS preview/production Supabase client values use the `sb_publishable_` prefix. A legacy `service_role` JWT remains in Git history at the old `mobile/eas.json` values and requires owner-controlled revocation/rotation before release; no secret value is recorded here. See the [client-key audit](../06_REPORTS/2026-08-28-supabase-key-google-config-audit.md).
+
+## Google OAuth UX finalization - 2026-08-28
+
+> 2026-08-28 - Status: PENDING_USER_TEST - Scope: account chooser, duplicate callback and logout boundary - Source: current mobile source, regression tests and local quality gates
+
+- The provider request now includes `prompt=select_account` within the existing Supabase OAuth options. Mupy logout remains `supabase.auth.signOut()` plus local cleanup; no Google-global logout or cookie API is added.
+- The shared callback completer checks current Supabase session truth for duplicate/already-consumed callbacks and keeps backend sync idempotent. The callback screen keeps `processing -> success|error` terminal ordering, ignores stale errors after success/navigation and does not fail on a null/unrelated initial URL. Provider errors and invalid callbacks still fail closed when no session exists.
+- Mobile `test:v1` is 54/54 with TypeScript, i18n, theme and UI checks passing. Provider dashboard and Android dev-client UAT remain external gates; no native rebuild is required.
+
 ## Account deletion integration boundary · 2026-08-25
 
 > 2026-08-25 · Status: PENDING_USER_TEST · Scope: Supabase Admin delete, public CORS and external subscription records · Source: current backend/web code and local tests
@@ -14,7 +35,7 @@ Supabase is the live-session authority for both account deletion and `/auth/sync
 
 | Integration | Mục đích | Client/server boundary | Failure handling | Feature | Risk |
 |---|---|---|---|---|---|
-| Supabase Auth | Identity, session, email confirmation and password recovery | Mobile sign-up/sign-in/resend/reset/update; recovery callback uses `ainutrition://reset-password`; backend `security.py` verification unchanged | Unverified login routes to confirmation screen; invalid/expired recovery link shows safe retry; backend invalid token remains `401` | Auth/onboarding | Supabase redirect allow-list and real email/device deep link require provider UAT; runtime not verified |
+| Supabase Auth | Identity, session, email confirmation, password recovery and Google OAuth | Mobile sign-up/sign-in/resend/reset/update/Google callback; recovery uses `ainutrition://reset-password`, Google uses `ainutrition://auth/callback`; backend `security.py` verification unchanged | Unverified login routes to confirmation screen; invalid/expired links and Google callback errors show safe retry; backend invalid token remains `401`; backend sync failure preserves session | Auth/onboarding | Supabase Google provider/client, redirect allow-list and real Android/device UAT remain external gates; runtime not verified |
 | RevenueCat | Native purchase/restore, subscriber sync, webhook | Mobile SDK → backend `/payments/sync`; RevenueCat → webhook | `403` app-user mismatch; `503` missing/unknown mapping/config; `502` upstream; webhook `401`; event idempotency | Subscription/payments/quota | Exact product mapping required; no fallback to guessed plan |
 | OpenAI | Remote GPT-4o food scan and recipe AI | Backend only; mobile sends API request to backend | Scan maps AI exception to `502`; recipe routes refund reservation and return controlled `422` | AI scan/recipes | API key/availability/cost; no key values in wiki |
 | Local `.pth` model | Local food/recipe identification before remote AI | Backend app state loads model; mobile only sees response | Unavailable/low confidence falls through to remote path; local scan usage cost is `0.0` but still reserves request quota | AI scan/recipes | Calibration and model availability not runtime verified |
@@ -32,10 +53,18 @@ Supabase is the live-session authority for both account deletion and `/auth/sync
 
 - Registration without a session routes to `verify-email`; resend uses Supabase signup confirmation and does not expose tokens.
 - Password reset email redirects to the existing custom scheme route. The app accepts a recovery `code` or access/refresh token fragment, creates the Supabase recovery session, calls `updateUser({ password })`, then clears the local session.
+- The reset route waits for initial/live Linking delivery or an already valid session; `PASSWORD_RECOVERY` stays outside normal `/auth/sync`. Callback completion is idempotent and performs a final `getSession()` truth check before showing an invalid-link error. No recovery code, token or password is logged.
 - `ainutrition://reset-password` must be allowed in the Supabase project redirect configuration. This repository change does not prove email delivery, provider configuration or device handling.
+
+### Supabase Google OAuth configuration boundary
+
+- Google Cloud must authorize the exact Supabase callback URL (`https://oxqmvrwgtkclbmevuzob.supabase.co/auth/v1/callback`) for a Web OAuth client. `ainutrition://auth/callback` is the post-Supabase app redirect and must not be entered as Google's authorized redirect URI.
+- Supabase Authentication > Providers > Google must be enabled with that Web client ID/secret. Authentication > URL Configuration must allow `ainutrition://auth/callback` while retaining email verification, password recovery and device-transfer redirects.
+- OAuth consent must request only `openid`, `email` and `profile`. Testing-mode projects admit only configured test users; intended Play/dev-client testers must be added manually.
+- Same-email linking is not inferred by the mobile client. The backend's existing `/auth/sync` contract rejects a different verified Supabase UID for an existing email (`Identity mismatch`) and does not merge accounts.
 
 ### Evidence boundary
 
 - Code/config/migration evidence: `backend/app/core/security.py`, `backend/app/services/payment_service.py`, `backend/app/services/usage_service.py`, migrations `009` and `012`, `mobile/services/revenueCatService.ts`, `mobile/stores/subscriptionStore.ts`.
-- Mobile contract checks for the auth change: `typecheck` and `i18n:check` PASS. Prior `ui:check`, `subscription:check` and `quota:check` evidence is retained but was not rerun for this bounded change.
-- Backend pytest collection is `BLOCKED` by missing local dependencies; integration/runtime/provider verification remains `UNKNOWN`.
+- Mobile contract checks for the auth change: `typecheck`, `i18n:check`, `theme:check` and `ui:check` PASS; `test:v1` is 54/54, including callback lifecycle and duplicate/session regressions. Backend was not changed in this UX patch.
+- Provider/device integration and production runtime verification remain `UNKNOWN`; local tests do not prove Google account-picker, deep-link delivery or dashboard configuration.

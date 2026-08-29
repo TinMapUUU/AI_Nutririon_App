@@ -17,13 +17,25 @@ import {
 import {
   AUTH_REDIRECT_PATHS,
   getUrlScheme,
+  logPasswordRecoveryDiagnostic,
   validateAuthRedirectUrl,
   type AuthRedirectFlow,
 } from "@/lib/auth-flow";
 import {
+  isBackendSyncFailure,
   runBackendSyncWithRetry,
   type BackendSyncDiagnostic,
 } from "@/lib/backend-sync";
+import {
+  getUserMetadataWithPasswordMarker,
+  hasPasswordAuthMethod,
+  hasMupyPasswordMarker,
+  isCurrentPasswordRequiredError,
+} from "@/lib/auth-methods";
+import {
+  createGoogleOAuthCompletionHandler,
+  type GoogleOAuthDiagnosticMarker,
+} from "@/lib/google-oauth";
 import { getCurrentAppLanguage, setAppLanguage } from "@/lib/i18n";
 import { clearRecipeLibraryState } from "@/lib/recipe-library-storage";
 import {
@@ -48,6 +60,7 @@ let backendSyncPromise: Promise<{ session: Session; user: UserResponse }> | null
 let backendSyncUserId: string | null = null;
 let passwordRecoveryAuthEventInProgress = false;
 let accountDeletionInProgress = false;
+let googleOAuthCompletionHandler: ReturnType<typeof createGoogleOAuthCompletionHandler> | null = null;
 
 type AuthState = {
   session: Session | null;
@@ -59,6 +72,8 @@ type AuthState = {
   isLoading: boolean;
   error: string | null;
   isOnboarded: boolean;
+  passwordAuthEnabled: boolean;
+  passwordAuthUserId: string | null;
   locale: string;
   initialize: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
@@ -68,11 +83,13 @@ type AuthState = {
   requestPasswordReset: (email: string) => Promise<void>;
   preparePasswordRecovery: (url: string | null) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
+  createPassword: (password: string) => Promise<void>;
   changePassword: (
   currentPassword: string,
   newPassword: string,
 ) => Promise<void>;
-  signInWithGoogle: () => Promise<void>;
+  completeGoogleOAuth: (url: string) => Promise<Session>;
+  signInWithGoogle: () => Promise<"success" | "cancelled">;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
   syncBackend: (session: Session) => Promise<UserResponse>;
@@ -106,11 +123,37 @@ function getDisplayName(user: SupabaseUser, fallbackEmail: string): string {
   return String(metadataName || "Nutrition User");
 }
 
+/**
+ * Persist the password-state UI marker without replacing any other metadata.
+ * This is called only after Supabase has already authenticated the user or
+ * accepted a password update. It is never used as authentication evidence.
+ */
+async function persistMupyPasswordMarker(user: SupabaseUser | null | undefined): Promise<SupabaseUser | null> {
+  if (!user || hasMupyPasswordMarker(user)) {
+    return user ?? null;
+  }
+
+  const { data, error } = await supabase.auth.updateUser({
+    data: getUserMetadataWithPasswordMarker(user),
+  });
+  if (error) {
+    throw error;
+  }
+  return data.user ?? user;
+}
+
 function logAuthDiagnostic(marker: string, fields: Record<string, string | number | boolean | null> = {}): void {
   const details = Object.entries(fields)
     .map(([key, value]) => `${key}=${String(value)}`)
     .join(" ");
   console.info(`[auth] ${marker}${details ? ` ${details}` : ""}`);
+}
+
+export function reportGoogleOAuthDiagnostic(
+  marker: GoogleOAuthDiagnosticMarker,
+  fields: Record<string, string> = {},
+): void {
+  logAuthDiagnostic(marker, fields);
 }
 
 function createAuthRedirectUrl(flow: AuthRedirectFlow): string {
@@ -235,6 +278,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isLoading: false,
   error: null,
   isOnboarded: false,
+  passwordAuthEnabled: false,
+  passwordAuthUserId: null,
   locale: getCurrentAppLanguage(),
 
   initialize: async () => {
@@ -261,6 +306,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({
         session,
         supabaseUser: session?.user ?? null,
+        passwordAuthEnabled: hasPasswordAuthMethod(session?.user),
+        passwordAuthUserId: session?.user.id ?? null,
       });
 
       if (session) {
@@ -270,17 +317,36 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       if (!authStateListenerRegistered) {
         authStateListenerRegistered = true;
         supabase.auth.onAuthStateChange((event, nextSession) => {
+          logPasswordRecoveryDiagnostic("PASSWORD_RECOVERY_AUTH_EVENT", {
+            event,
+          });
+          logPasswordRecoveryDiagnostic("RECOVERY_AUTH_EVENT", { event });
+          logPasswordRecoveryDiagnostic("RECOVERY_SESSION_STATE", {
+            hasSession: Boolean(nextSession),
+          });
           if (event === "INITIAL_SESSION") {
             return;
+          }
+          if (event === "PASSWORD_RECOVERY") {
+            logPasswordRecoveryDiagnostic("RECOVERY_SOURCE", {
+              source: "authEvent",
+            });
+            logAuthDiagnostic("PASSWORD_RECOVERY_EVENT", { hasSession: Boolean(nextSession) });
           }
 
           set((currentState) => {
             const nextSupabaseUser = nextSession?.user ?? null;
             const identityChanged =
               currentState.supabaseUser?.id !== nextSupabaseUser?.id;
+            const passwordAuthEnabled = nextSupabaseUser
+              ? hasPasswordAuthMethod(nextSupabaseUser) ||
+                (!identityChanged && currentState.passwordAuthEnabled)
+              : false;
             return {
               session: nextSession,
               supabaseUser: nextSupabaseUser,
+              passwordAuthEnabled,
+              passwordAuthUserId: nextSupabaseUser?.id ?? null,
               ...(identityChanged
                 ? {
                     backendUser: null,
@@ -306,6 +372,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
                   set({
                     session: null,
                     supabaseUser: null,
+                    passwordAuthEnabled: false,
+                    passwordAuthUserId: null,
                     backendUser: null,
                     activeWeightGoal: null,
                     weightGoalHistory: [],
@@ -335,6 +403,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({
         session: recoveredSession,
         supabaseUser: recoveredSession?.user ?? null,
+        passwordAuthEnabled: hasPasswordAuthMethod(recoveredSession?.user),
+        passwordAuthUserId: recoveredSession?.user.id ?? null,
         backendUser: null,
         activeWeightGoal: null,
         weightGoalHistory: [],
@@ -364,6 +434,23 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
       providerSucceeded = true;
       logAuthDiagnostic("SUPABASE_LOGIN_SUCCESS");
+
+      // A successful password login is safe evidence for repairing the UI
+      // marker on older Google-created accounts. If the metadata write is
+      // temporarily unavailable, keep the authenticated session and local
+      // positive state; a later successful login can retry the repair.
+      let signedInUser = data.session.user;
+      try {
+        signedInUser = (await persistMupyPasswordMarker(data.session.user)) ?? data.session.user;
+      } catch {
+        signedInUser = data.session.user;
+      }
+      set({
+        session: data.session,
+        supabaseUser: signedInUser,
+        passwordAuthEnabled: true,
+        passwordAuthUserId: signedInUser.id,
+      });
       await get().syncBackend(data.session);
     } catch (error) {
       if (!providerSucceeded) {
@@ -475,12 +562,23 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   preparePasswordRecovery: async (url) => {
     assertSupabaseConfigured();
     passwordRecoveryAuthEventInProgress = true;
+    logAuthDiagnostic("PASSWORD_RECOVERY_CALLBACK_RECEIVED", {
+      hasUrl: Boolean(url),
+    });
     try {
       const session = await establishPasswordRecoverySession(url);
       set({
         session,
         supabaseUser: session.user,
+        passwordAuthEnabled: hasPasswordAuthMethod(session.user) || get().passwordAuthEnabled,
+        passwordAuthUserId: session.user.id,
       });
+      logAuthDiagnostic("PASSWORD_RECOVERY_SESSION_READY");
+    } catch (error) {
+      logPasswordRecoveryDiagnostic("PASSWORD_RECOVERY_ERROR", {
+        reason: "session_prepare_failed",
+      });
+      throw error;
     } finally {
       passwordRecoveryAuthEventInProgress = false;
     }
@@ -489,9 +587,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   updatePassword: async (password) => {
     set({ isLoading: true, error: null });
     passwordRecoveryAuthEventInProgress = true;
+    logAuthDiagnostic("PASSWORD_RECOVERY_UPDATE_START");
     try {
       assertSupabaseConfigured();
-      const { error } = await supabase.auth.updateUser({ password });
+      const recoveryUser = get().session?.user ?? get().supabaseUser;
+      const { error } = await supabase.auth.updateUser({
+        password,
+        data: getUserMetadataWithPasswordMarker(recoveryUser),
+      });
       if (error) {
         throw error;
       }
@@ -502,53 +605,153 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({
         session: null,
         supabaseUser: null,
+        passwordAuthEnabled: false,
+        passwordAuthUserId: null,
         backendUser: null,
         activeWeightGoal: null,
         weightGoalHistory: [],
         isOnboarded: false,
       });
+      logAuthDiagnostic("PASSWORD_RECOVERY_SUCCESS");
+    } catch (error) {
+      logPasswordRecoveryDiagnostic("PASSWORD_RECOVERY_ERROR", {
+        reason: "password_update_failed",
+      });
+      throw error;
     } finally {
       passwordRecoveryAuthEventInProgress = false;
       set({ isLoading: false });
     }
   },
 
-  changePassword: async (currentPassword, newPassword) => {
-  set({ isLoading: true, error: null });
+  createPassword: async (password) => {
+    set({ isLoading: true, error: null });
+    try {
+      assertSupabaseConfigured();
+      const currentUser = get().session?.user ?? get().supabaseUser;
+      const { data, error } = await supabase.auth.updateUser({
+        password,
+        data: getUserMetadataWithPasswordMarker(currentUser),
+      });
+      if (error) {
+        if (isCurrentPasswordRequiredError(error)) {
+          // This exact Supabase Auth code means the account requires the
+          // existing-password path. Repair the UI marker, but preserve and
+          // rethrow the structured error so the screen can guide the user.
+          try {
+            const markedUser = await persistMupyPasswordMarker(currentUser);
+            if (markedUser) {
+              set({
+                supabaseUser: markedUser,
+                passwordAuthEnabled: true,
+                passwordAuthUserId: markedUser.id,
+              });
+            }
+          } catch {
+            // Keep the original Supabase error as the user-facing outcome.
+          }
+        }
+        throw error;
+      }
 
-  try {
-    assertSupabaseConfigured();
-
-    if (!get().session) {
-      throw new Error("Authentication is required to change the password.");
+      const currentSession = get().session;
+      const nextUser = data.user ?? currentSession?.user ?? null;
+      set({
+        session: currentSession,
+        supabaseUser: nextUser,
+        passwordAuthEnabled: true,
+        passwordAuthUserId: nextUser?.id ?? null,
+      });
+      logAuthDiagnostic("PASSWORD_CREATE_SUCCESS");
+    } catch (error) {
+      set({ error: getApiErrorMessage(error) });
+      throw error;
+    } finally {
+      set({ isLoading: false });
     }
+  },
 
-    const { error } = await supabase.auth.updateUser({
-      password: newPassword,
-      current_password: currentPassword,
-    });
+  changePassword: async (currentPassword, newPassword) => {
+    set({ isLoading: true, error: null });
 
-    if (error) {
+    try {
+      assertSupabaseConfigured();
+
+      if (!get().session) {
+        throw new Error("Authentication is required to change the password.");
+      }
+
+      const currentSession = get().session;
+      const { data, error } = await supabase.auth.updateUser({
+        password: newPassword,
+        current_password: currentPassword,
+        data: getUserMetadataWithPasswordMarker(currentSession?.user ?? get().supabaseUser),
+      });
+
+      if (error) {
+        throw error;
+      }
+      const nextUser = data.user ?? currentSession?.user ?? get().supabaseUser;
+      set({
+        session: currentSession,
+        supabaseUser: nextUser,
+        passwordAuthEnabled: true,
+        passwordAuthUserId: nextUser?.id ?? null,
+      });
+    } catch (error) {
+      set({ error: getApiErrorMessage(error) });
+      throw error;
+    } finally {
+      set({ isLoading: false });
+    }
+  },
+
+  completeGoogleOAuth: async (url) => {
+    set({ error: null });
+    try {
+      assertSupabaseConfigured();
+      if (!googleOAuthCompletionHandler) {
+        throw new Error("Google OAuth callback handler is not ready.");
+      }
+      // The shared handler updates state as soon as Supabase establishes the
+      // session, while syncBackend may replace it with a refreshed token.
+      return await googleOAuthCompletionHandler.complete(url);
+    } catch (error) {
+      if (!isBackendSyncFailure(error)) {
+        let currentSession: Session | null = null;
+        try {
+          const { data, error: sessionError } = await supabase.auth.getSession();
+          currentSession = !sessionError ? data.session : null;
+        } catch {
+          currentSession = null;
+        }
+        if (currentSession) {
+          // A duplicate/already-consumed callback must not overwrite a valid
+          // session with a stale provider error in the shared auth state.
+          set({ error: null });
+          reportGoogleOAuthDiagnostic("GOOGLE_AUTH_STALE_ERROR_IGNORED");
+          return currentSession;
+        }
+      }
+      set({ error: getApiErrorMessage(error) });
       throw error;
     }
-  } catch (error) {
-    set({ error: getApiErrorMessage(error) });
-    throw error;
-  } finally {
-    set({ isLoading: false });
-  }
-},
+  },
 
   signInWithGoogle: async () => {
     set({ isLoading: true, error: null });
     try {
       assertSupabaseConfigured();
+      logAuthDiagnostic("GOOGLE_AUTH_START");
       const redirectTo = createAuthRedirectUrl("googleOAuth");
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
           redirectTo,
           skipBrowserRedirect: true,
+          queryParams: {
+            prompt: "select_account",
+          },
         },
       });
 
@@ -559,41 +762,28 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         throw new Error("Google sign-in URL was not returned.");
       }
 
+      logAuthDiagnostic("GOOGLE_AUTH_BROWSER_OPEN");
       const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
       if (result.type !== "success") {
-        return;
+        logAuthDiagnostic("GOOGLE_AUTH_BROWSER_CANCEL", { code: result.type });
+        return "cancelled";
       }
 
-      const parsed = Linking.parse(result.url);
-      const code = parsed.queryParams?.code;
-      const accessToken = parsed.queryParams?.access_token;
-      const refreshToken = parsed.queryParams?.refresh_token;
-
-      if (typeof code === "string") {
-        const { data: sessionData, error: exchangeError } =
-          await supabase.auth.exchangeCodeForSession(code);
-        if (exchangeError) {
-          throw exchangeError;
-        }
-        if (sessionData.session) {
-          await get().syncBackend(sessionData.session);
-        }
-        return;
-      }
-
-      if (typeof accessToken === "string" && typeof refreshToken === "string") {
-        const { data: sessionData, error: sessionError } = await supabase.auth.setSession({
-          access_token: accessToken,
-          refresh_token: refreshToken,
-        });
-        if (sessionError) {
-          throw sessionError;
-        }
-        if (sessionData.session) {
-          await get().syncBackend(sessionData.session);
-        }
-      }
+      logAuthDiagnostic("GOOGLE_AUTH_BROWSER_SUCCESS");
+      await get().completeGoogleOAuth(result.url);
+      return "success";
     } catch (error) {
+      const candidate = error as { code?: unknown; status?: unknown };
+      const rawCode = typeof candidate?.code === "string" ? candidate.code : "unknown";
+      const safeCode = /^[a-z0-9_.-]{1,64}$/i.test(rawCode) ? rawCode : "unknown";
+      const status =
+        getApiStatusCode(error) ??
+        (typeof candidate?.status === "number" ? candidate.status : null);
+      logAuthDiagnostic("GOOGLE_AUTH_ERROR", {
+        code: safeCode,
+        status,
+        category: isBackendSyncFailure(error) ? "backend_sync" : "provider_or_callback",
+      });
       set({ error: getApiErrorMessage(error) });
       throw error;
     } finally {
@@ -618,6 +808,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({
         session: null,
         supabaseUser: null,
+        passwordAuthEnabled: false,
+        passwordAuthUserId: null,
         backendUser: null,
         activeWeightGoal: null,
         weightGoalHistory: [],
@@ -632,6 +824,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   syncBackend: async (session) => {
     const { session: freshSession, user: data } = await syncUserWithFreshToken(session);
+    const currentState = get();
+    const detectedPasswordAuth =
+      hasPasswordAuthMethod(freshSession.user) ||
+      (currentState.passwordAuthUserId === freshSession.user.id && currentState.passwordAuthEnabled);
     let activeWeightGoal: WeightGoalResponse | null = null;
     if (isUserOnboarded(data)) {
       try {
@@ -643,6 +839,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({
         session: freshSession,
         supabaseUser: freshSession.user,
+        passwordAuthEnabled: detectedPasswordAuth,
+        passwordAuthUserId: freshSession.user.id,
         backendUser: data,
         activeWeightGoal,
         isOnboarded: isUserOnboarded(data),
@@ -670,6 +868,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({
         session: null,
         supabaseUser: null,
+        passwordAuthEnabled: false,
+        passwordAuthUserId: null,
         backendUser: null,
         activeWeightGoal: null,
         weightGoalHistory: [],
@@ -851,3 +1051,38 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   clearError: () => set({ error: null }),
 }));
+
+googleOAuthCompletionHandler = createGoogleOAuthCompletionHandler({
+  exchangeCodeForSession: (code) => supabase.auth.exchangeCodeForSession(code),
+  setSession: (tokens) => supabase.auth.setSession(tokens),
+  getCurrentSession: async () => {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) {
+      throw error;
+    }
+    return data.session;
+  },
+  onSessionReady: (session) => {
+    useAuthStore.setState((currentState) => {
+      const identityChanged = currentState.supabaseUser?.id !== session.user.id;
+      return {
+        session,
+        supabaseUser: session.user,
+        passwordAuthEnabled:
+          hasPasswordAuthMethod(session.user) ||
+          (!identityChanged && currentState.passwordAuthEnabled),
+        passwordAuthUserId: session.user.id,
+        ...(identityChanged
+          ? {
+              backendUser: null,
+              activeWeightGoal: null,
+              weightGoalHistory: [],
+              isOnboarded: false,
+            }
+          : {}),
+      };
+    });
+  },
+  syncBackend: (session) => useAuthStore.getState().syncBackend(session),
+  onDiagnostic: reportGoogleOAuthDiagnostic,
+});

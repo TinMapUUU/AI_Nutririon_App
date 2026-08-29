@@ -1,9 +1,16 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
+import * as Linking from "expo-linking";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import {
+  rememberPendingPasswordRecoveryCallback,
+  getPasswordRecoveryHandoffMetadata,
+  isPasswordRecoveryCallbackUrl,
+  logPasswordRecoveryDiagnostic,
+} from "@/lib/auth-flow";
 import { waitForI18nReady } from "@/lib/i18n";
 import { colors } from "@/constants/theme";
 import { useAuthStore } from "@/stores/authStore";
@@ -33,6 +40,21 @@ export default function RootLayout() {
   } = useAuthStore();
   const initializeSubscription = useSubscriptionStore((state) => state.initializeSubscription);
   const resetSubscription = useSubscriptionStore((state) => state.resetSubscription);
+
+  useEffect(() => {
+    const subscription = Linking.addEventListener("url", ({ url }) => {
+      logPasswordRecoveryDiagnostic("RECOVERY_NATIVE_HANDOFF", {
+        source: "rootLinking",
+        ...getPasswordRecoveryHandoffMetadata(url),
+      });
+      if (isPasswordRecoveryCallbackUrl(url)) {
+        rememberPendingPasswordRecoveryCallback(url);
+      }
+    });
+    return () => {
+      subscription.remove();
+    };
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -76,15 +98,26 @@ export default function RootLayout() {
     }
 
     const isAuthRoute = group === "(auth)";
+    const isGoogleOAuthCallbackRoute =
+      (isAuthRoute && route === "auth" && segments[2] === "callback") ||
+      (group === "auth" && route === "callback");
     const isPublicAuthRoute =
-      isAuthRoute &&
-      (route === "login" ||
-        route === "register" ||
-        route === "verify-email" ||
-        route === "transfer-device" ||
-        route === "forgot-password" ||
-        route === "reset-password");
+      isGoogleOAuthCallbackRoute ||
+      (isAuthRoute &&
+        (route === "login" ||
+          route === "register" ||
+          route === "verify-email" ||
+          route === "transfer-device" ||
+          route === "forgot-password" ||
+          route === "reset-password"));
     const isPasswordRecoveryRoute = isAuthRoute && route === "reset-password";
+    if (isPasswordRecoveryRoute) {
+      logPasswordRecoveryDiagnostic("RECOVERY_GUARD_STATE", {
+        route: "reset-password",
+        hasSession: Boolean(session),
+        redirectBlocked: !session,
+      });
+    }
 
     // Chưa đăng nhập: chỉ cho phép login/register.
     // Onboarding yêu cầu phải có session.
