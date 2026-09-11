@@ -16,6 +16,7 @@ import type { ImagePickerAsset } from "expo-image-picker";
 import { useFocusEffect, useRouter } from "expo-router";
 import { ArrowLeft, Camera, Check, ChevronDown, ChevronUp, Droplets, Flame, ImagePlus, Lock, Moon, Sparkles, Sun, UtensilsCrossed, Utensils, Wheat, Zap } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -205,6 +206,7 @@ function formatMicronutrientValue(value: number): string {
 export default function ScanScreen() {
   const router = useRouter();
   const { i18n, t } = useTranslation(["common", "diary"]);
+  const insets = useSafeAreaInsets();
   const { scanImage, scanResult, confirmScan, resetScan, clearError, isLoading, error } = useFoodStore();
   const isPremium = useSubscriptionStore((state) => state.isPremium);
   const refreshUsage = useUsageStore((state) => state.refreshUsage);
@@ -437,7 +439,13 @@ export default function ScanScreen() {
 
   if (savedSummary) {
     return (
-      <ScrollView contentContainerStyle={[styles.content, styles.successContent]}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          styles.successContent,
+          { paddingBottom: Math.max(insets.bottom, spacing.xl) }
+        ]}
+      >
         <View style={styles.successIcon}>
           <Check color={colors.primaryCTA} size={36} strokeWidth={3} />
         </View>
@@ -463,7 +471,13 @@ export default function ScanScreen() {
   const hasResult = Boolean(scanResult?.result && selectedResult);
 
   return (
-    <ScrollView contentContainerStyle={[styles.content, hasResult ? styles.resultContent : null]}>
+    <ScrollView
+      contentContainerStyle={[
+        styles.content,
+        hasResult ? styles.resultContent : null,
+        { paddingBottom: Math.max(insets.bottom, spacing.xl) }
+      ]}
+    >
       {hasResult && selectedResult && scanResult?.result ? (
         <>
           <View style={styles.resultTopBar}>

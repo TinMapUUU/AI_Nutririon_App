@@ -16,6 +16,27 @@ export type ActivityType =
   | `sub:${string}`;
 export type ActivityIntensity = "light" | "moderate" | "hard" | "intense";
 export type WorkoutStyle = ActivityIntensity | "interval" | "continuous" | "mixed";
+
+export type ActivityCalculationRequest = {
+  activity_name: string;
+  intensity: ActivityIntensity;
+  sessions_per_week: number;
+  minutes_per_session: number;
+  weight_kg: number;
+  bmr: number;
+};
+
+export type ActivityCalculationResponse = {
+  activity_name: string;
+  met_base: number;
+  intensity_multiplier: number;
+  met_final: number;
+  calories_session: number;
+  eeedaily: number;
+  tdee: number;
+  source: "local" | "ai" | "sedentary";
+};
+
 export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
 export type SubscriptionPlan = "free" | "premium" | "family";
 export type SubscriptionStatus = "active" | "cancelled" | "expired" | "trial" | "grace_period" | "billing_issue";

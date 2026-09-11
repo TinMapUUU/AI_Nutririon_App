@@ -4,6 +4,7 @@ from math import ceil
 from typing import Any, Mapping
 
 from app.models.user import ActivityLevel, Gender, UserGoal
+from app.services.activity_calculator import calculate_activity_tdee, lookup_activity_met, INTENSITY_MULTIPLIERS
 
 # Mifflin-St Jeor and standard nutrition planning constants:
 # 7700 kcal approximates 1 kg of body fat, activity factors are common TDEE multipliers,
@@ -24,10 +25,10 @@ ACTIVITY_FACTORS = {
 }
 
 INTENSITY_FACTORS = {
-    "light": 0.85,
+    "light": 0.75,
     "moderate": 1.0,
-    "hard": 1.1,
-    "intense": 1.2,
+    "hard": 1.3,
+    "intense": 1.6,
 }
 
 LEGACY_WORKOUT_STYLE_FACTORS = {
@@ -237,6 +238,7 @@ def calculate_activity_multiplier(
 
 def calculate_tdee(
     bmr: float,
+    weight_kg: float,
     activity_level: str | ActivityLevel | None = None,
     activity_type: list[str] | None = None,
     sessions_per_week: int | None = None,
@@ -246,16 +248,75 @@ def calculate_tdee(
     intensity: str | None = None,
     sub_activity: str | None = None,
 ) -> float:
-    return bmr * calculate_activity_multiplier(
-        activity_level=activity_level,
-        activity_type=activity_type,
-        activity_types=activity_types,
+    """
+    Calculate TDEE using MET-based formula.
+
+    TDEE = (BMR × 1.2) + EEE_daily
+
+    Where:
+      EEE_daily = (calories_per_session × sessions_per_week) / 7
+      calories_per_session = (MET_final × 3.5 × weight_kg / 200) × minutes_per_session
+      MET_final = MET_base × intensity_multiplier
+    """
+    resolved_activity_types = activity_type or activity_types
+
+    # Sedentary case
+    if _has_sedentary_activity(resolved_activity_types):
+        return bmr * 1.2
+
+    # If no sessions/minutes provided, fall back to legacy activity_level multiplier
+    if sessions_per_week is None or minutes_per_session is None:
+        return bmr * calculate_activity_multiplier(
+            activity_level=activity_level,
+            activity_type=activity_type,
+            activity_types=activity_types,
+            sessions_per_week=sessions_per_week,
+            minutes_per_session=minutes_per_session,
+            workout_style=workout_style,
+            intensity=intensity,
+            sub_activity=sub_activity,
+        )
+
+    # MET-based calculation
+    # Try to get MET from sub_activity first, then from activity_type
+    met_base = None
+    if sub_activity:
+        # Extract activity name from sub-activity format (e.g., "sports:pickleball")
+        activity_name = sub_activity.split(":")[-1] if ":" in sub_activity else sub_activity
+        met_base = lookup_activity_met(activity_name)
+
+    # If not found, try main activity types
+    if met_base is None and resolved_activity_types:
+        for act_type in resolved_activity_types:
+            if act_type != "sedentary" and not act_type.startswith("sub:"):
+                met_base = lookup_activity_met(act_type)
+                if met_base is not None:
+                    break
+
+    # Default MET for unknown activities
+    if met_base is None:
+        met_base = 5.5  # Default mixed activity
+
+    # Get intensity
+    resolved_intensity = intensity or workout_style or "moderate"
+    if resolved_intensity not in INTENSITY_MULTIPLIERS:
+        # Map legacy workout_style to intensity
+        resolved_intensity = LEGACY_WORKOUT_STYLE_FACTORS.get(resolved_intensity, "moderate")
+        if resolved_intensity not in INTENSITY_MULTIPLIERS:
+            resolved_intensity = "moderate"
+
+    # Use MET calculation engine
+    result = calculate_activity_tdee(
+        bmr=bmr,
+        weight_kg=weight_kg,
+        met_base=met_base,
+        intensity=resolved_intensity,
         sessions_per_week=sessions_per_week,
         minutes_per_session=minutes_per_session,
-        workout_style=workout_style,
-        intensity=intensity,
-        sub_activity=sub_activity,
+        source="local",
     )
+
+    return result["tdee"]
 
 
 def _has_sedentary_activity(activity_types: list[str] | None) -> bool:
@@ -271,6 +332,7 @@ def _get_intensity_factor(value: str | None) -> float:
 
 def estimate_tdee_change(old_params: Mapping[str, Any], new_params: Mapping[str, Any]) -> TDEEChangeEstimate:
     bmr = float(new_params.get("bmr") or old_params.get("bmr") or 0)
+    weight_kg = float(new_params.get("weight_kg") or old_params.get("weight_kg") or 70)  # ✅ ADDED
     old_activity_types = old_params.get("activity_types") or old_params.get("activity_type")
     new_activity_types = new_params.get("activity_types") or new_params.get("activity_type")
     old_tdee = int(
@@ -278,6 +340,7 @@ def estimate_tdee_change(old_params: Mapping[str, Any], new_params: Mapping[str,
             old_params.get("tdee")
             or calculate_tdee(
                 bmr,
+                weight_kg,  # ✅ ADDED
                 old_params.get("activity_level"),
                 old_activity_types,
                 old_params.get("sessions_per_week"),
@@ -293,6 +356,7 @@ def estimate_tdee_change(old_params: Mapping[str, Any], new_params: Mapping[str,
             new_params.get("tdee")
             or calculate_tdee(
                 bmr,
+                weight_kg,  # ✅ ADDED
                 new_params.get("activity_level"),
                 new_activity_types,
                 new_params.get("sessions_per_week"),
@@ -418,6 +482,7 @@ def calculate_weight_goal(
     bmr = calculate_bmr(gender, weight_kg, height_cm, age)
     tdee = calculate_tdee(
         bmr,
+        weight_kg,  # ✅ ADDED - Required for MET calculation
         activity_level=activity_level,
         activity_type=activity_type,
         sessions_per_week=sessions_per_week,

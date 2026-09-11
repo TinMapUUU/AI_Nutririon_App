@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     CORS_ORIGINS: str = "http://localhost:3000,http://localhost:8081,https://nutritionhealth.id.vn"
     AI_SCAN_OPENAI_FALLBACK_ENABLED: bool = True
+    AI_SCAN_TIMEOUT_SECONDS: float = 15.0
     AI_COACH_PROVIDER: str = "openai"
     AI_COACH_MODEL: str = "gpt-4o-mini"
     AI_COACH_V2_ENABLED: bool = True

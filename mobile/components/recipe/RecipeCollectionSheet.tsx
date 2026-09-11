@@ -10,6 +10,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Check, FolderPlus, Plus, X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 
@@ -39,6 +40,7 @@ export function RecipeCollectionSheet({
   onDone,
 }: RecipeCollectionSheetProps) {
   const { t } = useTranslation("recipes");
+  const insets = useSafeAreaInsets();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [newName, setNewName] = useState("");
 
@@ -76,7 +78,7 @@ export function RecipeCollectionSheet({
     <Modal animationType="slide" onRequestClose={onClose} transparent visible={visible}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.root}>
         <Pressable accessibilityRole="button" onPress={onClose} style={styles.backdrop} />
-        <View style={styles.sheet}>
+        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
           <View style={styles.handle} />
           <View style={styles.header}>
             <View style={styles.headerCopy}>
@@ -158,7 +160,6 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
     backgroundColor: colors.surface,
-    paddingBottom: spacing.xl,
   },
   handle: {
     width: 44,

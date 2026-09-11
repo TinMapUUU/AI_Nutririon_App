@@ -11,6 +11,7 @@ import {
 import { Link, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Chrome } from "lucide-react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -23,6 +24,7 @@ import { isBackendSyncFailure } from "@/lib/backend-sync";
 export default function LoginScreen() {
   const router = useRouter();
   const { t } = useTranslation(["auth", "common"]);
+  const insets = useSafeAreaInsets();
   const { clearError, signIn, signInWithGoogle, isLoading } = useAuthStore();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -83,7 +85,16 @@ export default function LoginScreen() {
       behavior={Platform.select({ ios: "padding", android: undefined })}
       style={styles.container}
     >
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingTop: Math.max(insets.top, spacing.xl),
+            paddingBottom: Math.max(insets.bottom, spacing.xl),
+          }
+        ]}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.header}>
           <Text style={styles.eyebrow}>{t("common:appName")}</Text>
           <Text style={styles.title}>{t("auth:login.heroTitle")}</Text>

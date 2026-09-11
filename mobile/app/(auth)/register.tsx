@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { Link, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -20,6 +21,7 @@ import { useAuthStore } from "@/stores/authStore";
 export default function RegisterScreen() {
   const router = useRouter();
   const { t } = useTranslation("auth");
+  const insets = useSafeAreaInsets();
   const { signUp, isLoading } = useAuthStore();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -63,7 +65,16 @@ export default function RegisterScreen() {
       behavior={Platform.select({ ios: "padding", android: undefined })}
       style={styles.container}
     >
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingTop: Math.max(insets.top, spacing.xl),
+            paddingBottom: Math.max(insets.bottom, spacing.xl),
+          }
+        ]}
+        keyboardShouldPersistTaps="handled"
+      >
         <Text style={styles.title}>{t("register.title")}</Text>
         <Text style={styles.subtitle}>{t("register.subtitle")}</Text>
 

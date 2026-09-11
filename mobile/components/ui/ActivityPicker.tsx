@@ -47,6 +47,7 @@ const TEAM_SPORT_OPTIONS: SubOption[] = [
   { labelKey: "activityPicker.subActivities.sports.basketball", value: "sports:basketball" },
   { labelKey: "activityPicker.subActivities.sports.volleyball", value: "sports:volleyball" },
   { labelKey: "activityPicker.subActivities.sports.badminton", value: "sports:badminton" },
+  { labelKey: "activityPicker.subActivities.sports.pickleball", value: "sports:pickleball" },
   { labelKey: "activityPicker.subActivities.sports.tableTennis", value: "sports:table_tennis" },
   { labelKey: "activityPicker.subActivities.sports.other", value: "sports:other" },
 ];

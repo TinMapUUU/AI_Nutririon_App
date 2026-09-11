@@ -1072,6 +1072,7 @@ function DishNameConfirmModal({
   onConfirm: () => void;
 }) {
   const { t } = useTranslation(["common", "recipes"]);
+  const insets = useSafeAreaInsets();
 
   return (
     <Modal animationType="fade" onRequestClose={onClose} transparent visible>
@@ -1085,7 +1086,13 @@ function DishNameConfirmModal({
             </Pressable>
           </View>
 
-          <ScrollView contentContainerStyle={styles.modalContent} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            contentContainerStyle={[
+              styles.modalContent,
+              { paddingBottom: Math.max(insets.bottom, spacing.lg) }
+            ]}
+            keyboardShouldPersistTaps="handled"
+          >
             {data.imageUrl ? (
               <View style={styles.confirmHero}>
                 <Image source={{ uri: data.imageUrl }} style={styles.confirmImage} />
@@ -1154,6 +1161,7 @@ function IngredientSuggestionModal({
   onConfirm: () => void;
 }) {
   const { t } = useTranslation(["common", "recipes"]);
+  const insets = useSafeAreaInsets();
 
   return (
     <Modal animationType="fade" onRequestClose={onClose} transparent visible>
@@ -1167,7 +1175,7 @@ function IngredientSuggestionModal({
             </Pressable>
           </View>
 
-          <View style={styles.modalContent}>
+          <View style={[styles.modalContent, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
             <View style={styles.confirmBox}>
               <Text style={styles.confirmPrompt}>{data.detail}</Text>
               <Text style={styles.confirmDishName}>{data.suggestion}</Text>
@@ -1470,7 +1478,12 @@ function RecipeReviewModal({
       <Modal animationType="slide" onRequestClose={onClose} transparent visible>
         <View style={[styles.modalRoot, styles.detailModalRoot]}>
           <View style={[styles.modalSheet, styles.detailSheet]}>
-            <ScrollView contentContainerStyle={styles.detailContent}>
+            <ScrollView
+              contentContainerStyle={[
+                styles.detailContent,
+                { paddingBottom: Math.max(insets.bottom, spacing.xl) }
+              ]}
+            >
               <View style={styles.detailHero}>
                 {imageUrl ? <Image source={{ uri: imageUrl }} style={styles.detailImage} /> : <View style={styles.reviewImageFallback} />}
               </View>
@@ -1588,7 +1601,13 @@ function RecipeReviewModal({
             </Pressable>
           </View>
 
-          <ScrollView contentContainerStyle={styles.modalContent} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            contentContainerStyle={[
+              styles.modalContent,
+              { paddingBottom: Math.max(insets.bottom, spacing.lg) }
+            ]}
+            keyboardShouldPersistTaps="handled"
+          >
             <View style={styles.reviewHero}>
               {imageUrl ? (
                 <Image source={{ uri: imageUrl }} style={styles.reviewImage} />
@@ -2400,7 +2419,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   detailContent: {
-    paddingBottom: spacing.xl,
     gap: spacing.xl,
   },
   detailHero: {

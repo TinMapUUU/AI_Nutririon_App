@@ -425,7 +425,7 @@ export default function ProfileScreen() {
     setActivityInfo(nextValue);
     setActivityLevel(getActivityLevelFromInfo(nextValue));
     setActivityChangedField(changedField);
-    setActivityChangeEstimate(estimateTdeeChange(savedActivityInfo, nextValue, activityPreviewBmr));
+    setActivityChangeEstimate(estimateTdeeChange(savedActivityInfo, nextValue, activityPreviewBmr, weight));
     setSaveMessage(null);
   }
 
@@ -910,7 +910,7 @@ export default function ProfileScreen() {
                 </>
               ) : null}
               {editSection === "activity" ? (
-                <ActivityHabitPicker bmr={activityPreviewBmr} changedField={activityChangedField} changeEstimate={activityChangeEstimate} onChange={handleActivityInfoChange} value={activityInfo} />
+                <ActivityHabitPicker bmr={activityPreviewBmr} weight={weight} changedField={activityChangedField} changeEstimate={activityChangeEstimate} onChange={handleActivityInfoChange} value={activityInfo} />
               ) : null}
               {activeWeightGoal && !activeWeightGoal.is_feasible ? <Text style={styles.error}>{t("warnings.goalTooFastMessage")}</Text> : null}
               <View style={styles.profileActions}>

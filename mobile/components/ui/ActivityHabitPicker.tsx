@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { ActivityPicker } from "@/components/ui/ActivityPicker";
 import { colors, radius, spacing, typography } from "@/constants/theme";
+import { getActivityMET, INTENSITY_MULTIPLIERS } from "@/constants/metCatalog";
 import type {
   ActivityInfo,
   ActivityIntensity,
@@ -25,6 +26,7 @@ type ActivityHabitPickerProps = {
   value: ActivityInfo;
   onChange: (value: ActivityInfo, changedField: ActivityField, previousValue: ActivityInfo) => void;
   bmr?: number | null;
+  weight?: number | null;
   changedField?: ActivityField | null;
   changeEstimate?: TDEEChangeEstimate | null;
   showPreview?: boolean;
@@ -76,6 +78,7 @@ export function ActivityHabitPicker({
   value,
   onChange,
   bmr,
+  weight,
   changedField: _changedField,
   changeEstimate,
   showPreview = true,
@@ -84,7 +87,7 @@ export function ActivityHabitPicker({
   const baseTypes = getBaseActivityTypes(value.activity_type);
   const isSedentary = baseTypes.includes("sedentary");
   const summary = getActivitySummary(value);
-  const previewTdee = bmr ? estimateActivityTdee(bmr, value) : null;
+  const previewTdee = bmr && weight ? estimateActivityTdee(bmr, weight, value) : null;
 
   function update(changedField: ActivityField, nextValue: Partial<ActivityInfo>) {
     onChange({ ...value, ...nextValue }, changedField, value);
@@ -253,20 +256,48 @@ export function getActivityLevelFromInfo(info: ActivityInfo): ActivityLevel {
   return "very_active";
 }
 
-export function estimateActivityTdee(bmr: number, info: ActivityInfo): number {
-  return bmr * getActivityMultiplier(info);
+export function estimateActivityTdee(bmr: number, weight: number, info: ActivityInfo): number {
+  const baseTypes = getBaseActivityTypes(info.activity_type);
+
+  // Sedentary case
+  if (baseTypes.includes("sedentary")) {
+    return bmr * 1.2;
+  }
+
+  // Get MET base from activity type or sub-activity
+  const activityKey = info.sub_activity || baseTypes[0] || "other";
+  const metBase = getActivityMET(activityKey);
+
+  // Get intensity multiplier
+  const intensityMultiplier = INTENSITY_MULTIPLIERS[info.workout_style] ?? 1.0;
+
+  // Calculate MET final
+  const metFinal = metBase * intensityMultiplier;
+
+  // Calculate calories per session
+  // Formula: (MET_final × 3.5 × weight_kg / 200) × minutes_per_session
+  const caloriesPerSession = (metFinal * 3.5 * weight / 200) * info.minutes_per_session;
+
+  // Calculate EEE daily
+  // Formula: (calories_per_session × sessions_per_week) / 7
+  const eeeDaily = (caloriesPerSession * info.sessions_per_week) / 7;
+
+  // Calculate TDEE
+  // Formula: (BMR × 1.2) + EEE_daily
+  return bmr * 1.2 + eeeDaily;
 }
 
 export function estimateTdeeChange(
   oldInfo: ActivityInfo,
   newInfo: ActivityInfo,
   bmr?: number | null,
+  weight?: number | null,
 ): TDEEChangeEstimate | null {
-  if (!bmr) {
+  if (!bmr || !weight) {
     return null;
   }
-  const oldTdee = Math.round(estimateActivityTdee(bmr, oldInfo));
-  const newTdee = Math.round(estimateActivityTdee(bmr, newInfo));
+  const oldTdee = Math.round(estimateActivityTdee(bmr, weight, oldInfo));
+  const newTdee = Math.round(estimateActivityTdee(bmr, weight, newInfo));
   const difference = newTdee - oldTdee;
   const percentChange = oldTdee ? Number(((difference / oldTdee) * 100).toFixed(1)) : 0;
   return {
@@ -367,10 +398,10 @@ function getActivityMultiplier(info: ActivityInfo): number {
   }
 
   const intensityFactor = {
-    light: 0.85,
+    light: 0.75,
     moderate: 1.0,
-    hard: 1.1,
-    intense: 1.2,
+    hard: 1.3,
+    intense: 1.6,
   }[info.workout_style];
 
   return Math.min(Math.max(multiplier * intensityFactor, 1.2), 1.9);

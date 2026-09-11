@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from "re
 import * as Linking from "expo-linking";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -18,6 +19,7 @@ function first(value: string | string[] | undefined): string {
 export default function TransferDeviceScreen() {
   const router = useRouter();
   const { t } = useTranslation("auth");
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ email?: string | string[]; code?: string | string[] }>();
   const email = first(params.email);
   const code = first(params.code);
@@ -63,7 +65,15 @@ export default function TransferDeviceScreen() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.select({ ios: "padding", android: undefined })} style={styles.root}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingTop: Math.max(insets.top, spacing.xl),
+            paddingBottom: Math.max(insets.bottom, spacing.xl),
+          }
+        ]}
+      >
         <Text style={styles.title}>{t("deviceTransfer.title")}</Text>
         <Text style={styles.subtitle}>{t("deviceTransfer.description")}</Text>
         <Card style={styles.card}>

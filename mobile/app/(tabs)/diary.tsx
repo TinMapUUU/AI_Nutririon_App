@@ -16,6 +16,7 @@ import {
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { CalendarDays, ChevronDown, ChevronUp, Lock, Plus, Search, Utensils, X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/ui/Button";
 import { CalendarPicker } from "@/components/ui/CalendarPicker";
@@ -178,6 +179,7 @@ function MealTrayBar({ protein, carbs, fat }: { protein: number; carbs: number; 
 
 export default function DiaryScreen() {
   const { i18n, t } = useTranslation(["common", "diary"]);
+  const insets = useSafeAreaInsets();
   const {
     selectedDate,
     datesWithLogs,
@@ -540,7 +542,10 @@ export default function DiaryScreen() {
   return (
     <>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: Math.max(insets.bottom, spacing.xl) }
+        ]}
         refreshControl={
           <RefreshControl
             refreshing={isLoading || isRefreshing}
@@ -802,7 +807,7 @@ export default function DiaryScreen() {
       >
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.modalRoot}>
           <Pressable disabled={isSubmitting} onPress={closeAddSheet} style={StyleSheet.absoluteFillObject} />
-          <View style={styles.sheet}>
+          <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
             <View style={styles.grabber} />
             <View style={styles.sheetHeader}>
               <View>
@@ -1470,7 +1475,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
-    paddingBottom: spacing.lg,
     borderWidth: 1,
     borderColor: colors.border,
   },
