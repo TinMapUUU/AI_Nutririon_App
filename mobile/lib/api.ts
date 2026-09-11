@@ -193,6 +193,18 @@ export function getApiStatusCode(error: unknown): number | null {
   return axios.isAxiosError(apiError) ? apiError.response?.status ?? null : null;
 }
 
+export type ApiFailureKind = "network_error" | "timeout" | "quota_exceeded" | "server_error" | "backend_error";
+
+export function getApiFailureKind(error: unknown): ApiFailureKind {
+  const apiError = findAxiosError(error);
+  if (!axios.isAxiosError(apiError)) return "backend_error";
+  if (apiError.code === "ECONNABORTED" || apiError.code === "ETIMEDOUT") return "timeout";
+  if (!apiError.response) return "network_error";
+  if (apiError.response.status === 429) return "quota_exceeded";
+  if (apiError.response.status >= 500) return "server_error";
+  return "backend_error";
+}
+
 export function getApiErrorCode(error: unknown): string | null {
   const apiError = findAxiosError(error);
   if (!axios.isAxiosError(apiError)) return null;

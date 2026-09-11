@@ -33,6 +33,7 @@ Báo cáo không thay thế các trang owner ổn định.
 | 2026-08-05 | Subscription lifecycle feasibility review | `REVIEW` | MVP repurchase/switch guard implemented; automated checks pass; PAY-01 runtime boundary remains open | [Mở](2026-08-05-subscription-lifecycle-feasibility-review.md) |
 | 2026-08-09 | Pre-UI repository-wide bug rescan | `REVIEW` | Verification-only finding convergence; verdict `PARTIALLY_READY_FOR_GLOBAL_UI`; Auth/Paywall/Security remain non-final | [Mở](2026-08-09-pre-ui-repository-bug-rescan.md) |
 <!-- WIKIQA:REPORT_ROWS -->
+| 2026-09-11 | Batch Food Scan fixes và horizontal carousel | REVIEW | BUG-2026-024 implemented/automated-tested; real provider/PostgreSQL/device UAT pending | [Mở](2026-09-11-batch-food-scan-fix.md) |
 | 2026-08-28 | Hoàn thiện UX Google OAuth trước Closed Testing | `REVIEW` | Account chooser `select_account`, duplicate callback/session truth và logout boundary; automated gates pass, Android/provider UAT pending | [Mở](2026-08-28-google-oauth-ux-finalization.md) |
 | 2026-08-28 | Sửa callback Google OAuth bị mất sau Android reload | `REVIEW` | Callback route lifecycle-safe, completer idempotent và backend outage retry-safe; provider/device UAT vẫn pending | [Mở](2026-08-28-google-oauth-callback-lifecycle-fix.md) |
 | 2026-08-28 | Supabase client key and Google Sign-In configuration audit | `AUDIT` | Current client/EAS values are publishable; legacy service-role history exposure remains a security blocker; Google provider/device UAT pending | [Mở](2026-08-28-supabase-key-google-config-audit.md) |

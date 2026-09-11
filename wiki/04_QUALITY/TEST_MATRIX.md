@@ -1,5 +1,19 @@
 # Test matrix
 
+## Batch Food Scan evidence · 2026-09-11
+
+> 2026-09-11 · Status: IN_PROGRESS · Scope: BUG-2026-024 batch scan and diary workflow · Source: current code, executed local tests, user Android UAT and production OpenAPI
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| Response/partial success | Ordered item mapping; failed item không xóa success | Focused backend batch test | AUTOMATED_TESTED: PASS |
+| Invalid nutrition | Missing macro/calories và 0 kcal không thành valid result/log | Parser/schema/legacy confirm tests | AUTOMATED_TESTED: PASS |
+| Quota/max batch | N ảnh tính N; 6 ảnh và insufficient quota dừng trước AI | Backend quota tests | AUTOMATED_TESTED: PASS |
+| Save/idempotency | FoodLog được tạo trước success; repeat không duplicate | Confirm unit tests | AUTOMATED_TESTED: PASS; DB mocked |
+| Carousel/state | Horizontal paging; independent saved/deleted/error; max 5 | Mobile source contract + typecheck/Node | AUTOMATED_TESTED: PASS |
+| Production batch contract | Deployed API exposes `POST /api/v1/ai-scan/batch` before device UAT | Production OpenAPI probe returned 200 but route is absent; single-scan route remains present | DEPLOYMENT_CONFIRMED: FAIL |
+| Real device/provider/DB/Diary | LEFT/RIGHT, partial result, Save All→Diary, no duplicate/refund | Android TEST A reached production but stopped at missing batch route; remaining scenarios not run | IN_PROGRESS |
+
 ## Supabase client key and Google configuration audit - 2026-08-28
 
 > 2026-08-28 · Record: AUDIT · Scope: client key metadata, API URL resolution and Google Sign-In wiring · Source: current config/source scan, Git comparison and local checks

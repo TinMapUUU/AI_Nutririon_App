@@ -1,5 +1,11 @@
 # Module workflows
 
+> 2026-09-11 · Status: PENDING_USER_TEST · Scope: batch scan state, retry, quota and Save All · Source: current mobile/backend implementation and automated tests
+
+## Batch scan module · 2026-09-11
+
+Mobile queue → scanImages(files) → backend validate/reserve N → per-image local/OpenAI analysis → ordered batch response → independent carousel state. Delete mutates only local deleted; retry submits one failed asset; Save All builds payloads only from valid unsaved results. confirmScans retains per-item API outcomes, refreshes Diary once after confirmed writes, and leaves failures unsaved/retryable. Backend row locking and is_confirmed prevent duplicate FoodLog on repeated Save All.
+
 > 2026-08-26 · Status: PENDING_USER_TEST · Scope: auth/session/cache cleanup workflow · Source: current implementation and automated regressions
 
 ## Auth/session cleanup workflow · 2026-08-26

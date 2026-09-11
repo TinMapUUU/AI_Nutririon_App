@@ -1,5 +1,13 @@
 # API flow
 
+> 2026-09-11 · Status: PENDING_USER_TEST · Scope: batch food scan, quota reservation and idempotent diary save · Source: current code, focused tests and mobile quality gates
+
+## Batch food scan contract · 2026-09-11
+
+POST /api/v1/ai-scan/batch nhận multipart files gồm 1–5 ảnh. Backend validate upload trước, reserve quota nguyên tử theo số ảnh thực sự đủ điều kiện, rồi trả từng item theo image_index với status, scan_id, model_used, result hoặc error. Partial success không làm mất item thành công; retry một item chỉ gửi và tính một ảnh.
+
+AI nutrition thiếu calories/macros không còn được mặc định về 0. Result thiếu hoặc calories_per_100g <= 0 trở thành nutrition_incomplete/ai_error và không được confirm. POST /ai-scan/confirm khóa scan row; scan đã có FoodLog trả lại log cũ, còn scan legacy đã confirmed nhưng chưa có log được phép tạo log thật một lần. Mobile chỉ mark saved sau response 201 và refresh daily summary/calendar.
+
 > 2026-08-26 · Status: BLOCKED · Scope: auth/session, validation and production API flow · Source: current source, automated tests and HTTPS probes
 
 ## Auth, validation and production boundary · 2026-08-26
@@ -91,7 +99,8 @@ Authenticated flow: mobile interceptor sends Bearer token → backend verifies t
 | `POST /api/v1/payments/sync` | RevenueCat native store | `payments.sync_payment_entitlement` | `sync_revenuecat_subscriber` | RevenueCat REST → `Subscription` | `403` app-user mismatch; `503` config/product; `502` upstream | Payment |
 | `POST /api/v1/payments/revenuecat/webhook` | RevenueCat | `payments.revenuecat_webhook` | `apply_revenuecat_event` | `revenuecat_events`, `subscriptions` | Secret check; `ok`/`duplicate`; unmapped purchase fails closed | Payment |
 | `POST /api/v1/ai-scan/` | Mobile Scan | `ai_scan.scan_food` | `quota_reservation`, local PTH/OpenAI | `QuotaReservation`, `UsageLog`, `AIScan` | Structured `429` quota; `502` AI failure | AI scan |
-| `POST /api/v1/ai-scan/confirm` | Mobile Scan | `confirm_scan` | resolve/create food, optional log | scan/food/log | `201` IDs/message; invalid meal/quantity `422`, missing scan `404` | AI scan/diary |
+| `POST /api/v1/ai-scan/batch` | Mobile Scan queue | `scan_food_batch` | atomic N-image reservation, local PTH/OpenAI per item | quota, scans | `201` ordered item statuses; max 5; insufficient quota `429` before AI | AI scan |
+| `POST /api/v1/ai-scan/confirm` | Mobile Save All | `confirm_scan` | row lock, resolve/create food, idempotent log | scan/food/log | `201` IDs after DB flush; incomplete nutrition `422`; missing scan `404` | AI scan/diary |
 | `POST /api/v1/recipes/generate-from-url` | Recipes | `generate_recipe_from_url` | safe URL fetch + OpenAI | URL metadata + quota | Generated draft; controlled `422`; structured `429` | Recipes |
 | `POST /api/v1/recipes/identify-dish` | Recipes | `identify_dish_from_image` | local PTH or remote classify/identify | local/OpenAI + optional quota | Structured dish/category/reference; `422` non-food/ingredient | Recipes |
 | `POST /api/v1/recipes/generate-from-image` | Recipes | `generate_recipe_from_image` | identify → lookup → generated draft | local/OpenAI + quota | Generated draft; `422` media/AI | Recipes |
@@ -158,7 +167,7 @@ FastAPI serializes this as:
 }
 ```
 
-`used` is capped at `limit`; `remaining` is always `0` in the exception. Unknown entitled product produces generic `503`, not this `429`.
+`used` is capped at `limit`; `remaining` reports allowance still available when a multi-image request exceeds it. Unknown entitled product produces generic `503`, not this `429`.
 
 ### Recipe contracts
 

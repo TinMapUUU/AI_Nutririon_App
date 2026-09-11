@@ -20,15 +20,35 @@ from app.models.food_log import FoodLog, MealType
 from app.models.ai_scan import AIScan, ScanModel
 from app.models.subscription import Subscription, SubscriptionPlan, SubscriptionStatus
 from app.models.payment import UsageActionType, UsagePoolType
-from app.schemas.ai_scan import AIScanResponse, AIScanResult, ConfirmScanRequest
-from app.services.ai_service import analyze_food_image, encode_image_to_base64
-from app.services.usage_service import complete_quota_reservation, quota_reservation
+from app.schemas.ai_scan import (
+    AIScanResponse,
+    AIScanResult,
+    BatchScanError,
+    BatchScanItem,
+    BatchScanResponse,
+    ConfirmScanRequest,
+)
+from app.services.ai_service import (
+    AIProcessingError,
+    AINotRecognizedError,
+    AINutritionIncompleteError,
+    AITimeoutError,
+    analyze_food_image,
+    encode_image_to_base64,
+)
+from app.services.usage_service import (
+    complete_quota_reservation,
+    get_usage_status,
+    quota_reservation,
+    resolve_effective_plan,
+)
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic"}
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
+MAX_BATCH_SIZE = 5
 INTERNAL_ERROR_DETAIL = "internal_error"
 PREDICTION_UNAVAILABLE_DETAIL = "prediction_unavailable"
 
@@ -149,16 +169,6 @@ def _escape_like(value: str) -> str:
     return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
-def _ai_float(ai_result: dict, key: str, default: float = 0.0) -> float:
-    value = ai_result.get(key, default)
-    if value is None:
-        return default
-    try:
-        return float(value)
-    except (TypeError, ValueError):
-        return default
-
-
 def _touch_food_scan(food: Food, scanned_at: datetime) -> None:
     food.scan_count = (food.scan_count or 0) + 1
     food.last_scanned = scanned_at
@@ -226,6 +236,12 @@ async def _get_or_create_food_from_ai_result(
     existing_result = await db.execute(select(Food).where(or_(*conditions)).limit(1))
     food = existing_result.scalar_one_or_none()
     if food:
+        if food.source == FoodSource.AI_GENERATED and not food.is_verified:
+            food.calories_per_100g = float(ai_result["calories_per_100g"])
+            food.protein_g = float(ai_result["protein_g"])
+            food.carbs_g = float(ai_result["carbs_g"])
+            food.fat_g = float(ai_result["fat_g"])
+            food.serving_size_g = float(ai_result["estimated_quantity_g"])
         _touch_food_scan(food, scanned_at)
         return food
 
@@ -233,11 +249,11 @@ async def _get_or_create_food_from_ai_result(
         id=str(uuid.uuid4()),
         name=food_name,
         name_vi=food_name_vi,
-        calories_per_100g=_ai_float(ai_result, "calories_per_100g"),
-        protein_g=_ai_float(ai_result, "protein_g"),
-        carbs_g=_ai_float(ai_result, "carbs_g"),
-        fat_g=_ai_float(ai_result, "fat_g"),
-        serving_size_g=_ai_float(ai_result, "estimated_quantity_g", 100.0),
+        calories_per_100g=float(ai_result["calories_per_100g"]),
+        protein_g=float(ai_result["protein_g"]),
+        carbs_g=float(ai_result["carbs_g"]),
+        fat_g=float(ai_result["fat_g"]),
+        serving_size_g=float(ai_result["estimated_quantity_g"]),
         source=FoodSource.AI_GENERATED,
         is_verified=False,
         scan_count=1,
@@ -263,7 +279,14 @@ async def _resolve_confirmed_food(
     if not scan.ai_result:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Scan result is empty")
 
-    return await _get_or_create_food_from_ai_result(db, scan.ai_result, scanned_at)
+    try:
+        validated_result = AIScanResult.model_validate(scan.ai_result)
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="nutrition_incomplete",
+        ) from exc
+    return await _get_or_create_food_from_ai_result(db, validated_result.model_dump(), scanned_at)
 
 
 @router.post("/test-local")
@@ -345,12 +368,8 @@ async def _scan_food_impl(
     current_user: User,
     db: AsyncSession,
 ) -> AIScanResponse | JSONResponse:
-    if file.content_type not in ALLOWED_CONTENT_TYPES:
-        raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail="Unsupported image format")
-
     image_bytes = await file.read()
-    if len(image_bytes) > MAX_FILE_SIZE:
-        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Image too large (max 10MB)")
+    _validate_image_upload(image_bytes, file.content_type)
 
     async with quota_reservation(
         db,
@@ -361,43 +380,25 @@ async def _scan_food_impl(
     ) as reservation:
         daily_count = int(reservation.usage.used) - 1
         daily_scan_limit = int(reservation.usage.limit)
-        image_data_url = await encode_image_to_base64(image_bytes, file.content_type)
-
-        response_locale = _get_request_locale(request, locale)
-        local_scan = await _try_local_model_scan(request, db, image_bytes, response_locale)
-        if local_scan:
-            result, model_used, inference_time_ms, vn_food_id = local_scan
-            matched_local_model = True
-            credit_cost = 0.0
-        else:
-            started_at = perf_counter()
-            try:
-                result = await analyze_food_image(image_data_url, locale=response_locale)
-            except Exception as exc:
-                raise HTTPException(
-                    status_code=status.HTTP_502_BAD_GATEWAY,
-                    detail="analysis_unavailable",
-                ) from exc
-            result.serving_size_g = result.estimated_quantity_g
-            inference_time_ms = int((perf_counter() - started_at) * 1000)
-            model_used = ScanModel.GPT4O
-            vn_food_id = None
-            matched_local_model = False
-            credit_cost = 10.0
-
-        scan = AIScan(
-            id=str(uuid.uuid4()),
-            user_id=current_user.id,
-            image_url=image_data_url,
-            model_used=model_used,
-            confidence=result.confidence,
-            inference_time_ms=inference_time_ms,
-            vn_food_id=vn_food_id,
-            ai_result=result.model_dump(),
-            scanned_at=datetime.now(timezone.utc),
-        )
-        db.add(scan)
-        await db.flush()
+        try:
+            response, credit_cost, matched_local_model = await _analyze_and_store_scan(
+                request=request,
+                db=db,
+                image_bytes=image_bytes,
+                content_type=file.content_type or "image/jpeg",
+                locale=locale,
+                current_user=current_user,
+                daily_scans_used=daily_count + 1,
+                daily_scans_limit=daily_scan_limit,
+            )
+        except AINotRecognizedError as exc:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="not_recognized") from exc
+        except AINutritionIncompleteError as exc:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="nutrition_incomplete") from exc
+        except AITimeoutError as exc:
+            raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail="analysis_timeout") from exc
+        except AIProcessingError as exc:
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="analysis_unavailable") from exc
         await complete_quota_reservation(
             db,
             reservation_id=reservation.reservation_id,
@@ -405,14 +406,190 @@ async def _scan_food_impl(
             matched_local_model=matched_local_model,
         )
 
-        return AIScanResponse(
-            scan_id=scan.id,
-            image_url=scan.image_url,
-            model_used=scan.model_used.value,
-            vn_food_id=scan.vn_food_id,
-            result=result,
-            scanned_at=scan.scanned_at,
-            daily_scans_used=daily_count + 1,
+        return response
+
+
+def _validate_image_upload(image_bytes: bytes, content_type: str | None) -> None:
+    if content_type not in ALLOWED_CONTENT_TYPES:
+        raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail="invalid_image_format")
+    if not image_bytes:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="invalid_image")
+    if len(image_bytes) > MAX_FILE_SIZE:
+        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="image_too_large")
+
+
+async def _analyze_and_store_scan(
+    *,
+    request: Request,
+    db: AsyncSession,
+    image_bytes: bytes,
+    content_type: str,
+    locale: str,
+    current_user: User,
+    daily_scans_used: int,
+    daily_scans_limit: int,
+) -> tuple[AIScanResponse, float, bool]:
+    image_data_url = await encode_image_to_base64(image_bytes, content_type)
+    response_locale = _get_request_locale(request, locale)
+    local_scan = await _try_local_model_scan(request, db, image_bytes, response_locale)
+    if local_scan:
+        result, model_used, inference_time_ms, vn_food_id = local_scan
+        matched_local_model = True
+        credit_cost = 0.0
+    else:
+        started_at = perf_counter()
+        result = await analyze_food_image(image_data_url, locale=response_locale)
+        result.serving_size_g = result.estimated_quantity_g
+        inference_time_ms = int((perf_counter() - started_at) * 1000)
+        model_used = ScanModel.GPT4O
+        vn_food_id = None
+        matched_local_model = False
+        credit_cost = 10.0
+
+    scan = AIScan(
+        id=str(uuid.uuid4()),
+        user_id=current_user.id,
+        image_url=image_data_url,
+        model_used=model_used,
+        confidence=result.confidence,
+        inference_time_ms=inference_time_ms,
+        vn_food_id=vn_food_id,
+        ai_result=result.model_dump(),
+        scanned_at=datetime.now(timezone.utc),
+    )
+    db.add(scan)
+    await db.flush()
+    response = AIScanResponse(
+        scan_id=scan.id,
+        image_url=scan.image_url,
+        model_used=scan.model_used.value,
+        vn_food_id=scan.vn_food_id,
+        result=result,
+        scanned_at=scan.scanned_at,
+        daily_scans_used=daily_scans_used,
+        daily_scans_limit=daily_scans_limit,
+    )
+    return response, credit_cost, matched_local_model
+
+
+@router.post(
+    "/batch",
+    response_model=BatchScanResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(get_rate_limiter("ai_scan", 10, 60))],
+)
+async def scan_food_batch(
+    request: Request,
+    files: list[UploadFile] = File(...),
+    locale: str = Form("vi"),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if not files or len(files) > MAX_BATCH_SIZE:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "invalid_batch_size", "maximum": MAX_BATCH_SIZE},
+        )
+
+    prepared: list[tuple[int, bytes, str]] = []
+    items_by_index: dict[int, BatchScanItem] = {}
+    for image_index, file in enumerate(files):
+        image_bytes = await file.read()
+        try:
+            _validate_image_upload(image_bytes, file.content_type)
+        except HTTPException as exc:
+            items_by_index[image_index] = BatchScanItem(
+                image_index=image_index,
+                status="upload_error",
+                error=BatchScanError(code=str(exc.detail), message="Ảnh không hợp lệ hoặc không được hỗ trợ."),
+            )
+            continue
+        prepared.append((image_index, image_bytes, file.content_type or "image/jpeg"))
+
+    if not prepared:
+        effective_plan = await resolve_effective_plan(db, current_user.id)
+        usage_rows = await get_usage_status(
+            db,
+            user_id=current_user.id,
+            subscription=effective_plan.subscription,
+        )
+        scan_usage = next(row for pool, row in usage_rows if pool == UsagePoolType.NUTRITION_SCAN)
+        return BatchScanResponse(
+            items=[items_by_index[index] for index in range(len(files))],
+            daily_scans_used=scan_usage.used,
+            daily_scans_limit=scan_usage.limit,
+        )
+
+    request_count = len(prepared)
+    async with quota_reservation(
+        db,
+        user_id=current_user.id,
+        pool_type=UsagePoolType.NUTRITION_SCAN,
+        action_type=UsageActionType.SCAN_CALORIE,
+        estimated_credit_cost=float(request_count),
+        request_count=request_count,
+    ) as reservation:
+        daily_scan_limit = int(reservation.usage.limit)
+        daily_scans_used = int(reservation.usage.used)
+        usage_entries: list[tuple[float, bool]] = []
+        for image_index, image_bytes, content_type in prepared:
+            try:
+                response, credit_cost, matched_local = await _analyze_and_store_scan(
+                    request=request,
+                    db=db,
+                    image_bytes=image_bytes,
+                    content_type=content_type,
+                    locale=locale,
+                    current_user=current_user,
+                    daily_scans_used=daily_scans_used,
+                    daily_scans_limit=daily_scan_limit,
+                )
+                usage_entries.append((credit_cost, matched_local))
+                items_by_index[image_index] = BatchScanItem(
+                    image_index=image_index,
+                    status="success",
+                    scan_id=response.scan_id,
+                    model_used=response.model_used,
+                    result=response.result,
+                )
+            except AINotRecognizedError:
+                usage_entries.append((10.0, False))
+                items_by_index[image_index] = BatchScanItem(
+                    image_index=image_index,
+                    status="not_recognized",
+                    error=BatchScanError(code="not_recognized", message="Không nhận diện được món ăn trong ảnh."),
+                )
+            except (AINutritionIncompleteError, ValidationError):
+                usage_entries.append((10.0, False))
+                items_by_index[image_index] = BatchScanItem(
+                    image_index=image_index,
+                    status="ai_error",
+                    error=BatchScanError(code="nutrition_incomplete", message="Dữ liệu dinh dưỡng chưa đầy đủ. Vui lòng thử ảnh khác."),
+                )
+            except AITimeoutError:
+                usage_entries.append((10.0, False))
+                items_by_index[image_index] = BatchScanItem(
+                    image_index=image_index,
+                    status="timeout",
+                    error=BatchScanError(code="analysis_timeout", message="Phân tích ảnh quá thời gian. Vui lòng thử lại."),
+                )
+            except AIProcessingError:
+                usage_entries.append((10.0, False))
+                items_by_index[image_index] = BatchScanItem(
+                    image_index=image_index,
+                    status="ai_error",
+                    error=BatchScanError(code="analysis_unavailable", message="AI không thể xử lý ảnh này. Vui lòng thử lại."),
+                )
+
+        await complete_quota_reservation(
+            db,
+            reservation_id=reservation.reservation_id,
+            credit_cost=sum(entry[0] for entry in usage_entries),
+            usage_entries=usage_entries,
+        )
+        return BatchScanResponse(
+            items=[items_by_index[index] for index in range(len(files))],
+            daily_scans_used=daily_scans_used,
             daily_scans_limit=daily_scan_limit,
         )
 
@@ -428,11 +605,33 @@ async def confirm_scan(
     db: AsyncSession = Depends(get_db),
 ):
     scan_result = await db.execute(
-        select(AIScan).where(AIScan.id == body.scan_id, AIScan.user_id == current_user.id)
+        select(AIScan)
+        .where(AIScan.id == body.scan_id, AIScan.user_id == current_user.id)
+        .with_for_update()
     )
     scan = scan_result.scalar_one_or_none()
     if not scan:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Scan not found")
+
+    if scan.is_confirmed:
+        existing_log_result = await db.execute(
+            select(FoodLog)
+            .where(
+                FoodLog.user_id == current_user.id,
+                FoodLog.food_id == scan.confirmed_food_id,
+                FoodLog.image_url == scan.image_url,
+            )
+            .order_by(FoodLog.created_at.desc())
+            .limit(1)
+        )
+        existing_log = existing_log_result.scalar_one_or_none()
+        if existing_log or not body.create_log:
+            return {
+                "food_id": scan.confirmed_food_id,
+                "food_log_id": existing_log.id if existing_log else None,
+                "logged_at": existing_log.logged_at.isoformat() if existing_log else None,
+                "message": "Kết quả quét đã được lưu trước đó",
+            }
 
     try:
         meal_type = MealType(body.meal_type)
@@ -442,11 +641,11 @@ async def confirm_scan(
     if body.quantity_g <= 0:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="quantity_g must be greater than 0")
 
-    confirmed_at = datetime.utcnow()
+    confirmed_at = datetime.now(timezone.utc)
     logged_at = body.logged_at or confirmed_at
     if logged_at.tzinfo is None:
         logged_at = logged_at.replace(tzinfo=timezone.utc)
-    food = await _resolve_confirmed_food(db, scan, body.food_id, confirmed_at)
+    food = await _resolve_confirmed_food(db, scan, body.food_id or scan.confirmed_food_id, confirmed_at)
 
     scan.confirmed_food_id = food.id
     scan.is_confirmed = True

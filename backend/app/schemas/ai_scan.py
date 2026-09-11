@@ -11,7 +11,7 @@ class AIScanResult(BaseModel):
     confidence: float = Field(ge=0, le=1, allow_inf_nan=False)
     estimated_quantity_g: float = Field(gt=0, allow_inf_nan=False)
     serving_size_g: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
-    calories_per_100g: float = Field(ge=0, allow_inf_nan=False)
+    calories_per_100g: float = Field(gt=0, allow_inf_nan=False)
     protein_g: float = Field(ge=0, allow_inf_nan=False)
     carbs_g: float = Field(ge=0, allow_inf_nan=False)
     fat_g: float = Field(ge=0, allow_inf_nan=False)
@@ -57,6 +57,36 @@ class AIScanResponse(BaseModel):
     vn_food_id: Optional[int] = None
     result: Optional[AIScanResult] = None
     scanned_at: datetime
+    daily_scans_used: int
+    daily_scans_limit: int
+
+
+BatchScanItemStatus = Literal[
+    "success",
+    "not_recognized",
+    "upload_error",
+    "ai_error",
+    "timeout",
+    "backend_error",
+]
+
+
+class BatchScanError(BaseModel):
+    code: str
+    message: str
+
+
+class BatchScanItem(BaseModel):
+    image_index: int = Field(ge=0)
+    status: BatchScanItemStatus
+    scan_id: Optional[str] = None
+    model_used: Optional[str] = None
+    result: Optional[AIScanResult] = None
+    error: Optional[BatchScanError] = None
+
+
+class BatchScanResponse(BaseModel):
+    items: list[BatchScanItem]
     daily_scans_used: int
     daily_scans_limit: int
 

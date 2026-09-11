@@ -1,5 +1,13 @@
 # Frontend
 
+> 2026-09-11 · Status: PENDING_USER_TEST · Scope: Batch Scan queue and horizontal result carousel · Source: current mobile code, TypeScript and Node contract tests
+
+## Batch Scan carousel · 2026-09-11
+
+Scan tab có queue 1–5 ảnh cho camera/library và chỉ gọi AI sau nút xác nhận. Result dùng FlatList horizontal + pagingEnabled: swipe LEFT/RIGHT, không dùng vertical pagination; mỗi page ghép đúng một local image với một response item qua image_index và giữ riêng status/error/saved/deleted/quantity/meal.
+
+Delete chỉ đặt deleted sau confirmation, điều chỉnh index và không gọi refund. Retry chỉ gửi item lỗi. Sticky Lưu tất cả nằm trên bottom tab, disabled khi không còn valid unsaved result, chống double tap bằng loading state, bỏ qua failed/deleted/saved item và refresh Food Diary sau các confirm thành công.
+
 > 2026-08-28 · Record: AUDIT · Scope: Google Sign-In mobile flow and client-facing configuration handoff · Source: current source/config inspection and local checks
 
 ## Google Sign-In callback hardening - 2026-08-28

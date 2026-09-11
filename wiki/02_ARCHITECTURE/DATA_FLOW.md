@@ -1,5 +1,11 @@
 # Data flow
 
+## Batch Scan → Diary data · 2026-09-11
+
+> 2026-09-11 · Status: PENDING_USER_TEST · Scope: quota, AIScan, Food and FoodLog persistence · Source: current code and mocked-database regression tests
+
+Confirm Scan tạo reservation theo đúng N ảnh hợp lệ trước khi gọi AI. Mỗi item success tạo AIScan với nutrition đã validate; item failed không tạo scan để save. Save All gửi từng scan_id valid/unsaved tới confirm; backend khóa AIScan, resolve hoặc cập nhật Food AI chưa verified, tạo FoodLog rồi mới trả ID. Repeat confirm trả FoodLog đã có. Mobile refresh Daily Summary và calendar sau các write thành công. Real PostgreSQL transaction/Diary readback chưa được chạy vì Docker daemon không hoạt động.
+
 ## Account deletion data · 2026-08-25
 
 > 2026-08-25 · Status: PENDING_USER_TEST · Scope: deletion queue and authenticated data cleanup · Source: models, FK rules, migration 017, Redis keys and local PostgreSQL runtime

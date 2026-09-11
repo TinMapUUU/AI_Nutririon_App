@@ -1,6 +1,7 @@
 import base64
 import json
 import logging
+import math
 
 from openai import AsyncOpenAI
 from app.core.config import settings
@@ -8,6 +9,22 @@ from app.schemas.ai_scan import AIScanResult
 
 logger = logging.getLogger(__name__)
 OPENAI_AUTH_ERROR_MESSAGE = "OPENAI_API_KEY is invalid or expired. Create a new key in OpenAI dashboard and update backend/.env."
+
+
+class AINotRecognizedError(ValueError):
+    pass
+
+
+class AINutritionIncompleteError(ValueError):
+    pass
+
+
+class AITimeoutError(RuntimeError):
+    pass
+
+
+class AIProcessingError(RuntimeError):
+    pass
 
 SYSTEM_PROMPT = """You are a professional nutritionist AI. Analyze food images and return accurate nutritional data.
 Always respond with valid JSON only, no markdown, no explanation.
@@ -114,20 +131,46 @@ async def analyze_food_image(image_url: str, locale: str = "vi") -> AIScanResult
         status_code = getattr(exc, "status_code", None)
         if status_code == 401 or exc.__class__.__name__ == "AuthenticationError":
             raise ValueError(OPENAI_AUTH_ERROR_MESSAGE) from exc
-        raise RuntimeError("OpenAI image analysis request failed") from exc
+        if exc.__class__.__name__ in {"APITimeoutError", "TimeoutException", "ReadTimeout"}:
+            raise AITimeoutError("AI image analysis timed out") from exc
+        raise AIProcessingError("OpenAI image analysis request failed") from exc
 
     raw = response.choices[0].message.content
-    data = json.loads(raw)
+    try:
+        data = json.loads(raw)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise AIProcessingError("AI returned an invalid response") from exc
+
+    food_name = str(data.get("food_name") or "").strip()
+    if not food_name or food_name.casefold() in {
+        "unknown",
+        "unknown food",
+        "not recognized",
+        "not food",
+        "không xác định",
+        "không nhận diện được",
+        "không nhận diện được món ăn",
+    }:
+        raise AINotRecognizedError("No food was recognized in the image")
+
+    def required_number(key: str, *, positive: bool = False) -> float:
+        value = data.get(key)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise AINutritionIncompleteError(f"AI nutrition field is missing or invalid: {key}")
+        parsed = float(value)
+        if not math.isfinite(parsed) or parsed < 0 or (positive and parsed <= 0):
+            raise AINutritionIncompleteError(f"AI nutrition field is missing or invalid: {key}")
+        return parsed
 
     return AIScanResult(
-        food_name=data.get("food_name", "Unknown food"),
+        food_name=food_name,
         food_name_vi=data.get("food_name_vi"),
-        confidence=float(data.get("confidence", 0.5)),
-        estimated_quantity_g=float(data.get("estimated_quantity_g", 100)),
-        calories_per_100g=float(data.get("calories_per_100g", 0)),
-        protein_g=float(data.get("protein_g", 0)),
-        carbs_g=float(data.get("carbs_g", 0)),
-        fat_g=float(data.get("fat_g", 0)),
+        confidence=required_number("confidence"),
+        estimated_quantity_g=required_number("estimated_quantity_g", positive=True),
+        calories_per_100g=required_number("calories_per_100g", positive=True),
+        protein_g=required_number("protein_g"),
+        carbs_g=required_number("carbs_g"),
+        fat_g=required_number("fat_g"),
         vitamins=data.get("vitamins"),
         minerals=data.get("minerals"),
         alternatives=data.get("alternatives", []),

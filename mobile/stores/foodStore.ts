@@ -15,6 +15,7 @@ import { canReuseDailySummary } from "@/lib/home";
 import { getCurrentAppLanguage } from "@/lib/i18n";
 import type {
   AIScanResponse,
+  BatchScanResponse,
   ConfirmScanPayload,
   ConfirmScanResponse,
   DailySummary,
@@ -48,7 +49,13 @@ type FoodState = {
   createFoodLog: (payload: FoodLogCreatePayload) => Promise<FoodLogResponse>;
   deleteFoodLog: (logId: string) => Promise<void>;
   scanImage: (asset: ImagePickerAsset) => Promise<AIScanResponse>;
+  scanImages: (assets: ImagePickerAsset[]) => Promise<BatchScanResponse>;
   confirmScan: (payload: ConfirmScanPayload) => Promise<ConfirmScanResponse>;
+  confirmScans: (payloads: ConfirmScanPayload[]) => Promise<Array<{
+    payload: ConfirmScanPayload;
+    response?: ConfirmScanResponse;
+    error?: string;
+  }>>;
   fetchRecipes: (query?: string, locale?: string) => Promise<void>;
   createRecipe: (payload: RecipeCreatePayload) => Promise<Recipe>;
   resetScan: () => void;
@@ -91,7 +98,7 @@ function getAssetMimeType(asset: ImagePickerAsset): string {
   return "image/jpeg";
 }
 
-async function appendScanImage(formData: FormData, asset: ImagePickerAsset): Promise<void> {
+async function appendScanImage(formData: FormData, asset: ImagePickerAsset, fieldName = "file"): Promise<void> {
   const mimeType = getAssetMimeType(asset);
   const extension = mimeType.split("/")[1] ?? "jpg";
   const fileName = `meal.${extension === "jpeg" ? "jpg" : extension}`;
@@ -103,11 +110,11 @@ async function appendScanImage(formData: FormData, asset: ImagePickerAsset): Pro
       ? new File([blob], fileName, { type: blob.type || mimeType })
       : blob;
 
-    formData.append("file", file, fileName);
+    formData.append(fieldName, file, fileName);
     return;
   }
 
-  formData.append("file", {
+  formData.append(fieldName, {
     uri: asset.uri,
     name: fileName,
     type: mimeType,
@@ -294,6 +301,27 @@ export const useFoodStore = create<FoodState>((set, get) => ({
     }
   },
 
+  scanImages: async (assets) => {
+    set({ isLoading: true, error: null });
+    try {
+      const formData = new FormData();
+      for (const asset of assets) {
+        await appendScanImage(formData, asset, "files");
+      }
+      formData.append("locale", getCurrentAppLanguage());
+      const { data } = await apiClient.post<BatchScanResponse>("/ai-scan/batch", formData, {
+        headers: Platform.OS === "web" ? undefined : { "Content-Type": "multipart/form-data" },
+        timeout: 90_000,
+      });
+      return data;
+    } catch (error) {
+      set({ error: getApiErrorMessage(error) });
+      throw error;
+    } finally {
+      set({ isLoading: false });
+    }
+  },
+
   confirmScan: async (payload) => {
     set({ isLoading: true, error: null });
     try {
@@ -313,6 +341,37 @@ export const useFoodStore = create<FoodState>((set, get) => ({
     } catch (error) {
       set({ error: getApiErrorMessage(error) });
       throw error;
+    } finally {
+      set({ isLoading: false });
+    }
+  },
+
+  confirmScans: async (payloads) => {
+    set({ isLoading: true, error: null });
+    try {
+      const outcomes = await Promise.all(payloads.map(async (payload) => {
+        try {
+          const { data } = await apiClient.post<ConfirmScanResponse>("/ai-scan/confirm", {
+            create_log: true,
+            ...payload,
+          });
+          return { payload, response: data };
+        } catch (error) {
+          return { payload, error: getApiErrorMessage(error) };
+        }
+      }));
+      const successful = outcomes.filter((outcome) => outcome.response);
+      if (successful.length) {
+        const firstSuccess = successful[0]!;
+        const refreshDate = (firstSuccess.payload.logged_at ?? firstSuccess.response?.logged_at ?? formatDateInput(new Date())).slice(0, 10);
+        await get().fetchDailySummary(refreshDate);
+        try {
+          await get().fetchDatesWithLogs(getMonthInput(refreshDate));
+        } catch {
+          // Daily summary confirms the durable diary write; calendar dots can retry later.
+        }
+      }
+      return outcomes;
     } finally {
       set({ isLoading: false });
     }

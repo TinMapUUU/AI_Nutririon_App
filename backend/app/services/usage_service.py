@@ -101,7 +101,7 @@ class UsageLimitExceeded(HTTPException):
                 "plan": plan_key,
                 "limit": limit,
                 "used": min(used, limit),
-                "remaining": 0,
+                "remaining": max(0, limit - used),
                 "reset_at": reset_at.isoformat().replace("+00:00", "Z"),
             },
         )
@@ -254,9 +254,11 @@ def recipe_monthly_limit(subscription: Subscription | None) -> int:
     return quota_definition(subscription, UsagePoolType.RECIPE_AI)[1].limit
 
 
-def quota_amount(policy: QuotaDefinition, estimated_credit_cost: float) -> float:
+def quota_amount(policy: QuotaDefinition, estimated_credit_cost: float, request_count: int = 1) -> float:
     if policy.unit == "request_count":
-        return 1.0
+        if request_count < 1:
+            raise ValueError("request_count must be positive")
+        return float(request_count)
     if estimated_credit_cost <= 0:
         raise ValueError("credit-cost quota reservations require a positive estimated cost")
     return float(estimated_credit_cost)
@@ -358,13 +360,14 @@ async def reserve_quota(
     pool_type: UsagePoolType,
     action_type: UsageActionType,
     estimated_credit_cost: float,
+    request_count: int = 1,
 ) -> QuotaReservationHandle:
     effective_plan = await resolve_effective_plan(db, user_id)
     plan_key = effective_plan.plan_key
     policy = QUOTA_POLICIES[plan_key].pools[pool_type.value]
     now = utc_now()
     window = quota_window(policy, effective_plan.subscription, now)
-    amount = quota_amount(policy, estimated_credit_cost)
+    amount = quota_amount(policy, estimated_credit_cost, request_count)
 
     # End the read transaction opened by authentication/plan resolution. The advisory
     # lock below then protects only the short check-and-reserve transaction, never the AI call.
@@ -450,6 +453,7 @@ async def complete_quota_reservation(
     reservation_id: str,
     credit_cost: float,
     matched_local_model: bool = False,
+    usage_entries: list[tuple[float, bool]] | None = None,
 ) -> UsageLog | None:
     now = utc_now()
     try:
@@ -473,18 +477,25 @@ async def complete_quota_reservation(
 
         reservation.status = QuotaReservationStatus.COMPLETED
         reservation.completed_at = now
-        log = UsageLog(
-            user_id=reservation.user_id,
-            action_type=reservation.action_type,
-            pool_type=reservation.pool_type,
-            credit_cost=credit_cost,
-            cost_usd_estimate=credit_cost * CREDIT_USD,
-            matched_local_model=matched_local_model,
-        )
-        db.add(log)
+        entries = usage_entries or [(credit_cost, matched_local_model)]
+        if usage_entries is not None and reservation.amount != len(entries):
+            raise ValueError("usage entry count must match reserved request count")
+        logs = [
+            UsageLog(
+                user_id=reservation.user_id,
+                action_type=reservation.action_type,
+                pool_type=reservation.pool_type,
+                credit_cost=entry_credit_cost,
+                cost_usd_estimate=entry_credit_cost * CREDIT_USD,
+                matched_local_model=entry_matched_local,
+            )
+            for entry_credit_cost, entry_matched_local in entries
+        ]
+        for log in logs:
+            db.add(log)
         await db.flush()
         await db.commit()
-        return log
+        return logs[0]
     except QuotaReservationExpiredError:
         raise
     except Exception:
@@ -523,6 +534,7 @@ async def quota_reservation(
     pool_type: UsagePoolType,
     action_type: UsageActionType,
     estimated_credit_cost: float,
+    request_count: int = 1,
 ) -> AsyncIterator[QuotaReservationHandle]:
     handle = await reserve_quota(
         db,
@@ -530,6 +542,7 @@ async def quota_reservation(
         pool_type=pool_type,
         action_type=action_type,
         estimated_credit_cost=estimated_credit_cost,
+        request_count=request_count,
     )
     try:
         yield handle

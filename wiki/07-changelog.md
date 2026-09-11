@@ -1,5 +1,9 @@
 # Changelog
 
+> 2026-09-11 · Status: IN_PROGRESS · Scope: Batch Food Scan fixes, horizontal result UX and production rollout · Source: current patch, automated verification, user Android UAT and production OpenAPI
+
+- 2026-09-11 — Thêm batch scan 1–5 ảnh với ordered per-item status, quota N-image atomic reservation, nutrition fail-closed, idempotent confirm/Diary refresh, retry item lỗi, delete không refund và carousel swipe LEFT/RIGHT. Backend focused 36 và broad 144 pass; mobile 71/71 + type/i18n/theme pass. Android UAT một ảnh thất bại vì production OpenAPI chưa có `/api/v1/ai-scan/batch`; cần deploy backend trước khi tiếp tục TEST A–J.
+
 > 2026-08-28 · Record: REVIEW · Scope: Google OAuth callback lifecycle fix · Source: current mobile source, regression tests and local QA gates
 
 - 2026-08-28 - Finalize Google OAuth UX before Closed Testing: add Supabase `prompt=select_account`, make duplicate/already-consumed callbacks consult current session, enforce terminal `processing -> success|error` UI state and suppress stale errors, preserve backend-sync retry/idempotency and keep logout scoped to Supabase/local state. Mobile `test:v1` 54/54 plus type/i18n/theme/UI/diff gates pass; provider/device UAT pending; no native rebuild or EAS Build.

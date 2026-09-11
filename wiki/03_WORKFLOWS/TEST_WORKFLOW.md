@@ -1,5 +1,15 @@
 # Test workflow
 
+## Batch Food Scan verification · 2026-09-11
+
+> 2026-09-11 · Status: PENDING_USER_TEST · Scope: batch API, nutrition validity, quota, carousel and diary save · Source: executed local checks; Docker/device unavailable
+
+- Backend focused: python -m pytest tests/test_ai_scan.py tests/test_usage_service.py -q → 36 passed.
+- Backend broad excluding known unrelated account/OCR and real-Redis files: 144 passed.
+- Mobile: typecheck, test:v1 71/71, i18n:check, theme:check pass.
+- OpenAPI route probe confirms one route each for /, /batch, /confirm.
+- Required UAT: real 1/2/5-image scans, LEFT/RIGHT gesture, partial success, delete/no-refund, insufficient quota, Save All twice and Food Diary persistence. Docker Desktop was not running, so PostgreSQL/Redis/provider/device E2E is not claimed.
+
 ## Real password-recovery callback and CASE-B handoff · 2026-08-29
 
 > 2026-08-29 · Status: IN_PROGRESS · Scope: Android recovery deep-link root-to-screen handoff · Source: owner-provided real UAT, current mobile fix, local checks and missing device/`adb`

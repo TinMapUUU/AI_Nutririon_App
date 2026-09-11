@@ -1,5 +1,13 @@
 # User flows
 
+> 2026-09-11 · Status: PENDING_USER_TEST · Scope: Batch Food Scan result carousel and diary save · Source: current implementation and automated contract evidence
+
+## Batch Food Scan · 2026-09-11
+
+Upload/camera 1–5 ảnh → queue preview/remove → xác nhận Scan → quota precheck + atomic backend reservation → Batch API → carousel ngang LEFT/RIGHT, một ảnh + một result mỗi page → delete current (no refund) hoặc retry riêng item lỗi → Save All chỉ valid/unsaved → confirm API → DB success → refresh daily summary/calendar → Food Diary.
+
+Partial success giữ slide hợp lệ và chỉ skip item lỗi. Thiếu calories không hiển thị 0 kcal hợp lệ. Device gesture, real provider, PostgreSQL persistence và Diary UAT còn chờ người dùng.
+
 > 2026-08-26 · Status: PENDING_USER_TEST · Scope: password recovery/change and backend-sync recovery · Source: current mobile implementation and automated evidence
 
 ## Account recovery and session errors · 2026-08-26

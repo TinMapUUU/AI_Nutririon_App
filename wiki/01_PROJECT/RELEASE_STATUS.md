@@ -1,5 +1,18 @@
 # Release status
 
+## Batch Food Scan production rollout gate · 2026-09-11
+
+> 2026-09-11 · Status: BLOCKED · Scope: BUG-2026-024 production Batch Food Scan and Android UAT · Source: user Android screenshot, configured mobile API URL and production OpenAPI probe
+
+| Area | Evidence | Status |
+| --- | --- | --- |
+| Local implementation | Source exposes `POST /api/v1/ai-scan/batch`; focused rerun: backend 12 passed, mobile batch contract 2 passed | `AUTOMATED_TESTED` |
+| Production API contract | `GET /openapi.json` returned 200; `/api/v1/ai-scan/` exists but `/api/v1/ai-scan/batch` is absent | `BLOCKED` |
+| Android UAT | One-image scan reached the configured production backend and showed a backend rejection before AI result | `IN_PROGRESS` |
+| Release action | Deploy the reviewed backend revision, verify OpenAPI/health, then rerun TEST A–J including Save All→Diary | `PENDING_USER_TEST` |
+
+No compatibility fallback to repeated single-image requests is approved: that path would weaken the batch endpoint's atomic quota precheck. No production mutation or deployment was performed in this task.
+
 ## Password/profile auth UX and recovery callback fix - 2026-08-29
 
 > 2026-08-29 · Status: PENDING_USER_TEST · Scope: password recovery deep-link lifecycle and Google-only account security UX · Source: current mobile source and local regression gates

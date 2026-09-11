@@ -504,6 +504,29 @@ export type AIScanResponse = {
   daily_scans_limit: number;
 };
 
+export type BatchScanItemStatus =
+  | "success"
+  | "not_recognized"
+  | "upload_error"
+  | "ai_error"
+  | "timeout"
+  | "backend_error";
+
+export type BatchScanItem = {
+  image_index: number;
+  status: BatchScanItemStatus;
+  scan_id: string | null;
+  model_used: AIScanModelUsed | null;
+  result: AIScanResult | null;
+  error: { code: string; message: string } | null;
+};
+
+export type BatchScanResponse = {
+  items: BatchScanItem[];
+  daily_scans_used: number;
+  daily_scans_limit: number;
+};
+
 export type ConfirmScanPayload = {
   scan_id: string;
   food_id?: string;

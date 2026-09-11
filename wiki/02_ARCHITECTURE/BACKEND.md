@@ -1,5 +1,14 @@
 # Backend
 
+> 2026-09-11 · Status: PENDING_USER_TEST · Scope: batch AI scan validation, quota and diary persistence · Source: current backend code and automated tests
+
+## Batch AI scan và diary persistence · 2026-09-11
+
+- Batch route giới hạn 5 file, giữ thứ tự bằng image_index và phân loại success, not_recognized, upload_error, ai_error, timeout, backend_error.
+- Reservation request_count=N được tạo trước AI; nếu quota thiếu thì không ảnh nào được gửi. Completion tạo N usage log nên chính sách Free 5/ngày và quota Premium hiện có không đổi.
+- Parser bắt buộc calories, protein, carbs và fat phải có số hợp lệ; calories phải dương. Scan legacy không đạt contract bị chặn trước FoodLog.
+- Confirm dùng SELECT ... FOR UPDATE và AIScan.is_confirmed để chống double-save; response success chỉ được tạo sau FoodLog flush. AI food chưa verified được cập nhật bằng nutrition hợp lệ mới để không tái dùng record 0 kcal cũ.
+
 > 2026-08-26 · Status: BLOCKED · Scope: auth, validation, AI scan and deletion production boundary · Source: current backend patch and Docker Compose regression
 
 ## Closed Testing hardening · 2026-08-26

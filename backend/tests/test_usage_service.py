@@ -40,6 +40,13 @@ def test_plan_limits_match_enforced_policy(product_id, scan_limit, recipe_limit)
     assert usage_service.recipe_monthly_limit(current_subscription) == recipe_limit
 
 
+def test_batch_scan_quota_amount_counts_each_image_without_changing_policy():
+    policy = QUOTA_POLICIES["free"].pools["nutrition_scan"]
+    assert policy.limit == 5
+    assert policy.unit == "request_count"
+    assert usage_service.quota_amount(policy, estimated_credit_cost=50, request_count=5) == 5
+
+
 def test_unknown_entitled_product_fails_closed(caplog):
     with pytest.raises(HTTPException) as raised:
         usage_service.scan_daily_limit(subscription("premium_unknown"))
