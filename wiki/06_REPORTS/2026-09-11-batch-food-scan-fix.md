@@ -6,7 +6,7 @@
 
 ### Not Found
 
-Trước patch, worktree không có `POST /api/v1/ai-scan/batch` và mobile cũng không có batch caller/state. Patch hiện tại đã thêm route cùng ordered contract `image_index/status/scan_id/model_used/result/error`, nhưng Android Development Build đang trỏ tới `https://nutritionhealth.id.vn/api/v1`. Probe ngày 2026-09-11 xác nhận production OpenAPI trả 200, vẫn có `/api/v1/ai-scan/` nhưng chưa có `/api/v1/ai-scan/batch`. Vì vậy UAT một ảnh bị chặn ở HTTP backend error trước OCR/AI; nguyên nhân hiện tại là production chưa deploy backend patch.
+Trước patch, worktree không có `POST /api/v1/ai-scan/batch` và mobile cũng không có batch caller/state. Patch thêm route cùng ordered contract `image_index/status/scan_id/model_used/result/error`. Android Development Build trỏ tới `https://nutritionhealth.id.vn/api/v1`; UAT đầu tiên bị chặn vì production cũ chưa có route. Sau khi `master` fast-forward tới `c6a813f`, probe lúc 10:41 ngày 2026-09-11 xác nhận OpenAPI trả 200, route batch đã xuất hiện và dùng `BatchScanResponse` với đúng sáu item fields. Nguyên nhân deployment mismatch đã được xử lý; AI/quota/Diary vẫn chờ authenticated UAT.
 
 ### 0 kcal
 
@@ -104,13 +104,13 @@ Sticky Lưu tất cả nằm ngay trên existing Bottom Tab Navigation, disabled
 | I | Missing calories không hiện 0 kcal valid | Missing macro/calorie matrix, zero schema và legacy confirm tests pass | PASS automated |
 | J | Edit age recalculates via existing TDEE | Không đổi Age/TDEE; không chạy lại device UAT trong task | NOT RUN |
 
-Executed evidence: backend focused 36 passed; backend broad 144 passed after excluding known unrelated account/OCR files and real-Redis suite; mobile typecheck, test:v1 71/71, i18n and theme pass. Sau UAT failure, focused backend rerun đạt 12 passed và mobile batch contract đạt 2 passed. Local source/TestClient expose `/`, `/batch` and `/confirm`; production OpenAPI probe returned 200 but exposes single-scan only, not `/batch`.
+Executed evidence: backend focused 36 passed; backend broad 144 passed after excluding known unrelated account/OCR files and real-Redis suite; mobile typecheck, test:v1 71/71, i18n and theme pass. Sau UAT failure, focused backend rerun đạt 12 passed và mobile batch contract đạt 2 passed. Local source/TestClient expose `/`, `/batch` and `/confirm`. Production OpenAPI trước rollout thiếu `/batch`; sau `master` commit `c6a813f`, route và exact response schema đã `RUNTIME_VERIFIED`.
 
 ## 8. Remaining Issues
 
 - Docker Desktop daemon không chạy, nên chưa có PostgreSQL/Redis/provider runtime cho Save All → commit → Diary GET.
-- Production phải deploy backend patch trước; không dùng client fallback gọi lặp single-scan vì sẽ làm yếu bảo đảm quota batch nguyên tử khi quota thay đổi đồng thời.
-- Android UAT đã bắt đầu nhưng dừng trước result carousel; carousel LEFT/RIGHT, sticky safe area và delete transition vẫn cần kiểm tra thực tế sau deploy.
+- Không dùng client fallback gọi lặp single-scan vì sẽ làm yếu bảo đảm quota batch nguyên tử khi quota thay đổi đồng thời.
+- Android UAT đầu tiên dừng trước result carousel trên deployment cũ; authenticated scan, carousel LEFT/RIGHT, sticky safe area, delete và Save All→Diary vẫn cần rerun trên deployment mới.
 - Full backend command có 4 unrelated pre-existing failures trong account/OCR, 9 real-Redis setup errors vì thiếu TEST_REDIS_URL, và một temp permission error khi không override TEMP. Broad in-scope run với workspace TEMP đạt 144 pass.
 - Strict wiki audit vẫn fail do 2 orphan report, record type AUDIT_FIX và 10 stale records đã tồn tại trước task; không sửa ngoài scope. Link và metadata của các trang batch mới đều hợp lệ.
 - BUG-2026-024 giữ IN_PROGRESS; không tuyên bố feature complete trước UAT-BATCH-SCAN-01.

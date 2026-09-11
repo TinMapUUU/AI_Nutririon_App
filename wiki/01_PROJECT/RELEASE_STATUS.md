@@ -2,16 +2,16 @@
 
 ## Batch Food Scan production rollout gate · 2026-09-11
 
-> 2026-09-11 · Status: BLOCKED · Scope: BUG-2026-024 production Batch Food Scan and Android UAT · Source: user Android screenshot, configured mobile API URL and production OpenAPI probe
+> 2026-09-11 · Status: PENDING_USER_TEST · Scope: BUG-2026-024 production Batch Food Scan and Android UAT · Source: commit c6a813f on master, user Android screenshot and production OpenAPI probes
 
 | Area | Evidence | Status |
 | --- | --- | --- |
 | Local implementation | Source exposes `POST /api/v1/ai-scan/batch`; focused rerun: backend 12 passed, mobile batch contract 2 passed | `AUTOMATED_TESTED` |
-| Production API contract | `GET /openapi.json` returned 200; `/api/v1/ai-scan/` exists but `/api/v1/ai-scan/batch` is absent | `BLOCKED` |
-| Android UAT | One-image scan reached the configured production backend and showed a backend rejection before AI result | `IN_PROGRESS` |
-| Release action | Deploy the reviewed backend revision, verify OpenAPI/health, then rerun TEST A–J including Save All→Diary | `PENDING_USER_TEST` |
+| Production API contract | After `master` fast-forward to `c6a813f`, OpenAPI returned 200 with `/api/v1/ai-scan/batch` and the exact six item fields | `RUNTIME_VERIFIED` |
+| Android UAT | First one-image run failed on the old deployment; rerun against the updated route is not yet supplied | `PENDING_USER_TEST` |
+| Release action | Rerun TEST A–J, beginning with one image and Save All→Diary; retain item/quota evidence | `PENDING_USER_TEST` |
 
-No compatibility fallback to repeated single-image requests is approved: that path would weaken the batch endpoint's atomic quota precheck. No production mutation or deployment was performed in this task.
+No compatibility fallback to repeated single-image requests was added because that path would weaken the batch endpoint's atomic quota precheck. Production route availability is verified; authenticated AI, quota and Diary behavior still require user UAT.
 
 ## Password/profile auth UX and recovery callback fix - 2026-08-29
 

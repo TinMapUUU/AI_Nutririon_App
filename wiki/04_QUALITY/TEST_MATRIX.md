@@ -2,7 +2,7 @@
 
 ## Batch Food Scan evidence · 2026-09-11
 
-> 2026-09-11 · Status: IN_PROGRESS · Scope: BUG-2026-024 batch scan and diary workflow · Source: current code, executed local tests, user Android UAT and production OpenAPI
+> 2026-09-11 · Status: PENDING_USER_TEST · Scope: BUG-2026-024 batch scan and diary workflow · Source: current code, executed local tests, user Android UAT, master c6a813f and production OpenAPI
 
 | Scenario | Expected | Evidence | Result |
 | --- | --- | --- | --- |
@@ -11,8 +11,8 @@
 | Quota/max batch | N ảnh tính N; 6 ảnh và insufficient quota dừng trước AI | Backend quota tests | AUTOMATED_TESTED: PASS |
 | Save/idempotency | FoodLog được tạo trước success; repeat không duplicate | Confirm unit tests | AUTOMATED_TESTED: PASS; DB mocked |
 | Carousel/state | Horizontal paging; independent saved/deleted/error; max 5 | Mobile source contract + typecheck/Node | AUTOMATED_TESTED: PASS |
-| Production batch contract | Deployed API exposes `POST /api/v1/ai-scan/batch` before device UAT | Production OpenAPI probe returned 200 but route is absent; single-scan route remains present | DEPLOYMENT_CONFIRMED: FAIL |
-| Real device/provider/DB/Diary | LEFT/RIGHT, partial result, Save All→Diary, no duplicate/refund | Android TEST A reached production but stopped at missing batch route; remaining scenarios not run | IN_PROGRESS |
+| Production batch contract | Deployed API exposes `POST /api/v1/ai-scan/batch` before device UAT | OpenAPI returned 200; route points to `BatchScanResponse` and item schema has the exact six contract fields | RUNTIME_VERIFIED: PASS |
+| Real device/provider/DB/Diary | LEFT/RIGHT, partial result, Save All→Diary, no duplicate/refund | Initial Android run failed on the old deployment; no authenticated rerun after rollout | PENDING_USER_TEST |
 
 ## Supabase client key and Google configuration audit - 2026-08-28
 
