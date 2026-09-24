@@ -9,7 +9,7 @@ import {
   type ViewStyle,
 } from "react-native";
 
-import { colors, radius, spacing, typography } from "@/constants/theme";
+import { colors, lineHeights, radius, spacing, typography } from "@/constants/theme";
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
@@ -51,6 +51,7 @@ export function Button({
         <>
           {icon}
           <Text
+            maxFontSizeMultiplier={1.4}
             style={[
               styles.text,
               variant === "secondary" || variant === "ghost" ? styles.textSecondary : null,
@@ -96,8 +97,11 @@ const styles = StyleSheet.create({
   },
   text: {
     color: colors.ctaText,
-    fontSize: typography.body,
+    flexShrink: 1,
+    fontSize: typography.label,
     fontWeight: "700",
+    lineHeight: lineHeights.label,
+    textAlign: "center",
   },
   textSecondary: {
     color: colors.primaryCTA,

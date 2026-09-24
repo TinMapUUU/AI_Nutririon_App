@@ -1,5 +1,14 @@
 # Frontend
 
+> 2026-09-19 · Status: PENDING_USER_TEST · Scope: safe area và responsive typography toàn mobile · Source: source audit, TypeScript, mobile regression gates và Android bundle export
+
+## Responsive layout và typography · 2026-09-19
+
+- `SafeAreaProvider` vẫn ở root; hai navigation group không có header sở hữu inset một lần: Auth dùng cạnh trên/dưới, Tabs dùng cạnh trên. Các màn auth bỏ padding inset trùng, còn root Stack screens tiếp tục dùng inset riêng theo route.
+- Theme có hierarchy semantic `display`, `title`, `heading`, `body`, `bodySmall`, `caption`, `label`, `legal` cùng line-height. Button/Input giới hạn font multiplier chỉ cho control chật nhưng không tắt accessibility scaling toàn cục.
+- Dashboard cho greeting xuống dòng, co dải 7 ngày theo flex và chuyển hàng action thành cột ở màn dưới 380dp hoặc font scale lớn. Paywall giữ ba plan theo chiều dọc trên phone và đưa CTA/disclosure/legal vào vùng cuộn để viewport thấp vẫn truy cập được.
+- RevenueCat, product ID, entitlement, purchase/restore handlers, API, auth và state business không đổi. Device UAT trên nhiều viewport/font scale còn pending.
+
 > 2026-09-11 · Status: PENDING_USER_TEST · Scope: Batch Scan queue and horizontal result carousel · Source: current mobile code, TypeScript and Node contract tests
 
 ## Batch Scan carousel · 2026-09-11

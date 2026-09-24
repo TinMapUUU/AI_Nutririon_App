@@ -27,12 +27,13 @@ from app.schemas.recommendation import (
     RecommendationResult,
 )
 from app.services.coach_context_service import detect_coach_intent, select_model_context, update_conversation_state
+from app.services.coach_provider import CoachProviderInput, OpenAICoachProvider
 from app.services.coach_safety_service import (
     build_applied_constraints,
     build_safe_fallback,
     validate_and_normalize_model_response,
 )
-from app.services.coach_service import _provider_response, _state_session, coach_feature_variant
+from app.services.coach_service import _meal_history_response, _provider_response, _state_session, coach_feature_variant
 from app.services.coach_state_service import CoachStateStore, new_conversation_state
 from app.services.coach_tools import CoachToolExecutor
 from app.services.recommendation_engine import CandidateMeal, MealTarget, confidence_notice, rank_candidates
@@ -546,3 +547,106 @@ def test_safety_validator_allows_avoidance_explanation_but_rejects_hard_diet_adv
     assert validate_and_normalize_model_response(safe, recommendation_result(), context, "general_nutrition").passed
     rejected = validate_and_normalize_model_response(unsafe, recommendation_result(), context, "general_nutrition")
     assert rejected.violations == ["HARD_DIET_IN_ANSWER"]
+
+
+def test_25_past_meal_question_uses_history_intent_and_meal_context():
+    message = "Trưa nay tôi đã ăn món gì?"
+    state, _ = update_conversation_state(message, new_conversation_state())
+
+    assert detect_coach_intent(message) == "meal_history"
+    assert state.meal_context == "lunch"
+
+
+@pytest.mark.asyncio
+async def test_26_recent_meals_include_exact_log_entries():
+    executor = CoachToolExecutor(SimpleNamespace(), core(), max_calls=1, timeout_ms=100)
+    logged_at = datetime(2026, 9, 11, 5, 15, tzinfo=timezone.utc)
+    log = SimpleNamespace(
+        food=SimpleNamespace(name_vi="Cơm trắng", name="White rice"),
+        recipe=None,
+        meal_type=SimpleNamespace(value="lunch"),
+        quantity_g=150,
+        logged_at=logged_at,
+    )
+
+    async def fake_logs(_days):
+        return [log]
+
+    executor._logs = fake_logs
+    entries = await executor.recent_meal_entries(1)
+    output = await executor._recent_meals(1)
+
+    assert output["meals"] == [{"name": "Cơm trắng", "count": 1}]
+    assert "entries" not in output
+    assert entries[0]["meal_type"] == "lunch"
+    assert entries[0]["quantity_g"] == 150
+    assert entries[0]["date"] == "2026-09-11"
+
+
+@pytest.mark.asyncio
+async def test_27_meal_history_answer_is_authoritative_and_skips_other_meals(monkeypatch):
+    context = core()
+    context.conversation_state.meal_context = "lunch"
+
+    async def fake_entries(_self, _days):
+        return [
+            {"name": "Cơm trắng", "meal_type": "lunch", "quantity_g": 150},
+            {"name": "Bánh mì", "meal_type": "breakfast", "quantity_g": 100},
+        ]
+
+    monkeypatch.setattr(CoachToolExecutor, "recent_meal_entries", fake_entries)
+    run = await _meal_history_response(db=SimpleNamespace(), core=context, settings=settings)
+
+    assert run.safety_result == "deterministic"
+    assert run.reason_codes == ["AUTHORITATIVE_MEAL_HISTORY"]
+    assert "Cơm trắng (150 g)" in run.response.answer
+    assert "Bánh mì" not in run.response.answer
+
+
+@pytest.mark.asyncio
+async def test_28_openai_provider_uses_parsed_structured_output():
+    expected = CoachModelResponse(answer="Xin chào!", confidence="high")
+
+    class FakeCompletions:
+        async def parse(self, **options):
+            assert options["response_format"] is CoachModelResponse
+            return SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        message=SimpleNamespace(
+                            tool_calls=[],
+                            parsed=expected,
+                            refusal=None,
+                            content='{"answer":"Xin chào!"}',
+                        )
+                    )
+                ],
+                usage=SimpleNamespace(prompt_tokens=10, completion_tokens=5),
+            )
+
+    provider = object.__new__(OpenAICoachProvider)
+    provider.model_version = "fake-model"
+    provider.timeout_seconds = 1
+    provider.client = SimpleNamespace(
+        beta=SimpleNamespace(chat=SimpleNamespace(completions=FakeCompletions()))
+    )
+
+    turn = await provider.generate_coach_response(
+        CoachProviderInput(messages=[{"role": "user", "content": "hi"}], tools=[])
+    )
+
+    assert turn.response == expected
+    assert turn.input_tokens == 10
+    assert turn.output_tokens == 5
+
+
+def test_29_general_technical_fallback_does_not_claim_no_safe_meal():
+    fallback = build_safe_fallback(
+        intent="general_nutrition",
+        result=recommendation_result(()),
+        core=core(),
+        technical_failure=True,
+    )
+
+    assert fallback.answer == "AI Coach tạm thời chưa khả dụng. Vui lòng thử lại sau."
+    assert "lựa chọn đã xác minh" not in fallback.answer

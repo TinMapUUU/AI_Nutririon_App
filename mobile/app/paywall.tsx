@@ -18,7 +18,7 @@ import type { PurchasesPackage } from "react-native-purchases";
 
 import { Button } from "@/components/ui/Button";
 import { quotaPolicy } from "@/constants/quotaPolicy.generated";
-import { colors, radius, spacing, typography } from "@/constants/theme";
+import { colors, lineHeights, radius, spacing, typography } from "@/constants/theme";
 import { openRevenueCatCheckout, type PremiumProductId } from "@/lib/payments";
 import { getSubscriptionPurchaseState } from "@/lib/subscriptionPurchasePolicy";
 import {
@@ -133,7 +133,7 @@ function formatSubscriptionDate(value: string, locale: string): string | null {
 
 export default function PaywallScreen() {
   const router = useRouter();
-  const { width } = useWindowDimensions();
+  const { fontScale, width } = useWindowDimensions();
   const { i18n, t } = useTranslation("payments");
   const backendUserId = useAuthStore((state) => state.backendUser?.id);
   const {
@@ -173,6 +173,7 @@ export default function PaywallScreen() {
   const isExpoGoPreview = isRevenueCatExpoGoPreview();
   const nativeAvailable = isRevenueCatNativeAvailable();
   const isWide = width >= 900;
+  const isCompact = width < 380 || fontScale > 1.2;
   const isBusy = isPurchasing || isRestoring;
   const selectedIsCurrent = currentPlanProductId === selectedProductId;
   const subscriptionPurchaseState = getSubscriptionPurchaseState({
@@ -654,7 +655,7 @@ export default function PaywallScreen() {
         <View style={styles.heroIcon}>
           <Sparkles color={colors.lavenderText} size={24} />
         </View>
-        <Text style={styles.heroTitle}>{t("paywall.choosePlan")}</Text>
+        <Text maxFontSizeMultiplier={1.5} style={styles.heroTitle}>{t("paywall.choosePlan")}</Text>
         <Text style={styles.heroSubtitle}>{t("paywall.nativeSubtitle")}</Text>
       </View>
 
@@ -686,6 +687,7 @@ export default function PaywallScreen() {
                   onPress={() => setSelectedProductId(product.productId)}
                   style={[
                     styles.productCard,
+                    isCompact ? styles.productCardCompact : null,
                     isWide ? styles.productCardWide : null,
                     current ? styles.productCardCurrent : null,
                     selected ? styles.productCardSelected : null,
@@ -693,7 +695,7 @@ export default function PaywallScreen() {
                 >
                   <View style={styles.productHeader}>
                     <View style={styles.productTitleWrap}>
-                      <Text style={styles.productTitle}>
+                      <Text maxFontSizeMultiplier={1.5} style={styles.productTitle}>
                         {t(`paywall.packages.${product.key}.title`)}
                       </Text>
                       <View style={styles.badgeRow}>
@@ -713,7 +715,7 @@ export default function PaywallScreen() {
                       {selected ? <Check color={colors.ctaText} size={14} /> : null}
                     </View>
                   </View>
-                  <Text style={styles.price}>
+                  <Text maxFontSizeMultiplier={1.4} style={styles.price}>
                     {product.store.price ?? t("paywall.priceUnavailable")}
                   </Text>
                   <Text style={styles.billingCycle}>
@@ -773,7 +775,7 @@ export default function PaywallScreen() {
             <Crown color={colors.lavenderText} size={24} />
           </View>
           <View style={styles.titleCopy}>
-            <Text style={styles.title}>{t("paywall.nativeTitle")}</Text>
+            <Text maxFontSizeMultiplier={1.5} style={styles.title}>{t("paywall.nativeTitle")}</Text>
             <Text style={styles.subtitle}>{t("paywall.nativeSubtitle")}</Text>
           </View>
         </View>
@@ -787,7 +789,10 @@ export default function PaywallScreen() {
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={[styles.content, isCompact ? styles.contentCompact : null]}
+        showsVerticalScrollIndicator={false}
+      >
         {__DEV__ ? (
           <View style={styles.testNotice}>
             <Text style={styles.testBadge}>{t("paywall.testBadge")}</Text>
@@ -933,9 +938,7 @@ export default function PaywallScreen() {
             ) : null}
           </>
         )}
-      </ScrollView>
-
-      <View style={styles.footer}>
+        <View style={styles.footer}>
         {isPremium ? (
           <>
             <Button
@@ -999,7 +1002,8 @@ export default function PaywallScreen() {
             </Text>
           </Pressable>
         </View>
-      </View>
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -1088,9 +1092,15 @@ const styles = StyleSheet.create({
     width: 44,
   },
   content: {
+    alignSelf: "center",
     gap: spacing.lg,
+    maxWidth: 960,
     padding: spacing.lg,
     paddingBottom: spacing.xxl,
+    width: "100%",
+  },
+  contentCompact: {
+    paddingHorizontal: spacing.md,
   },
   testNotice: {
     alignItems: "center",
@@ -1226,6 +1236,9 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     minHeight: 156,
     padding: spacing.lg,
+  },
+  productCardCompact: {
+    padding: spacing.md,
   },
   productCardWide: {
     flex: 1,
@@ -1529,14 +1542,14 @@ const styles = StyleSheet.create({
   },
   disclosure: {
     color: colors.textMuted,
-    fontSize: typography.caption,
-    lineHeight: 17,
+    fontSize: typography.legal,
+    lineHeight: lineHeights.legal,
     textAlign: "center",
   },
   agreement: {
     color: colors.textMuted,
-    fontSize: typography.caption,
-    lineHeight: 17,
+    fontSize: typography.legal,
+    lineHeight: lineHeights.legal,
     textAlign: "center",
   },
   legalAgreementLinks: {
@@ -1555,14 +1568,15 @@ const styles = StyleSheet.create({
   },
   footerLink: {
     color: colors.primaryDark,
-    fontSize: typography.caption,
+    fontSize: typography.legal,
     fontWeight: "800",
+    lineHeight: lineHeights.legal,
   },
   footerLinkDisabled: {
     opacity: 0.5,
   },
   footerSeparator: {
     color: colors.border,
-    fontSize: typography.caption,
+    fontSize: typography.legal,
   },
 });

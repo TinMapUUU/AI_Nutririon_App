@@ -1,5 +1,34 @@
 # Test matrix
 
+## Responsive UI và typography · 2026-09-19
+
+> 2026-09-19 · Status: PENDING_USER_TEST · Scope: BUG-2026-026 safe area, narrow viewport, font scale và paywall · Source: current patch and executed local checks
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| Auth/Tabs safe area | Headerless groups áp inset đúng một lần; callback/loading/tab screens không nằm dưới status bar | `responsive-layout.test.mjs` + source inspection | `AUTOMATED_TESTED`: PASS |
+| Dashboard hẹp/font lớn | Greeting wrap; action chuyển cột; 7 ngày co trong card, không overflow ngang | Responsive contract tests + TypeScript | `AUTOMATED_TESTED`: PASS |
+| Paywall 3 plan | Plan/price/supporting copy wrap; CTA, disclosure và legal cuộn tới được | Responsive contract + Android bundle | `AUTOMATED_TESTED`: PASS |
+| Accessibility | Không có `allowFontScaling={false}`; chỉ control chật có `maxFontSizeMultiplier` | Source rescan | `STATIC_CHECKED`: PASS |
+| Mobile regressions | Auth, scan, quota, i18n, theme và subscription contract không đổi | `npm.cmd run test:v1` + project gates | `AUTOMATED_TESTED`: 75/75 PASS |
+| Android bundle | Metro/Hermes tạo Android bundle production | `expo export --platform android --max-workers 1` | `AUTOMATED_TESTED`: PASS |
+| Native Android build | APK debug hoàn tất | `gradlew assembleDebug` và retry no-daemon/in-process | `BLOCKED`: JVM/Gradle daemon crash, không có source error |
+| Device viewports | Pixel 8, nhỏ hơn Pixel 8, màn lớn và font scale tăng | Chưa có emulator/device trong phiên | `PENDING_USER_TEST` |
+
+## AI Coach meal history và provider stability · 2026-09-11
+
+> 2026-09-11 · Status: PENDING_USER_TEST · Scope: BUG-2026-025 intent, diary grounding, OpenAI schema and failure copy · Source: user screenshot, current patch, local tests and one live provider request
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| “Trưa nay tôi đã ăn món gì?” | Intent `meal_history`; chỉ lấy log `lunch` đúng ngày và hiển thị tên + gram | Tests 25–27 trong `test_coach_v2.py` | `AUTOMATED_TESTED`: PASS |
+| Chuẩn hóa tiếng Việt | `đã`/`đổi` giữ ký tự `d` sau normalize | Coach + personalization/recommendation regression | `AUTOMATED_TESTED`: 44/44 PASS |
+| Model response | Pydantic Structured Outputs thay JSON mode tự do | Mock SDK parse + request OpenAI thật | `RUNTIME_VERIFIED`: structured response hợp lệ |
+| Provider chậm/lỗi | Ngân sách mặc định 20 giây; lỗi chung không nói sai về món an toàn | Config/fallback regression | `AUTOMATED_TESTED`: PASS |
+| Broad backend | Không phát sinh lỗi mới ngoài các nhóm blocker đã biết | Bỏ account/OCR/real-Redis/startup | `AUTOMATED_TESTED`: 146/146 PASS |
+| Full collection | Ghi nhận baseline toàn repo | `pytest -q` | 156 PASS; 4 unrelated fail, 10 setup errors do thiếu Redis/quyền temp |
+| Android production | Diary history, empty state, greeting và tool question | Chưa deploy patch | `PENDING_USER_TEST` |
+
 ## Batch Food Scan evidence · 2026-09-11
 
 > 2026-09-11 · Status: PENDING_USER_TEST · Scope: BUG-2026-024 batch scan and diary workflow · Source: current code, executed local tests, user Android UAT, master c6a813f and production OpenAPI
@@ -12,7 +41,7 @@
 | Save/idempotency | FoodLog được tạo trước success; repeat không duplicate | Confirm unit tests | AUTOMATED_TESTED: PASS; DB mocked |
 | Carousel/state | Horizontal paging; independent saved/deleted/error; max 5 | Mobile source contract + typecheck/Node | AUTOMATED_TESTED: PASS |
 | Production batch contract | Deployed API exposes `POST /api/v1/ai-scan/batch` before device UAT | OpenAPI returned 200; route points to `BatchScanResponse` and item schema has the exact six contract fields | RUNTIME_VERIFIED: PASS |
-| Real device/provider/DB/Diary | LEFT/RIGHT, partial result, Save All→Diary, no duplicate/refund | Initial Android run failed on the old deployment; no authenticated rerun after rollout | PENDING_USER_TEST |
+| Real device/provider/DB/Diary | LEFT/RIGHT, partial result, Save All→Diary, no duplicate/refund | TEST A one-image Scan→Save All→Diary được người dùng xác nhận thành công; TEST B–J chưa có evidence | PARTIAL: TEST A `VERIFIED`; B–J `PENDING_USER_TEST` |
 
 ## Supabase client key and Google configuration audit - 2026-08-28
 

@@ -48,8 +48,14 @@ Verification: Docker Compose PostgreSQL + isolated real Redis đạt `136 passed
 - personalization_service.py normalizes preset/free text, fails closed for unresolved allergy/diet constraints, and reuses ingredient checks after recipe optimization. The model can only select IDs from the deterministic safe set; server reconstructs client recommendations.
 - scientific_rules_service.py loads RDA/AI/UL and health considerations from versioned JSON. Only a published UL may produce above_ul; exceeding RDA/AI alone is not labeled dangerous.
 - food_database_vn lacks sodium/micronutrients, so Health Fit remains neutral when measurements are unavailable and the response discloses that limitation.
-- coach_service.py orchestrates authoritative context selection, configurable AIProvider, at most three deduplicated 2-second tools, 8-second provider budget, safety retry/fallback and redacted versioned traces. Redis owns conversation TTL and idempotency; Core Context always wins over conflicting tool fields.
+- coach_service.py orchestrates authoritative context selection, configurable AIProvider, at most three deduplicated 2-second tools, 20-second total provider budget, safety retry/fallback and redacted versioned traces. Redis owns conversation TTL and idempotency; Core Context always wins over conflicting tool fields.
 - `/nutrition/coach/chat` uses authenticated Premium identity, per-user fail-closed rate limiting and `legacy`/`shadow`/`v2` variants. Provider technical failure uses the deterministic minimum-safety response; repeated safety failure never falls back to legacy.
+
+### Meal-history grounding và Structured Outputs · 2026-09-11
+
+- Câu hỏi quá khứ như “Trưa nay tôi đã ăn món gì?” dùng intent `meal_history`; server đọc trực tiếp `food_logs` của JWT user trong ngày được chọn và lọc `meal_type`, không nhờ model suy đoán dữ kiện.
+- `getRecentMealsSummary` gửi model chỉ giữ aggregate tối thiểu như cũ; reader lịch sử nội bộ mới trả tên, ngày/giờ local, meal type và quantity cho deterministic response, không nhận client user ID và không gửi chi tiết này sang provider.
+- OpenAI Coach parse thẳng `CoachModelResponse` bằng Pydantic Structured Outputs. Failure hội thoại chung trả thông báo kỹ thuật trung tính, không ghép câu “không có lựa chọn xác minh”.
 
 > 2026-07-29 · Status: TRIAGED · Scope: backend P0+P1 current services/routes/config · Source: user-approved P0/P1, current code/config/migrations/tests
 

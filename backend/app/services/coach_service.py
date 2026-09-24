@@ -10,7 +10,7 @@ from uuid import uuid4
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from app.schemas.coach import CoachIntent, CoachModelResponse, CoachTrace, ConversationState
+from app.schemas.coach import CoachIntent, CoachModelResponse, CoachTrace, ConversationState, ToolTrace
 from app.schemas.recommendation import (
     CoachAppliedConstraint,
     CoachChatRequest,
@@ -132,12 +132,106 @@ async def build_legacy_coach_response(
 
 def _tools_for_intent(intent: CoachIntent) -> list[dict]:
     allowed = {
+        "meal_history": {"getRecentMealsSummary"},
         "meal_recommendation": {"getRecentMealsSummary"},
         "nutrient_history": {"getNutrientHistory", "getFoodContributors", "getNutritionReference"},
         "recipe_optimization": {"getNutritionReference", "getRecentMealsSummary"},
         "general_nutrition": {"getNutritionReference"},
     }.get(intent, set())
     return [tool for tool in TOOL_DEFINITIONS if tool["function"]["name"] in allowed]
+
+
+async def _meal_history_response(
+    *,
+    db: AsyncSession,
+    core,
+    settings: Settings,
+) -> ProviderRun:
+    executor = CoachToolExecutor(
+        db,
+        core,
+        max_calls=1,
+        timeout_ms=settings.AI_COACH_TOOL_TIMEOUT_MS,
+    )
+    history_started = perf_counter()
+    try:
+        entries = await asyncio.wait_for(
+            executor.recent_meal_entries(1),
+            timeout=max(0.05, settings.AI_COACH_TOOL_TIMEOUT_MS / 1000),
+        )
+        history_available = True
+    except Exception:
+        entries = []
+        history_available = False
+    history_trace = ToolTrace(
+        name="getMealHistory",
+        latency_ms=round((perf_counter() - history_started) * 1000),
+        success=history_available,
+    )
+    vi = core.locale.startswith("vi")
+    if not history_available:
+        answer = (
+            "Chưa thể đọc nhật ký món ăn lúc này. Vui lòng thử lại sau."
+            if vi
+            else "I couldn't read your food diary right now. Please try again later."
+        )
+        return ProviderRun(
+            response=CoachModelResponse(answer=answer, confidence="low"),
+            safety_result="technical_fallback",
+            reason_codes=["MEAL_HISTORY_UNAVAILABLE"],
+            safety_retry_count=0,
+            safety_fallback_used=False,
+            tool_traces=[history_trace],
+            input_tokens=None,
+            output_tokens=None,
+        )
+
+    meal_context = core.conversation_state.meal_context
+    if meal_context != "unknown":
+        entries = [entry for entry in entries if entry.get("meal_type") == meal_context]
+    meal_labels = {
+        "breakfast": ("bữa sáng", "breakfast"),
+        "lunch": ("bữa trưa", "lunch"),
+        "dinner": ("bữa tối", "dinner"),
+        "snack": ("bữa phụ", "snacks"),
+        "unknown": ("hôm nay", "today"),
+    }
+    meal_label = meal_labels[meal_context][0 if vi else 1]
+    if entries:
+        foods = ", ".join(
+            f"{entry['name']} ({float(entry['quantity_g']):g} g)"
+            for entry in entries
+        )
+        answer = (
+            f"{meal_label.capitalize()} bạn đã ghi: {foods}."
+            if vi
+            else f"For {meal_label}, you logged: {foods}."
+        )
+    else:
+        answer = (
+            f"Bạn chưa ghi món nào cho {meal_label}."
+            if vi
+            else f"You haven't logged any food for {meal_label}."
+        )
+    quick_replies = (
+        ["Bữa sáng thì sao?", "Bữa trưa thì sao?", "Bữa tối thì sao?"]
+        if vi
+        else ["What about breakfast?", "What about lunch?", "What about dinner?"]
+    )
+    return ProviderRun(
+        response=CoachModelResponse(
+            answer=answer,
+            quick_replies=quick_replies,
+            confidence="high",
+        ),
+        safety_result="deterministic",
+        reason_codes=["AUTHORITATIVE_MEAL_HISTORY"],
+        safety_retry_count=0,
+        safety_fallback_used=False,
+        tool_traces=[history_trace],
+        input_tokens=None,
+        output_tokens=None,
+    )
 
 
 async def _provider_response(
@@ -301,6 +395,12 @@ async def run_coach_v2(
                 input_tokens=None,
                 output_tokens=None,
             )
+        elif intent == "meal_history":
+            provider_run = await _meal_history_response(
+                db=db,
+                core=core,
+                settings=settings,
+            )
         elif provider is None:
             provider_run = ProviderRun(
                 response=build_safe_fallback(
@@ -379,7 +479,11 @@ async def run_coach_v2(
             context_schema_version=settings.AI_COACH_CONTEXT_SCHEMA_VERSION,
             tool_schema_version=settings.AI_COACH_TOOL_SCHEMA_VERSION,
             safety_rule_version=settings.AI_COACH_SAFETY_RULE_VERSION,
-            model_version=provider.model_version if provider else "deterministic-v1",
+            model_version=(
+                "deterministic-v1"
+                if intent in {"allergy_query", "profile_query", "meal_history"}
+                else provider.model_version if provider else "deterministic-v1"
+            ),
             feature_flag_variant=variant,
             safety_retry_count=provider_run.safety_retry_count,
             safety_fallback_used=provider_run.safety_fallback_used,

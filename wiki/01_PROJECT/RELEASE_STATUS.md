@@ -8,10 +8,10 @@
 | --- | --- | --- |
 | Local implementation | Source exposes `POST /api/v1/ai-scan/batch`; focused rerun: backend 12 passed, mobile batch contract 2 passed | `AUTOMATED_TESTED` |
 | Production API contract | After `master` fast-forward to `c6a813f`, OpenAPI returned 200 with `/api/v1/ai-scan/batch` and the exact six item fields | `RUNTIME_VERIFIED` |
-| Android UAT | First one-image run failed on the old deployment; rerun against the updated route is not yet supplied | `PENDING_USER_TEST` |
-| Release action | Rerun TEST A–J, beginning with one image and Save All→Diary; retain item/quota evidence | `PENDING_USER_TEST` |
+| Android UAT | TEST A one-image Scan→Save All→Diary succeeded after rollout | `USER_VERIFIED` |
+| Release action | Continue TEST B–J for multi-image paging, partial failure, delete, idempotency and quota | `PENDING_USER_TEST` |
 
-No compatibility fallback to repeated single-image requests was added because that path would weaken the batch endpoint's atomic quota precheck. Production route availability is verified; authenticated AI, quota and Diary behavior still require user UAT.
+No compatibility fallback to repeated single-image requests was added because that path would weaken the batch endpoint's atomic quota precheck. Production route and TEST A are verified; remaining multi-image/quota cases still require user UAT.
 
 ## Password/profile auth UX and recovery callback fix - 2026-08-29
 

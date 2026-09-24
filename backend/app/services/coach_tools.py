@@ -205,12 +205,27 @@ class CoachToolExecutor:
         ranked = sorted(contributors.items(), key=lambda item: (-item[1], item[0]))[:5]
         return {"status": "ok", "nutrient": key, "unit": unit, "contributors": [{"name": name, "amount": round(amount, 2)} for name, amount in ranked]}
 
-    async def _recent_meals(self, days: int) -> dict:
+    async def recent_meal_entries(self, days: int) -> list[dict]:
         logs = await self._logs(min(max(days, 1), 14))
-        counts: dict[str, int] = defaultdict(int)
+        entries: list[dict] = []
         for log in logs:
             name = (log.food.name_vi or log.food.name) if log.food else log.recipe.name if log.recipe else "Unknown"
-            counts[name] += 1
+            local_logged_at = log.logged_at.astimezone(APP_TIMEZONE)
+            entries.append(
+                {
+                    "name": name,
+                    "date": local_logged_at.date().isoformat(),
+                    "logged_at": local_logged_at.isoformat(),
+                    "meal_type": getattr(log.meal_type, "value", str(log.meal_type)),
+                    "quantity_g": round(float(log.quantity_g), 1),
+                }
+            )
+        return sorted(entries, key=lambda item: item["logged_at"], reverse=True)[:30]
+
+    async def _recent_meals(self, days: int) -> dict:
+        counts: dict[str, int] = defaultdict(int)
+        for entry in await self.recent_meal_entries(days):
+            counts[entry["name"]] += 1
         ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))[:10]
         return {"status": "ok", "meals": [{"name": name, "count": count} for name, count in ranked]}
 

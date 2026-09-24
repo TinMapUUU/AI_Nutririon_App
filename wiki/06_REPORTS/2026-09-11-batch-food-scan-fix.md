@@ -93,7 +93,7 @@ Sticky Lưu tất cả nằm ngay trên existing Bottom Tab Navigation, disabled
 
 | Test | Expected | Actual | Status |
 | --- | --- | --- | --- |
-| A | 1 image → Save All → 1 Diary entry | Android gửi 1 ảnh nhưng production thiếu batch route, nên dừng ở backend error trước AI/Save All | FAIL: DEPLOYMENT |
+| A | 1 image → Save All → 1 Diary entry | Lần đầu fail vì production thiếu route; sau rollout người dùng xác nhận toàn flow thành công | PASS: USER_VERIFIED |
 | B | 2 success; LEFT/RIGHT đúng mapping | Horizontal paging và image_index contract pass; chưa swipe device | NOT RUN DEVICE |
 | C | 1 success + 1 not recognized; chỉ save success | Backend partial response test pass; Save All filter source test pass | PASS automated |
 | D | Delete confirmation; quota unchanged | Alert/local deleted state; không có refund call | PASS static |
@@ -110,10 +110,10 @@ Executed evidence: backend focused 36 passed; backend broad 144 passed after exc
 
 - Docker Desktop daemon không chạy, nên chưa có PostgreSQL/Redis/provider runtime cho Save All → commit → Diary GET.
 - Không dùng client fallback gọi lặp single-scan vì sẽ làm yếu bảo đảm quota batch nguyên tử khi quota thay đổi đồng thời.
-- Android UAT đầu tiên dừng trước result carousel trên deployment cũ; authenticated scan, carousel LEFT/RIGHT, sticky safe area, delete và Save All→Diary vẫn cần rerun trên deployment mới.
+- Android TEST A một ảnh và Save All→Diary đã user-verified sau rollout; carousel LEFT/RIGHT nhiều ảnh, partial failure, delete, idempotency và quota TEST B–J vẫn cần chạy.
 - Full backend command có 4 unrelated pre-existing failures trong account/OCR, 9 real-Redis setup errors vì thiếu TEST_REDIS_URL, và một temp permission error khi không override TEMP. Broad in-scope run với workspace TEMP đạt 144 pass.
 - Strict wiki audit vẫn fail do 2 orphan report, record type AUDIT_FIX và 10 stale records đã tồn tại trước task; không sửa ngoài scope. Link và metadata của các trang batch mới đều hợp lệ.
-- BUG-2026-024 giữ IN_PROGRESS; không tuyên bố feature complete trước UAT-BATCH-SCAN-01.
+- BUG-2026-024 giữ IN_PROGRESS: UAT-BATCH-SCAN-01/TEST A đã VERIFIED, UAT-BATCH-SCAN-02/TEST B–J còn pending.
 
 ## Liên kết owner
 

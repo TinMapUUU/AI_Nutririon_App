@@ -1,5 +1,12 @@
 # Test workflow
 
+## AI Coach history/stability verification · 2026-09-11
+
+- Chạy `pytest -q tests/test_coach_v2.py tests/test_personalization_safety.py tests/test_recommendation_engine.py`: expected 44 PASS.
+- Smoke provider thật phải parse được `CoachModelResponse`; không log API key, raw context hoặc hidden IDs.
+- Sau deploy, tạo một Diary lunch có tên/khẩu phần biết trước; hỏi “Trưa nay tôi đã ăn món gì?” và đối chiếu chính xác. Tiếp tục kiểm tra ngày không log, “hi” và một câu cần nutrition tool.
+- Full suite cần Redis test riêng và workspace temp; các lỗi account/OCR đã tồn tại không được tính là evidence của BUG-2026-025.
+
 ## Batch Food Scan verification · 2026-09-11
 
 > 2026-09-11 · Status: PENDING_USER_TEST · Scope: batch API, nutrition validity, quota, carousel and diary save · Source: executed local checks; Docker/device unavailable

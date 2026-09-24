@@ -292,8 +292,10 @@ def build_safe_fallback(
         recommendations = []
     elif technical_failure and intent not in {"allergy_query", "profile_query", "meal_recommendation"}:
         answer = (
-            "Phân tích sâu tạm thời chưa khả dụng. " if vi else "Deep analysis is temporarily unavailable. "
-        ) + answer
+            "AI Coach tạm thời chưa khả dụng. Vui lòng thử lại sau."
+            if vi
+            else "AI Coach is temporarily unavailable. Please try again later."
+        )
     if core.today_nutrition.is_stale:
         answer = ("Dữ liệu hôm nay vẫn đang cập nhật. " if vi else "Today's nutrition data is still updating. ") + answer
     if core.scan_confidence is not None and core.scan_confidence < 0.65:

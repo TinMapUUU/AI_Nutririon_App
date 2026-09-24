@@ -10,6 +10,7 @@ from app.schemas.recommendation import CoachAppliedConstraint, CoachClientRecomm
 MealContext = Literal["breakfast", "lunch", "dinner", "snack", "unknown"]
 CoachIntent = Literal[
     "allergy_query",
+    "meal_history",
     "meal_recommendation",
     "nutrient_history",
     "recipe_optimization",

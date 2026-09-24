@@ -346,7 +346,7 @@ export default function ScanScreen() {
 
     return (
       <View onLayout={(event) => setPageWidth(Math.max(1, event.nativeEvent.layout.width))} style={styles.resultScreen}>
-        <View style={[styles.resultHeader, { paddingTop: Math.max(insets.top, spacing.sm) }]}>
+        <View style={styles.resultHeader}>
           <Pressable accessibilityRole="button" onPress={resetAll} style={styles.iconButton}>
             <ArrowLeft color={colors.text} size={25} />
           </Pressable>

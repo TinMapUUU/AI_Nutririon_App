@@ -47,6 +47,7 @@ For the real email flow, capture Metro markers `RECOVERY_NATIVE_HANDOFF` (root/s
 3. Hard allergies/diets filter before ranking. Optional history/reference tools are bounded/deduplicated; output passes deterministic safety validation before returning.
 4. “Không muốn cá” remains temporary; “không thích cá” may offer Save but never mutates Profile without confirmation. “Đổi món khác” keeps constraints and excludes prior IDs; snack intent returns snack-only candidates.
 5. Mobile shows server-applied constraints/quick replies and only shows medical disclaimer when required. Redis TTL expiry starts a new temporary conversation.
+6. Với câu hỏi quá khứ về món đã ăn, backend xác định loại bữa từ câu tiếng Việt/Anh, đọc log đúng ngày của user và trả tên cùng khẩu phần trực tiếp; greeting/câu hỏi chung mới đi qua provider.
 
 ## Rolling 7-day heatmap · 2026-08-24
 

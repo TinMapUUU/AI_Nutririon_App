@@ -27,6 +27,19 @@ def detect_coach_intent(message: str) -> CoachIntent:
         return "nutrient_history"
     if any(value in text for value in ("muc tieu", "bao nhieu protein", "protein goal", "my goal")):
         return "profile_query"
+    if any(
+        value in text
+        for value in (
+            "da an gi",
+            "da an mon gi",
+            "toi da an",
+            "hom nay an gi",
+            "what did i eat",
+            "what have i eaten",
+            "what i ate",
+        )
+    ):
+        return "meal_history"
     if any(value in text for value in ("an gi", "mon nao", "mon cay", "mon khac", "doi mon", "an vat", "breakfast", "lunch", "dinner", "snack")):
         return "meal_recommendation"
     return "general_nutrition"
@@ -47,6 +60,8 @@ def select_model_context(core: CoreUserNutritionContext, intent: CoachIntent) ->
             "scan_confidence",
             "conversation_state",
         ]
+    elif intent == "meal_history":
+        fields = ["today_nutrition", "conversation_state"]
     elif intent == "recipe_optimization":
         fields = [
             "goal",
@@ -187,9 +202,9 @@ def update_conversation_state(message: str, state: ConversationState) -> tuple[C
         rejected.extend(state.last_recommendation_ids)
     if any(value in text for value in ("an vat", "snack")):
         meal_context = "snack"
-    elif any(value in text for value in ("bua sang", "breakfast")):
+    elif any(value in text for value in ("bua sang", "sang nay", "breakfast")):
         meal_context = "breakfast"
-    elif any(value in text for value in ("bua trua", "lunch")):
+    elif any(value in text for value in ("bua trua", "trua nay", "lunch")):
         meal_context = "lunch"
     elif any(value in text for value in ("bua toi", "dinner", "toi nay")):
         meal_context = "dinner"

@@ -12,7 +12,7 @@ import {
 import { Eye, EyeOff } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 
-import { colors, radius, spacing, typography } from "@/constants/theme";
+import { colors, lineHeights, radius, spacing, typography } from "@/constants/theme";
 
 type InputProps = TextInputProps & {
   label: string;
@@ -40,10 +40,11 @@ export function Input({
 
   return (
     <View style={[styles.wrapper, containerStyle]}>
-      <Text style={styles.label}>{label}</Text>
+      <Text maxFontSizeMultiplier={1.5} style={styles.label}>{label}</Text>
       <View style={styles.inputContainer}>
         <TextInput
           editable={editable}
+          maxFontSizeMultiplier={1.5}
           placeholderTextColor={colors.textMuted}
           secureTextEntry={hasPasswordToggle ? !isPasswordVisible : secureTextEntry}
           style={[
@@ -74,7 +75,7 @@ export function Input({
           </Pressable>
         ) : null}
       </View>
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? <Text maxFontSizeMultiplier={1.5} style={styles.error}>{error}</Text> : null}
     </View>
   );
 }
@@ -85,8 +86,9 @@ const styles = StyleSheet.create({
   },
   label: {
     color: colors.text,
-    fontSize: typography.caption,
+    fontSize: typography.label,
     fontWeight: "700",
+    lineHeight: lineHeights.label,
   },
   inputContainer: {
     position: "relative",
@@ -122,6 +124,7 @@ const styles = StyleSheet.create({
   },
   error: {
     color: colors.danger,
-    fontSize: typography.caption,
+    fontSize: typography.bodySmall,
+    lineHeight: lineHeights.bodySmall,
   },
 });

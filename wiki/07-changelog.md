@@ -1,8 +1,16 @@
 # Changelog
 
+> 2026-09-19 · Status: PENDING_USER_TEST · Scope: BUG-2026-026 responsive UI, safe area và Premium paywall · Source: current mobile patch, 75 tests, quality gates and Android bundle export
+
+- 2026-09-19 — Chuẩn hóa safe area ở Auth/Tabs navigation group, bổ sung semantic typography/line-height, cho Dashboard wrap/co layout theo width và font scale, đưa CTA/legal của Paywall vào vùng cuộn và thêm regression contract. TypeScript, 75/75 mobile tests, i18n/theme/quota/subscription gates và Android bundle export PASS; native Gradle bị JVM daemon môi trường crash, device matrix còn pending. RevenueCat/product IDs/purchase logic không đổi. [Report](06_REPORTS/2026-09-19-responsive-ui-typography-fix.md).
+
+> 2026-09-11 · Status: PENDING_USER_TEST · Scope: BUG-2026-025 AI Coach meal history and provider stability · Source: user Android screenshot, current source, 44 related tests and live OpenAI smoke
+
+- 2026-09-11 — AI Coach nhận diện câu hỏi lịch sử bữa ăn, đọc tên/khẩu phần trực tiếp từ Diary theo ngày và meal type, sửa normalize tiếng Việt `đ`, chuyển JSON mode sang Pydantic Structured Outputs, tăng timeout mặc định 8→20 giây và bỏ fallback sai ngữ cảnh. Coach 32/32, related 44/44 và live provider smoke PASS; patch chưa deploy, Android UAT pending. [Report](06_REPORTS/2026-09-11-ai-coach-history-stability-fix.md).
+
 > 2026-09-11 · Status: PENDING_USER_TEST · Scope: Batch Food Scan fixes, horizontal result UX and production rollout · Source: master c6a813f, automated verification, user Android UAT and production OpenAPI
 
-- 2026-09-11 — Thêm batch scan 1–5 ảnh với ordered per-item status, quota N-image atomic reservation, nutrition fail-closed, idempotent confirm/Diary refresh, retry item lỗi, delete không refund và carousel swipe LEFT/RIGHT. Backend focused 36 và broad 144 pass; mobile 71/71 + type/i18n/theme pass. `master` đã fast-forward tới `c6a813f`; production OpenAPI hiện có `/api/v1/ai-scan/batch` và đúng item schema. Authenticated Android TEST A–J còn pending.
+- 2026-09-11 — Thêm batch scan 1–5 ảnh với ordered per-item status, quota N-image atomic reservation, nutrition fail-closed, idempotent confirm/Diary refresh, retry item lỗi, delete không refund và carousel swipe LEFT/RIGHT. Backend focused 36 và broad 144 pass; mobile 71/71 + type/i18n/theme pass. `master` đã fast-forward tới `c6a813f`; production OpenAPI đúng item schema; Android TEST A đã user-verified, TEST B–J còn pending.
 
 > 2026-08-28 · Record: REVIEW · Scope: Google OAuth callback lifecycle fix · Source: current mobile source, regression tests and local QA gates
 

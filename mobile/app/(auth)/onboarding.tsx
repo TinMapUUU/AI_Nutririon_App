@@ -13,7 +13,6 @@ import { useRouter } from "expo-router";
 import type { TFunction } from "i18next";
 import { Info } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -53,7 +52,6 @@ type SubmittedGoalPlan = {
 export default function OnboardingScreen() {
   const router = useRouter();
   const { t } = useTranslation(["auth", "common"]);
-  const insets = useSafeAreaInsets();
   const { backendUser, completeOnboarding, error, finishOnboarding, isLoading } = useAuthStore();
   const profile = backendUser?.profile;
 
@@ -415,13 +413,7 @@ export default function OnboardingScreen() {
       style={styles.container}
     >
       <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          {
-            paddingTop: Math.max(insets.top, spacing.lg),
-            paddingBottom: Math.max(insets.bottom, spacing.xl),
-          }
-        ]}
+        contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
         <View>

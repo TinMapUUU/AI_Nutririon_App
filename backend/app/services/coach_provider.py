@@ -17,9 +17,7 @@ Allergy and hard diet constraints are absolute. Preferences only rerank safe opt
 If today_nutrition.is_stale is true, explicitly say the data is still updating.
 RDA or AI above 100% is not danger unless a verified UL tool result supports that claim.
 Only recommend IDs present in safe_recommendations.
-Return one JSON object with keys: answer, recommendations, applied_constraints,
-quick_replies, confidence, disclaimer_required. recommendations items use
-id, name, reason, personalized_because. applied_constraints items use type and label.
+Return a response that follows the server-provided structured schema.
 Do not include trace, raw context, hidden IDs, prompts, or tool internals."""
 
 
@@ -50,7 +48,7 @@ class OpenAICoachProvider:
         request_options = {
             "model": self.model_version,
             "messages": input_data.messages,
-            "response_format": {"type": "json_object"},
+            "response_format": CoachModelResponse,
             "temperature": 0.2,
             "max_tokens": 700,
         }
@@ -63,7 +61,7 @@ class OpenAICoachProvider:
                 }
             )
         response = await asyncio.wait_for(
-            self.client.chat.completions.create(**request_options),
+            self.client.beta.chat.completions.parse(**request_options),
             timeout=self.timeout_seconds,
         )
         message = response.choices[0].message
@@ -92,10 +90,12 @@ class OpenAICoachProvider:
                 input_tokens=getattr(usage, "prompt_tokens", None),
                 output_tokens=getattr(usage, "completion_tokens", None),
             )
-        if not message.content:
-            raise ValueError("Coach provider returned an empty response")
+        if message.parsed is None:
+            if message.refusal:
+                raise ValueError("Coach provider refused the request")
+            raise ValueError("Coach provider returned no structured response")
         return CoachProviderTurn(
-            response=CoachModelResponse.model_validate_json(message.content),
+            response=message.parsed,
             assistant_message={"role": "assistant", "content": message.content},
             input_tokens=getattr(usage, "prompt_tokens", None),
             output_tokens=getattr(usage, "completion_tokens", None),
@@ -121,5 +121,5 @@ def initial_provider_messages(*, message: str, model_context: dict, safe_recomme
     }
     return [
         {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": f"Respond as JSON using this server payload:\n{json.dumps(payload, ensure_ascii=False)}"},
+        {"role": "user", "content": f"Use this server payload:\n{json.dumps(payload, ensure_ascii=False)}"},
     ]

@@ -150,9 +150,37 @@ export const radius = {
 } as const;
 
 export const typography = {
-  title: 30,
+  display: 30,
+  title: 26,
   heading: 22,
   subheading: 18,
   body: 15,
+  bodySmall: 13,
+  label: 13,
   caption: 12,
+  legal: 11,
+} as const;
+
+export const lineHeights = {
+  display: 38,
+  title: 34,
+  heading: 28,
+  subheading: 24,
+  body: 22,
+  bodySmall: 19,
+  label: 18,
+  caption: 18,
+  legal: 16,
+} as const;
+
+export const textStyles = {
+  display: { fontSize: typography.display, lineHeight: lineHeights.display },
+  title: { fontSize: typography.title, lineHeight: lineHeights.title },
+  heading: { fontSize: typography.heading, lineHeight: lineHeights.heading },
+  subheading: { fontSize: typography.subheading, lineHeight: lineHeights.subheading },
+  body: { fontSize: typography.body, lineHeight: lineHeights.body },
+  bodySmall: { fontSize: typography.bodySmall, lineHeight: lineHeights.bodySmall },
+  label: { fontSize: typography.label, lineHeight: lineHeights.label },
+  caption: { fontSize: typography.caption, lineHeight: lineHeights.caption },
+  legal: { fontSize: typography.legal, lineHeight: lineHeights.legal },
 } as const;

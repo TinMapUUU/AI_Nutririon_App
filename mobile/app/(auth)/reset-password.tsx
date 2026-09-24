@@ -15,7 +15,6 @@ import {
   useRouter,
 } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -107,7 +106,6 @@ function logRecoveryNativeHandoff(
 export default function ResetPasswordScreen() {
   const router = useRouter();
   const { t } = useTranslation("auth");
-  const insets = useSafeAreaInsets();
   const currentUrl = Linking.useURL();
   const localSearchParams = useLocalSearchParams<PasswordRecoveryCallbackRouteParams>();
   const globalSearchParams = useGlobalSearchParams<PasswordRecoveryCallbackRouteParams>();
@@ -537,13 +535,7 @@ export default function ResetPasswordScreen() {
       style={styles.container}
     >
       <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          {
-            paddingTop: Math.max(insets.top, spacing.xl),
-            paddingBottom: Math.max(insets.bottom, spacing.xl),
-          }
-        ]}
+        contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
         <Text style={styles.title}>{t("resetPassword.title")}</Text>

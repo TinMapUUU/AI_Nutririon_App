@@ -3,6 +3,7 @@ import { Redirect, Tabs } from "expo-router";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { BookOpen, CalendarDays, Camera, Home, UserRound } from "lucide-react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Button } from "@/components/ui/Button";
 import { colors, radius, spacing, typography } from "@/constants/theme";
@@ -56,7 +57,8 @@ export default function TabsLayout() {
   }
 
   return (
-    <Tabs
+    <SafeAreaView edges={["top"]} style={styles.safeArea}>
+      <Tabs
       screenOptions={{
         animation: "fade",
         headerShown: false,
@@ -73,7 +75,7 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
-          height: 76,
+          minHeight: 76,
           paddingBottom: 8,
           paddingHorizontal: 4,
           paddingTop: 4,
@@ -119,11 +121,16 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, size }) => <UserRound color={color} size={size} />,
         }}
       />
-    </Tabs>
+      </Tabs>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
   loading: {
     flex: 1,
     alignItems: "center",

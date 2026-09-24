@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -19,12 +20,11 @@ import {
   Utensils,
 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { colors, radius, spacing, typography } from "@/constants/theme";
+import { colors, lineHeights, radius, spacing, typography } from "@/constants/theme";
 import { getCoachInsight, getProfile } from "@/lib/api";
 import { getCalorieState, getDaypart, normalizeNonnegativeNumber } from "@/lib/home";
 import { getRecipeDisplayName } from "@/lib/recipe";
@@ -35,7 +35,7 @@ import type { CoachInsight, FoodLogResponse, UserProfile } from "@/types/api";
 
 export default function DashboardScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
+  const { fontScale, width } = useWindowDimensions();
   const { i18n, t } = useTranslation(["common", "diary"]);
   const { backendUser } = useAuthStore();
   const {
@@ -58,6 +58,7 @@ export default function DashboardScreen() {
   const isPremium = useSubscriptionStore((state) => state.isPremium || state.backendEntitled);
   const language = (i18n.resolvedLanguage ?? i18n.language).startsWith("en") ? "en" : "vi";
   const locale = language === "en" ? "en-US" : "vi-VN";
+  const useCompactActions = width < 380 || fontScale > 1.2;
 
   const load = useCallback(async (force = false) => {
     if (force || shouldRefetchDailySummary(selectedDateRef.current)) {
@@ -151,7 +152,7 @@ export default function DashboardScreen() {
 
   return (
     <ScrollView
-      contentContainerStyle={[styles.page, { paddingTop: Math.max(insets.top, spacing.lg) }]}
+      contentContainerStyle={styles.page}
       refreshControl={(
         <RefreshControl
           refreshing={isLoading || isRefreshing || isProfileLoading}
@@ -163,7 +164,7 @@ export default function DashboardScreen() {
       <View style={styles.content}>
         <View style={styles.header}>
           <View style={styles.headerCopy}>
-            <Text style={styles.greeting} numberOfLines={1}>
+            <Text maxFontSizeMultiplier={1.5} style={styles.greeting}>
               {t(`diary:home.greetings.${daypart}`, { name: backendUser?.name ?? t("common:pronouns.you") })}
             </Text>
             <Text style={styles.subtitle}>
@@ -232,7 +233,7 @@ export default function DashboardScreen() {
         </Card>
 
         <View style={styles.actionStack}>
-          <View style={styles.actionRow}>
+          <View style={[styles.actionRow, useCompactActions ? styles.actionRowCompact : null]}>
             <Button icon={<Camera color={colors.ctaText} size={18} />} onPress={() => router.push("/(tabs)/scan")} title={t("diary:home.scanMeal")} style={styles.actionButton} />
             <Button icon={<Plus color={colors.primaryCTA} size={18} />} onPress={openManualDiary} title={t("diary:home.addManual")} variant="secondary" style={styles.actionButton} />
           </View>
@@ -395,19 +396,19 @@ function CompletionArc({
         ) : null}
       </Svg>
       <View style={styles.ringCenter}>
-        <Text style={styles.ringSubLabel}>
+        <Text maxFontSizeMultiplier={1.3} style={styles.ringSubLabel}>
           {remaining !== null && remaining < 0
             ? t("diary:home.calorie.over")
             : t("diary:home.calorie.remaining")}
         </Text>
-        <Text style={styles.ringValue}>
+        <Text maxFontSizeMultiplier={1.3} style={styles.ringValue}>
           {calorieGoal > 0 && remaining !== null
             ? `${remaining < 0 ? "+" : ""}${Math.round(Math.abs(remaining))}`
             : "--"}
         </Text>
-        <Text style={styles.ringUnit}>kcal</Text>
+        <Text maxFontSizeMultiplier={1.3} style={styles.ringUnit}>kcal</Text>
         {calorieGoal > 0 ? (
-          <Text style={styles.ringConsumed}>
+          <Text maxFontSizeMultiplier={1.3} style={styles.ringConsumed}>
             {formatNumber(calories, locale)} / {formatNumber(calorieGoal, locale)} kcal
           </Text>
         ) : null}
@@ -574,6 +575,7 @@ const styles = StyleSheet.create({
     minHeight: "100%",
     backgroundColor: colors.background,
     paddingHorizontal: 20,
+    paddingTop: spacing.lg,
     paddingBottom: 116,
   },
   content: {
@@ -587,14 +589,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.lg,
   },
-  headerCopy: { flex: 1, gap: 4 },
+  headerCopy: { flex: 1, minWidth: 0, gap: 4 },
   greeting: {
     color: colors.primaryCTA,
-    fontSize: 28,
-    lineHeight: 34,
+    flexShrink: 1,
+    fontSize: typography.title,
+    lineHeight: lineHeights.title,
     fontWeight: "900",
   },
-  subtitle: { color: colors.textMuted, fontSize: 15, lineHeight: 21 },
+  subtitle: { color: colors.textMuted, fontSize: typography.body, lineHeight: lineHeights.body },
   avatar: {
     width: 52,
     height: 52,
@@ -602,10 +605,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: colors.surfaceMuted,
+    flexShrink: 0,
   },
   avatarText: { color: colors.primaryCTA, fontSize: 20, fontWeight: "900" },
   actionStack: { gap: spacing.sm },
   actionRow: { flexDirection: "row", gap: 12 },
+  actionRowCompact: { flexDirection: "column" },
   actionButton: { flex: 1, minWidth: 0, paddingHorizontal: 8 },
   dataNotice: {
     minHeight: 64,
@@ -642,7 +647,7 @@ const styles = StyleSheet.create({
   overviewCard: { gap: 16, borderWidth: 1, borderColor: colors.border, padding: 20 },
   sectionTitle: { color: colors.primaryCTA, fontSize: 22, lineHeight: 28, fontWeight: "900" },
   weekRow: { flexDirection: "row", justifyContent: "space-between" },
-  dayItem: { alignItems: "center", gap: 6, minWidth: 44 },
+  dayItem: { alignItems: "center", flex: 1, gap: 6, minWidth: 0 },
   dayName: { color: colors.textMuted, fontSize: 12, textTransform: "uppercase", fontWeight: "700" },
   dayNameSelected: { color: colors.primaryCTA, fontWeight: "900" },
   dayCircle: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center" },

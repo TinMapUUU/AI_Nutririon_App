@@ -12,7 +12,7 @@
 |---|---|---|---|---|---|---|
 <!-- WIKIQA:FEATURE_ROWS -->
 | AI-SCAN-BATCH-01 | Batch Food Scan 1–5 ảnh với carousel ngang và Save All | Mobile/Backend/AI/Diary | IMPLEMENTED | Backend 36 focused + 144 broad; mobile 71/71 + gates | PENDING_USER_TEST | [Batch scan report](../06_REPORTS/2026-09-11-batch-food-scan-fix.md) |
-| NUT-UX-01 | Glance-first Home, Diary, Profile heatmap, preferences và AI Coach V2 | Mobile Nutrition | IMPLEMENTED | Backend 113 pass + mobile gates/22 tests PASS | PENDING_USER_TEST | [AI Coach V2 review](../06_REPORTS/2026-08-24-ai-coach-conversational-v2.md) |
+| NUT-UX-01 | Glance-first Home, Diary, Profile heatmap, preferences và AI Coach V2 | Mobile Nutrition | IMPLEMENTED | AI Coach 32/32; related suite 44/44; live structured provider smoke PASS | PENDING_USER_TEST | [AI Coach stability fix](../06_REPORTS/2026-09-11-ai-coach-history-stability-fix.md) |
 | REC-LIB-01 | Thư viện công thức quy mô lớn và bộ sưu tập local | Mobile Recipes | IMPLEMENTED | Type/i18n/theme + 16/16 mobile tests PASS | PENDING_USER_TEST | [Frontend](../02_ARCHITECTURE/FRONTEND.md#recipe-library-quy-mô-lớn--2026-08-21) |
 
 ## Recommendation Engine + AI Coach · 2026-08-24

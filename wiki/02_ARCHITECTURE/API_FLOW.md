@@ -42,6 +42,7 @@ Authenticated flow: mobile interceptor sends Bearer token → backend verifies t
 - `applied_constraints.label` is localized from known machine codes using the authenticated user's locale; unknown/custom profile text is returned unchanged.
 - Duplicate completed request IDs replay the stored response; per-user excess returns explicit `429`, unavailable required Redis returns explicit `503`, and an in-flight duplicate may return retryable `409`.
 - Legacy nutrition Coach/meal-suggestions retain response shapes behind the kill switch. Shadow V2 does not mutate conversation/idempotency state or change the user response.
+- Từ BUG-2026-025, `meal_history` được xử lý deterministic từ Diary theo ngày/meal type và vẫn trả nguyên `CoachChatResponse`; các intent cần model dùng Pydantic Structured Outputs nên mobile không đổi contract.
 
 ## Recipe content localization · 2026-08-21
 

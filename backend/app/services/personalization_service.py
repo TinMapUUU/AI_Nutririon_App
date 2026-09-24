@@ -29,7 +29,7 @@ DIET_ALIASES = {
 
 
 def normalize_text(value: str) -> str:
-    folded = unicodedata.normalize("NFKD", value.casefold())
+    folded = unicodedata.normalize("NFKD", value.casefold().replace("đ", "d"))
     ascii_text = "".join(char for char in folded if not unicodedata.combining(char))
     return re.sub(r"[^a-z0-9]+", " ", ascii_text).strip()
 
