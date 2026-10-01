@@ -249,7 +249,8 @@ See [stabilization follow-up](../06_REPORTS/2026-08-26-google-play-closed-testin
 | --- | --- | --- |
 | Mobile callback | Email link opens Mupy; app accepts the transfer route and establishes the Supabase session without putting email in the redirect | `RUNTIME_VERIFIED` |
 | Backend proof handling | Live Supabase verification is retained; `amr`/`iat` from the same JWT are forwarded only after `sub` matches the provider identity | `AUTOMATED_TESTED` |
-| Source delivery | Auth/device-transfer patch is prepared for `master`; remote push and Render rollout are not yet evidence in this record | `IN_PROGRESS` |
+| Source delivery | Commit `12bce56` is pushed to `origin/master`; repository history indicates this branch is the deployment source, but no Render deployment ID is available | `VERIFIED` |
+| Production availability | Post-push `GET https://nutritionhealth.id.vn/health` returned HTTP 200 through Render/Uvicorn; the response does not identify the running commit | `RUNTIME_VERIFIED` (availability only) |
 | Production acceptance | A newly issued transfer email must finish `/auth/sync` with HTTP 200, revoke the prior active device and enter Onboarding/Home | `PENDING_USER_TEST` |
 
 No database migration is required. Local tests do not establish production success; `BUG-2026-029` remains `IN_PROGRESS` until the deployed backend and a new email link complete the end-to-end flow.

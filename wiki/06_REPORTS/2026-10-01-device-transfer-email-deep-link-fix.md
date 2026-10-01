@@ -6,7 +6,7 @@
 
 `BUG-2026-029` là finding High và giữ `IN_PROGRESS`. Lần đầu user mở email thật, Chrome kết thúc tại `https://nutritionhealth.id.vn/#...`. Sau exact-URL patch, email mới đã tự mở Mupy; root Linking nhận đúng transfer callback có `type` và access/refresh token pair, Supabase session được tạo thành công. Final `/auth/sync` vẫn trả `409 device_transfer_required`. Không ghi lại token hoặc full email.
 
-Mobile đã được sửa để nhận PKCE code, token hash và access/refresh token fragment trên đúng route `ainutrition://transfer-device`, kể cả Linking event đến trước khi route mount. Redirect hiện là URL exact, không chứa PII, và provider handoff đã runtime PASS. Backend patch bảo toàn proof claims qua live Supabase verification; end-to-end còn chờ deploy và email mới.
+Mobile đã được sửa để nhận PKCE code, token hash và access/refresh token fragment trên đúng route `ainutrition://transfer-device`, kể cả Linking event đến trước khi route mount. Redirect hiện là URL exact, không chứa PII, và provider handoff đã runtime PASS. Backend patch bảo toàn proof claims qua live Supabase verification; commit `12bce56` đã push lên `origin/master`, còn end-to-end chờ Render rollout được nhận diện và email mới.
 
 ## Root cause
 
@@ -39,17 +39,18 @@ Theo Supabase documentation, `redirectTo` phải khớp Redirect URLs allow-list
 | Redirect source contract | exact `ainutrition://transfer-device`, không query/email: PASS |
 | Production final sync sau valid callback | `USER_FAILED`: `/auth/sync` trả 409 |
 | Backend auth/account/device focused tests | 29/29 PASS |
+| Source delivery + availability | Commit `12bce56` trên `origin/master`; post-push production health HTTP 200 qua Render/Uvicorn, không có deployed revision |
 | Backend production deploy + final transfer | `PENDING_USER_TEST` |
 
 ## Owner action và retest
 
-1. Deploy backend patch chứa `verify_supabase_token_remotely` mới; không cần migration.
+1. Chờ/xác nhận Render rollout commit `12bce56` chứa `verify_supabase_token_remotely` mới; không cần migration.
 2. Quay lại Transfer Device và tạo email mới sau deploy để `iat` nằm sau open challenge hiện hành.
 3. Mở email mới trên cùng emulator. Expected: Mupy mở, callback được consume một lần, `/auth/sync` trả 200, old device bị thu hồi và app vào Onboarding/Home.
 
 ## Remaining risks
 
-- Backend patch chưa deploy lên production; screenshot hiện tại vẫn phản ánh code deploy cũ.
+- Backend patch đã push nhưng production không công bố running commit; health 200 chỉ chứng minh availability, chưa chứng minh rollout.
 - Chưa có real-provider proof rằng production token `amr` dùng method `otp`/`email`; code fail closed nếu provider trả method khác.
 - Chưa có UAT xác nhận old device bị thu hồi và current device trở thành active sau deploy.
 - `BUG-2026-027` về unexpected password-recovery email là investigation độc lập.

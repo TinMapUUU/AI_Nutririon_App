@@ -16,7 +16,7 @@
 | Provider redirect | Email phải mở exact `ainutrition://transfer-device`, không fallback về API Site URL | User mở email mới sau exact-URL patch; Mupy trở thành foreground | `RUNTIME_VERIFIED`: PASS |
 | Callback formats | App chỉ nhận app-owned route và hỗ trợ code, token hash, token pair; handoff first-valid-wins | ADB log có transfer callback với type + access/refresh token; auth-flow/release-safety tests | `RUNTIME_VERIFIED`: token-pair handoff PASS |
 | OTP proof preservation | Live remote verification phải giữ `amr`/`iat` từ cùng JWT và bắt buộc JWT `sub` khớp provider user | `test_auth.py` + device helper tests | `AUTOMATED_TESTED`: backend focused 29/29 PASS |
-| OTP và final sync | Verified callback hoàn tất challenge và chuyển active device | Production hiện session thành công rồi `/auth/sync` 409 do backend deploy cũ làm rơi proof claims | `IN_PROGRESS`: backend patch chưa deploy/UAT |
+| OTP và final sync | Verified callback hoàn tất challenge và chuyển active device | Commit `12bce56` đã push; post-push health 200 nhưng response không cho biết deployed revision | `IN_PROGRESS`: chờ rollout/final UAT |
 
 ## Responsive UI và typography · 2026-09-19
 
