@@ -7,6 +7,7 @@ import {
   apiClient,
   deleteAccount as deleteAccountRequest,
   getActiveWeightGoal,
+  getApiErrorCode,
   getApiErrorMessage,
   getApiStatusCode,
   getWeightGoalHistory,
@@ -71,6 +72,7 @@ type AuthState = {
   initialized: boolean;
   isLoading: boolean;
   error: string | null;
+  backendSyncErrorCode: string | null;
   isOnboarded: boolean;
   passwordAuthEnabled: boolean;
   passwordAuthUserId: string | null;
@@ -277,6 +279,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   initialized: false,
   isLoading: false,
   error: null,
+  backendSyncErrorCode: null,
   isOnboarded: false,
   passwordAuthEnabled: false,
   passwordAuthUserId: null,
@@ -297,7 +300,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
 
     let recoveredSession: Session | null = null;
-    set({ isLoading: true, error: null });
+    set({ isLoading: true, error: null, backendSyncErrorCode: null });
     try {
       const session = await getFreshSupabaseSession();
       recoveredSession = session;
@@ -353,6 +356,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
                     activeWeightGoal: null,
                     weightGoalHistory: [],
                     isOnboarded: false,
+                    backendSyncErrorCode: null,
                   }
                 : {}),
             };
@@ -379,6 +383,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
                     weightGoalHistory: [],
                     isOnboarded: false,
                     error: getApiErrorMessage(error),
+                    backendSyncErrorCode: null,
                   });
                   return;
                 }
@@ -390,7 +395,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
               });
             }, 0);
           } else {
-            set({ backendUser: null, activeWeightGoal: null, weightGoalHistory: [], isOnboarded: false });
+            set({
+              backendUser: null,
+              activeWeightGoal: null,
+              weightGoalHistory: [],
+              isOnboarded: false,
+              backendSyncErrorCode: null,
+            });
           }
         });
       }
@@ -410,6 +421,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         weightGoalHistory: [],
         isOnboarded: false,
         error: getApiErrorMessage(error),
+        backendSyncErrorCode: getApiErrorCode(error),
       });
     } finally {
       set({ initialized: true, isLoading: false });
@@ -611,6 +623,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         activeWeightGoal: null,
         weightGoalHistory: [],
         isOnboarded: false,
+        backendSyncErrorCode: null,
       });
       logAuthDiagnostic("PASSWORD_RECOVERY_SUCCESS");
     } catch (error) {
@@ -814,6 +827,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         activeWeightGoal: null,
         weightGoalHistory: [],
         isOnboarded: false,
+        backendSyncErrorCode: null,
       });
       set({ isLoading: false });
     }
@@ -823,19 +837,21 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   syncBackend: async (session) => {
-    const { session: freshSession, user: data } = await syncUserWithFreshToken(session);
-    const currentState = get();
-    const detectedPasswordAuth =
-      hasPasswordAuthMethod(freshSession.user) ||
-      (currentState.passwordAuthUserId === freshSession.user.id && currentState.passwordAuthEnabled);
-    let activeWeightGoal: WeightGoalResponse | null = null;
-    if (isUserOnboarded(data)) {
-      try {
-        activeWeightGoal = await getActiveWeightGoal();
-      } catch {
-        activeWeightGoal = null;
+    set({ backendSyncErrorCode: null });
+    try {
+      const { session: freshSession, user: data } = await syncUserWithFreshToken(session);
+      const currentState = get();
+      const detectedPasswordAuth =
+        hasPasswordAuthMethod(freshSession.user) ||
+        (currentState.passwordAuthUserId === freshSession.user.id && currentState.passwordAuthEnabled);
+      let activeWeightGoal: WeightGoalResponse | null = null;
+      if (isUserOnboarded(data)) {
+        try {
+          activeWeightGoal = await getActiveWeightGoal();
+        } catch {
+          activeWeightGoal = null;
+        }
       }
-    }
       set({
         session: freshSession,
         supabaseUser: freshSession.user,
@@ -845,8 +861,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         activeWeightGoal,
         isOnboarded: isUserOnboarded(data),
         locale: data.locale ?? getCurrentAppLanguage(),
+        backendSyncErrorCode: null,
       });
-    return data;
+      return data;
+    } catch (error) {
+      set({ backendSyncErrorCode: getApiErrorCode(error) });
+      throw error;
+    }
   },
 
   deleteAccount: async () => {
@@ -874,6 +895,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         activeWeightGoal: null,
         weightGoalHistory: [],
         isOnboarded: false,
+        backendSyncErrorCode: null,
       });
     } catch (error) {
       set({ error: getApiErrorMessage(error) });
@@ -1078,6 +1100,7 @@ googleOAuthCompletionHandler = createGoogleOAuthCompletionHandler({
               activeWeightGoal: null,
               weightGoalHistory: [],
               isOnboarded: false,
+              backendSyncErrorCode: null,
             }
           : {}),
       };

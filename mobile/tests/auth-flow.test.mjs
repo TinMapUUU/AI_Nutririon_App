@@ -2,10 +2,16 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  buildDeviceTransferCallbackUrlFromRouteParams,
+  consumePendingDeviceTransferCallback,
+  DEVICE_TRANSFER_REDIRECT_URL,
   hasAuthCallbackCredentials,
+  isDeviceTransferCallbackRouteUrl,
+  isDeviceTransferCallbackUrl,
   isPasswordRecoveryCallbackRouteUrl,
   isPasswordRecoveryCallbackUrl,
   parseAuthCallbackParams,
+  rememberPendingDeviceTransferCallback,
   validateAuthRedirectUrl,
 } from "../lib/auth-flow.ts";
 
@@ -43,4 +49,33 @@ test("password recovery accepts only the app route and supported callback creden
 test("production auth redirects fail closed outside the Mupy scheme", () => {
   assert.equal(validateAuthRedirectUrl("ainutrition://verify-email", false), "ainutrition://verify-email");
   assert.throws(() => validateAuthRedirectUrl("http://localhost:3000", false), /Mupy app scheme/);
+});
+
+test("device transfer accepts only the app route with supported callback credentials", () => {
+  assert.equal(DEVICE_TRANSFER_REDIRECT_URL, "ainutrition://transfer-device");
+  const implicit =
+    "ainutrition://transfer-device?email=user%40example.com#access_token=access&refresh_token=refresh&type=magiclink";
+  assert.equal(isDeviceTransferCallbackRouteUrl(implicit), true);
+  assert.equal(isDeviceTransferCallbackUrl(implicit), true);
+  assert.equal(isDeviceTransferCallbackUrl("https://example.com/#access_token=access&refresh_token=refresh"), false);
+});
+
+test("device transfer rebuilds callback credentials delivered as route params", () => {
+  const callbackUrl = buildDeviceTransferCallbackUrlFromRouteParams({
+    code: "transfer-code",
+    type: "magiclink",
+  });
+  assert.equal(callbackUrl, "ainutrition://transfer-device?code=transfer-code&type=magiclink");
+});
+
+test("device transfer root handoff is transient, first-valid-wins, and consumed once", () => {
+  const first =
+    "ainutrition://transfer-device#access_token=first&refresh_token=refresh&type=magiclink";
+  const later =
+    "ainutrition://transfer-device#access_token=later&refresh_token=refresh&type=magiclink";
+
+  rememberPendingDeviceTransferCallback(first);
+  rememberPendingDeviceTransferCallback(later);
+  assert.equal(consumePendingDeviceTransferCallback(), first);
+  assert.equal(consumePendingDeviceTransferCallback(), null);
 });

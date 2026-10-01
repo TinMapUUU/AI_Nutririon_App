@@ -1,5 +1,23 @@
 # Test matrix
 
+## Google device-transfer routing · 2026-10-01
+
+> 2026-10-01 · Status: IN_PROGRESS · Scope: BUG-2026-028 routing and BUG-2026-029 device-transfer email callback · Source: connected Android emulator, user email-link UAT, current patch and executed local checks
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| Existing-device Google account | Supabase succeeds; backend `409 device_transfer_required` routes to Transfer Device | Pre-fix emulator log: `SIGNED_IN`, session ready, sync start, HTTP 409 | `RUNTIME_CONFIRMED`: defect reproduced before patch |
+| Identity boundary | Transfer route email comes only from authenticated `session.user.email` | `release-safety.test.mjs` source contract | `AUTOMATED_TESTED`: PASS |
+| Recovery isolation | Google error branch never requests password recovery | Static regression covering Login and callback | `AUTOMATED_TESTED`: PASS |
+| Focused auth regressions | Backend sync, Google OAuth, transfer redirect và release safety remain green | Node focused run | `AUTOMATED_TESTED`: 33/33 PASS |
+| Mobile regression | Existing mobile behavior remains green | `npm.cmd run test:v1` | `AUTOMATED_TESTED`: 79/79 PASS |
+| Type safety | TS/TSX patch compiles | `npm.cmd run typecheck` | `AUTOMATED_TESTED`: PASS |
+| Android cold start sau patch | Restored session + backend 409 mở Transfer Device bằng authenticated session email | Force-stop/launch + ADB log + UI hierarchy trên Pixel emulator | `RUNTIME_VERIFIED`: PASS; không gửi email |
+| Provider redirect | Email phải mở exact `ainutrition://transfer-device`, không fallback về API Site URL | User mở email mới sau exact-URL patch; Mupy trở thành foreground | `RUNTIME_VERIFIED`: PASS |
+| Callback formats | App chỉ nhận app-owned route và hỗ trợ code, token hash, token pair; handoff first-valid-wins | ADB log có transfer callback với type + access/refresh token; auth-flow/release-safety tests | `RUNTIME_VERIFIED`: token-pair handoff PASS |
+| OTP proof preservation | Live remote verification phải giữ `amr`/`iat` từ cùng JWT và bắt buộc JWT `sub` khớp provider user | `test_auth.py` + device helper tests | `AUTOMATED_TESTED`: backend focused 29/29 PASS |
+| OTP và final sync | Verified callback hoàn tất challenge và chuyển active device | Production hiện session thành công rồi `/auth/sync` 409 do backend deploy cũ làm rơi proof claims | `IN_PROGRESS`: backend patch chưa deploy/UAT |
+
 ## Responsive UI và typography · 2026-09-19
 
 > 2026-09-19 · Status: PENDING_USER_TEST · Scope: BUG-2026-026 safe area, narrow viewport, font scale và paywall · Source: current patch and executed local checks

@@ -1,5 +1,19 @@
 # API flow
 
+> 2026-10-01 · Status: IN_PROGRESS · Scope: `/auth/sync` device-transfer completion · Source: Android callback runtime, backend source trace and 29 focused tests; production deploy pending
+
+## Device-transfer sync contract · 2026-10-01
+
+```text
+Magic-link callback → Supabase token-pair session → POST /auth/sync
+→ Supabase `/auth/v1/user` accepts the same bearer token
+→ JWT `sub` must equal provider user ID
+→ preserve `amr` + `iat` → compare OTP issuance with open challenge
+→ revoke old device + activate current device → 200
+```
+
+Before deployment, production still returns `409 device_transfer_required` after the valid callback because the deployed remote verifier drops `amr`/`iat`. Missing proof remains fail-closed with the existing 409; identity mismatch becomes generic authentication failure. Request/response schema and error code do not change.
+
 > 2026-09-11 · Status: PENDING_USER_TEST · Scope: batch food scan, quota reservation and idempotent diary save · Source: current code, focused tests and mobile quality gates
 
 ## Batch food scan contract · 2026-09-11

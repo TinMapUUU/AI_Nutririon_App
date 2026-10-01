@@ -1,5 +1,22 @@
 # User flows
 
+> 2026-10-01 · Status: PENDING_USER_TEST · Scope: Google Sign-In trên account đã gắn thiết bị khác · Source: Android runtime trace, current patch and automated regression tests
+
+## Google Sign-In và chuyển thiết bị · 2026-10-01
+
+```text
+Google OAuth → Supabase SIGNED_IN → /auth/sync
+→ 200: Onboarding/Home như hiện hành
+→ 409 device_transfer_required: Transfer Device với email của session Google
+→ cold start: restore session → /auth/sync 409 → root guard → Transfer Device
+→ người dùng chủ động gửi magic link → Supabase redirect exact `ainutrition://transfer-device` (không email/query PII)
+→ app parse code/token-hash/token-pair → session mới có email OTP AMR
+→ backend live-verify cùng token, bind `sub`, giữ `amr`/`iat` → hoàn tất device challenge
+→ /auth/sync hoàn tất challenge → Onboarding/Home
+```
+
+`409` này không phải lỗi kết nối dịch vụ và không phải password recovery. Trước khi người dùng bấm gửi trên màn Transfer Device, app không được gửi email nào; recipient không được lấy từ email cũ trong form Login. Cold-start routing và real-email app handoff đã được xác minh. Final sync vẫn chờ deploy backend patch bảo toàn proof claims rồi UAT link mới.
+
 > 2026-09-11 · Status: PENDING_USER_TEST · Scope: Batch Food Scan result carousel and diary save · Source: current implementation and automated contract evidence
 
 ## Batch Food Scan · 2026-09-11

@@ -165,6 +165,21 @@ async def verify_supabase_token_remotely(token: str) -> dict:
     if not user_id:
         raise ValueError("Token missing subject")
 
+    try:
+        token_claims = jwt.get_unverified_claims(token)
+    except JWTError as exc:
+        raise ValueError("Invalid Supabase token") from exc
+    if token_claims.get("sub") != user_id:
+        raise ValueError("Supabase token identity mismatch")
+
+    session_claims: dict = {}
+    authentication_methods = token_claims.get("amr")
+    issued_at = token_claims.get("iat")
+    if isinstance(authentication_methods, list):
+        session_claims["amr"] = authentication_methods
+    if isinstance(issued_at, (int, float)) and not isinstance(issued_at, bool):
+        session_claims["iat"] = issued_at
+
     return {
         "sub": user_id,
         "email": user.get("email"),
@@ -172,6 +187,7 @@ async def verify_supabase_token_remotely(token: str) -> dict:
         "email_verified": bool(user.get("email_confirmed_at")),
         "phone_verified": bool(user.get("phone_confirmed_at")),
         "user_metadata": user.get("user_metadata") or {},
+        **session_claims,
     }
 
 

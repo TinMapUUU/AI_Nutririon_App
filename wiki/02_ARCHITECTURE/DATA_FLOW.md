@@ -1,5 +1,11 @@
 # Data flow
 
+## Device-transfer proof data · 2026-10-01
+
+> 2026-10-01 · Status: IN_PROGRESS · Scope: verified Supabase session proof and device-session mutation · Source: current backend patch, Android failure runtime and focused tests
+
+Supabase remote user response remains authoritative for `sub`, email and confirmed identity. Only after that live verification succeeds, backend reads `amr`/`iat` from the same JWT and requires token `sub` to equal provider user ID. These claims are transient request data: they are not logged or persisted. A qualifying email OTP issued after the current `device_transfer_challenges.created_at` revokes the previous `user_device_sessions` row, completes the challenge and creates the new active-device row in the existing transaction. No migration is required.
+
 ## Batch Scan → Diary data · 2026-09-11
 
 > 2026-09-11 · Status: PENDING_USER_TEST · Scope: quota, AIScan, Food and FoodLog persistence · Source: current code and mocked-database regression tests

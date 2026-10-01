@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { colors, spacing, typography } from "@/constants/theme";
+import { getApiErrorCode } from "@/lib/api";
 import { isGoogleOAuthCallbackRouteUrl } from "@/lib/auth-flow";
 import { isBackendSyncFailure } from "@/lib/backend-sync";
 import { supabase } from "@/lib/supabase";
@@ -65,6 +66,20 @@ export default function GoogleOAuthCallbackScreen() {
     if (!mountedRef.current || completedRef.current || navigatingRef.current) {
       reportGoogleOAuthDiagnostic("GOOGLE_AUTH_STALE_ERROR_IGNORED");
       return;
+    }
+
+    if (getApiErrorCode(error) === "device_transfer_required") {
+      const authenticatedEmail = useAuthStore.getState().session?.user.email?.trim();
+      if (authenticatedEmail) {
+        completedRef.current = true;
+        navigatingRef.current = true;
+        clearAuthError();
+        router.replace({
+          pathname: "/(auth)/transfer-device",
+          params: { email: authenticatedEmail },
+        });
+        return;
+      }
     }
 
     // Session truth wins over any duplicate/already-consumed callback error.

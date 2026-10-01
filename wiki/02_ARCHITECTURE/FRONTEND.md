@@ -1,5 +1,17 @@
 # Frontend
 
+> 2026-10-01 · Status: VERIFIED · Scope: device-transfer email deep-link completion · Source: Android real-email callback runtime, callback parser patch and automated tests; final backend sync tracked separately
+
+> 2026-10-01 · Status: VERIFIED · Scope: Google OAuth device-transfer routing, including restored sessions · Source: Android cold-start runtime, current mobile patch, TypeScript and mobile regression tests
+
+## Google OAuth device-transfer routing · 2026-10-01
+
+Sau khi Supabase tạo session Google thành công, `syncBackend` có thể trả `409` với mã `device_transfer_required` khi account đang gắn với thiết bị khác. Login và callback nhận diện mã lỗi có cấu trúc này trước nhánh lỗi backend chung. Auth store cũng giữ riêng mã sync failure khi khôi phục session; root navigation guard dùng mã đó để chuyển protected route tới `/(auth)/transfer-device` thay vì để Tabs hiển thị lỗi Retry chung.
+
+Email truyền sang màn chuyển thiết bị chỉ được đọc từ `useAuthStore.getState().session.user.email` của session Supabase vừa xác thực. Không dùng email còn nằm trong form Login, profile hay storage. Nhánh này không gọi `requestPasswordReset`/`resetPasswordForEmail`; email OTP chuyển thiết bị chỉ được gửi sau khi người dùng chủ động bấm nút trên màn Transfer Device.
+
+Callback Transfer Device chấp nhận app-owned URL `ainutrition://transfer-device` ở dạng PKCE `code`, `token_hash` hoặc access/refresh token fragment. URL gửi cho `emailRedirectTo` giữ nguyên chính xác route này, không gắn email/query PII, để khớp allow-list Supabase ổn định. Root giữ transient callback hợp lệ nếu Linking event đến trước route; màn hình consume một lần, tạo Supabase session mới rồi gọi lại `/auth/sync`. Token không được log hoặc persist ngoài Supabase secure session storage.
+
 > 2026-09-19 · Status: PENDING_USER_TEST · Scope: safe area và responsive typography toàn mobile · Source: source audit, TypeScript, mobile regression gates và Android bundle export
 
 ## Responsive layout và typography · 2026-09-19

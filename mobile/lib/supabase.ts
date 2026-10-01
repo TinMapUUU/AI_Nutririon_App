@@ -5,6 +5,7 @@ import type { EmailOtpType, Session } from "@supabase/supabase-js";
 
 import { secureStorage } from "@/lib/storage";
 import {
+  isDeviceTransferCallbackRouteUrl,
   isPasswordRecoveryCallbackRouteUrl,
   isPasswordRecoveryCallbackUrl,
   logPasswordRecoveryDiagnostic,
@@ -367,4 +368,11 @@ export async function establishPasswordRecoverySession(url: string | null): Prom
 
 export async function establishEmailVerificationSession(url: string | null): Promise<Session> {
   return establishAuthCallbackSession(url, new Set(["signup", "email", "email_change"]));
+}
+
+export async function establishDeviceTransferSession(url: string | null): Promise<Session> {
+  if (!isDeviceTransferCallbackRouteUrl(url)) {
+    throw new Error("Authentication callback URL is not a device transfer link.");
+  }
+  return establishAuthCallbackSession(url, new Set(["magiclink", "email"]));
 }

@@ -240,3 +240,16 @@ The current Git history contains no reset/revert after the subscription mitigati
 | Release gate | No deploy, production migration, EAS AAB or Play E2E in this task | `NOT_READY` |
 
 See [stabilization follow-up](../06_REPORTS/2026-08-26-google-play-closed-testing-audit.md#i-production-stabilization-follow-up--2026-08-27). No production mutation was performed.
+
+## Device-transfer auth release candidate · 2026-10-01
+
+> 2026-10-01 · Status: IN_PROGRESS · Scope: Google OAuth device transfer on Android and backend OTP proof verification · Source: real-device callback evidence, current source and executed local regression
+
+| Area | Evidence | Status |
+| --- | --- | --- |
+| Mobile callback | Email link opens Mupy; app accepts the transfer route and establishes the Supabase session without putting email in the redirect | `RUNTIME_VERIFIED` |
+| Backend proof handling | Live Supabase verification is retained; `amr`/`iat` from the same JWT are forwarded only after `sub` matches the provider identity | `AUTOMATED_TESTED` |
+| Source delivery | Auth/device-transfer patch is prepared for `master`; remote push and Render rollout are not yet evidence in this record | `IN_PROGRESS` |
+| Production acceptance | A newly issued transfer email must finish `/auth/sync` with HTTP 200, revoke the prior active device and enter Onboarding/Home | `PENDING_USER_TEST` |
+
+No database migration is required. Local tests do not establish production success; `BUG-2026-029` remains `IN_PROGRESS` until the deployed backend and a new email link complete the end-to-end flow.

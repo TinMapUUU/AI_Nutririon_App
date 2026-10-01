@@ -1,5 +1,13 @@
 # Backend
 
+> 2026-10-01 · Status: IN_PROGRESS · Scope: device-transfer proof through live Supabase verification · Source: Android real-email runtime, current backend patch and 29 focused tests; production deploy pending
+
+## Device-transfer token proof · 2026-10-01
+
+`POST /auth/sync` tiếp tục xác minh access token trực tiếp qua Supabase `/auth/v1/user`, nên session hết hạn/thu hồi vẫn fail closed. Sau khi provider chấp nhận chính token đó, backend giải mã hai claim bổ sung `amr` và `iat`, bắt buộc JWT `sub` khớp user ID từ provider, rồi mới chuyển chúng vào `register_or_transfer_device`. Claim thiếu, sai kiểu hoặc identity lệch không thể hoàn tất challenge.
+
+Trước patch, remote verifier chỉ dựng lại identity/confirmation fields từ user response và làm rơi `amr`/`iat`; vì vậy `_is_email_otp_after_challenge` luôn false dù magic link hợp lệ. Patch không thay đổi API response, database schema, TTL 15 phút hay one-active-device policy. Production chưa deploy nên end-to-end vẫn `IN_PROGRESS`.
+
 > 2026-09-11 · Status: PENDING_USER_TEST · Scope: batch AI scan validation, quota and diary persistence · Source: current backend code and automated tests
 
 ## Batch AI scan và diary persistence · 2026-09-11

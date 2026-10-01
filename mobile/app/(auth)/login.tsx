@@ -67,6 +67,17 @@ export default function LoginScreen() {
         );
       }
     } catch (caughtError) {
+      if (getApiErrorCode(caughtError) === "device_transfer_required") {
+        const authenticatedEmail = useAuthStore.getState().session?.user.email?.trim();
+        if (authenticatedEmail) {
+          clearError();
+          router.replace({
+            pathname: "/(auth)/transfer-device",
+            params: { email: authenticatedEmail },
+          });
+          return;
+        }
+      }
       if (isBackendSyncFailure(caughtError)) {
         Alert.alert(
           t("auth:login.alerts.backendUnavailableTitle"),

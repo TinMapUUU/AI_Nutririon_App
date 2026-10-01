@@ -103,6 +103,47 @@ test("Google backend sync failures keep the provider error distinct", async () =
   assert.match(source, /googleCancelledMessage/);
 });
 
+test("Google device transfer uses only the authenticated Supabase session email", async () => {
+  const login = await readFile(new URL("../app/(auth)/login.tsx", import.meta.url), "utf8");
+  const callback = await readFile(new URL("../app/(auth)/auth/callback.tsx", import.meta.url), "utf8");
+  const root = await readFile(new URL("../app/_layout.tsx", import.meta.url), "utf8");
+  const store = await readFile(new URL("../stores/authStore.ts", import.meta.url), "utf8");
+  const transfer = await readFile(new URL("../app/(auth)/transfer-device.tsx", import.meta.url), "utf8");
+  const supabase = await readFile(new URL("../lib/supabase.ts", import.meta.url), "utf8");
+  const googleLoginBlock = login.slice(
+    login.indexOf("async function handleGoogleLogin"),
+    login.indexOf("  return ("),
+  );
+
+  for (const source of [googleLoginBlock, callback]) {
+    assert.match(source, /getApiErrorCode\([^)]*\) === "device_transfer_required"/);
+    assert.match(source, /useAuthStore\.getState\(\)\.session\?\.user\.email\?\.trim\(\)/);
+    assert.match(source, /pathname: "\/\(auth\)\/transfer-device"/);
+    assert.doesNotMatch(source, /requestPasswordReset|resetPasswordForEmail/);
+  }
+
+  assert.doesNotMatch(googleLoginBlock, /params:\s*\{\s*email:\s*email\.trim\(\)/);
+  assert.match(store, /backendSyncErrorCode:\s*getApiErrorCode\(error\)/);
+  assert.match(root, /backendSyncErrorCode === "device_transfer_required"/);
+  assert.match(root, /const authenticatedEmail = session\.user\.email\?\.trim\(\)/);
+  assert.match(root, /pathname: "\/\(auth\)\/transfer-device"/);
+  assert.match(root, /!isPublicAuthRoute/);
+  assert.match(root, /rememberPendingDeviceTransferCallback\(url\)/);
+  assert.match(transfer, /Linking\.useURL\(\)/);
+  assert.match(transfer, /consumePendingDeviceTransferCallback\(\)/);
+  assert.match(transfer, /establishDeviceTransferSession\(callbackUrl\)/);
+  const transferRedirectBlock = transfer.slice(
+    transfer.indexOf("const redirectTo ="),
+    transfer.indexOf("const { error: otpError }"),
+  );
+  assert.match(
+    transferRedirectBlock,
+    /DEVICE_TRANSFER_REDIRECT_URL/,
+  );
+  assert.doesNotMatch(transferRedirectBlock, /queryParams|email/);
+  assert.match(supabase, /new Set\(\["magiclink", "email"\]\)/);
+});
+
 test("Android requests camera but not unrelated sensitive permissions", async () => {
   const manifest = await readFile(
     new URL("../android/app/src/main/AndroidManifest.xml", import.meta.url),

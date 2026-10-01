@@ -6,6 +6,8 @@ import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import {
+  isDeviceTransferCallbackUrl,
+  rememberPendingDeviceTransferCallback,
   rememberPendingPasswordRecoveryCallback,
   getPasswordRecoveryHandoffMetadata,
   isPasswordRecoveryCallbackUrl,
@@ -33,6 +35,7 @@ export default function RootLayout() {
   const {
     session,
     backendUser,
+    backendSyncErrorCode,
     initialized,
     isLoading,
     isOnboarded,
@@ -49,6 +52,9 @@ export default function RootLayout() {
       });
       if (isPasswordRecoveryCallbackUrl(url)) {
         rememberPendingPasswordRecoveryCallback(url);
+      }
+      if (isDeviceTransferCallbackUrl(url)) {
+        rememberPendingDeviceTransferCallback(url);
       }
     });
     return () => {
@@ -133,6 +139,21 @@ export default function RootLayout() {
       return;
     }
 
+    if (
+      !backendUser &&
+      backendSyncErrorCode === "device_transfer_required" &&
+      !isPublicAuthRoute
+    ) {
+      const authenticatedEmail = session.user.email?.trim();
+      if (authenticatedEmail) {
+        router.replace({
+          pathname: "/(auth)/transfer-device",
+          params: { email: authenticatedEmail },
+        });
+      }
+      return;
+    }
+
     // Đã có session nhưng backend chưa tải xong user.
     if (!backendUser) {
       return;
@@ -153,6 +174,7 @@ export default function RootLayout() {
     }
   }, [
     backendUser,
+    backendSyncErrorCode,
     group,
     initialized,
     isLoading,

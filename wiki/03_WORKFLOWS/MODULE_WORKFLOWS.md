@@ -1,5 +1,11 @@
 # Module workflows
 
+> 2026-10-01 · Status: PENDING_USER_TEST · Scope: auth sync device-transfer branch · Source: real-email callback runtime, current mobile/backend patches and automated tests; backend deploy pending
+
+## Google device-transfer module · 2026-10-01
+
+Google completer establishes the Supabase session → auth store persists that session → backend sync may raise `BackendSyncError` carrying `detail.error=device_transfer_required`. Login/callback route directly; session restore stores `backendSyncErrorCode`, then the root guard redirects protected routes. Transfer Device alone may send a magic link after explicit user action. `emailRedirectTo` is the exact allow-listed route `ainutrition://transfer-device`, without email/query PII. Root Linking handoff and route params accept code/token-hash/token-pair only on that route; `establishDeviceTransferSession` creates the verified email session. Backend then live-verifies the same bearer token, binds JWT `sub` to the provider user and preserves `amr`/`iat` so the post-challenge OTP can authorize the transfer. The authenticated session email remains the sole identity source.
+
 > 2026-09-11 · Status: PENDING_USER_TEST · Scope: batch scan state, retry, quota and Save All · Source: current mobile/backend implementation and automated tests
 
 ## Batch scan module · 2026-09-11

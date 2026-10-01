@@ -1,5 +1,13 @@
 # Integrations
 
+> 2026-10-01 · Status: VERIFIED · Scope: Supabase device-transfer magic-link redirect · Source: Android real-email callback runtime, current mobile source and official Supabase redirect/deep-link documentation
+
+## Device-transfer email redirect · 2026-10-01
+
+Android UAT ban đầu kết thúc tại `https://nutritionhealth.id.vn/#...`; source cho thấy mobile gửi redirect có query email không khớp URL exact. Sau exact-URL patch, email thật đã mở trực tiếp Mupy và root Linking nhận `type` cùng access/refresh token pair. Điều này runtime-xác nhận Supabase allow-list/template hiện bàn giao đúng `ainutrition://transfer-device`; email không còn nằm trong redirect.
+
+App xử lý PKCE code, token hash và implicit token pair trên đúng app-owned route. Callback/session provider đã PASS; blocker hiện tại chuyển sang production backend `/auth/sync`, nơi bản deploy cũ làm rơi `amr`/`iat` sau live Supabase verification. Backend patch giữ live verification và bảo toàn hai claim với `sub` binding; cần deploy rồi tạo link mới để hoàn tất UAT.
+
 > 2026-08-28 · Record: AUDIT · Scope: Supabase client key, Google OAuth provider boundary and API URL configuration · Source: current metadata scan, Git comparison and local tests
 
 ## Supabase Google OAuth boundary - 2026-08-28

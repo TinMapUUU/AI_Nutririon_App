@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from "react-native";
 import * as Linking from "expo-linking";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -7,8 +7,15 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { colors, spacing, typography } from "@/constants/theme";
-import { AUTH_REDIRECT_PATHS, validateAuthRedirectUrl } from "@/lib/auth-flow";
-import { supabase } from "@/lib/supabase";
+import {
+  buildDeviceTransferCallbackUrlFromRouteParams,
+  consumePendingDeviceTransferCallback,
+  DEVICE_TRANSFER_REDIRECT_URL,
+  isDeviceTransferCallbackUrl,
+  validateAuthRedirectUrl,
+  type AuthCallbackRouteParams,
+} from "@/lib/auth-flow";
+import { establishDeviceTransferSession, supabase } from "@/lib/supabase";
 import { useAuthStore } from "@/stores/authStore";
 
 function first(value: string | string[] | undefined): string {
@@ -18,34 +25,58 @@ function first(value: string | string[] | undefined): string {
 export default function TransferDeviceScreen() {
   const router = useRouter();
   const { t } = useTranslation("auth");
-  const params = useLocalSearchParams<{ email?: string | string[]; code?: string | string[] }>();
+  const params = useLocalSearchParams<AuthCallbackRouteParams & { email?: string | string[] }>();
+  const currentUrl = Linking.useURL();
   const email = first(params.email);
-  const code = first(params.code);
+  const callbackFromParams = useMemo(
+    () => buildDeviceTransferCallbackUrlFromRouteParams(params),
+    [params],
+  );
   const syncBackend = useAuthStore((state) => state.syncBackend);
+  const processedUrl = useRef<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!code) return;
-    setLoading(true);
-    void supabase.auth.exchangeCodeForSession(code)
-      .then(async ({ data, error: exchangeError }) => {
-        if (exchangeError) throw exchangeError;
-        if (!data.session) throw new Error("Missing verified session");
-        await syncBackend(data.session);
-        router.replace("/(tabs)");
-      })
-      .catch(() => setError(t("deviceTransfer.failed")))
-      .finally(() => setLoading(false));
-  }, [code, router, syncBackend, t]);
+    let mounted = true;
+
+    async function completeTransfer(): Promise<void> {
+      const callbackUrl =
+        consumePendingDeviceTransferCallback() ??
+        callbackFromParams ??
+        currentUrl ??
+        (await Linking.getInitialURL());
+      if (!isDeviceTransferCallbackUrl(callbackUrl) || processedUrl.current === callbackUrl) {
+        return;
+      }
+
+      processedUrl.current = callbackUrl;
+      setLoading(true);
+      setError(null);
+      try {
+        const verifiedSession = await establishDeviceTransferSession(callbackUrl);
+        await syncBackend(verifiedSession);
+        if (mounted) router.replace("/(tabs)");
+      } catch {
+        if (mounted) setError(t("deviceTransfer.failed"));
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    }
+
+    void completeTransfer();
+    return () => {
+      mounted = false;
+    };
+  }, [callbackFromParams, currentUrl, router, syncBackend, t]);
 
   async function sendVerification() {
     setLoading(true);
     setError(null);
     try {
       const redirectTo = validateAuthRedirectUrl(
-        Linking.createURL(AUTH_REDIRECT_PATHS.deviceTransfer, { queryParams: { email } }),
+        DEVICE_TRANSFER_REDIRECT_URL,
         __DEV__,
       );
       const { error: otpError } = await supabase.auth.signInWithOtp({

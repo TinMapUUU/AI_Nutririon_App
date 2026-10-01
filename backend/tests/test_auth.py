@@ -125,12 +125,58 @@ async def test_remote_verification_maps_confirmed_identity_claims(monkeypatch):
 
     monkeypatch.setattr(security.httpx, "AsyncClient", lambda **_kwargs: FakeClient())
 
-    payload = await security.verify_supabase_token_remotely("verified-token")
+    issued_at = int(datetime.now(timezone.utc).timestamp())
+    token = jwt.encode(
+        {
+            "sub": "user-verified",
+            "amr": [{"method": "otp"}],
+            "iat": issued_at,
+        },
+        "test-secret",
+        algorithm="HS256",
+    )
+
+    payload = await security.verify_supabase_token_remotely(token)
 
     assert payload["sub"] == "user-verified"
     assert payload["phone"] == "+84912345678"
     assert payload["email_verified"] is True
     assert payload["phone_verified"] is False
+    assert payload["amr"] == [{"method": "otp"}]
+    assert payload["iat"] == issued_at
+
+
+@pytest.mark.asyncio
+async def test_remote_verification_rejects_token_subject_mismatch(monkeypatch):
+    monkeypatch.setattr(security.settings, "SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setattr(security.settings, "SUPABASE_SERVICE_KEY", "service-key")
+
+    class FakeResponse:
+        status_code = 200
+
+        @staticmethod
+        def json():
+            return {"id": "user-verified", "email": "verified@example.com"}
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        async def get(self, *_args, **_kwargs):
+            return FakeResponse()
+
+    monkeypatch.setattr(security.httpx, "AsyncClient", lambda **_kwargs: FakeClient())
+    mismatched_token = jwt.encode(
+        {"sub": "different-user", "amr": [{"method": "otp"}], "iat": 1},
+        "test-secret",
+        algorithm="HS256",
+    )
+
+    with pytest.raises(ValueError, match="identity mismatch"):
+        await security.verify_supabase_token_remotely(mismatched_token)
 
 
 @pytest.mark.asyncio

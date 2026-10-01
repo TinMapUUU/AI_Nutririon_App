@@ -1,5 +1,15 @@
 # Test workflow
 
+> 2026-10-01 · Status: PENDING_USER_TEST · Scope: Google OAuth device-transfer regression and Android retest · Source: real-email callback runtime, current mobile/backend patches and executed local checks; backend deploy pending
+
+## Google device-transfer verification · 2026-10-01
+
+- Automated: from `mobile/`, run `npm.cmd run typecheck` and `npm.cmd run test:v1`; current evidence is 79/79 tests. From `backend/`, auth/account/device-session focused suite is 29/29.
+- Static invariant: direct Login, callback and restored-session root guard route `device_transfer_required` to `/(auth)/transfer-device`, using only `session.user.email`; none may call password recovery.
+- Cold-start runtime: restore the existing Supabase session while backend returns 409. Expected and verified on 2026-10-01: Transfer Device replaces the generic Tabs Retry screen and shows the current Google identity.
+- Provider prerequisite: Supabase Redirect URLs contains exact `ainutrition://transfer-device`; mobile `emailRedirectTo` must be that exact URL without email/query PII; a custom Magic Link template must preserve `ConfirmationURL`/`RedirectTo` rather than force `SiteURL`.
+- No email may be sent before the user explicitly requests the transfer link. Real-email UAT now proves app handoff and token-pair callback. After backend deploy, generate a new link; expected live verification preserves `amr`/`iat`, challenge completes and backend sync reaches Onboarding/Home. Do not classify it as password recovery.
+
 ## AI Coach history/stability verification · 2026-09-11
 
 - Chạy `pytest -q tests/test_coach_v2.py tests/test_personalization_safety.py tests/test_recommendation_engine.py`: expected 44 PASS.

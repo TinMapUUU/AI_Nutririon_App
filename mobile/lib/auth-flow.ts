@@ -5,6 +5,9 @@ export const AUTH_REDIRECT_PATHS = {
   passwordRecovery: "reset-password",
 } as const;
 
+export const DEVICE_TRANSFER_REDIRECT_URL =
+  `ainutrition://${AUTH_REDIRECT_PATHS.deviceTransfer}` as const;
+
 export type AuthRedirectFlow = keyof typeof AUTH_REDIRECT_PATHS;
 
 export type PasswordRecoveryDiagnosticMarker =
@@ -104,8 +107,9 @@ export type PasswordRecoveryHandoffPath =
   | "other";
 
 let pendingPasswordRecoveryCallbackUrl: string | null = null;
+let pendingDeviceTransferCallbackUrl: string | null = null;
 
-export type PasswordRecoveryCallbackRouteParams = {
+export type AuthCallbackRouteParams = {
   access_token?: string | string[];
   code?: string | string[];
   error?: string | string[];
@@ -114,6 +118,8 @@ export type PasswordRecoveryCallbackRouteParams = {
   token_hash?: string | string[];
   type?: string | string[];
 };
+
+export type PasswordRecoveryCallbackRouteParams = AuthCallbackRouteParams;
 
 const PASSWORD_RECOVERY_CALLBACK_PARAM_KEYS = [
   "code",
@@ -132,8 +138,9 @@ function getRouteParamValue(value: string | string[] | undefined): string | null
   return typeof value === "string" && value.length > 0 ? value : null;
 }
 
-export function buildPasswordRecoveryCallbackUrlFromRouteParams(
-  ...sources: ReadonlyArray<PasswordRecoveryCallbackRouteParams>
+function buildAuthCallbackUrlFromRouteParams(
+  path: string,
+  sources: ReadonlyArray<AuthCallbackRouteParams>,
 ): string | null {
   const values = new Map<string, string>();
 
@@ -163,7 +170,19 @@ export function buildPasswordRecoveryCallbackUrlFromRouteParams(
     return value ? [`${encodeURIComponent(key)}=${encodeURIComponent(value)}`] : [];
   }).join("&");
 
-  return `ainutrition://${AUTH_REDIRECT_PATHS.passwordRecovery}?${query}`;
+  return `ainutrition://${path}?${query}`;
+}
+
+export function buildPasswordRecoveryCallbackUrlFromRouteParams(
+  ...sources: ReadonlyArray<PasswordRecoveryCallbackRouteParams>
+): string | null {
+  return buildAuthCallbackUrlFromRouteParams(AUTH_REDIRECT_PATHS.passwordRecovery, sources);
+}
+
+export function buildDeviceTransferCallbackUrlFromRouteParams(
+  ...sources: ReadonlyArray<AuthCallbackRouteParams>
+): string | null {
+  return buildAuthCallbackUrlFromRouteParams(AUTH_REDIRECT_PATHS.deviceTransfer, sources);
 }
 
 export function logPasswordRecoveryDiagnostic(
@@ -325,6 +344,33 @@ export function isPasswordRecoveryCallbackUrl(url: string | null): url is string
       params.get("token_hash") ||
       (params.get("access_token") && params.get("refresh_token")),
   );
+}
+
+/** Confirms that a callback is addressed to the app-owned device-transfer route. */
+export function isDeviceTransferCallbackRouteUrl(url: string | null): url is string {
+  return Boolean(
+    url &&
+      getUrlScheme(url) === "ainutrition" &&
+      getUrlPath(url) === AUTH_REDIRECT_PATHS.deviceTransfer,
+  );
+}
+
+export function isDeviceTransferCallbackUrl(url: string | null): url is string {
+  return isDeviceTransferCallbackRouteUrl(url) && hasAuthCallbackCredentials(url);
+}
+
+/** Keeps one device-transfer callback transiently until the route can consume it. */
+export function rememberPendingDeviceTransferCallback(url: string | null): void {
+  if (pendingDeviceTransferCallbackUrl || !isDeviceTransferCallbackUrl(url)) {
+    return;
+  }
+  pendingDeviceTransferCallbackUrl = url;
+}
+
+export function consumePendingDeviceTransferCallback(): string | null {
+  const callbackUrl = pendingDeviceTransferCallbackUrl;
+  pendingDeviceTransferCallbackUrl = null;
+  return callbackUrl;
 }
 
 /**
