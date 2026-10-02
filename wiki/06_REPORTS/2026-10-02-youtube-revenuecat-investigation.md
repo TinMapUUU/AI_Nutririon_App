@@ -1,19 +1,19 @@
 # Điều tra lỗi quét YouTube và tải giá RevenueCat
 
-> 2026-10-02 · Record: REVIEW · Scope: BUG-2026-030 YouTube URL extraction và BUG-2026-031 RevenueCat Android price/package mapping · Source: user screenshots, approved patch, live public URL probe, EAS metadata and complete automated suites; deploy/device UAT pending
+> 2026-10-02 · Record: REVIEW · Scope: BUG-2026-030 YouTube URL extraction và BUG-2026-031 RevenueCat Android entitlement/package mapping · Source: user failures after first deploy/on old artifact, patch v2, live CDN/OpenAI probe and complete automated suites
 
 ## Kết luận
 
-Hai lỗi độc lập đã được sửa trong worktree và chuyển sang `IN_PROGRESS`. Automated verification đã đạt; chưa deploy backend, chưa tạo AAB mới và chưa có user acceptance trên artifact mới nên không được ghi `FIXED`/`VERIFIED`.
+Hai lỗi giữ `IN_PROGRESS`. Người dùng đã thử exact YouTube URL sau deploy đầu và vẫn thất bại; backend cần patch v2 rồi redeploy. Ảnh Profile từ bản Android chưa rebuild hiển thị rõ gói Miễn Phí/quota Free, nên Vi lượng và AI bị khóa đúng theo state cũ; alias fix chỉ có hiệu lực sau AAB mới.
 
-- `BUG-2026-030`: backend nay hợp nhất metadata oEmbed/player/OG/Twitter. Playability lỗi theo egress chỉ được fallback khi watch page vẫn có title hoặc description công khai có nghĩa; thumbnail-only, generic title và video thật sự unavailable vẫn fail closed.
-- `BUG-2026-031`: mobile và backend nay có default exact aliases cho ba Android IDs quan sát được; EAS production/preview cũng khai báo aliases. Unknown ID vẫn fail closed. Current Offering còn cần dashboard/runtime verification.
+- `BUG-2026-030`: patch v1 metadata fallback không đủ khi Render nhận anti-bot page không có metadata. V2 chỉ với anti-bot reason sẽ xác thực video ID 11 ký tự, dựng thumbnail CDN và gửi Vision; private/deleted/unavailable thật vẫn fail closed.
+- `BUG-2026-031`: bản đang cài chưa chứa default aliases nên active entitlement với `mupy_premium:*` không trở thành `isPremium`, không chạy backend sync và mọi feature gate hiển thị Free. Source fix đã có; Current Offering và AAB mới vẫn cần runtime verification.
 
 ## Nguyên nhân và đường chạy
 
 ### YouTube
 
-`POST /recipes/generate-from-url` gọi `fetch_url_content`. Với YouTube, backend tải canonical watch page, thử oEmbed, đọc `ytInitialPlayerResponse`, rồi trả `422` với `YOUTUBE_UNAVAILABLE_ERROR` khi `playabilityStatus` khác `OK` và không có `videoDetails`.
+`POST /recipes/generate-from-url` gọi `fetch_url_content`. Với YouTube, backend tải canonical watch page, thử oEmbed và đọc `ytInitialPlayerResponse`. Patch v2 phân biệt anti-bot/egress reason với unavailable thật. Khi anti-bot page không còn title/description, thumbnail `i.ytimg.com` được dựng chỉ từ video ID hợp lệ và đưa vào cùng request GPT-4o; chữ trong ảnh được đánh dấu là dữ liệu không tin cậy.
 
 Đường chạy này gộp nhiều trạng thái của provider/egress vào cùng thông báo “video không khả dụng, riêng tư hoặc bị giới hạn”. Vì cùng code và URL thành công local, bằng chứng hiện tại không hỗ trợ kết luận video hỏng hoặc URL sai.
 
@@ -46,27 +46,32 @@ Remote EAS environment-name audit trước patch ngày 2026-10-02:
 - Chạy trực tiếp `fetch_url_content` trên current source: có YouTube metadata, title và `source_reliability=high`.
 - Trước patch không có focused YouTube parser/playability regression trong `backend/tests`; patch đã thêm regression riêng.
 - Trước patch, chạy resolver với ba product identifier trong ảnh cho kết quả `null`; sau patch cả ba map đúng plan logic.
-- ADB xác nhận app đang cài trên BlueStacks là `com.ainutrition.app` version `1.0.0`/`versionCode=14`, installer `com.android.vending`. EAS xác nhận Production build `14` dùng commit `a9093e9`, trùng current HEAD.
+- ADB xác nhận app đang cài trên BlueStacks là `com.ainutrition.app` version `1.0.0`/`versionCode=14`, installer `com.android.vending`. EAS xác nhận Production build `14` dùng commit `a9093e9`, là HEAD tại thời điểm điều tra ban đầu và không chứa alias fix.
 - RevenueCat React Native SDK là `10.4.3`, đủ mới cho Test Store hiện hành.
 
 ## Implementation and verification
 
-- Backend YouTube: thêm page metadata extraction/merge và invariant `title hoặc description có nghĩa`; không cho thumbnail hoặc private/deleted/unavailable sentinel vượt gate. Bốn regression tests bao phủ degraded public metadata và các nhánh fail-closed.
+- Backend YouTube v1 thêm metadata extraction/merge. V2 bổ sung strict video-ID/CDN-thumbnail Vision chỉ cho allow-list anti-bot reason; private/deleted/unavailable và ID sai vẫn fail closed.
 - RevenueCat: thêm ba default aliases trong mobile/backend, explicit non-secret aliases trong EAS production/preview và `.env.example`, đồng thời mở rộng contract tests cho đúng identifiers trong screenshot.
-- Backend URL/payment focused suite: 7/7 PASS. Full backend suite với Redis 7 tạm thời: 175/175 PASS.
 - Mobile: `test:v1` 79/79 PASS; `subscription:check`, `typecheck`, `i18n:check`, `quota:check`, `ui:check`, `theme:check` đều PASS.
 - Live post-patch probe của exact YouTube URL có metadata/title và `source_reliability=high`.
+- Sau deploy do người dùng xác nhận, production `GET /health` trả HTTP 200 và `environment=production`; health response không chứng minh running revision hoặc YouTube flow.
+- Commit `44ad33c` chứa patch v1 và RevenueCat alias đã ở `origin/master`; backend v2 hiện là worktree change chưa commit/deploy.
 - `git diff --check` PASS. Ruff không có sẵn trong Python environment local; CI lint chưa được chạy trong phiên này.
+- User retest sau deploy v1: exact public URL vẫn báo unavailable; evidence này vượt local metadata test và dẫn tới patch v2.
+- Exact thumbnail trả HTTP 200 `image/jpeg`, 47,453 bytes. Live GPT-4o Vision nhận diện “tôm sốt chanh dây”, confidence 0.9.
+- Patch v2: URL/recipe/payment focused 17/17 PASS; full backend với Redis 7 thật 178/178 PASS.
+- Subscription source recheck: `subscription:check`, `typecheck`, mobile 79/79 PASS. Screenshot old artifact hiển thị “Miễn Phí”, Free quota và khóa Vi lượng, phù hợp nhánh `isPremium=false` trước khi alias fix được cài.
 
 ## Required action và verification
 
-1. Deploy backend chứa patch rồi chạy exact public URL và một private/deleted control; kiểm tra warning kỹ thuật nếu fallback xảy ra.
+1. Commit/push và redeploy backend patch v2, rồi chạy exact public URL và một private/deleted control; kiểm tra warning `youtube_playability_thumbnail_vision_fallback` nếu fallback xảy ra.
 2. Trong RevenueCat dashboard, xác nhận Current Offering gắn đủ ba Android packages và Google Play base plans đang active cho tester.
-3. Tạo Production AAB mới, cài từ Play test track, xác nhận ba `priceString`, purchase, restore, entitlement và backend sync. Test Store chỉ dùng development/debug build với Test Store key, không dùng release preview/production.
+3. Tạo Production AAB mới, cài từ Play test track, xác nhận ba `priceString`, card “Gói hiện tại” là Premium, Vi lượng/AI mở, purchase, restore, entitlement và backend sync. Test Store chỉ dùng development/debug build với Test Store key.
 
 ## Remaining risks
 
-- Không có log/playability reason từ backend deploy nên subtype ban đầu của `BUG-2026-030` vẫn chưa xác định; fallback đã được giới hạn để không mở rộng trust boundary.
+- Không có log reason từ deploy v1; v2 chỉ fallback cho marker chống bot đã allow-list. Nếu Render trả reason khác, request vẫn fail closed và cần log kỹ thuật mới.
 - Ảnh RevenueCat là Product Catalog, chưa chứng minh Current Offering đang gắn package nào; alias mismatch trong app đã sửa nhưng Offering vẫn cần dashboard verification.
 - EAS variable audit phản ánh cấu hình hiện tại; production artifact `14` đã được fingerprint theo version/installer/commit nhưng metadata hiện có không cho biết thời điểm từng environment variable được tạo.
 

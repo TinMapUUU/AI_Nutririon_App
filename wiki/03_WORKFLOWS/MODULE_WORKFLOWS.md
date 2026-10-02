@@ -4,7 +4,7 @@
 
 ## Recipe URL và subscription modules · 2026-10-02
 
-Recipe URL module chuẩn hóa YouTube URL → tải watch page an toàn → hợp nhất oEmbed/player/OG metadata → chỉ cho phép degraded fallback khi có title/description công khai có nghĩa → đưa metadata vào AI recipe generation. Unavailable thật và metadata rỗng vẫn trả controlled 422.
+Recipe URL module chuẩn hóa YouTube URL → tải watch page an toàn → hợp nhất oEmbed/player/OG metadata. Nếu provider trả reason chống bot mà không có metadata, module xác minh video ID 11 ký tự, dựng CDN thumbnail và thêm ảnh vào AI recipe generation; instruction-like text trong ảnh không được tin. Private/deleted/unavailable thật vẫn trả controlled 422.
 
 Subscription module lấy Current Offering → resolve exact store identifier bằng logical/default/configured aliases → chọn package theo plan → hiển thị `priceString` → purchase/restore → backend map cùng identifier. Package lạ hoặc thiếu trong Offering không được tự gán plan.
 

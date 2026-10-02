@@ -1,5 +1,20 @@
 # Release status
 
+## YouTube và RevenueCat rollout gate · 2026-10-02
+
+> 2026-10-02 · Status: IN_PROGRESS · Scope: BUG-2026-030 second backend patch và BUG-2026-031 Android Play artifact · Source: user production retest failure, commit 44ad33c, thumbnail/Vision fallback v2 and automated evidence
+
+| Area | Evidence | Status |
+| --- | --- | --- |
+| Backend deployment v1 | Người dùng xác nhận deploy; `GET /health` trả HTTP 200 nhưng exact public URL vẫn báo unavailable | `USER_FAILED` |
+| Backend patch v2 | Anti-bot response không metadata chuyển sang strict CDN thumbnail + Vision; full backend 178/178 | `AUTOMATED_TESTED` |
+| YouTube UAT | Cần redeploy patch v2 rồi thử exact public URL và một private/deleted control | `PENDING_USER_TEST` |
+| RevenueCat Offering | Product aliases đã nằm trong source/EAS profile; Current Offering và ba Android packages chưa được runtime-verified | `PENDING_USER_TEST` |
+| Android source | Commit `44ad33c` chứa RevenueCat alias fix đã đồng bộ với `origin/master`; mobile source không đổi trong patch v2 | `AUTOMATED_TESTED` |
+| Android artifact | Bản cũ hiển thị Free và khóa Vi lượng/AI dù người dùng báo account Premium; Production AAB chứa alias fix chưa build/submit | `USER_FAILED` |
+
+Release sequence: commit/push và redeploy backend patch v2 → xác minh YouTube → kiểm tra RevenueCat Current Offering → EAS production build → upload Play test track → cài/update qua Play và UAT giá, feature gates, purchase, restore, backend sync.
+
 ## Batch Food Scan production rollout gate · 2026-09-11
 
 > 2026-09-11 · Status: PENDING_USER_TEST · Scope: BUG-2026-024 production Batch Food Scan and Android UAT · Source: commit c6a813f on master, user Android screenshot and production OpenAPI probes

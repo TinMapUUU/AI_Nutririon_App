@@ -1,10 +1,10 @@
 # Integrations
 
-> 2026-10-02 · Status: IN_PROGRESS · Scope: YouTube public metadata degradation and RevenueCat Android catalog mapping · Source: live URL probe, source patch and automated regression; provider/deployment UAT pending
+> 2026-10-02 · Status: IN_PROGRESS · Scope: YouTube public metadata/thumbnail degradation and RevenueCat Android catalog mapping · Source: user production failure, live CDN/OpenAI probe and automated regression; redeploy/device UAT pending
 
 ## YouTube và RevenueCat provider boundary · 2026-10-02
 
-- YouTube oEmbed có thể từ chối trong khi watch page vẫn công khai. Backend hợp nhất metadata có cấu trúc và chỉ dùng degraded fallback khi trang có title hoặc description có nghĩa; response chỉ có thumbnail/generic title không đủ để vượt playability gate.
+- YouTube oEmbed/watch page có thể bị chặn theo IP máy chủ dù video công khai. Backend ưu tiên metadata có cấu trúc; riêng reason chống bot mới được chuyển sang thumbnail `i.ytimg.com` dựng từ video ID hợp lệ và phân tích bằng Vision. Private/deleted/unavailable thật không dùng fallback này.
 - RevenueCat Android base-plan identifiers dùng dạng có dấu `:` và được map chính xác sang plan logic ở cả mobile/backend. Alias có default đã kiểm thử và vẫn cho phép mở rộng qua environment variable.
 - Product Catalog không chứng minh Current Offering đã gắn đủ package. Dashboard Offering, Google Play base plan, localized price, purchase, restore và entitlement sync vẫn là provider/runtime gate trước khi đóng bug.
 

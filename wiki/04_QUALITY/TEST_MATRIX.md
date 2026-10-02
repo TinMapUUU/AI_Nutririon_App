@@ -2,17 +2,19 @@
 
 ## YouTube extraction và RevenueCat aliases · 2026-10-02
 
-> 2026-10-02 · Status: IN_PROGRESS · Scope: BUG-2026-030/031 implementation verification · Source: focused regressions, full backend/mobile suites and live public URL probe; deploy/device UAT pending
+> 2026-10-02 · Status: IN_PROGRESS · Scope: BUG-2026-030/031 implementation verification · Source: user production retest failure, focused regressions, full suites and live thumbnail Vision; redeploy/device UAT pending
 
 | Scenario | Expected | Evidence | Result |
 | --- | --- | --- | --- |
 | YouTube egress playability lỗi nhưng trang có OG title/description | Tiếp tục bằng metadata công khai, không trả false unavailable | `tests/test_recipe_urls.py` | `AUTOMATED_TESTED`: PASS |
 | YouTube unavailable không có metadata có nghĩa | Giữ controlled `422 YOUTUBE_UNAVAILABLE_ERROR` | `tests/test_recipe_urls.py` | `AUTOMATED_TESTED`: PASS |
-| Generic title hoặc thumbnail-only | Không được vượt playability gate | `tests/test_recipe_urls.py` | `AUTOMATED_TESTED`: PASS |
-| URL người dùng cung cấp | Watch page public parse được title và reliability high | Live probe sau patch | `RUNTIME_VERIFIED` ở môi trường kiểm tra; deploy pending |
+| Bot restriction không có metadata | Strict video ID tạo CDN thumbnail và gửi Vision với reliability low | `tests/test_recipe_urls.py` | `AUTOMATED_TESTED`: PASS |
+| Private/deleted/unavailable hoặc ID sai | Không được dùng thumbnail fallback; giữ controlled 422 | `tests/test_recipe_urls.py` | `AUTOMATED_TESTED`: PASS |
+| Thumbnail exact URL | CDN trả JPEG; Vision nhận diện món thay vì tin text trong ảnh | Live provider probe | `RUNTIME_VERIFIED`: HTTP 200, “tôm sốt chanh dây”, confidence 0.9 |
+| URL người dùng trên deploy đầu | Watch page vẫn bị provider chặn và trả unavailable | User Android retest sau deploy | `USER_FAILED`; patch Vision v2 chờ redeploy |
 | Ba Android RevenueCat identifiers | Map đúng monthly/annual/lifetime ở mobile và backend | `subscription:check`, `tests/test_payments.py` | `AUTOMATED_TESTED`: PASS |
 | Unknown product identifier | Không tự map sang plan | Contract tests hiện hành | `AUTOMATED_TESTED`: PASS |
-| Backend regression đầy đủ với Redis thật | Không phát sinh regression | `python -m pytest tests -q` với Redis 7 tạm thời | `AUTOMATED_TESTED`: 175/175 PASS |
+| Backend regression đầy đủ với Redis thật | Không phát sinh regression | `python -m pytest tests -q` với Redis 7 tạm thời | `AUTOMATED_TESTED`: 178/178 PASS |
 | Mobile regression đầy đủ | Subscription/UI/business contracts không regression | `npm.cmd run test:v1` | `AUTOMATED_TESTED`: 79/79 PASS |
 | Mobile static gates | Type, i18n, quota, UI, theme và subscription contract sạch | Các npm quality scripts tương ứng | `AUTOMATED_TESTED`: PASS |
 
