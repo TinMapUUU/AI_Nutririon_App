@@ -1,5 +1,13 @@
 # Integrations
 
+> 2026-10-02 · Status: IN_PROGRESS · Scope: YouTube public metadata degradation and RevenueCat Android catalog mapping · Source: live URL probe, source patch and automated regression; provider/deployment UAT pending
+
+## YouTube và RevenueCat provider boundary · 2026-10-02
+
+- YouTube oEmbed có thể từ chối trong khi watch page vẫn công khai. Backend hợp nhất metadata có cấu trúc và chỉ dùng degraded fallback khi trang có title hoặc description có nghĩa; response chỉ có thumbnail/generic title không đủ để vượt playability gate.
+- RevenueCat Android base-plan identifiers dùng dạng có dấu `:` và được map chính xác sang plan logic ở cả mobile/backend. Alias có default đã kiểm thử và vẫn cho phép mở rộng qua environment variable.
+- Product Catalog không chứng minh Current Offering đã gắn đủ package. Dashboard Offering, Google Play base plan, localized price, purchase, restore và entitlement sync vẫn là provider/runtime gate trước khi đóng bug.
+
 > 2026-10-01 · Status: VERIFIED · Scope: Supabase device-transfer magic-link redirect · Source: Android real-email callback runtime, current mobile source and official Supabase redirect/deep-link documentation
 
 ## Device-transfer email redirect · 2026-10-01

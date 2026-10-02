@@ -80,12 +80,20 @@ const resolver = createPremiumProductResolver({
 });
 
 assert.equal(resolver.resolve("premium_monthly"), "premium_monthly");
+assert.equal(resolver.resolve("mupy_premium:monthly"), "premium_monthly");
+assert.equal(resolver.resolve("mupy_premium:annual"), "premium_annual");
+assert.equal(resolver.resolve("mupy_premium_lifetime"), "premium_lifetime");
 assert.equal(resolver.resolve(" test.monthly "), "premium_monthly");
 assert.equal(resolver.resolve("play.monthly"), "premium_monthly");
 assert.equal(resolver.resolve("appstore.annual"), "premium_annual");
 assert.equal(resolver.resolve("legacy.lifetime"), "premium_lifetime");
 assert.equal(resolver.resolve("localized Premium title"), null);
 assert.equal(resolver.resolve(null), null);
+
+const defaultResolver = createPremiumProductResolver();
+assert.equal(defaultResolver.resolve("mupy_premium:monthly"), "premium_monthly");
+assert.equal(defaultResolver.resolve("mupy_premium:annual"), "premium_annual");
+assert.equal(defaultResolver.resolve("mupy_premium_lifetime"), "premium_lifetime");
 assert.equal(getPremiumPlanKey("premium_monthly"), "monthly");
 assert.equal(getPremiumPlanKey("premium_annual"), "annual");
 assert.equal(getPremiumPlanKey("premium_lifetime"), "lifetime");

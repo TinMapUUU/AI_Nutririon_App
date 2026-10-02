@@ -49,6 +49,9 @@ def test_unknown_revenuecat_product_is_not_mapped():
         "premium_monthly": "premium_monthly",
         "premium_annual": "premium_annual",
         "premium_lifetime": "premium_lifetime",
+        "mupy_premium:monthly": "premium_monthly",
+        "mupy_premium:annual": "premium_annual",
+        "mupy_premium_lifetime": "premium_lifetime",
     }.items() <= PRODUCT_PLAN_MAPPING.items()
     error = UnknownRevenueCatProductError(
         product_id="test_store_unknown",

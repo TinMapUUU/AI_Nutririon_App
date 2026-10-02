@@ -15,6 +15,12 @@ export const PREMIUM_PRODUCT_IDS = [
   "premium_lifetime",
 ] as const satisfies readonly PremiumProductId[];
 
+const DEFAULT_PRODUCT_ALIASES: Record<PremiumProductId, readonly string[]> = {
+  premium_monthly: ["mupy_premium:monthly"],
+  premium_annual: ["mupy_premium:annual"],
+  premium_lifetime: ["mupy_premium_lifetime"],
+};
+
 const PLAN_KEY_BY_PRODUCT_ID: Record<PremiumProductId, PremiumPlanKey> = {
   premium_monthly: "monthly",
   premium_annual: "annual",
@@ -25,15 +31,16 @@ function parseAliases(
   productId: PremiumProductId,
   configuredAliases: PremiumProductAliasConfig[PremiumProductId],
 ): string[] {
-  const aliases = Array.isArray(configuredAliases)
-    ? configuredAliases
+  const configured = Array.isArray(configuredAliases)
+    ? configuredAliases.flatMap((alias) => alias.split(","))
     : typeof configuredAliases === "string"
       ? configuredAliases.split(",")
       : [];
 
   return [
     productId,
-    ...aliases.map((alias) => alias.trim()).filter(Boolean),
+    ...DEFAULT_PRODUCT_ALIASES[productId],
+    ...configured.map((alias) => alias.trim()).filter(Boolean),
   ];
 }
 

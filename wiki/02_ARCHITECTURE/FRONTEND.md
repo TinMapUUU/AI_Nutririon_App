@@ -1,5 +1,11 @@
 # Frontend
 
+> 2026-10-02 · Status: IN_PROGRESS · Scope: BUG-2026-031 Android RevenueCat price resolution · Source: current patch, subscription contract check, TypeScript and mobile suite 79/79; new Play artifact UAT pending
+
+## RevenueCat Android product aliases · 2026-10-02
+
+Resolver phía mobile nhận cả ID logic và ba ID thật của catalog Android: `mupy_premium:monthly`, `mupy_premium:annual`, `mupy_premium_lifetime`. Alias mặc định được hợp nhất với alias cấu hình qua `EXPO_PUBLIC_REVENUECAT_*_PRODUCT_ALIASES`, nên Current Offering trả đúng package thì paywall đọc `StoreProduct.priceString` như thiết kế. EAS preview/production ghi rõ ba alias không bí mật. UI, purchase/restore handler và unknown-ID fail-closed không đổi; Current Offering và giá thật vẫn phải được xác minh trên AAB mới từ Play.
+
 > 2026-10-01 · Status: VERIFIED · Scope: device-transfer email deep-link completion · Source: Android real-email callback runtime, callback parser patch and automated tests; final backend sync tracked separately
 
 > 2026-10-01 · Status: VERIFIED · Scope: Google OAuth device-transfer routing, including restored sessions · Source: Android cold-start runtime, current mobile patch, TypeScript and mobile regression tests

@@ -1,8 +1,24 @@
 # Test matrix
 
+## YouTube extraction và RevenueCat aliases · 2026-10-02
+
+> 2026-10-02 · Status: IN_PROGRESS · Scope: BUG-2026-030/031 implementation verification · Source: focused regressions, full backend/mobile suites and live public URL probe; deploy/device UAT pending
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| YouTube egress playability lỗi nhưng trang có OG title/description | Tiếp tục bằng metadata công khai, không trả false unavailable | `tests/test_recipe_urls.py` | `AUTOMATED_TESTED`: PASS |
+| YouTube unavailable không có metadata có nghĩa | Giữ controlled `422 YOUTUBE_UNAVAILABLE_ERROR` | `tests/test_recipe_urls.py` | `AUTOMATED_TESTED`: PASS |
+| Generic title hoặc thumbnail-only | Không được vượt playability gate | `tests/test_recipe_urls.py` | `AUTOMATED_TESTED`: PASS |
+| URL người dùng cung cấp | Watch page public parse được title và reliability high | Live probe sau patch | `RUNTIME_VERIFIED` ở môi trường kiểm tra; deploy pending |
+| Ba Android RevenueCat identifiers | Map đúng monthly/annual/lifetime ở mobile và backend | `subscription:check`, `tests/test_payments.py` | `AUTOMATED_TESTED`: PASS |
+| Unknown product identifier | Không tự map sang plan | Contract tests hiện hành | `AUTOMATED_TESTED`: PASS |
+| Backend regression đầy đủ với Redis thật | Không phát sinh regression | `python -m pytest tests -q` với Redis 7 tạm thời | `AUTOMATED_TESTED`: 175/175 PASS |
+| Mobile regression đầy đủ | Subscription/UI/business contracts không regression | `npm.cmd run test:v1` | `AUTOMATED_TESTED`: 79/79 PASS |
+| Mobile static gates | Type, i18n, quota, UI, theme và subscription contract sạch | Các npm quality scripts tương ứng | `AUTOMATED_TESTED`: PASS |
+
 ## Google device-transfer routing · 2026-10-01
 
-> 2026-10-01 · Status: IN_PROGRESS · Scope: BUG-2026-028 routing and BUG-2026-029 device-transfer email callback · Source: connected Android emulator, user email-link UAT, current patch and executed local checks
+> 2026-10-01 · Status: VERIFIED · Scope: BUG-2026-028 routing and BUG-2026-029 device-transfer email callback · Source: connected Android emulator, user email-link UAT, authenticated Home runtime and executed local checks
 
 | Scenario | Expected | Evidence | Result |
 | --- | --- | --- | --- |
@@ -16,7 +32,7 @@
 | Provider redirect | Email phải mở exact `ainutrition://transfer-device`, không fallback về API Site URL | User mở email mới sau exact-URL patch; Mupy trở thành foreground | `RUNTIME_VERIFIED`: PASS |
 | Callback formats | App chỉ nhận app-owned route và hỗ trợ code, token hash, token pair; handoff first-valid-wins | ADB log có transfer callback với type + access/refresh token; auth-flow/release-safety tests | `RUNTIME_VERIFIED`: token-pair handoff PASS |
 | OTP proof preservation | Live remote verification phải giữ `amr`/`iat` từ cùng JWT và bắt buộc JWT `sub` khớp provider user | `test_auth.py` + device helper tests | `AUTOMATED_TESTED`: backend focused 29/29 PASS |
-| OTP và final sync | Verified callback hoàn tất challenge và chuyển active device | Commit `12bce56` đã push; post-push health 200 nhưng response không cho biết deployed revision | `IN_PROGRESS`: chờ rollout/final UAT |
+| OTP và final sync | Verified callback hoàn tất challenge và chuyển active device | User link mở Mupy; initial restore 409; connected emulator sau đó ở authenticated Home với backend-loaded Dashboard | `USER_VERIFIED` / `RUNTIME_VERIFIED` |
 
 ## Responsive UI và typography · 2026-09-19
 

@@ -4,9 +4,9 @@
 
 ## Kết luận
 
-`BUG-2026-029` là finding High và giữ `IN_PROGRESS`. Lần đầu user mở email thật, Chrome kết thúc tại `https://nutritionhealth.id.vn/#...`. Sau exact-URL patch, email mới đã tự mở Mupy; root Linking nhận đúng transfer callback có `type` và access/refresh token pair, Supabase session được tạo thành công. Final `/auth/sync` vẫn trả `409 device_transfer_required`. Không ghi lại token hoặc full email.
+`BUG-2026-029` là finding High và đã `VERIFIED`. Lần đầu user mở email thật, Chrome kết thúc tại `https://nutritionhealth.id.vn/#...`. Sau exact-URL và backend proof patch, email mới tự mở Mupy. Lần sync lúc khởi động vẫn có thể trả `409 device_transfer_required` vì nó dùng restored session trước khi callback được xử lý; đây là challenge ban đầu, không phải kết quả cuối. App sau đó vào authenticated Home và hiển thị Dashboard backend-loaded. Không ghi lại token hoặc full email.
 
-Mobile đã được sửa để nhận PKCE code, token hash và access/refresh token fragment trên đúng route `ainutrition://transfer-device`, kể cả Linking event đến trước khi route mount. Redirect hiện là URL exact, không chứa PII, và provider handoff đã runtime PASS. Backend patch bảo toàn proof claims qua live Supabase verification; commit `12bce56` đã push lên `origin/master`, còn end-to-end chờ Render rollout được nhận diện và email mới.
+Mobile đã được sửa để nhận PKCE code, token hash và access/refresh token fragment trên đúng route `ainutrition://transfer-device`, kể cả Linking event đến trước khi route mount. Redirect là URL exact, không chứa PII, provider handoff và current-device end-to-end đều runtime PASS. Backend patch bảo toàn proof claims qua live Supabase verification; commit `12bce56` đã push lên `origin/master`.
 
 ## Root cause
 
@@ -37,22 +37,19 @@ Theo Supabase documentation, `redirectTo` phải khớp Redirect URLs allow-list
 | `npm.cmd run typecheck` | PASS |
 | Android restart sau exact-URL patch | JS bundle mới chạy; restore session → backend 409 → Transfer Device đúng identity |
 | Redirect source contract | exact `ainutrition://transfer-device`, không query/email: PASS |
-| Production final sync sau valid callback | `USER_FAILED`: `/auth/sync` trả 409 |
+| Production final sync sau valid callback | `USER_VERIFIED`: initial restored-session attempt 409; callback completion đưa app vào authenticated Home |
 | Backend auth/account/device focused tests | 29/29 PASS |
 | Source delivery + availability | Commit `12bce56` trên `origin/master`; post-push production health HTTP 200 qua Render/Uvicorn, không có deployed revision |
-| Backend production deploy + final transfer | `PENDING_USER_TEST` |
+| Backend production deploy + final transfer | `RUNTIME_VERIFIED`: connected emulator ở Home và có Dashboard backend-loaded |
 
 ## Owner action và retest
 
-1. Chờ/xác nhận Render rollout commit `12bce56` chứa `verify_supabase_token_remotely` mới; không cần migration.
-2. Quay lại Transfer Device và tạo email mới sau deploy để `iat` nằm sau open challenge hiện hành.
-3. Mở email mới trên cùng emulator. Expected: Mupy mở, callback được consume một lần, `/auth/sync` trả 200, old device bị thu hồi và app vào Onboarding/Home.
+Không cần gửi lại email trên thiết bị hiện tại. Nếu cần xác minh thêm security invariant, mở thiết bị cũ và thử một protected action; expected là backend trả `409 device_transfer_required`.
 
 ## Remaining risks
 
-- Backend patch đã push nhưng production không công bố running commit; health 200 chỉ chứng minh availability, chưa chứng minh rollout.
-- Chưa có real-provider proof rằng production token `amr` dùng method `otp`/`email`; code fail closed nếu provider trả method khác.
-- Chưa có UAT xác nhận old device bị thu hồi và current device trở thành active sau deploy.
+- Production không công bố running commit; successful transfer behavior là bằng chứng runtime mạnh hơn health probe nhưng không cung cấp deployment ID.
+- Old-device access chưa được thử độc lập. Source revokes prior active device trong cùng transaction tạo current device; đây là `CODE_CONFIRMED`, chưa phải old-device runtime evidence.
 - `BUG-2026-027` về unexpected password-recovery email là investigation độc lập.
 
 ## Liên kết owner

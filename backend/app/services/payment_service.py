@@ -17,6 +17,11 @@ from app.models.user import User
 
 logger = logging.getLogger(__name__)
 PREMIUM_ENTITLEMENT = "premium"
+DEFAULT_REVENUECAT_PRODUCT_ALIASES: dict[str, tuple[str, ...]] = {
+    "premium_monthly": ("mupy_premium:monthly",),
+    "premium_annual": ("mupy_premium:annual",),
+    "premium_lifetime": ("mupy_premium_lifetime",),
+}
 
 
 def _product_aliases(value: str) -> tuple[str, ...]:
@@ -25,12 +30,21 @@ def _product_aliases(value: str) -> tuple[str, ...]:
 
 def _build_product_plan_mapping() -> dict[str, str]:
     mapping: dict[str, str] = dict(PRODUCT_TO_PLAN)
-    configured_aliases = {
-        "premium_monthly": _product_aliases(settings.REVENUECAT_MONTHLY_PRODUCT_ALIASES),
-        "premium_annual": _product_aliases(settings.REVENUECAT_ANNUAL_PRODUCT_ALIASES),
-        "premium_lifetime": _product_aliases(settings.REVENUECAT_LIFETIME_PRODUCT_ALIASES),
+    aliases_by_plan = {
+        "premium_monthly": (
+            *DEFAULT_REVENUECAT_PRODUCT_ALIASES["premium_monthly"],
+            *_product_aliases(settings.REVENUECAT_MONTHLY_PRODUCT_ALIASES),
+        ),
+        "premium_annual": (
+            *DEFAULT_REVENUECAT_PRODUCT_ALIASES["premium_annual"],
+            *_product_aliases(settings.REVENUECAT_ANNUAL_PRODUCT_ALIASES),
+        ),
+        "premium_lifetime": (
+            *DEFAULT_REVENUECAT_PRODUCT_ALIASES["premium_lifetime"],
+            *_product_aliases(settings.REVENUECAT_LIFETIME_PRODUCT_ALIASES),
+        ),
     }
-    for plan_key, aliases in configured_aliases.items():
+    for plan_key, aliases in aliases_by_plan.items():
         for alias in aliases:
             existing_plan = mapping.get(alias)
             if existing_plan is not None and existing_plan != plan_key:

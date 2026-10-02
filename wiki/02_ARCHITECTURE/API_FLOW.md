@@ -1,5 +1,22 @@
 # API flow
 
+> 2026-10-02 · Status: IN_PROGRESS · Scope: Recipe URL metadata and RevenueCat sync mapping · Source: automated regression, full backend suite 175/175 and mobile suite 79/79; deployment/device UAT pending
+
+## YouTube URL và subscription product contract · 2026-10-02
+
+```text
+YouTube URL → canonical watch page → oEmbed/player/page metadata merge
+→ playability OK: parse như hiện hành
+→ playability lỗi + public title/description: degraded metadata fallback
+→ không có metadata có nghĩa: 422 YOUTUBE_UNAVAILABLE_ERROR
+
+RevenueCat package product.identifier → exact known alias → logical premium plan
+→ priceString hiển thị ở paywall → purchase/restore → backend sync cùng mapping
+→ identifier lạ: fail closed
+```
+
+Hai flow giữ nguyên request/response schema. Fallback YouTube không suy diễn transcript từ thumbnail; mapping RevenueCat không biến package lạ thành gói mặc định.
+
 > 2026-10-01 · Status: IN_PROGRESS · Scope: `/auth/sync` device-transfer completion · Source: Android callback runtime, backend source trace and 29 focused tests; production deploy pending
 
 ## Device-transfer sync contract · 2026-10-01

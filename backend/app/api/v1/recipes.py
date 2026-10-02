@@ -80,6 +80,15 @@ URL_FETCH_HEADERS = {
     "Accept": "text/html,application/xhtml+xml,application/json,text/plain;q=0.9,*/*;q=0.8",
     "Accept-Language": "vi-VN,vi;q=0.9,en;q=0.8",
 }
+YOUTUBE_NON_CONTENT_METADATA = {
+    "youtube",
+    "youtube.com",
+    "private video",
+    "deleted video",
+    "video unavailable",
+    "this video is private",
+    "this video is unavailable",
+}
 
 
 def _user_id_suffix(user_id: str) -> str:
@@ -542,6 +551,52 @@ def extract_youtube_metadata_from_html(html: str, url: str) -> str | None:
     return "\n".join(lines) if lines else None
 
 
+def extract_youtube_metadata_from_page(parser: RecipeHTMLParser, url: str) -> str | None:
+    if not is_youtube_url(url):
+        return None
+
+    title = clean_string(
+        parser.meta.get("og:title")
+        or parser.meta.get("twitter:title")
+        or parser.title
+    )
+    if not title or title.casefold() in YOUTUBE_NON_CONTENT_METADATA:
+        return None
+
+    lines = [f"Tiêu đề YouTube: {title}"]
+    description = clean_string(parser.description)
+    if description:
+        lines.append(f"Mô tả YouTube: {description}")
+    image_url = clean_string(parser.image_url)
+    if image_url:
+        lines.append(f"Ảnh thumbnail: {image_url}")
+    elif video_id := get_youtube_video_id(url):
+        lines.append(f"Ảnh thumbnail: https://img.youtube.com/vi/{video_id}/hqdefault.jpg")
+    return "\n".join(lines)
+
+
+def merge_metadata_blocks(*blocks: str | None) -> str | None:
+    lines: list[str] = []
+    seen: set[str] = set()
+    for block in blocks:
+        for line in (block or "").splitlines():
+            normalized = line.strip()
+            if normalized and normalized not in seen:
+                seen.add(normalized)
+                lines.append(normalized)
+    return "\n".join(lines) if lines else None
+
+
+def has_meaningful_youtube_metadata(metadata: str | None) -> bool:
+    for line in (metadata or "").splitlines():
+        if not line.startswith(("Tiêu đề YouTube:", "Mô tả YouTube:")):
+            continue
+        value = line.partition(":")[2].strip().casefold()
+        if value and value not in YOUTUBE_NON_CONTENT_METADATA:
+            return True
+    return False
+
+
 def get_youtube_playability_error(html: str, url: str) -> str | None:
     if not is_youtube_url(url):
         return None
@@ -798,15 +853,27 @@ async def fetch_url_content(url: str) -> UrlContent:
         final_url, html = await fetch_limited_text(client, fetch_url)
         youtube_metadata = await fetch_youtube_oembed(client, final_url) or await fetch_youtube_oembed(client, url)
 
-    if get_youtube_playability_error(html, final_url):
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=YOUTUBE_UNAVAILABLE_ERROR)
-
     parser = RecipeHTMLParser()
     parser.feed(html)
     structured_recipe = extract_jsonld_recipe(parser)
     html_youtube_metadata = extract_youtube_metadata_from_html(html, final_url) or extract_youtube_metadata_from_html(html, url)
-    if html_youtube_metadata:
-        youtube_metadata = "\n".join(filter(None, [youtube_metadata, html_youtube_metadata]))
+    page_youtube_metadata = (
+        extract_youtube_metadata_from_page(parser, final_url)
+        or extract_youtube_metadata_from_page(parser, url)
+    )
+    youtube_metadata = merge_metadata_blocks(
+        youtube_metadata,
+        html_youtube_metadata,
+        page_youtube_metadata,
+    )
+
+    if playability_error := get_youtube_playability_error(html, final_url):
+        if not has_meaningful_youtube_metadata(youtube_metadata):
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=YOUTUBE_UNAVAILABLE_ERROR)
+        logger.warning(
+            "youtube_playability_degraded_metadata_fallback",
+            extra={"playability_error": truncate_text(playability_error, 120)},
+        )
 
     image_url = parser.image_url
     if structured_recipe:

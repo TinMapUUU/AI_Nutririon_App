@@ -1,5 +1,19 @@
 # User flows
 
+> 2026-10-02 · Status: PENDING_USER_TEST · Scope: quét công thức từ YouTube và tải giá Premium · Source: implemented patch, backend 175/175 and mobile 79/79; signed/deployed runtime pending
+
+## YouTube recipe và Premium price · 2026-10-02
+
+```text
+Dán URL YouTube công khai → backend lấy metadata đáng tin cậy → tạo preview/công thức
+→ video private/deleted hoặc không có title/description: thông báo unavailable có kiểm soát
+
+Mở Paywall → RevenueCat Current Offering → map ba Android product IDs
+→ hiển thị localized priceString → chọn gói → purchase/restore → sync entitlement
+```
+
+UAT phải dùng backend đã deploy cho URL exact và AAB mới cài từ Play test track cho giá/mua/restore; kết quả local hoặc Product Catalog screenshot không thay thế hai bằng chứng này.
+
 > 2026-10-01 · Status: PENDING_USER_TEST · Scope: Google Sign-In trên account đã gắn thiết bị khác · Source: Android runtime trace, current patch and automated regression tests
 
 ## Google Sign-In và chuyển thiết bị · 2026-10-01

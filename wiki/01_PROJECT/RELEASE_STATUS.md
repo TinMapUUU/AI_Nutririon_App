@@ -251,6 +251,6 @@ See [stabilization follow-up](../06_REPORTS/2026-08-26-google-play-closed-testin
 | Backend proof handling | Live Supabase verification is retained; `amr`/`iat` from the same JWT are forwarded only after `sub` matches the provider identity | `AUTOMATED_TESTED` |
 | Source delivery | Commit `12bce56` is pushed to `origin/master`; repository history indicates this branch is the deployment source, but no Render deployment ID is available | `VERIFIED` |
 | Production availability | Post-push `GET https://nutritionhealth.id.vn/health` returned HTTP 200 through Render/Uvicorn; the response does not identify the running commit | `RUNTIME_VERIFIED` (availability only) |
-| Production acceptance | A newly issued transfer email must finish `/auth/sync` with HTTP 200, revoke the prior active device and enter Onboarding/Home | `PENDING_USER_TEST` |
+| Production acceptance | A newly issued email opened Mupy; the initial restored-session sync returned expected challenge `409`, then the app reached authenticated Home with backend-loaded Dashboard data | `RUNTIME_VERIFIED` |
 
-No database migration is required. Local tests do not establish production success; `BUG-2026-029` remains `IN_PROGRESS` until the deployed backend and a new email link complete the end-to-end flow.
+No database migration is required. `BUG-2026-029` is verified for the current-device transfer flow. A separate old-device access attempt was not run; revocation remains code-backed by the same successful transfer transaction rather than independently runtime-observed.

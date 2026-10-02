@@ -20,6 +20,10 @@
         "EXPO_PUBLIC_SUPABASE_URL": "https://oxqmvrwgtkclbmevuzob.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_zMbEn_3PNcm5VbipVWohQg_QzoheDk6",
 
+        "EXPO_PUBLIC_REVENUECAT_MONTHLY_PRODUCT_ALIASES": "mupy_premium:monthly",
+        "EXPO_PUBLIC_REVENUECAT_ANNUAL_PRODUCT_ALIASES": "mupy_premium:annual",
+        "EXPO_PUBLIC_REVENUECAT_LIFETIME_PRODUCT_ALIASES": "mupy_premium_lifetime",
+
         "EXPO_PUBLIC_TERMS_OF_USE_URL": "https://tinmapuuu.github.io/ai-nutrition-legal/terms-of-use.html",
         "EXPO_PUBLIC_PRIVACY_POLICY_URL": "https://tinmapuuu.github.io/ai-nutrition-legal/privacy-policy.html"
       }
@@ -32,6 +36,10 @@
 
         "EXPO_PUBLIC_SUPABASE_URL": "https://oxqmvrwgtkclbmevuzob.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_zMbEn_3PNcm5VbipVWohQg_QzoheDk6",
+
+        "EXPO_PUBLIC_REVENUECAT_MONTHLY_PRODUCT_ALIASES": "mupy_premium:monthly",
+        "EXPO_PUBLIC_REVENUECAT_ANNUAL_PRODUCT_ALIASES": "mupy_premium:annual",
+        "EXPO_PUBLIC_REVENUECAT_LIFETIME_PRODUCT_ALIASES": "mupy_premium_lifetime",
 
         "EXPO_PUBLIC_TERMS_OF_USE_URL": "https://tinmapuuu.github.io/ai-nutrition-legal/terms-of-use.html",
         "EXPO_PUBLIC_PRIVACY_POLICY_URL": "https://tinmapuuu.github.io/ai-nutrition-legal/privacy-policy.html"

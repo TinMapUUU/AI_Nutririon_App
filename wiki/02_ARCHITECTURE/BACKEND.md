@@ -1,5 +1,13 @@
 # Backend
 
+> 2026-10-02 · Status: IN_PROGRESS · Scope: BUG-2026-030 YouTube metadata fallback và BUG-2026-031 RevenueCat product aliases · Source: current patch, live public URL probe and full backend suite 175/175; deploy/UAT pending
+
+## YouTube extraction và RevenueCat mapping · 2026-10-02
+
+`fetch_url_content` giờ hợp nhất oEmbed, `ytInitialPlayerResponse` và metadata Open Graph/Twitter từ watch page. Khi YouTube trả playability lỗi theo egress nhưng trang vẫn có title hoặc description công khai có nghĩa, backend tiếp tục tạo preview; thumbnail đơn lẻ, title generic và video thật sự unavailable vẫn fail closed bằng `YOUTUBE_UNAVAILABLE_ERROR`. Warning chỉ ghi reason/status kỹ thuật, không ghi URL hoặc nội dung trang.
+
+Payment sync nhận thêm ba Android store identifier đã quan sát: `mupy_premium:monthly`, `mupy_premium:annual`, `mupy_premium_lifetime`. Chúng map về ba plan logic hiện hành; ID lạ vẫn bị từ chối. Không đổi API schema, entitlement hay database.
+
 > 2026-10-01 · Status: IN_PROGRESS · Scope: device-transfer proof through live Supabase verification · Source: Android real-email runtime, current backend patch and 29 focused tests; production deploy pending
 
 ## Device-transfer token proof · 2026-10-01

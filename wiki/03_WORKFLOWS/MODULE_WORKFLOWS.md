@@ -1,5 +1,13 @@
 # Module workflows
 
+> 2026-10-02 · Status: IN_PROGRESS · Scope: Recipe URL extraction và Premium price resolution · Source: current patch and complete automated suites; deploy/Play UAT pending
+
+## Recipe URL và subscription modules · 2026-10-02
+
+Recipe URL module chuẩn hóa YouTube URL → tải watch page an toàn → hợp nhất oEmbed/player/OG metadata → chỉ cho phép degraded fallback khi có title/description công khai có nghĩa → đưa metadata vào AI recipe generation. Unavailable thật và metadata rỗng vẫn trả controlled 422.
+
+Subscription module lấy Current Offering → resolve exact store identifier bằng logical/default/configured aliases → chọn package theo plan → hiển thị `priceString` → purchase/restore → backend map cùng identifier. Package lạ hoặc thiếu trong Offering không được tự gán plan.
+
 > 2026-10-01 · Status: PENDING_USER_TEST · Scope: auth sync device-transfer branch · Source: real-email callback runtime, current mobile/backend patches and automated tests; backend deploy pending
 
 ## Google device-transfer module · 2026-10-01
