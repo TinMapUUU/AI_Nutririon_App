@@ -124,15 +124,14 @@ function getBackendEntitlementSnapshot(
   const productId = response.entitled
     ? resolvePremiumProductId(response.subscription?.product_id)
     : null;
-  const entitled = Boolean(response.entitled && response.subscription && productId);
-  const invalidActiveSubscription = response.entitled && !entitled;
+  const entitled = Boolean(response.entitled && response.subscription);
 
   return {
     entitled,
     hasActiveEntitlement: response.entitled,
     planKey: getPremiumPlanKey(productId),
     productId,
-    subscription: invalidActiveSubscription ? null : response.subscription,
+    subscription: response.subscription,
   };
 }
 
@@ -228,7 +227,7 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => {
       ? resolvePremiumProductId(state.backendSubscription?.product_id)
       : null;
     return {
-      entitled: Boolean(state.backendEntitled && productId),
+      entitled: state.backendEntitled,
       hasActiveEntitlement: state.backendEntitled,
       planKey: getPremiumPlanKey(productId),
       productId,

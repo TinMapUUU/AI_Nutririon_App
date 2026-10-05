@@ -1,5 +1,7 @@
 # API flow
 
+> 2026-10-05 · Status: PENDING_USER_TEST · Scope: Entitlement backend ba plan và quét công thức từ direct image URL · Source: mobile 79/79, backend recipe/payment 16/16; production AAB/Render UAT pending
+
 > 2026-10-02 · Status: IN_PROGRESS · Scope: Recipe URL metadata/vision fallback and RevenueCat sync mapping · Source: user production retest, backend 178/178, live thumbnail Vision and mobile 79/79; second deployment/device UAT pending
 
 ## YouTube URL và subscription product contract · 2026-10-02
@@ -17,6 +19,31 @@ RevenueCat package product.identifier → exact known alias → logical premium 
 ```
 
 Hai flow giữ nguyên request/response schema. Vision chỉ nhận diện món từ thumbnail, không suy diễn transcript; mapping RevenueCat không biến package lạ thành gói mặc định.
+
+## Fallback entitlement RevenueCat · 2026-10-05
+
+```text
+Entitlement đang hoạt động trong CustomerInfo/subscriber
+→ ưu tiên entitlement "premium" đã cấu hình
+→ nếu không có entitlement "premium", đối chiếu product ID của entitlement đang hoạt động với SKU/alias Premium đã biết
+→ phân giải plan monthly/annual/lifetime và đồng bộ quota backend
+→ product lạ hoặc không có entitlement hoạt động: không cấp Premium
+```
+
+Tải giá trên paywall vẫn độc lập với xác minh entitlement. Mobile và backend dùng chung hợp đồng product đã biết; chỉ tên entitlement bên ngoài không tự cấp quyền.
+
+## Recipe URL website và ảnh trực tiếp · 2026-10-05
+
+```text
+URL public → xác thực scheme/host và từng redirect, giới hạn response body
+→ Content-Type HTML: đọc JSON-LD/meta/text (YouTube thêm oEmbed/player/thumbnail fallback)
+→ Content-Type image: kiểm chữ ký JPEG/PNG/WebP/GIF → data URL → GPT-4o Vision
+→ private host, response quá lớn, image sai định dạng hoặc URL không truy cập được: controlled 422
+```
+
+## Quyền Premium trên mobile · 2026-10-05
+
+Mobile mở feature theo backend `entitled=true` cùng subscription của user đã đăng nhập; không yêu cầu mobile phải tự map lại SKU trước khi tôn trọng quyền backend. Product mapping vẫn dùng cho plan display/sync; không entitlement thì các feature vẫn khóa.
 
 > 2026-10-01 · Status: IN_PROGRESS · Scope: `/auth/sync` device-transfer completion · Source: Android callback runtime, backend source trace and 29 focused tests; production deploy pending
 

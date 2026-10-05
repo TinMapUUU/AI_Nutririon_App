@@ -10,6 +10,7 @@ import Purchases, {
 } from "react-native-purchases";
 
 import {
+  findPremiumEntitlement,
   resolvePremiumProductId,
   type PremiumProductId,
 } from "@/lib/payments";
@@ -85,15 +86,18 @@ function getRevenueCatApiKey(): string {
 }
 
 export function isRevenueCatEntitled(customerInfo: CustomerInfo | null): boolean {
-  if (!customerInfo) {
-    return false;
-  }
-
-  return Boolean(customerInfo.entitlements.active[REVENUECAT_ENTITLEMENT_ID]?.isActive);
+  return Boolean(getRevenueCatEntitlement(customerInfo)?.isActive);
 }
 
 export function getRevenueCatEntitlement(customerInfo: CustomerInfo | null) {
-  return customerInfo?.entitlements.active[REVENUECAT_ENTITLEMENT_ID] ?? null;
+  if (!customerInfo) {
+    return null;
+  }
+
+  return findPremiumEntitlement(
+    customerInfo.entitlements.active,
+    REVENUECAT_ENTITLEMENT_ID,
+  );
 }
 
 export async function configureRevenueCatForUser(appUserId: string): Promise<CustomerInfo | null> {

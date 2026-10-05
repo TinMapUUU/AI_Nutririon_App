@@ -1,3 +1,4 @@
+import base64
 import json
 
 import pytest
@@ -36,16 +37,18 @@ def youtube_html(
 
 @pytest.mark.asyncio
 async def test_youtube_playability_restriction_uses_public_page_metadata(monkeypatch):
-    async def fake_fetch_limited_text(_client, _url, **_kwargs):
+    async def fake_fetch_limited_response(_client, _url, **_kwargs):
         return (
             f"https://www.youtube.com/watch?v={VIDEO_ID}",
-            youtube_html(status="LOGIN_REQUIRED", title="Public noodle recipe"),
+            youtube_html(status="LOGIN_REQUIRED", title="Public noodle recipe").encode(),
+            "text/html",
+            "utf-8",
         )
 
     async def fake_oembed(_client, _url):
         return None
 
-    monkeypatch.setattr(recipes, "fetch_limited_text", fake_fetch_limited_text)
+    monkeypatch.setattr(recipes, "fetch_limited_response", fake_fetch_limited_response)
     monkeypatch.setattr(recipes, "fetch_youtube_oembed", fake_oembed)
 
     content = await recipes.fetch_url_content(f"https://youtu.be/{VIDEO_ID}")
@@ -58,16 +61,18 @@ async def test_youtube_playability_restriction_uses_public_page_metadata(monkeyp
 
 @pytest.mark.asyncio
 async def test_youtube_playability_restriction_without_metadata_fails_closed(monkeypatch):
-    async def fake_fetch_limited_text(_client, _url, **_kwargs):
+    async def fake_fetch_limited_response(_client, _url, **_kwargs):
         return (
             f"https://www.youtube.com/watch?v={VIDEO_ID}",
-            youtube_html(status="UNPLAYABLE", reason="Video unavailable"),
+            youtube_html(status="UNPLAYABLE", reason="Video unavailable").encode(),
+            "text/html",
+            "utf-8",
         )
 
     async def fake_oembed(_client, _url):
         return None
 
-    monkeypatch.setattr(recipes, "fetch_limited_text", fake_fetch_limited_text)
+    monkeypatch.setattr(recipes, "fetch_limited_response", fake_fetch_limited_response)
     monkeypatch.setattr(recipes, "fetch_youtube_oembed", fake_oembed)
 
     with pytest.raises(HTTPException) as raised:
@@ -100,16 +105,18 @@ def test_youtube_private_or_deleted_sentinel_is_not_meaningful_metadata():
 
 @pytest.mark.asyncio
 async def test_youtube_bot_restriction_uses_thumbnail_vision_fallback(monkeypatch):
-    async def fake_fetch_limited_text(_client, _url, **_kwargs):
+    async def fake_fetch_limited_response(_client, _url, **_kwargs):
         return (
             f"https://www.youtube.com/watch?v={VIDEO_ID}",
-            youtube_html(status="LOGIN_REQUIRED"),
+            youtube_html(status="LOGIN_REQUIRED").encode(),
+            "text/html",
+            "utf-8",
         )
 
     async def fake_oembed(_client, _url):
         return None
 
-    monkeypatch.setattr(recipes, "fetch_limited_text", fake_fetch_limited_text)
+    monkeypatch.setattr(recipes, "fetch_limited_response", fake_fetch_limited_response)
     monkeypatch.setattr(recipes, "fetch_youtube_oembed", fake_oembed)
 
     content = await recipes.fetch_url_content(f"https://youtu.be/{VIDEO_ID}")
@@ -137,3 +144,58 @@ def test_youtube_age_gate_is_not_treated_as_an_egress_bot_restriction():
     assert not recipes.is_youtube_egress_restriction(
         "Sign in to confirm your age"
     )
+
+
+@pytest.mark.asyncio
+async def test_direct_image_url_is_sent_to_vision_as_validated_data_url(monkeypatch):
+    image_bytes = b"\xff\xd8\xff" + b"recipe-image"
+
+    async def fake_fetch_limited_response(_client, url, **_kwargs):
+        return url, image_bytes, "image/jpeg", "utf-8"
+
+    monkeypatch.setattr(recipes, "fetch_limited_response", fake_fetch_limited_response)
+
+    content = await recipes.fetch_url_content("https://images.example/recipe")
+
+    assert content.image_url == "https://images.example/recipe"
+    assert content.vision_image_data_url == (
+        "data:image/jpeg;base64,"
+        + base64.b64encode(image_bytes).decode("ascii")
+    )
+    user_content = recipes.build_url_recipe_user_content("Generate recipe", content)
+    assert isinstance(user_content, list)
+    assert user_content[0]["image_url"]["url"] == content.vision_image_data_url
+
+
+@pytest.mark.asyncio
+async def test_direct_image_url_rejects_unrecognized_image_content(monkeypatch):
+    async def fake_fetch_limited_response(_client, url, **_kwargs):
+        return url, b"<html>not actually an image</html>", "image/jpeg", "utf-8"
+
+    monkeypatch.setattr(recipes, "fetch_limited_response", fake_fetch_limited_response)
+
+    with pytest.raises(HTTPException) as raised:
+        await recipes.fetch_url_content("https://images.example/not-an-image")
+
+    assert raised.value.status_code == 422
+    assert raised.value.detail == recipes.URL_RECIPE_ERROR
+
+
+@pytest.mark.asyncio
+async def test_public_recipe_website_html_still_extracts_page_metadata(monkeypatch):
+    html = (
+        '<html><head><title>Simple Soup</title>'
+        '<meta property="og:description" content="A public recipe page">'
+        "</head><body><p>Boil vegetables and simmer until tender.</p></body></html>"
+    )
+
+    async def fake_fetch_limited_response(_client, url, **_kwargs):
+        return url, html.encode(), "text/html", "utf-8"
+
+    monkeypatch.setattr(recipes, "fetch_limited_response", fake_fetch_limited_response)
+
+    content = await recipes.fetch_url_content("https://recipes.example/soup")
+
+    assert content.title == "Simple Soup"
+    assert content.description == "A public recipe page"
+    assert "Boil vegetables" in content.text

@@ -1,5 +1,7 @@
 # User flows
 
+> 2026-10-05 · Status: PENDING_USER_TEST · Scope: Ba gói Premium có quota 300/60 nhưng feature khóa; recipe YouTube/website/ảnh · Source: user report, code updates và automated tests; chờ AAB/Render UAT
+
 > 2026-10-02 · Status: PENDING_USER_TEST · Scope: quét công thức từ YouTube và tải giá Premium · Source: implemented patch, backend 175/175 and mobile 79/79; signed/deployed runtime pending
 
 ## YouTube recipe và Premium price · 2026-10-02
@@ -13,6 +15,12 @@ Mở Paywall → RevenueCat Current Offering → map ba Android product IDs
 ```
 
 UAT phải dùng backend đã deploy cho URL exact và AAB mới cài từ Play test track cho giá/mua/restore; kết quả local hoặc Product Catalog screenshot không thay thế hai bằng chứng này.
+
+## Premium entitlement và recipe URL · 2026-10-05
+
+Quota và feature gates phải cùng phản ánh entitlement đã xác minh cho tài khoản. Mobile tôn trọng `entitled=true` từ backend entitlement API gắn với user đăng nhập; SKU mapping phân loại plan, không phủ định quyền backend. Test Store không thay thế entitlement Production.
+
+Recipe URL hỗ trợ trang HTML công khai, YouTube fallback hiện có và ảnh trực tiếp JPEG/PNG/WebP/GIF hợp lệ qua Vision; URL vẫn chịu public-host/redirect và kích thước validation. Website yêu cầu đăng nhập hoặc chặn request từ backend có thể không trích xuất được.
 
 > 2026-10-01 · Status: PENDING_USER_TEST · Scope: Google Sign-In trên account đã gắn thiết bị khác · Source: Android runtime trace, current patch and automated regression tests
 
@@ -144,8 +152,8 @@ For the real email flow, capture Metro markers `RECOVERY_NATIVE_HANDOFF` (root/s
 | Cập nhật deadline/profile | Profile | Edit inputs → preview recommendation → Cancel, keep current, or explicitly apply | Keep writes profile only; Apply creates a new active snapshot | Preview/network `422`/failure keeps old goal; duplicate save disabled | Focused backend tests + typecheck; device alert UAT pending |
 | Xem và sửa nhật ký | Dashboard/Diary | Chọn ngày/tháng → load daily totals/calendar → add food, delete log hoặc log recipe | Daily summary refreshes; recipe log uses servings and recipe kcal | Request cancellation ignores stale response; missing food/recipe/log returns `404`; calendar refresh may retry | Food/diary source |
 | Scan và xác nhận món | Scan | Empty camera/library state → reserve quota → AI hero result → choose serving/meal → confirm → saved-success page | `ai_scans` confirmed; food resolved/created; optional `food_logs` row; Diary/scan-again actions available | Unsupported/large image, AI error, invalid quantity/meal, `429` quota; quota UI opens paywall | Layout implemented; authenticated device result UAT pending |
-| Tạo và lưu recipe | Recipes | Generate → review/rename → save → reopen detail → toggle one stable step; locale selects AI name | Persisted metadata survives restart; USER name stays exact; locale refresh chỉ nhận response mới nhất | URL/image/AI `422`, structured quota `429`; fixed Back nằm ngoài vùng cuộn và system Back vẫn đóng modal | Automated parser/API tests; device/restart/Back UAT pending |
-| Subscription lifecycle | Paywall/Profile | Verified free/expired state → purchase; active state → lock packages + manage plan; unknown state → lock + retry; restore giữ luồng riêng | Purchase không tới RevenueCat khi active/unknown; recurring hiển thị renew/expiry; Lifetime không cảnh báo expiry | Provider/backend uncertainty fail closed; switch-plan không hỗ trợ; manage unavailable có safe alert | Owner Test Store observations; local checks PASS; Development Build UAT pending, PAY-01 chưa đóng |
+| Tạo và lưu recipe | Recipes | YouTube/website/direct supported image URL → backend extract metadata/text or validate image → Vision if needed → review/rename → save/reopen | Persisted metadata survives restart; USER name stays exact; locale refresh chỉ nhận response mới nhất | Private/unavailable/invalid image URL hoặc AI `422`, structured quota `429`; system Back vẫn đóng modal | Automated parser/API tests; production URL/device/restart UAT pending |
+| Subscription lifecycle | Paywall/Profile | Trạng thái free/expired đã xác minh → purchase; backend `entitled=true` cho user hiện tại → mở Premium/manage plan; trạng thái backend chưa rõ → khóa + retry; restore giữ luồng riêng | Purchase không tới RevenueCat khi active/unknown; recurring hiển thị renew/expiry; Lifetime không cảnh báo expiry | Giá/package không đủ để mở quyền; backend không entitlement hoặc provider/product state chưa rõ thì fail closed | Test Store và kiểm tra tự động local PASS; AAB Play/production entitlement UAT pending, PAY-01 chưa đóng |
 | Đổi ngôn ngữ | Settings | Update i18n/profile locale → Recipes reload → detail reads cached body or localizes missing VI/EN once | UI, title, ingredients and steps follow locale; localized body persists across reopen | Translation failure keeps original body visible; stale list response cannot overwrite new locale | Backend/mobile tests and Android emulator VI↔EN PASS; user retest pending |
 | Đổi giao diện | Profile → `/settings` | Nhấn bánh răng → root Stack Settings → chọn Sáng/Tối → persist `ai_nutrition.theme` → Back/swipe-back về Profile | Toàn bộ screen dùng semantic token tương ứng; lần mở sau khôi phục lựa chọn | Persist lỗi có safe alert; first-run mặc định Sáng; Settings giữ safe area và native Back | `typecheck`, `i18n:check`, iOS export PASS; device navigation UAT pending |
 

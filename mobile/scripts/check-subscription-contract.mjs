@@ -15,6 +15,7 @@ const transpiledProductModule = ts.transpileModule(productModuleSource, {
 }).outputText;
 const {
   createPremiumProductResolver,
+  findPremiumEntitlement,
   getPremiumPlanKey,
   isBackendPremiumProductAligned,
 } = await import(
@@ -94,6 +95,47 @@ const defaultResolver = createPremiumProductResolver();
 assert.equal(defaultResolver.resolve("mupy_premium:monthly"), "premium_monthly");
 assert.equal(defaultResolver.resolve("mupy_premium:annual"), "premium_annual");
 assert.equal(defaultResolver.resolve("mupy_premium_lifetime"), "premium_lifetime");
+const lifetimeEntitlement = {
+  isActive: true,
+  productIdentifier: "mupy_premium_lifetime",
+};
+const unknownEntitlement = {
+  isActive: true,
+  productIdentifier: "unknown_product",
+};
+assert.equal(
+  findPremiumEntitlement(
+    { lifetime_access: lifetimeEntitlement },
+    "premium",
+  ),
+  lifetimeEntitlement,
+  "A known active lifetime product must work when RevenueCat uses a different entitlement ID.",
+);
+assert.equal(
+  findPremiumEntitlement(
+    {
+      premium: unknownEntitlement,
+      annual_access: { isActive: true, productIdentifier: "mupy_premium:annual" },
+      lifetime_access: lifetimeEntitlement,
+    },
+    "premium",
+  ),
+  unknownEntitlement,
+  "An active but unmapped configured entitlement must stay fail-closed.",
+);
+assert.equal(
+  findPremiumEntitlement({ premium: unknownEntitlement }, "premium"),
+  unknownEntitlement,
+  "Unknown products remain visible as an active but unmapped state.",
+);
+assert.equal(
+  findPremiumEntitlement(
+    { expired: { isActive: false, productIdentifier: "mupy_premium_lifetime" } },
+    "premium",
+  ),
+  null,
+  "Inactive entitlements must not unlock Premium.",
+);
 assert.equal(getPremiumPlanKey("premium_monthly"), "monthly");
 assert.equal(getPremiumPlanKey("premium_annual"), "annual");
 assert.equal(getPremiumPlanKey("premium_lifetime"), "lifetime");
@@ -136,6 +178,16 @@ assert.match(
   storeSource,
   /currentPlanProductId:\s*PremiumProductId\s*\|\s*null/,
   "The subscription store must expose the normalized current product.",
+);
+assert.match(
+  storeSource,
+  /const entitled = Boolean\(response\.entitled && response\.subscription\)/,
+  "The authenticated backend entitlement must grant Premium independently of client SKU aliases.",
+);
+assert.match(
+  storeSource,
+  /entitled:\s*state\.backendEntitled/,
+  "The backend's verified entitlement must remain authoritative after hydration.",
 );
 assert.match(
   storeSource,

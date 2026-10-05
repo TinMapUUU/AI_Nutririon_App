@@ -1,5 +1,7 @@
 # Integrations
 
+> 2026-10-05 · Status: PENDING_USER_TEST · Scope: RevenueCat entitlement, quota backend và quyền Premium UI cho mọi plan · Source: người dùng báo quota 300/60 nhưng màn hình khóa; client sửa theo backend entitlement, chờ AAB mới và account retest
+
 > 2026-10-02 · Status: IN_PROGRESS · Scope: YouTube public metadata/thumbnail degradation and RevenueCat Android catalog mapping · Source: user production failure, live CDN/OpenAI probe and automated regression; redeploy/device UAT pending
 
 ## YouTube và RevenueCat provider boundary · 2026-10-02
@@ -7,6 +9,12 @@
 - YouTube oEmbed/watch page có thể bị chặn theo IP máy chủ dù video công khai. Backend ưu tiên metadata có cấu trúc; riêng reason chống bot mới được chuyển sang thumbnail `i.ytimg.com` dựng từ video ID hợp lệ và phân tích bằng Vision. Private/deleted/unavailable thật không dùng fallback này.
 - RevenueCat Android base-plan identifiers dùng dạng có dấu `:` và được map chính xác sang plan logic ở cả mobile/backend. Alias có default đã kiểm thử và vẫn cho phép mở rộng qua environment variable.
 - Product Catalog không chứng minh Current Offering đã gắn đủ package. Dashboard Offering, Google Play base plan, localized price, purchase, restore và entitlement sync vẫn là provider/runtime gate trước khi đóng bug.
+
+### Định danh entitlement đang hoạt động · 2026-10-05
+
+Mobile và backend chấp nhận entitlement `premium` đã cấu hình hoặc một entitlement RevenueCat đang hoạt động có product identifier phân giải thành SKU/alias Premium đã biết. Cách này xử lý entitlement ID khác nhau mà không cấp quyền dựa trên Offering/giá; product ID chưa map vẫn fail closed. Vẫn cần artifact Play mới và kiểm tra lại bằng tài khoản thật.
+
+RevenueCat Test Store và Google Play Production dùng môi trường/store context riêng; giao dịch Test Store không tự chứng minh entitlement Production. Trong app đã cài, backend `/payments/entitlement` và `/usage/summary` của cùng user cần phản ánh trạng thái Premium. Public direct-image URL hiện được tải an toàn và gửi tới Vision; URL website cần server truy cập được, còn trang chặn bot/login không thể được bảo đảm.
 
 > 2026-10-01 · Status: VERIFIED · Scope: Supabase device-transfer magic-link redirect · Source: Android real-email callback runtime, current mobile source and official Supabase redirect/deep-link documentation
 

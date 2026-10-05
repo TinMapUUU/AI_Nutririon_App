@@ -9,6 +9,7 @@ from app.schemas.payment import PaymentSyncRequest
 from app.services.payment_service import (
     RevenueCatConfigurationError,
     fetch_revenuecat_subscriber,
+    sync_revenuecat_subscriber,
 )
 
 
@@ -60,3 +61,63 @@ def test_unknown_revenuecat_product_is_not_mapped():
         app_user_id="user",
     )
     assert "test_store_unknown" not in str(error)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("product_identifier", "expected_product_id", "is_lifetime"),
+    [
+        ("mupy_premium:monthly", "premium_monthly", False),
+        ("mupy_premium:annual", "premium_annual", False),
+        ("mupy_premium_lifetime", "premium_lifetime", True),
+    ],
+)
+async def test_payment_sync_recognizes_products_under_nonstandard_entitlements(
+    monkeypatch,
+    product_identifier,
+    expected_product_id,
+    is_lifetime,
+):
+    from app.models.subscription import SubscriptionPlan, SubscriptionStatus
+    from app.services import payment_service
+
+    subscription = SimpleNamespace()
+
+    class FakeDatabase:
+        async def flush(self):
+            return None
+
+    async def fetch_subscriber(_app_user_id):
+        return {
+            "subscriber": {
+                "entitlements": {
+                    "premium_access_from_store": {
+                        "product_identifier": product_identifier,
+                        "store": "play_store",
+                        **(
+                            {}
+                            if is_lifetime
+                            else {"expires_date": "2099-01-01T00:00:00Z"}
+                        ),
+                    }
+                }
+            }
+        }
+
+    async def get_subscription(*_args, **_kwargs):
+        return subscription
+
+    async def flush():
+        return None
+
+    monkeypatch.setattr(payment_service, "fetch_revenuecat_subscriber", fetch_subscriber)
+    monkeypatch.setattr(payment_service, "get_or_create_subscription", get_subscription)
+
+    result = await sync_revenuecat_subscriber(FakeDatabase(), "test-user")
+
+    assert result is subscription
+    assert subscription.plan == SubscriptionPlan.PREMIUM
+    assert subscription.status == SubscriptionStatus.ACTIVE
+    assert subscription.product_id == expected_product_id
+    assert subscription.is_lifetime is is_lifetime
+    assert (subscription.expires_at is None) is is_lifetime

@@ -1,3 +1,5 @@
+> 2026-10-05 · Status: PENDING_USER_TEST · Scope: Account Premium quota 300/60 vẫn khóa feature và recipe links không được nhận diện · Source: user clarification, code trace, mobile regression và backend URL/payment tests
+
 # Điều tra lỗi quét YouTube và tải giá RevenueCat
 
 > 2026-10-02 · Record: REVIEW · Scope: BUG-2026-030 YouTube URL extraction và BUG-2026-031 RevenueCat Android entitlement/package mapping · Source: user failures after first deploy/on old artifact, patch v2, live CDN/OpenAI probe and complete automated suites
@@ -82,3 +84,17 @@ Remote EAS environment-name audit trước patch ngày 2026-10-02:
 - [Frontend](../02_ARCHITECTURE/FRONTEND.md)
 - [API flow](../02_ARCHITECTURE/API_FLOW.md)
 - [Test matrix](../04_QUALITY/TEST_MATRIX.md)
+
+## Cập nhật BUG-2026-031 · 2026-10-05
+
+Người dùng xác nhận app hiện quota 300 scan và 60 recipe nhưng vẫn khóa tính năng Premium. Đây là trạng thái quota backend trên account đang đăng nhập; code trước đó còn yêu cầu mobile map lại `product_id` trước khi giữ `entitled=true`, dù backend đã trả entitlement hợp lệ. Giá lấy từ Current Offering không phải tín hiệu quyền. RevenueCat record/store context của người dùng chưa được kiểm tra trực tiếp.
+
+Mobile hiện tôn trọng backend `entitled=true` gắn với subscription của user; SKU vẫn quyết định plan metadata/sync nhưng không phủ định entitlement backend. Backend resolver hỗ trợ Monthly/Annual/Lifetime khi provider dùng entitlement key khác và giữ SKU chưa biết fail closed. Bằng chứng tự động hiện tại: mobile `subscription:check`, `typecheck` PASS, `test:v1` 79/79; backend recipe/payment focused 16/16. AAB mới và account production vẫn cần retest.
+
+Nghiệm thu tiếp theo: build/cài AAB Play mới; thử account Monthly/Annual/Lifetime có entitlement Production, xác nhận Profile, Scan, Recipes, restore và quota khớp; xác nhận account Free vẫn khóa. Test Store chỉ xác minh Test Store context, không thay bằng chứng Play Production.
+
+## Cập nhật BUG-2026-030 · URL website và ảnh trực tiếp · 2026-10-05
+
+Direct image response trước đây bị decode thành text nên không được đưa vào Vision. Backend hiện xác thực Content-Type và magic bytes cho JPEG/PNG/WebP/GIF, áp dụng giới hạn response và public URL/redirect validation hiện có, rồi chuyển ảnh qua data URL tới GPT-4o Vision. Regression bao phủ direct image, ảnh sai định dạng, generic recipe HTML và YouTube fallback. URL cụ thể của người dùng chưa được thử; website yêu cầu login, chặn bot hoặc private URL vẫn có thể không truy cập được và sẽ bị từ chối.
+
+Phát hành cần cả backend Render (payment sync + URL/image parser) lẫn AAB Android mới (mobile Premium gate). Push GitHub/Render đơn thuần chỉ triển khai backend, không cập nhật JavaScript trong binary Play đã phát hành.

@@ -1,5 +1,7 @@
 # Module workflows
 
+> 2026-10-05 · Status: PENDING_USER_TEST · Scope: Quyền Premium UI cho Monthly/Annual/Lifetime và quét công thức bằng URL ảnh · Source: quota người dùng báo 300/60, mobile/backend implementation và focused tests; chờ thiết bị/Render
+
 > 2026-10-02 · Status: IN_PROGRESS · Scope: Recipe URL extraction và Premium price resolution · Source: current patch and complete automated suites; deploy/Play UAT pending
 
 ## Recipe URL và subscription modules · 2026-10-02
@@ -7,6 +9,8 @@
 Recipe URL module chuẩn hóa YouTube URL → tải watch page an toàn → hợp nhất oEmbed/player/OG metadata. Nếu provider trả reason chống bot mà không có metadata, module xác minh video ID 11 ký tự, dựng CDN thumbnail và thêm ảnh vào AI recipe generation; instruction-like text trong ảnh không được tin. Private/deleted/unavailable thật vẫn trả controlled 422.
 
 Subscription module lấy Current Offering → resolve exact store identifier bằng logical/default/configured aliases → chọn package theo plan → hiển thị `priceString` → purchase/restore → backend map cùng identifier. Package lạ hoặc thiếu trong Offering không được tự gán plan.
+
+Khi hydrate subscription state, backend `entitled=true` của tài khoản đăng nhập là quyền UI có thẩm quyền; product mapping quyết định plan metadata/sync, không được làm UI khóa khi backend đã xác minh. Mobile CustomerInfo vẫn nhận entitlement ID tùy cấu hình hoặc entitlement/SKU đã biết; giá hiển thị không thay thế kiểm tra quyền. URL recipe hỗ trợ HTML, fallback thumbnail YouTube và direct image JPEG/PNG/WebP/GIF đưa vào Vision.
 
 > 2026-10-01 · Status: PENDING_USER_TEST · Scope: auth sync device-transfer branch · Source: real-email callback runtime, current mobile/backend patches and automated tests; backend deploy pending
 

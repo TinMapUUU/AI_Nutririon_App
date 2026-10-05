@@ -1,10 +1,18 @@
 # Frontend
 
+> 2026-10-05 · Status: PENDING_USER_TEST · Scope: Đồng bộ cờ Premium UI với entitlement backend đã xác minh · Source: người dùng thấy quota backend 300/60 nhưng UI khóa; mobile contract/typecheck/79 tests PASS, chờ AAB Play mới
+
 > 2026-10-02 · Status: IN_PROGRESS · Scope: BUG-2026-031 Android RevenueCat price resolution · Source: current patch, subscription contract check, TypeScript and mobile suite 79/79; new Play artifact UAT pending
 
 ## RevenueCat Android product aliases · 2026-10-02
 
 Resolver phía mobile nhận cả ID logic và ba ID thật của catalog Android: `mupy_premium:monthly`, `mupy_premium:annual`, `mupy_premium_lifetime`. Alias mặc định được hợp nhất với alias cấu hình qua `EXPO_PUBLIC_REVENUECAT_*_PRODUCT_ALIASES`, nên Current Offering trả đúng package thì paywall đọc `StoreProduct.priceString` như thiết kế. EAS preview/production ghi rõ ba alias không bí mật. UI, purchase/restore handler và unknown-ID fail-closed không đổi; Current Offering và giá thật vẫn phải được xác minh trên AAB mới từ Play.
+
+### Fallback entitlement Premium đang hoạt động · 2026-10-05
+
+Trạng thái thuê bao ưu tiên entitlement RevenueCat đã cấu hình. Nếu entitlement đó không hoạt động/không tồn tại vì provider dùng ID khác, mobile chỉ dùng entitlement đang hoạt động khác khi `productIdentifier` phân giải thành SKU/alias Premium đã biết. Entitlement đã cấu hình nhưng product chưa map vẫn fail closed; chỉ thấy giá/package không đủ để cấp quyền.
+
+Backend `EntitlementResponse.entitled` gắn với subscription của JWT user là nguồn quyền truy cập đã xác minh; client không phủ định quyền đó chỉ vì bản mobile chưa map được `product_id`. SKU mapping vẫn dùng để hiển thị plan và đối chiếu sync. `false`/không có subscription từ backend không mở Premium.
 
 > 2026-10-01 · Status: VERIFIED · Scope: device-transfer email deep-link completion · Source: Android real-email callback runtime, callback parser patch and automated tests; final backend sync tracked separately
 

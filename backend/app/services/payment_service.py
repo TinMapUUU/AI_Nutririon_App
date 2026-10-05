@@ -359,11 +359,31 @@ async def fetch_revenuecat_subscriber(revenuecat_app_user_id: str) -> dict[str, 
     return response.json()
 
 
+def get_premium_entitlement(entitlements: dict[str, Any]) -> dict[str, Any] | None:
+    premium = entitlements.get(PREMIUM_ENTITLEMENT)
+    if isinstance(premium, dict):
+        return premium
+
+    now = datetime.now(timezone.utc)
+    for plan_key in ("premium_lifetime", "premium_annual", "premium_monthly"):
+        for entitlement in entitlements.values():
+            if not isinstance(entitlement, dict):
+                continue
+            product_id = get_product_id(entitlement)
+            expires_at = parse_revenuecat_datetime(
+                entitlement.get("expires_date") or entitlement.get("expires_date_ms")
+            )
+            is_active = expires_at is None or expires_at > now
+            if product_id and PRODUCT_PLAN_MAPPING.get(product_id) == plan_key and is_active:
+                return entitlement
+    return None
+
+
 async def sync_revenuecat_subscriber(db: AsyncSession, revenuecat_app_user_id: str) -> Subscription | None:
     data = await fetch_revenuecat_subscriber(revenuecat_app_user_id)
     subscriber = data.get("subscriber") if isinstance(data.get("subscriber"), dict) else {}
     entitlements = subscriber.get("entitlements") if isinstance(subscriber.get("entitlements"), dict) else {}
-    premium = entitlements.get(PREMIUM_ENTITLEMENT) if isinstance(entitlements.get(PREMIUM_ENTITLEMENT), dict) else None
+    premium = get_premium_entitlement(entitlements)
 
     subscription = await get_or_create_subscription(db, revenuecat_app_user_id, revenuecat_app_user_id)
     if not subscription:

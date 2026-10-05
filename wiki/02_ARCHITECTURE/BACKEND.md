@@ -1,5 +1,7 @@
 # Backend
 
+> 2026-10-05 · Status: PENDING_USER_TEST · Scope: Đồng bộ entitlement cho ba gói và tạo công thức từ URL ảnh · Source: user report, fallback subscriber theo SKU, direct image Vision và focused tests; Render production retest pending
+
 > 2026-10-02 · Status: IN_PROGRESS · Scope: BUG-2026-030 YouTube metadata/thumbnail vision fallback và BUG-2026-031 RevenueCat product aliases · Source: user production retest failure, current patch, live thumbnail/Vision probe and full backend suite 178/178; second deploy/UAT pending
 
 ## YouTube extraction và RevenueCat mapping · 2026-10-02
@@ -7,6 +9,12 @@
 `fetch_url_content` hợp nhất oEmbed, `ytInitialPlayerResponse` và metadata Open Graph/Twitter. Khi trang bị chặn theo egress nhưng còn title/description công khai, backend tiếp tục bằng metadata. Nếu YouTube trả đúng dấu hiệu chống bot và không còn metadata, backend dựng thumbnail CDN từ video ID 11 ký tự rồi gửi ảnh cho GPT-4o Vision; text trong thumbnail được coi là dữ liệu không tin cậy. Private/deleted/unavailable thật, ID sai và lỗi không thuộc chống bot vẫn fail closed bằng `YOUTUBE_UNAVAILABLE_ERROR`. Warning chỉ ghi reason/status kỹ thuật, không ghi URL hoặc nội dung trang.
 
 Payment sync nhận thêm ba Android store identifier đã quan sát: `mupy_premium:monthly`, `mupy_premium:annual`, `mupy_premium_lifetime`. Chúng map về ba plan logic hiện hành; ID lạ vẫn bị từ chối. Không đổi API schema, entitlement hay database.
+
+### Fallback entitlement RevenueCat đang hoạt động · 2026-10-05
+
+`POST /payments/sync` ưu tiên entitlement logic `premium` đã cấu hình. Nếu không có, hệ thống có thể phân giải entitlement khác có product identifier đã map tới SKU Premium được hỗ trợ; plan, cờ lifetime và quy tắc hết hạn đã map vẫn là nguồn quyết định. Product lạ tiếp tục fail closed; giá thanh toán không phải bằng chứng cấp quyền.
+
+URL công khai trả ảnh JPEG/PNG/WebP/GIF được xác thực chữ ký nội dung và giới hạn kích thước trước khi chuyển ảnh qua data URL cho Vision. Redirect vẫn được validate lại như URL public; unsupported image hoặc private/unavailable URL bị từ chối. Trang HTML thường tiếp tục trích structured recipe, metadata và text.
 
 > 2026-10-01 · Status: IN_PROGRESS · Scope: device-transfer proof through live Supabase verification · Source: Android real-email runtime, current backend patch and 29 focused tests; production deploy pending
 

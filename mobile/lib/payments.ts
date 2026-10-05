@@ -3,6 +3,7 @@ import * as WebBrowser from "expo-web-browser";
 import type { PremiumProductId } from "@/lib/subscriptionProducts";
 
 export {
+  findPremiumEntitlement,
   getConfiguredProductIdentifiers,
   getPremiumPlanKey,
   isBackendPremiumProductAligned,

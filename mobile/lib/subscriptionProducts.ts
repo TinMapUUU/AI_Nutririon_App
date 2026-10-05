@@ -9,11 +9,22 @@ export type PremiumProductAliasConfig = Partial<
   Record<PremiumProductId, string | readonly string[] | null | undefined>
 >;
 
+export type RevenueCatPremiumEntitlement = {
+  isActive: boolean;
+  productIdentifier: string;
+};
+
 export const PREMIUM_PRODUCT_IDS = [
   "premium_monthly",
   "premium_annual",
   "premium_lifetime",
 ] as const satisfies readonly PremiumProductId[];
+
+const PREMIUM_ENTITLEMENT_PRODUCT_PRIORITY: readonly PremiumProductId[] = [
+  "premium_lifetime",
+  "premium_annual",
+  "premium_monthly",
+];
 
 const DEFAULT_PRODUCT_ALIASES: Record<PremiumProductId, readonly string[]> = {
   premium_monthly: ["mupy_premium:monthly"],
@@ -93,6 +104,27 @@ export function resolvePremiumProductId(
   identifier: string | null | undefined,
 ): PremiumProductId | null {
   return configuredResolver.resolve(identifier);
+}
+
+export function findPremiumEntitlement<T extends RevenueCatPremiumEntitlement>(
+  activeEntitlements: Record<string, T>,
+  preferredEntitlementId: string,
+): T | null {
+  const preferredEntitlement = activeEntitlements[preferredEntitlementId];
+  if (preferredEntitlement?.isActive) {
+    return preferredEntitlement;
+  }
+
+  const mappedActiveEntitlement = PREMIUM_ENTITLEMENT_PRODUCT_PRIORITY
+    .map((productId) =>
+      Object.values(activeEntitlements).find(
+        (entitlement) =>
+          entitlement.isActive &&
+          resolvePremiumProductId(entitlement.productIdentifier) === productId,
+      ),
+    )
+    .find((entitlement) => entitlement !== undefined);
+  return mappedActiveEntitlement ?? null;
 }
 
 export function getConfiguredProductIdentifiers(

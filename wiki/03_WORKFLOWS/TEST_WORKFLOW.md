@@ -1,6 +1,16 @@
 # Test workflow
 
+> 2026-10-05 · Status: PENDING_USER_TEST · Scope: Regression entitlement ba plan, website recipe và direct image URL · Source: mobile gate/typecheck/79 tests, backend recipe/payment 16 tests; chờ AAB/Render UAT
+
 > 2026-10-01 · Status: PENDING_USER_TEST · Scope: Google OAuth device-transfer regression and Android retest · Source: real-email callback runtime, current mobile/backend patches and executed local checks; backend deploy pending
+
+## Kiểm tra entitlement Premium RevenueCat và recipe URL · 2026-10-05
+
+- Mobile: trong `mobile/`, chạy `npm.cmd run subscription:check`, `npm.cmd run typecheck` và `npm.cmd run test:v1`; kết quả hiện tại PASS, PASS và 79/79.
+- Backend: trong `backend/`, chạy `python -m pytest tests/test_recipe_urls.py tests/test_payments.py -q`; focused hiện tại 16/16.
+- Play UAT: cài AAB mới, kiểm tra lần lượt Monthly/Annual/Lifetime có entitlement Production, xác nhận Profile, Scan, Recipes, restore và usage/quota khớp; xác nhận account Free vẫn khóa.
+- Sau Render deploy, thử YouTube public, website recipe HTML và direct JPEG/PNG/WebP/GIF URL; xác nhận private/unavailable URL và ảnh sai/oversize vẫn bị từ chối an toàn.
+- RevenueCat Test Store không thay bằng chứng entitlement Play Production. Không đóng BUG-2026-030/031 trước khi retest URL/account/thiết bị thành công.
 
 ## Google device-transfer verification · 2026-10-01
 

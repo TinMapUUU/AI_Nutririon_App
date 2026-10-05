@@ -1,5 +1,17 @@
 # Test matrix
 
+> 2026-10-05 · Status: PENDING_USER_TEST · Scope: BUG-2026-030 recipe URLs and BUG-2026-031 Premium UI access for all plans · Source: focused automated regressions; AAB/Render user acceptance pending
+
+## Đối chiếu entitlement RevenueCat đang hoạt động · 2026-10-05
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| Monthly/Annual/Lifetime SKU đã biết dưới entitlement ID khác `premium` | Backend sync map đúng plan; backend `entitled=true` mở Premium UI dù client chưa map product ID | `subscription:check`, `tests/test_payments.py` | `AUTOMATED_TESTED`: mobile contract PASS; backend payment/URL 16/16 PASS |
+| Product đang hoạt động nhưng chưa map | Không cấp Premium; giữ trạng thái chưa rõ để retry/chẩn đoán | `subscription:check`, backend product mapping checks | `AUTOMATED_TESTED`: PASS |
+| Quota 300 scan/60 recipe nhưng feature gate bị khóa | Authenticated backend entitlement mở Premium gates; scan/recipe display khớp | Mobile subscription contract + backend entitlement flow | `AUTOMATED_TESTED`: PASS; AAB/device UAT pending |
+| Direct URL ảnh JPEG/PNG/WebP/GIF | Validate URL/redirect, xác thực nội dung, đưa data URL vào GPT-4o Vision | `tests/test_recipe_urls.py` | `AUTOMATED_TESTED`: PASS |
+| Website recipe HTML và YouTube fallback | Trích metadata/text; YouTube fallback vẫn dùng thumbnail Vision khi cần | `tests/test_recipe_urls.py` | `AUTOMATED_TESTED`: PASS; production URL UAT pending |
+
 ## YouTube extraction và RevenueCat aliases · 2026-10-02
 
 > 2026-10-02 · Status: IN_PROGRESS · Scope: BUG-2026-030/031 implementation verification · Source: user production retest failure, focused regressions, full suites and live thumbnail Vision; redeploy/device UAT pending
