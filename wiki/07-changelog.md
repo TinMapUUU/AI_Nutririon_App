@@ -1,5 +1,9 @@
 # Changelog
 
+> 2026-10-09 · Status: FIXED · Scope: BUG-2026-032 App icon Android không hiển thị sau khi cài từ Google Play · Source: user report, missing icon assets and config in app.json and native mipmap resources
+
+- 2026-10-09 — Sửa lỗi `BUG-2026-032`: App icon không hiển thị sau khi cài ứng dụng từ Google Play Store. Đã bổ sung logo PNG 1024x1024 (`mobile/assets/icon.png`), foreground adaptive icon (`mobile/assets/adaptive-icon.png`), cấu hình `icon` và `android.adaptiveIcon` trong `mobile/app.json`, đồng thời sinh đầy đủ các tài nguyên mipmap native (`ic_launcher`, `ic_launcher_round`, `ic_launcher_foreground` ở các mức mdpi-xxxhdpi) và `mipmap-anydpi-v26` XMLs cho Android 8.0+. Script kiểm tra tự động Python PASSED.
+
 > 2026-09-19 · Status: PENDING_USER_TEST · Scope: BUG-2026-026 responsive UI, safe area và Premium paywall · Source: current mobile patch, 75 tests, quality gates and Android bundle export
 
 - 2026-09-19 — Chuẩn hóa safe area ở Auth/Tabs navigation group, bổ sung semantic typography/line-height, cho Dashboard wrap/co layout theo width và font scale, đưa CTA/legal của Paywall vào vùng cuộn và thêm regression contract. TypeScript, 75/75 mobile tests, i18n/theme/quota/subscription gates và Android bundle export PASS; native Gradle bị JVM daemon môi trường crash, device matrix còn pending. RevenueCat/product IDs/purchase logic không đổi. [Report](06_REPORTS/2026-09-19-responsive-ui-typography-fix.md).
