@@ -1,5 +1,13 @@
 # Changelog
 
+> 2026-10-10 · Status: FIXED · Scope: BUG-2026-033 Sửa lỗi quyền Camera và Thư viện ảnh trên Android trong AI Scan · Source: user report, ảnh thực tế app hiện pop-up "Cần quyền truy cập" dù Cài đặt đã cấp Camera
+
+- 2026-10-10 — Sửa lỗi `BUG-2026-033`: Camera và Thư viện ảnh bị chặn trên Android. Sửa logic `requestPermission` trong `mobile/app/(tabs)/scan.tsx` để luôn kiểm tra trạng thái hiện tại qua `getCameraPermissionsAsync()` trước (tránh gọi request thừa khiến OS OEM như Vivo từ chối), bỏ chặn PhotoPicker trên Android (không cần quyền storage runtime), thêm fallback mở camera an toàn không phụ thuộc crop activity nếu thiết bị không hỗ trợ, và khai báo intent `android.media.action.IMAGE_CAPTURE` trong `<queries>` của `AndroidManifest.xml` cho Android 11+ Package Visibility.
+
+> 2026-10-10 · Status: IMPLEMENTED · Scope: AD-MOB-FREE-01 Tích hợp Google Mobile Ads cho tài khoản Free · Source: user request, mobile AdMob integration with UX/privacy guards
+
+- 2026-10-10 — Tích hợp Google Mobile Ads (`react-native-google-mobile-ads`) cho tài khoản Free: Banner Ads adaptive có khung giữ chỗ chống layout shift tại Home (dưới Overview) và Diary (giữa meal list và summary, cách xa nút bấm); Interstitial Ads có hook `useInterstitialAd` preload ngầm, kích hoạt sau khi lưu scan thành công và tại điểm chuyển tiếp khi bấm "Về nhật ký", miễn 3 lượt scan đầu (Grace Period), Frequency Capping 5 phút / tối đa 3 lần mỗi ngày theo giờ UTC+7 và chỉ ghi nhận cap khi `AdEventType.OPENED`; khởi tạo MobileAds với kiểm tra độ tuổi < 18 (COPPA/child-directed); ẩn hoàn toàn ads khi `isPremium` hoặc `backendEntitled`. TypeScript check, 79/79 mobile unit tests, i18n/theme/subscription/quota checks PASS.
+
 > 2026-10-09 · Status: FIXED · Scope: BUG-2026-032 App icon Android không hiển thị sau khi cài từ Google Play · Source: user report, missing icon assets and config in app.json and native mipmap resources
 
 - 2026-10-09 — Sửa lỗi `BUG-2026-032`: App icon không hiển thị sau khi cài ứng dụng từ Google Play Store. Đã bổ sung logo PNG 1024x1024 (`mobile/assets/icon.png`), foreground adaptive icon (`mobile/assets/adaptive-icon.png`), cấu hình `icon` và `android.adaptiveIcon` trong `mobile/app.json`, đồng thời sinh đầy đủ các tài nguyên mipmap native (`ic_launcher`, `ic_launcher_round`, `ic_launcher_foreground` ở các mức mdpi-xxxhdpi) và `mipmap-anydpi-v26` XMLs cho Android 8.0+. Script kiểm tra tự động Python PASSED.

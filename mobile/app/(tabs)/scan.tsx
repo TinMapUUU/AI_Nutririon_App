@@ -4,6 +4,7 @@ import {
   Alert,
   FlatList,
   Image,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -21,6 +22,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/ui/Button";
 import { colors, radius, spacing, typography } from "@/constants/theme";
+import { useInterstitialAd } from "@/hooks/useInterstitialAd";
 import { getApiFailureKind, getApiErrorMessage } from "@/lib/api";
 import { getAIQuotaExhaustedDetail } from "@/lib/quota";
 import { formatDateInput, useFoodStore } from "@/stores/foodStore";
@@ -135,6 +137,7 @@ export default function ScanScreen() {
   const language = (i18n.resolvedLanguage ?? i18n.language).slice(0, 2);
   const { scanImages, confirmScans, isLoading, clearError } = useFoodStore();
   const { summary, refreshUsage } = useUsageStore();
+  const { showAdIfReady, registerSuccessfulScan } = useInterstitialAd();
   const [queue, setQueue] = useState<ImagePickerAsset[]>([]);
   const [results, setResults] = useState<BatchResult[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -167,13 +170,68 @@ export default function ScanScreen() {
   }, [activeIndex, visibleResults.length]);
 
   async function requestPermission(source: "camera" | "library"): Promise<boolean> {
-    const permission = source === "camera"
-      ? await ImagePicker.requestCameraPermissionsAsync()
-      : await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      Alert.alert(t("diary:scan.alerts.permissionTitle"), t("diary:scan.alerts.permissionMessage"));
+    if (source === "camera") {
+      try {
+        const current = await ImagePicker.getCameraPermissionsAsync();
+        if (current.granted) {
+          return true;
+        }
+      } catch {}
+
+      try {
+        const requested = await ImagePicker.requestCameraPermissionsAsync();
+        if (requested.granted) {
+          return true;
+        }
+      } catch {}
+
+      try {
+        const recheck = await ImagePicker.getCameraPermissionsAsync();
+        if (recheck.granted) {
+          return true;
+        }
+      } catch {}
+
+      Alert.alert(
+        t("diary:scan.alerts.permissionTitle"),
+        textFor(
+          language,
+          "Hãy cấp quyền Camera cho Mupy trong Cài đặt ứng dụng để chụp ảnh bữa ăn.",
+          "Please allow Camera permission for Mupy in app settings to take food photos."
+        )
+      );
       return false;
     }
+
+    if (source === "library") {
+      // Photo picker trên Android không cần quyền storage runtime
+      if (Platform.OS === "android") {
+        return true;
+      }
+      try {
+        const current = await ImagePicker.getMediaLibraryPermissionsAsync();
+        if (current.granted) {
+          return true;
+        }
+        const requested = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (requested.granted) {
+          return true;
+        }
+      } catch {
+        return true;
+      }
+
+      Alert.alert(
+        t("diary:scan.alerts.permissionTitle"),
+        textFor(
+          language,
+          "Hãy cấp quyền Thư viện ảnh cho Mupy trong Cài đặt để chọn ảnh bữa ăn.",
+          "Please allow photo access for Mupy in app settings to pick food photos."
+        )
+      );
+      return false;
+    }
+
     return true;
   }
 
@@ -184,14 +242,22 @@ export default function ScanScreen() {
     }
     try {
       if (!(await requestPermission(source))) return;
-      const picked = source === "camera"
-        ? await ImagePicker.launchCameraAsync({ allowsEditing: true, aspect: [4, 3], quality: 0.85 })
-        : await ImagePicker.launchImageLibraryAsync({
-            allowsMultipleSelection: true,
-            selectionLimit: MAX_BATCH_SIZE - queue.length,
-            mediaTypes: ImagePicker.MediaTypeOptions.Images,
-            quality: 0.85,
-          });
+      let picked: ImagePicker.ImagePickerResult;
+      if (source === "camera") {
+        try {
+          picked = await ImagePicker.launchCameraAsync({ allowsEditing: true, aspect: [4, 3], quality: 0.85 });
+        } catch {
+          // Fallback mở camera không qua crop activity nếu thiết bị không hỗ trợ
+          picked = await ImagePicker.launchCameraAsync({ quality: 0.85 });
+        }
+      } else {
+        picked = await ImagePicker.launchImageLibraryAsync({
+          allowsMultipleSelection: true,
+          selectionLimit: MAX_BATCH_SIZE - queue.length,
+          mediaTypes: ImagePicker.MediaTypeOptions.Images,
+          quality: 0.85,
+        });
+      }
       if (picked.canceled) return;
       setScreenError(null);
       setQueue((current) => {
@@ -303,12 +369,23 @@ export default function ScanScreen() {
       if (failures.length) {
         setScreenError(textFor(language, `Đã lưu ${savedIds.size} món; ${failures.length} món lỗi và chưa được đánh dấu đã lưu.`, `Saved ${savedIds.size}; ${failures.length} failed and remain unsaved.`));
       } else {
+        // Ghi nhận lượt lưu thành công (cho Grace Period counting)
+        await registerSuccessfulScan();
+        
         Alert.alert(
           textFor(language, "Lưu thành công", "Saved successfully"),
           textFor(language, `${savedIds.size} món đã được thêm vào nhật ký.`, `${savedIds.size} items were added to your diary.`),
           [
             { text: textFor(language, "Ở lại", "Stay"), style: "cancel" },
-            { text: textFor(language, "Về nhật ký", "Go to diary"), onPress: () => router.push("/(tabs)/diary") },
+            {
+              text: textFor(language, "Về nhật ký", "Go to diary"),
+              onPress: async () => {
+                // Điểm chuyển tiếp tự nhiên: user đã xem kết quả, đã xác nhận lưu,
+                // giờ mới hiện Interstitial (nếu đủ điều kiện cap)
+                await showAdIfReady();
+                router.push("/(tabs)/diary");
+              },
+            },
           ],
         );
       }

@@ -26,6 +26,7 @@ import { getApiErrorMessage } from "@/lib/api";
 import { getRecipeDisplayName } from "@/lib/recipe";
 import { useFoodStore } from "@/stores/foodStore";
 import { useSubscriptionStore } from "@/stores/subscriptionStore";
+import { AdBanner } from "@/components/AdBanner";
 import type { FoodLogResponse, FoodSearchResult, MealType, MicronutrientAmounts } from "@/types/api";
 
 type SheetMode = "search" | "manual";
@@ -732,6 +733,9 @@ export default function DiaryScreen() {
             );
           })}
         </View>
+
+        {/* Ad Banner - giữa meal list và summary, cách xa nút "+ Thêm món" */}
+        <AdBanner />
 
         <Card style={styles.summaryCard}>
           <Pressable accessibilityRole="button" onPress={() => setIsSummaryExpanded((value) => !value)} style={styles.summaryHeader}>

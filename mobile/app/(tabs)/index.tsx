@@ -31,6 +31,7 @@ import { getRecipeDisplayName } from "@/lib/recipe";
 import { useAuthStore } from "@/stores/authStore";
 import { useFoodStore } from "@/stores/foodStore";
 import { useSubscriptionStore } from "@/stores/subscriptionStore";
+import { AdBanner } from "@/components/AdBanner";
 import type { CoachInsight, FoodLogResponse, UserProfile } from "@/types/api";
 
 export default function DashboardScreen() {
@@ -231,6 +232,9 @@ export default function DashboardScreen() {
             </>
           )}
         </Card>
+
+        {/* Ad Banner - đặt sau overview, cách xa Quick Actions */}
+        <AdBanner />
 
         <View style={styles.actionStack}>
           <View style={[styles.actionRow, useCompactActions ? styles.actionRowCompact : null]}>

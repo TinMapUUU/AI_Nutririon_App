@@ -1,5 +1,7 @@
 # Bug và Success
 
+> 2026-10-10 · Status: FIXED · Scope: BUG-2026-033 Lỗi quyền truy cập Camera/Thư viện ảnh trên Android trong AI Scan · Source: user report, popup "Cần quyền truy cập" dù trong Cài đặt đã cấp quyền Camera; đã sửa kiểm tra getCameraPermissionsAsync trước, bỏ chặn PhotoPicker Android, bổ sung intent IMAGE_CAPTURE trong queries của AndroidManifest.xml và fallback camera
+
 > 2026-10-09 · Status: FIXED · Scope: BUG-2026-032 App icon Android không hiển thị sau khi cài từ Google Play · Source: user report, thiếu icon config trong app.json và mipmap assets native; đã bổ sung icon.png, adaptive-icon.png, app.json icon/adaptiveIcon config và mipmap-anydpi-v26 XMLs
 
 > 2026-10-05 · Status: PENDING_USER_TEST · Scope: BUG-2026-031 Monthly/Annual/Lifetime có quota Premium 300/60 nhưng tính năng vẫn bị khóa · Source: người dùng xác nhận số quota ở app; đã sửa mobile tin entitlement backend đã xác minh và bổ sung regression cho cả ba plan, chờ AAB mới/UAT
