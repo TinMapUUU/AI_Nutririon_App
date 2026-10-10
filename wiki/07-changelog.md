@@ -1,8 +1,8 @@
 # Changelog
 
-> 2026-10-10 · Status: FIXED · Scope: EAS Build Android Gradle config cho react-native-google-mobile-ads · Source: EAS build failure on versionCode 22
+> 2026-10-10 · Status: FIXED · Scope: EAS Build Android Gradle config & Kotlin compatibility cho react-native-google-mobile-ads · Source: EAS build failure on versionCode 22 & 23
 
-- 2026-10-10 — Sửa lỗi cấu hình Gradle trong `react-native-google-mobile-ads`: Bổ sung key `react-native-google-mobile-ads` ở root của `mobile/app.json` và fallback `ext.googleMobileAdsJson = false` trong `mobile/android/build.gradle` để khắc phục lỗi MissingPropertyException `googleMobileAdsJson` do typo trong file `app-json.gradle` của thư viện.
+- 2026-10-10 — Sửa lỗi cấu hình Gradle và Kotlin trong `react-native-google-mobile-ads`: Bổ sung key `react-native-google-mobile-ads` ở root của `mobile/app.json` và fallback `ext.googleMobileAdsJson = false` trong `mobile/android/build.gradle`; hạ phiên bản từ 17.2.0 (vốn yêu cầu React Native >=0.86 và gây lỗi Kotlin compile `Argument type mismatch: actual type is 'String?', but 'String' was expected` do `ReadableMap.getString()` nullable) về 16.5.0 tương thích chuẩn với React Native 0.81.5 của Expo SDK 54. Typecheck và 79/79 tests PASS.
 
 > 2026-10-10 · Status: FIXED · Scope: BUG-2026-033 Sửa lỗi quyền Camera và Thư viện ảnh trên Android trong AI Scan · Source: user report, ảnh thực tế app hiện pop-up "Cần quyền truy cập" dù Cài đặt đã cấp Camera
 
