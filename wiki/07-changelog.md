@@ -1,7 +1,7 @@
 # Changelog
 
 > 2026-10-10 · Status: FIXED · Scope: Closed Testing build stabilization & Native AdMob Rollback (BUG-2026-033 preserved) · Source: EAS build Kotlin 2.3.0 metadata mismatch in Closed Testing
-- 2026-10-10 — Tối ưu và dọn dẹp môi trường Thử nghiệm khép kín (Google Play Closed Testing): Gỡ bỏ triệt để thư viện native `react-native-google-mobile-ads` để loại bỏ xung đột binary metadata Kotlin (2.3.0 vs 2.1.20) và build Gradle crash; thay thế `AdBanner` và `useInterstitialAd` bằng JS stubs an toàn không tải SDK native trong giai đoạn thử nghiệm kín; bảo toàn nguyên vẹn bản sửa `BUG-2026-033` (quyền Camera, Photo Picker, fallback activity và intent `IMAGE_CAPTURE` trong `AndroidManifest.xml`). Mobile typecheck (`tsc --noEmit`) và 79/79 unit tests (`test:v1`) PASS.
+- 2026-10-10 — Tối ưu và dọn dẹp môi trường Thử nghiệm khép kín (Google Play Closed Testing): Gỡ bỏ triệt để thư viện native `react-native-google-mobile-ads` để loại bỏ xung đột binary metadata Kotlin (2.3.0 vs 2.1.20) và build Gradle crash; thay thế `AdBanner` và `useInterstitialAd` bằng JS stubs an toàn không tải SDK native trong giai đoạn thử nghiệm kín; bảo toàn nguyên vẹn bản sửa `BUG-2026-033` (quyền Camera, Photo Picker, fallback activity và intent `IMAGE_CAPTURE` trong `AndroidManifest.xml`). Mobile typecheck (`tsc --noEmit`) và 79/79 unit tests (`test:v1`) PASS. EAS Production Build (Build ID `32d2d373-eb23-48a6-8bae-e480ae37a5b5`) hoàn tất thành công, sinh bản AAB versionCode 26 sẵn sàng nộp Google Play Console.
 
 > 2026-10-10 · Status: FIXED · Scope: BUG-2026-033 Sửa lỗi quyền Camera và Thư viện ảnh trên Android trong AI Scan · Source: user report, ảnh thực tế app hiện pop-up "Cần quyền truy cập" dù Cài đặt đã cấp Camera
 
