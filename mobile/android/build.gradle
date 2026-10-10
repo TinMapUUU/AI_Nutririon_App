@@ -20,5 +20,9 @@ allprojects {
   }
 }
 
+ext {
+  googleMobileAdsJson = false
+}
+
 apply plugin: "expo-root-project"
 apply plugin: "com.facebook.react.rootproject"

@@ -1,5 +1,9 @@
 # Changelog
 
+> 2026-10-10 · Status: FIXED · Scope: EAS Build Android Gradle config cho react-native-google-mobile-ads · Source: EAS build failure on versionCode 22
+
+- 2026-10-10 — Sửa lỗi cấu hình Gradle trong `react-native-google-mobile-ads`: Bổ sung key `react-native-google-mobile-ads` ở root của `mobile/app.json` và fallback `ext.googleMobileAdsJson = false` trong `mobile/android/build.gradle` để khắc phục lỗi MissingPropertyException `googleMobileAdsJson` do typo trong file `app-json.gradle` của thư viện.
+
 > 2026-10-10 · Status: FIXED · Scope: BUG-2026-033 Sửa lỗi quyền Camera và Thư viện ảnh trên Android trong AI Scan · Source: user report, ảnh thực tế app hiện pop-up "Cần quyền truy cập" dù Cài đặt đã cấp Camera
 
 - 2026-10-10 — Sửa lỗi `BUG-2026-033`: Camera và Thư viện ảnh bị chặn trên Android. Sửa logic `requestPermission` trong `mobile/app/(tabs)/scan.tsx` để luôn kiểm tra trạng thái hiện tại qua `getCameraPermissionsAsync()` trước (tránh gọi request thừa khiến OS OEM như Vivo từ chối), bỏ chặn PhotoPicker trên Android (không cần quyền storage runtime), thêm fallback mở camera an toàn không phụ thuộc crop activity nếu thiết bị không hỗ trợ, và khai báo intent `android.media.action.IMAGE_CAPTURE` trong `<queries>` của `AndroidManifest.xml` cho Android 11+ Package Visibility.

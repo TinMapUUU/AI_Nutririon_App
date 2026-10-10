@@ -56,5 +56,9 @@
         "projectId": "b9be0965-ff15-4ca1-9ab0-7b807bbed3b8"
       }
     }
+  },
+  "react-native-google-mobile-ads": {
+    "android_app_id": "ca-app-pub-3940256099942544~3347511713",
+    "ios_app_id": "ca-app-pub-3940256099942544~1458002511"
   }
 }
