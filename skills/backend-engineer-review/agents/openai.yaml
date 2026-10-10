@@ -1,0 +1,4 @@
+interface:
+  display_name: "Backend Engineer Review"
+  short_description: "Review and verify backend changes safely"
+  default_prompt: "Use $backend-engineer-review to review this backend change and return an evidence-based verdict."

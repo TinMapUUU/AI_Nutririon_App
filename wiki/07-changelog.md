@@ -1,8 +1,7 @@
 # Changelog
 
-> 2026-10-10 · Status: FIXED · Scope: EAS Build Android Gradle config & Kotlin compatibility cho react-native-google-mobile-ads · Source: EAS build failure on versionCode 22, 23 & 24
-
-- 2026-10-10 — Sửa lỗi cấu hình Gradle và Kotlin trong `react-native-google-mobile-ads`: Bổ sung key `react-native-google-mobile-ads` ở root của `mobile/app.json` và fallback `ext.googleMobileAdsJson = false` trong `mobile/android/build.gradle`; hạ phiên bản thư viện về 16.5.0 tương thích React Native 0.81.5 của Expo SDK 54; thêm cờ `-Xskip-metadata-version-check` cho `tasks.withType(KotlinCompile)` trong `allprojects` của `mobile/android/build.gradle` để bỏ qua kiểm tra phiên bản binary metadata Kotlin 2.3.0 do dependency `play-services-ads:25.4.0` sinh ra. Typecheck và 79/79 tests PASS.
+> 2026-10-10 · Status: FIXED · Scope: Closed Testing build stabilization & Native AdMob Rollback (BUG-2026-033 preserved) · Source: EAS build Kotlin 2.3.0 metadata mismatch in Closed Testing
+- 2026-10-10 — Tối ưu và dọn dẹp môi trường Thử nghiệm khép kín (Google Play Closed Testing): Gỡ bỏ triệt để thư viện native `react-native-google-mobile-ads` để loại bỏ xung đột binary metadata Kotlin (2.3.0 vs 2.1.20) và build Gradle crash; thay thế `AdBanner` và `useInterstitialAd` bằng JS stubs an toàn không tải SDK native trong giai đoạn thử nghiệm kín; bảo toàn nguyên vẹn bản sửa `BUG-2026-033` (quyền Camera, Photo Picker, fallback activity và intent `IMAGE_CAPTURE` trong `AndroidManifest.xml`). Mobile typecheck (`tsc --noEmit`) và 79/79 unit tests (`test:v1`) PASS.
 
 > 2026-10-10 · Status: FIXED · Scope: BUG-2026-033 Sửa lỗi quyền Camera và Thư viện ảnh trên Android trong AI Scan · Source: user report, ảnh thực tế app hiện pop-up "Cần quyền truy cập" dù Cài đặt đã cấp Camera
 

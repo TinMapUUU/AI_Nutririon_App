@@ -1,0 +1,7 @@
+interface:
+  display_name: "Application Security Review"
+  short_description: "Evidence-based application security reviews"
+  default_prompt: "Use $application-security-review to scope and perform an evidence-based security review of this application."
+
+policy:
+  allow_implicit_invocation: false

@@ -18,7 +18,6 @@ import { colors } from "@/constants/theme";
 import { useAuthStore } from "@/stores/authStore";
 import { useSubscriptionStore } from "@/stores/subscriptionStore";
 import { useThemeStore } from "@/stores/themeStore";
-import mobileAds, { MaxAdContentRating } from "react-native-google-mobile-ads";
 
 export default function RootLayout() {
   const router = useRouter();
@@ -91,24 +90,13 @@ export default function RootLayout() {
 
     if (session && backendUser?.id) {
       void initializeSubscription(backendUser.id);
-      
-      // Initialize Mobile Ads SDK and configure age-restricted settings
-      void mobileAds().initialize().then(() => {
-        const isUnder18 = backendUser.age !== undefined && backendUser.age !== null && backendUser.age < 18;
-        return mobileAds().setRequestConfiguration({
-          maxAdContentRating: isUnder18 ? MaxAdContentRating.G : MaxAdContentRating.T,
-          tagForChildDirectedTreatment: isUnder18 ? true : false,
-          tagForUnderAgeOfConsent: isUnder18 ? true : false,
-        });
-      });
-
       return;
     }
 
     if (!session) {
       void resetSubscription();
     }
-  }, [backendUser?.id, backendUser?.age, initializeSubscription, initialized, resetSubscription, session]);
+  }, [backendUser?.id, initializeSubscription, initialized, resetSubscription, session]);
 
   useEffect(() => {
     if (!initialized || isLoading) {

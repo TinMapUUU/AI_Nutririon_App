@@ -38,15 +38,7 @@
         }
       ],
       "expo-font",
-      "expo-localization",
-      [
-        "react-native-google-mobile-ads",
-        {
-          "androidAppId": "ca-app-pub-3940256099942544~3347511713",
-          "iosAppId": "ca-app-pub-3940256099942544~1458002511",
-          "userTrackingUsageDescription": "Cho phep Mupy su dung thong tin de hien thi quang cao phu hop hon voi ban."
-        }
-      ]
+      "expo-localization"
     ],
     "extra": {
       "router": {
@@ -56,9 +48,5 @@
         "projectId": "b9be0965-ff15-4ca1-9ab0-7b807bbed3b8"
       }
     }
-  },
-  "react-native-google-mobile-ads": {
-    "android_app_id": "ca-app-pub-3940256099942544~3347511713",
-    "ios_app_id": "ca-app-pub-3940256099942544~1458002511"
   }
 }

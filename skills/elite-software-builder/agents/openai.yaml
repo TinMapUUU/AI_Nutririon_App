@@ -1,0 +1,4 @@
+interface:
+  display_name: "Elite Software Builder"
+  short_description: "Build production-ready software fast"
+  default_prompt: "Use $elite-software-builder to build or modify production-ready software with concise output."
