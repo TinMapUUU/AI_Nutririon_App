@@ -171,6 +171,16 @@ export default function ScanScreen() {
 
   async function requestPermission(source: "camera" | "library"): Promise<boolean> {
     if (source === "camera") {
+      // Trên Android 9 trở xuống (API < 29, như BlueStacks P64), expo-image-picker cần quyền lưu trữ để lưu ảnh tạm
+      if (Platform.OS === "android" && typeof Platform.Version === "number" && Platform.Version < 29) {
+        try {
+          const mediaStatus = await ImagePicker.getMediaLibraryPermissionsAsync();
+          if (!mediaStatus.granted) {
+            await ImagePicker.requestMediaLibraryPermissionsAsync();
+          }
+        } catch {}
+      }
+
       try {
         const current = await ImagePicker.getCameraPermissionsAsync();
         if (current.granted) {
@@ -266,7 +276,22 @@ export default function ScanScreen() {
         return [...current, ...additions].slice(0, MAX_BATCH_SIZE);
       });
     } catch (error) {
-      setScreenError(getApiErrorMessage(error));
+      const errorMsg = getApiErrorMessage(error);
+      if (
+        errorMsg.toLowerCase().includes("rejected permissions") ||
+        errorMsg.toLowerCase().includes("user rejected")
+      ) {
+        Alert.alert(
+          t("diary:scan.alerts.permissionTitle"),
+          textFor(
+            language,
+            "Hãy cấp quyền Camera cho Mupy trong Cài đặt ứng dụng để chụp ảnh bữa ăn.",
+            "Please allow Camera permission for Mupy in app settings to take food photos."
+          )
+        );
+      } else {
+        setScreenError(errorMsg);
+      }
     }
   }
 

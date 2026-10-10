@@ -152,7 +152,7 @@ test("Android requests camera but not unrelated sensitive permissions", async ()
 
   assert.match(manifest, /android\.permission\.CAMERA/);
   assert.match(manifest, /android\.permission\.RECORD_AUDIO" tools:node="remove"/);
-  assert.match(manifest, /android\.permission\.READ_EXTERNAL_STORAGE" tools:node="remove"/);
-  assert.match(manifest, /android\.permission\.WRITE_EXTERNAL_STORAGE" tools:node="remove"/);
+  assert.match(manifest, /android\.permission\.READ_EXTERNAL_STORAGE.*maxSdkVersion="32"/);
+  assert.match(manifest, /android\.permission\.WRITE_EXTERNAL_STORAGE.*maxSdkVersion="28"/);
   assert.doesNotMatch(manifest, /SYSTEM_ALERT_WINDOW/);
 });
