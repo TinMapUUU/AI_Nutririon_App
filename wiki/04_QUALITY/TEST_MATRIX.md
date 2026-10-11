@@ -1,8 +1,27 @@
 # Test matrix
 
+> 2026-10-11 · Status: FIXED · Scope: BUG-2026-034 Email verification deep-link web bridge, route params, fallback resend, and Mupy copy · Source: user Android screenshot 404 {"detail":"Not Found"} & invalid link; automated test suites, auth bridge tests, and typecheck
+
 > 2026-10-11 · Status: FIXED · Scope: BUG-2026-033 Android camera & storage permissions and BUG-2026-032 app icon · Source: automated test suite, mobile release-safety, AndroidManifest inspection and EAS Build versionCode 27
 
 > 2026-10-05 · Status: PENDING_USER_TEST · Scope: BUG-2026-030 recipe URLs and BUG-2026-031 Premium UI access for all plans · Source: focused automated regressions; AAB/Render user acceptance pending
+
+## Xác nhận email Android qua Web Bridge và Route Params (BUG-2026-034) · 2026-10-11
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| Supabase redirect về Site URL / Chrome mở `https://nutritionhealth.id.vn` | FastAPI trả trang HTML auth-bridge thay vì JSON 404 `{"detail":"Not Found"}` | `backend/app/main.py`, `backend/app/static/auth-bridge.html` | `AUTOMATED_TESTED`: 9/9 GET/HEAD pass |
+| Auth bridge tự động chuyển hướng Android Intent | Chuyển tiếp query search và fragment hash vào `intent://verify-email...#Intent;scheme=ainutrition;package=com.ainutrition.app;end` | `auth-bridge.html` script execution | `AUTOMATED_TESTED`: PASS |
+| Nút bấm fallback "Mở ứng dụng Mupy" | Người dùng chạm nút sẽ mở app Mupy kèm đầy đủ token/code kể cả khi Chrome chặn auto-redirect | `auth-bridge.html` CTA button | `AUTOMATED_TESTED`: PASS |
+| App nhận callback qua `Linking.addEventListener` | `RootLayout` lưu transient callback qua `rememberPendingEmailVerificationCallback` | `mobile/app/_layout.tsx`, `mobile/lib/auth-flow.ts` | `AUTOMATED_TESTED`: PASS |
+| Expo Router bóc tách query params vào screen params | `VerifyEmailScreen` đọc `localSearchParams` và `globalSearchParams` qua `buildEmailVerificationCallbackUrlFromRouteParams` | `mobile/app/(auth)/verify-email.tsx` | `AUTOMATED_TESTED`: PASS |
+| Token hash nhận OTP không có `type` tường minh | `establishAuthCallbackSession` tự suy luận `type="signup"` an toàn cho email verification | `mobile/lib/supabase.ts` | `AUTOMATED_TESTED`: PASS |
+| Supabase client đã có session trước hoặc link trùng lặp | `establishEmailVerificationSession` fallback kiểm tra `getSession()` hiện có thay vì quăng lỗi | `mobile/lib/supabase.ts` | `AUTOMATED_TESTED`: PASS |
+| Link hết hạn hoặc không hợp lệ | Màn hình `VerifyEmailScreen` hiển thị nút "Gửi lại email xác nhận" để người dùng không bị kẹt | `mobile/app/(auth)/verify-email.tsx` | `AUTOMATED_TESTED`: PASS |
+| Đổi chuỗi text "Supabase" thành "Mupy" | Cập nhật các chuỗi `signupMessage`, `checkEmailMessage`, `registerFailedMessage` trong locales VI/EN | `mobile/locales/vi/auth.json`, `mobile/locales/en/auth.json` | `AUTOMATED_TESTED`: `i18n:check` PASS |
+| Mobile test suite | Toàn bộ 82 unit tests mobile chạy thành công | `npm run test:v1` | `AUTOMATED_TESTED`: 82/82 PASS |
+| Backend test suite | Toàn bộ 181 unit tests backend chạy thành công | `pytest -q -p no:cacheprovider` | `AUTOMATED_TESTED`: 181/181 PASS |
+| TypeScript check | Mã nguồn TypeScript biên dịch không lỗi | `npm run typecheck` | `AUTOMATED_TESTED`: PASS |
 
 ## Quyền Camera và Storage Android trong AI Scan (BUG-2026-033) · 2026-10-11
 

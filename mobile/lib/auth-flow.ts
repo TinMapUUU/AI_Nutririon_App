@@ -108,6 +108,7 @@ export type PasswordRecoveryHandoffPath =
 
 let pendingPasswordRecoveryCallbackUrl: string | null = null;
 let pendingDeviceTransferCallbackUrl: string | null = null;
+let pendingEmailVerificationCallbackUrl: string | null = null;
 
 export type AuthCallbackRouteParams = {
   access_token?: string | string[];
@@ -183,6 +184,12 @@ export function buildDeviceTransferCallbackUrlFromRouteParams(
   ...sources: ReadonlyArray<AuthCallbackRouteParams>
 ): string | null {
   return buildAuthCallbackUrlFromRouteParams(AUTH_REDIRECT_PATHS.deviceTransfer, sources);
+}
+
+export function buildEmailVerificationCallbackUrlFromRouteParams(
+  ...sources: ReadonlyArray<AuthCallbackRouteParams>
+): string | null {
+  return buildAuthCallbackUrlFromRouteParams(AUTH_REDIRECT_PATHS.emailVerification, sources);
 }
 
 export function logPasswordRecoveryDiagnostic(
@@ -370,6 +377,33 @@ export function rememberPendingDeviceTransferCallback(url: string | null): void 
 export function consumePendingDeviceTransferCallback(): string | null {
   const callbackUrl = pendingDeviceTransferCallbackUrl;
   pendingDeviceTransferCallbackUrl = null;
+  return callbackUrl;
+}
+
+/** Confirms that a callback is addressed to the app-owned email-verification route. */
+export function isEmailVerificationCallbackRouteUrl(url: string | null): url is string {
+  return Boolean(
+    url &&
+      getUrlScheme(url) === "ainutrition" &&
+      getUrlPath(url) === AUTH_REDIRECT_PATHS.emailVerification,
+  );
+}
+
+export function isEmailVerificationCallbackUrl(url: string | null): url is string {
+  return isEmailVerificationCallbackRouteUrl(url) && hasAuthCallbackCredentials(url);
+}
+
+/** Keeps one email-verification callback transiently until the route can consume it. */
+export function rememberPendingEmailVerificationCallback(url: string | null): void {
+  if (pendingEmailVerificationCallbackUrl || !isEmailVerificationCallbackUrl(url)) {
+    return;
+  }
+  pendingEmailVerificationCallbackUrl = url;
+}
+
+export function consumePendingEmailVerificationCallback(): string | null {
+  const callbackUrl = pendingEmailVerificationCallbackUrl;
+  pendingEmailVerificationCallbackUrl = null;
   return callbackUrl;
 }
 

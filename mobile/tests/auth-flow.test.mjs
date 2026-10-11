@@ -3,15 +3,20 @@ import test from "node:test";
 
 import {
   buildDeviceTransferCallbackUrlFromRouteParams,
+  buildEmailVerificationCallbackUrlFromRouteParams,
   consumePendingDeviceTransferCallback,
+  consumePendingEmailVerificationCallback,
   DEVICE_TRANSFER_REDIRECT_URL,
   hasAuthCallbackCredentials,
   isDeviceTransferCallbackRouteUrl,
   isDeviceTransferCallbackUrl,
+  isEmailVerificationCallbackRouteUrl,
+  isEmailVerificationCallbackUrl,
   isPasswordRecoveryCallbackRouteUrl,
   isPasswordRecoveryCallbackUrl,
   parseAuthCallbackParams,
   rememberPendingDeviceTransferCallback,
+  rememberPendingEmailVerificationCallback,
   validateAuthRedirectUrl,
 } from "../lib/auth-flow.ts";
 
@@ -78,4 +83,36 @@ test("device transfer root handoff is transient, first-valid-wins, and consumed 
   rememberPendingDeviceTransferCallback(later);
   assert.equal(consumePendingDeviceTransferCallback(), first);
   assert.equal(consumePendingDeviceTransferCallback(), null);
+});
+
+test("email verification accepts only the app route with supported callback credentials", () => {
+  const pkce = "ainutrition://verify-email?code=email-code";
+  const tokenHash = "ainutrition://verify-email?token_hash=th123&type=signup";
+  const implicit =
+    "ainutrition://verify-email#access_token=token1&refresh_token=token2&type=signup";
+
+  assert.equal(isEmailVerificationCallbackRouteUrl(pkce), true);
+  assert.equal(isEmailVerificationCallbackUrl(pkce), true);
+  assert.equal(isEmailVerificationCallbackUrl(tokenHash), true);
+  assert.equal(isEmailVerificationCallbackUrl(implicit), true);
+  assert.equal(isEmailVerificationCallbackRouteUrl("https://nutritionhealth.id.vn/verify-email?code=email-code"), false);
+  assert.equal(isEmailVerificationCallbackUrl("ainutrition://verify-email?email=user@test.com"), false);
+});
+
+test("email verification rebuilds callback credentials delivered as route params", () => {
+  const callbackUrl = buildEmailVerificationCallbackUrlFromRouteParams({
+    token_hash: "hash-456",
+    type: "signup",
+  });
+  assert.equal(callbackUrl, "ainutrition://verify-email?code=&token_hash=hash-456&type=signup".replace("code=&", ""));
+});
+
+test("email verification root handoff is transient, first-valid-wins, and consumed once", () => {
+  const first = "ainutrition://verify-email?code=first-code";
+  const later = "ainutrition://verify-email?code=later-code";
+
+  rememberPendingEmailVerificationCallback(first);
+  rememberPendingEmailVerificationCallback(later);
+  assert.equal(consumePendingEmailVerificationCallback(), first);
+  assert.equal(consumePendingEmailVerificationCallback(), null);
 });

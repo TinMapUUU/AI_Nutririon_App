@@ -146,7 +146,14 @@ async function establishAuthCallbackSession(
     }
 
     const tokenHash = params.get("token_hash");
-    if (tokenHash && callbackType) {
+    const effectiveType =
+      (callbackType as EmailOtpType) ||
+      (acceptedTypes.has("signup")
+        ? ("signup" as EmailOtpType)
+        : acceptedTypes.has("recovery")
+          ? ("recovery" as EmailOtpType)
+          : undefined);
+    if (tokenHash && effectiveType) {
       if (isPasswordRecovery) {
         logPasswordRecoveryDiagnostic("PASSWORD_RECOVERY_TOKEN_HASH_FOUND");
         logPasswordRecoveryDiagnostic("PASSWORD_RECOVERY_EXCHANGE_START", {
@@ -159,7 +166,7 @@ async function establishAuthCallbackSession(
       try {
         ({ data, error } = await supabase.auth.verifyOtp({
           token_hash: tokenHash,
-          type: callbackType as EmailOtpType,
+          type: effectiveType,
         }));
       } catch (caughtError) {
         if (isPasswordRecovery) {
@@ -367,7 +374,31 @@ export async function establishPasswordRecoverySession(url: string | null): Prom
 }
 
 export async function establishEmailVerificationSession(url: string | null): Promise<Session> {
-  return establishAuthCallbackSession(url, new Set(["signup", "email", "email_change"]));
+  const readCurrentSession = async (): Promise<Session | null> => {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) {
+      throw error;
+    }
+    return data.session;
+  };
+
+  if (!url) {
+    const currentSession = await readCurrentSession();
+    if (currentSession) {
+      return currentSession;
+    }
+    throw new Error("Authentication callback session is missing.");
+  }
+
+  try {
+    return await establishAuthCallbackSession(url, new Set(["signup", "email", "email_change"]));
+  } catch (error) {
+    const currentSession = await readCurrentSession();
+    if (currentSession) {
+      return currentSession;
+    }
+    throw error;
+  }
 }
 
 export async function establishDeviceTransferSession(url: string | null): Promise<Session> {

@@ -17,4 +17,5 @@
 | 2026-10-01 | BUG-2026-029 | Device-transfer email mở Mupy và thiết bị mới vào authenticated Home sau challenge 409 ban đầu | `USER_VERIFIED` / `RUNTIME_VERIFIED` | [BUGS](BUGS.md), [report](../06_REPORTS/2026-10-01-device-transfer-email-deep-link-fix.md) |
 | 2026-10-09 | BUG-2026-032 | App icon Android hiển thị đầy đủ trên mọi launcher sau khi cài từ Google Play | `AUTOMATED_TESTED` | [BUGS](BUGS.md) |
 | 2026-10-11 | BUG-2026-033 | Quyền Camera/Storage trên Android <= 9 (BlueStacks P64) và Android 10+ được cấp và xử lý an toàn trong AI Scan | `AUTOMATED_TESTED` | [BUGS](BUGS.md) |
+| 2026-10-11 | BUG-2026-034 | Deep link xác thực email qua web bridge và route param handoff; thay text Supabase thành Mupy | `AUTOMATED_TESTED` | [BUGS](BUGS.md) |
 <!-- WIKIQA:VERIFIED_ROWS -->

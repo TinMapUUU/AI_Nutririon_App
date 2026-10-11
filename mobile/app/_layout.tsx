@@ -7,7 +7,9 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import {
   isDeviceTransferCallbackUrl,
+  isEmailVerificationCallbackUrl,
   rememberPendingDeviceTransferCallback,
+  rememberPendingEmailVerificationCallback,
   rememberPendingPasswordRecoveryCallback,
   getPasswordRecoveryHandoffMetadata,
   isPasswordRecoveryCallbackUrl,
@@ -55,6 +57,9 @@ export default function RootLayout() {
       }
       if (isDeviceTransferCallbackUrl(url)) {
         rememberPendingDeviceTransferCallback(url);
+      }
+      if (isEmailVerificationCallbackUrl(url)) {
+        rememberPendingEmailVerificationCallback(url);
       }
     });
     return () => {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -8,23 +8,40 @@ import {
   Text,
 } from "react-native";
 import * as Linking from "expo-linking";
-import { Link, useLocalSearchParams } from "expo-router";
+import { Link, useGlobalSearchParams, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { colors, spacing, typography } from "@/constants/theme";
-import { hasAuthCallbackCredentials } from "@/lib/auth-flow";
+import {
+  buildEmailVerificationCallbackUrlFromRouteParams,
+  consumePendingEmailVerificationCallback,
+  hasAuthCallbackCredentials,
+  type AuthCallbackRouteParams,
+} from "@/lib/auth-flow";
 import { isBackendSyncFailure } from "@/lib/backend-sync";
 import { useAuthStore } from "@/stores/authStore";
 
+type VerifyEmailParams = AuthCallbackRouteParams & {
+  email?: string | string[];
+  reason?: string | string[];
+};
+
 export default function VerifyEmailScreen() {
   const { t } = useTranslation("auth");
-  const params = useLocalSearchParams<{ email?: string | string[]; reason?: string | string[] }>();
+  const localSearchParams = useLocalSearchParams<VerifyEmailParams>();
+  const globalSearchParams = useGlobalSearchParams<VerifyEmailParams>();
+  const routeParamUrl = buildEmailVerificationCallbackUrlFromRouteParams(
+    localSearchParams,
+    globalSearchParams,
+  );
   const currentUrl = Linking.useURL();
-  const initialEmail = getFirstParam(params.email);
-  const reason = getFirstParam(params.reason);
+  const initialEmail =
+    getFirstParam(localSearchParams.email) || getFirstParam(globalSearchParams.email);
+  const reason =
+    getFirstParam(localSearchParams.reason) || getFirstParam(globalSearchParams.reason);
   const { completeEmailVerification, isLoading, resendSignUpConfirmation, syncBackend } = useAuthStore();
   const processedUrl = useRef<string | null>(null);
   const [email, setEmail] = useState(initialEmail);
@@ -40,26 +57,22 @@ export default function VerifyEmailScreen() {
     }
   }, [initialEmail]);
 
-  useEffect(() => {
-    let mounted = true;
-
-    async function handleCallback() {
-      const callbackUrl = currentUrl ?? (await Linking.getInitialURL());
-      if (!hasAuthCallbackCredentials(callbackUrl) || processedUrl.current === callbackUrl) {
+  const processCallback = useCallback(
+    async (url: string) => {
+      if (!hasAuthCallbackCredentials(url) || processedUrl.current === url) {
         return;
       }
 
-      processedUrl.current = callbackUrl;
+      processedUrl.current = url;
       setIsCallbackMode(true);
       setIsVerifying(true);
       setHasError(false);
       setCanRetryBackend(false);
       setFeedback(null);
       try {
-        await completeEmailVerification(callbackUrl);
-        if (mounted) setFeedback(t("emailVerification.verifiedSuccess"));
+        await completeEmailVerification(url);
+        setFeedback(t("emailVerification.verifiedSuccess"));
       } catch (error) {
-        if (!mounted) return;
         if (isBackendSyncFailure(error)) {
           setCanRetryBackend(true);
           setFeedback(t("emailVerification.backendPending"));
@@ -68,15 +81,41 @@ export default function VerifyEmailScreen() {
           setFeedback(t("emailVerification.invalidLink"));
         }
       } finally {
-        if (mounted) setIsVerifying(false);
+        setIsVerifying(false);
+      }
+    },
+    [completeEmailVerification, t],
+  );
+
+  useEffect(() => {
+    let mounted = true;
+
+    async function checkCallback() {
+      const pendingUrl = consumePendingEmailVerificationCallback();
+      const candidateUrl =
+        pendingUrl ??
+        routeParamUrl ??
+        currentUrl ??
+        (await Linking.getInitialURL());
+
+      if (mounted && candidateUrl && hasAuthCallbackCredentials(candidateUrl)) {
+        await processCallback(candidateUrl);
       }
     }
 
-    void handleCallback();
+    void checkCallback();
+
+    const subscription = Linking.addEventListener("url", ({ url }) => {
+      if (mounted && hasAuthCallbackCredentials(url)) {
+        void processCallback(url);
+      }
+    });
+
     return () => {
       mounted = false;
+      subscription.remove();
     };
-  }, [completeEmailVerification, currentUrl, t]);
+  }, [currentUrl, processCallback, routeParamUrl]);
 
   async function handleResend() {
     setFeedback(null);
@@ -146,6 +185,15 @@ export default function VerifyEmailScreen() {
                   loading={isVerifying}
                   onPress={handleBackendRetry}
                   title={t("emailVerification.retryBackend")}
+                />
+              ) : null}
+              {hasError && !canRetryBackend ? (
+                <Button
+                  onPress={() => {
+                    setIsCallbackMode(false);
+                  }}
+                  title={t("emailVerification.resend")}
+                  variant="secondary"
                 />
               ) : null}
             </>

@@ -1,5 +1,7 @@
 # Bug và Success
 
+> 2026-10-11 · Status: FIXED · Scope: BUG-2026-034 Xác nhận email Android chuyển sang web 404 và app báo link không hợp lệ/hết hạn · Source: user report, ảnh lỗi {"detail":"Not Found"} tại nutritionhealth.id.vn và màn hình verify-email; đã thêm auth-bridge HTML phục vụ deep link intent, mobile transient handoff, route param fallback, cho phép resend email và cập nhật copy Supabase -> Mupy
+
 > 2026-10-10 · Status: FIXED · Scope: BUG-2026-033 Lỗi quyền truy cập Camera/Thư viện ảnh trên Android trong AI Scan · Source: user report, popup "Cần quyền truy cập" dù trong Cài đặt đã cấp quyền Camera; đã sửa kiểm tra getCameraPermissionsAsync trước, bỏ chặn PhotoPicker Android, bổ sung intent IMAGE_CAPTURE trong queries của AndroidManifest.xml và fallback camera
 
 > 2026-10-09 · Status: FIXED · Scope: BUG-2026-032 App icon Android không hiển thị sau khi cài từ Google Play · Source: user report, thiếu icon config trong app.json và mipmap assets native; đã bổ sung icon.png, adaptive-icon.png, app.json icon/adaptiveIcon config và mipmap-anydpi-v26 XMLs
@@ -104,6 +106,7 @@
 | 2026-10-05 | BUG-2026-031 | Giá đã hiện và quota backend báo Premium 300 scan/60 công thức nhưng tính năng Premium vẫn khóa với Monthly/Annual/Lifetime | Mobile/RevenueCat/payment/quota | High | Dùng backend `entitled` đã xác minh làm quyền truy cập; plan/SKU chỉ quyết định loại gói/đồng bộ, không được phủ định quyền backend; vẫn fail closed nếu backend không entitlement | `PENDING_USER_TEST` | Build/cài AAB mới từ Play; xác nhận ba plan, Profile, Scan, Recipes và restore đúng quyền | `USER_REPORTED`; mobile contract/typecheck và 79/79 tests PASS; backend payment/URL tests 16/16 PASS. Cần UAT trên tài khoản production |
 | 2026-10-09 | BUG-2026-032 | App icon không hiển thị sau khi tải app từ Google Play | Mobile/Android/Assets | High | Thêm asset icon 1024x1024 chuẩn, khai báo icon & adaptiveIcon trong app.json, cập nhật tài nguyên mipmap native và mipmap-anydpi-v26 | `FIXED` | Build/cài AAB mới từ Play Store và kiểm tra icon trên launcher | `AUTOMATED_TESTED`: Python verification suite PASSED; app.json, mobile/assets và android mipmap resources hợp lệ |
 | 2026-10-11 | BUG-2026-033 | Lỗi quyền Camera và Storage trên Android <= 9 (BlueStacks P64) & Android 10+ trong AI Scan | Mobile/Android/Camera | High | Khai báo WRITE_EXTERNAL_STORAGE (maxSdkVersion 28) và READ_EXTERNAL_STORAGE (maxSdkVersion 32) trong AndroidManifest.xml; kiểm tra quyền storage trước trên Android < 29; bắt lỗi User rejected permissions và camera/library thân thiện trong scan.tsx | `FIXED` | Build EAS Production AAB versionCode 27 (BlueStacks P64 & Android 10+) | `AUTOMATED_TESTED`: TypeScript (tsc), 79/79 mobile unit tests PASS; Android permission manifest tests PASS |
+| 2026-10-11 | BUG-2026-034 | Xác nhận email Android chuyển sang web 404 {"detail":"Not Found"}, app báo link không hợp lệ/hết hạn; text "Supabase" chưa đổi thành "Mupy" | Auth/Mobile/Backend/DeepLink | High | Thêm trang auth-bridge HTML hỗ trợ Android Intent deep link tại `/`, `/verify-email`, `/auth/callback`, `/reset-password`; mobile lưu transient callback và đọc route params; cho phép fallback session hiện có; cho phép gửi lại email khi lỗi; đổi copy Supabase thành Mupy | `FIXED` | UAT đăng ký tài khoản và nhấn link xác nhận email trên Android | `AUTOMATED_TESTED`: TypeScript (tsc), 82/82 mobile unit tests, i18n/theme/ui/subscription/quota checks PASS; backend 181/181 tests PASS |
 <!-- WIKIQA:BUG_ROWS -->
 
 ## Production stabilization follow-up · 2026-08-27
@@ -126,6 +129,7 @@
 | 2026-10-01 | BUG-2026-029 | Email transfer mở Mupy và thiết bị mới vào authenticated Home sau challenge 409 ban đầu | `USER_VERIFIED` / `RUNTIME_VERIFIED` | [Device-transfer report](../06_REPORTS/2026-10-01-device-transfer-email-deep-link-fix.md) |
 | 2026-10-09 | BUG-2026-032 | App icon Android hiển thị đầy đủ trên mọi launcher sau khi cài từ Google Play | `AUTOMATED_TESTED` | Python verification suite, app.json icon/adaptiveIcon, mipmap assets |
 | 2026-10-11 | BUG-2026-033 | Quyền Camera/Storage trên Android <= 9 (BlueStacks P64) và Android 10+ được cấp và xử lý an toàn trong AI Scan | `AUTOMATED_TESTED` | TypeScript, 79/79 mobile unit tests, Android manifest tests, EAS Build versionCode 27 |
+| 2026-10-11 | BUG-2026-034 | Deep link xác thực email qua web bridge và route param handoff; thay text Supabase thành Mupy | `AUTOMATED_TESTED` | TypeScript, 82/82 mobile tests, 181/181 backend tests, auth-bridge routes |
 <!-- WIKIQA:SUCCESS_ROWS -->
 
 ## PAY-03 RevenueCat webhook/config

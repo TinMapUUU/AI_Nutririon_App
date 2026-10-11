@@ -14,6 +14,7 @@ from app.services.coach_provider import build_coach_provider
 
 logger = logging.getLogger("uvicorn.error")
 DELETE_ACCOUNT_PAGE = Path(__file__).resolve().parent / "static" / "delete-account.html"
+AUTH_BRIDGE_PAGE = Path(__file__).resolve().parent / "static" / "auth-bridge.html"
 
 
 @asynccontextmanager
@@ -70,6 +71,40 @@ app.include_router(api_router, prefix="/api/v1")
 )
 async def delete_account_page():
     return FileResponse(DELETE_ACCOUNT_PAGE, media_type="text/html")
+
+
+@app.api_route(
+    "/",
+    methods=["GET", "HEAD"],
+    include_in_schema=False,
+    response_class=FileResponse,
+)
+@app.api_route(
+    "/verify-email",
+    methods=["GET", "HEAD"],
+    include_in_schema=False,
+    response_class=FileResponse,
+)
+@app.api_route(
+    "/verify-email.html",
+    methods=["GET", "HEAD"],
+    include_in_schema=False,
+    response_class=FileResponse,
+)
+@app.api_route(
+    "/auth/callback",
+    methods=["GET", "HEAD"],
+    include_in_schema=False,
+    response_class=FileResponse,
+)
+@app.api_route(
+    "/reset-password",
+    methods=["GET", "HEAD"],
+    include_in_schema=False,
+    response_class=FileResponse,
+)
+async def auth_bridge_page():
+    return FileResponse(AUTH_BRIDGE_PAGE, media_type="text/html")
 
 
 @app.get("/health")
