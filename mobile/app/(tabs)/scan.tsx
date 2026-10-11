@@ -172,7 +172,8 @@ export default function ScanScreen() {
   async function requestPermission(source: "camera" | "library"): Promise<boolean> {
     if (source === "camera") {
       // Trên Android 9 trở xuống (API < 29, như BlueStacks P64), expo-image-picker cần quyền lưu trữ để lưu ảnh tạm
-      if (Platform.OS === "android" && typeof Platform.Version === "number" && Platform.Version < 29) {
+      const androidApi = Platform.OS === "android" ? Number(Platform.Version) : 0;
+      if (Platform.OS === "android" && !Number.isNaN(androidApi) && androidApi < 29) {
         try {
           const mediaStatus = await ImagePicker.getMediaLibraryPermissionsAsync();
           if (!mediaStatus.granted) {
@@ -277,17 +278,26 @@ export default function ScanScreen() {
       });
     } catch (error) {
       const errorMsg = getApiErrorMessage(error);
+      const lower = errorMsg.toLowerCase();
       if (
-        errorMsg.toLowerCase().includes("rejected permissions") ||
-        errorMsg.toLowerCase().includes("user rejected")
+        lower.includes("rejected permissions") ||
+        lower.includes("user rejected") ||
+        lower.includes("permission") ||
+        lower.includes("denied")
       ) {
         Alert.alert(
           t("diary:scan.alerts.permissionTitle"),
-          textFor(
-            language,
-            "Hãy cấp quyền Camera cho Mupy trong Cài đặt ứng dụng để chụp ảnh bữa ăn.",
-            "Please allow Camera permission for Mupy in app settings to take food photos."
-          )
+          source === "camera"
+            ? textFor(
+                language,
+                "Hãy cấp quyền Camera cho Mupy trong Cài đặt ứng dụng để chụp ảnh bữa ăn.",
+                "Please allow Camera permission for Mupy in app settings to take food photos."
+              )
+            : textFor(
+                language,
+                "Hãy cấp quyền Thư viện ảnh cho Mupy trong Cài đặt để chọn ảnh bữa ăn.",
+                "Please allow photo access for Mupy in app settings to pick food photos."
+              )
         );
       } else {
         setScreenError(errorMsg);

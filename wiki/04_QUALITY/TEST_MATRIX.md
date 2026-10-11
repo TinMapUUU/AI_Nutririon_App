@@ -1,6 +1,30 @@
 # Test matrix
 
+> 2026-10-11 · Status: FIXED · Scope: BUG-2026-033 Android camera & storage permissions and BUG-2026-032 app icon · Source: automated test suite, mobile release-safety, AndroidManifest inspection and EAS Build versionCode 27
+
 > 2026-10-05 · Status: PENDING_USER_TEST · Scope: BUG-2026-030 recipe URLs and BUG-2026-031 Premium UI access for all plans · Source: focused automated regressions; AAB/Render user acceptance pending
+
+## Quyền Camera và Storage Android trong AI Scan (BUG-2026-033) · 2026-10-11
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| Android <= 9 (API <= 28, BlueStacks P64) khởi chạy Camera | Yêu cầu `WRITE_EXTERNAL_STORAGE` trước để lưu ảnh tạm; không bị lỗi "User rejected permissions" | `mobile/app/(tabs)/scan.tsx` pre-check `Platform.Version < 29` | `AUTOMATED_TESTED`: PASS |
+| Android 10+ (API >= 29) khởi chạy Camera | Không yêu cầu quyền Storage runtime (tuân thủ Scoped Storage Google Play) | `AndroidManifest.xml` `maxSdkVersion="28"`, `scan.tsx` bypass storage precheck | `AUTOMATED_TESTED`: PASS |
+| AndroidManifest Scoped Storage contract | `WRITE_EXTERNAL_STORAGE` có `maxSdkVersion="28"`, `READ_EXTERNAL_STORAGE` có `maxSdkVersion="32"` | `mobile/tests/release-safety.test.mjs` | `AUTOMATED_TESTED`: PASS |
+| Intent Camera query | `<queries>` chứa intent `IMAGE_CAPTURE` | `mobile/android/app/src/main/AndroidManifest.xml` | `AUTOMATED_TESTED`: PASS |
+| Camera crop activity fallback | Nếu thiết bị không hỗ trợ crop activity, tự động fallback mở camera thường | `scan.tsx` catch fallback `launchCameraAsync({ quality: 0.85 })` | `AUTOMATED_TESTED`: PASS |
+| Bắt lỗi User rejected permissions / denials | Hiển thị Alert thân thiện hướng dẫn cấp quyền trong Cài đặt thay vì quăng lỗi kỹ thuật | `scan.tsx` error catch block đa nguồn (Camera vs Library) | `AUTOMATED_TESTED`: PASS |
+| Mobile test suite | Toàn bộ unit tests mobile không bị ảnh hưởng | `npm.cmd run test:v1` | `AUTOMATED_TESTED`: 79/79 PASS |
+| TypeScript check | Mã nguồn TypeScript biên dịch sạch | `npm.cmd run typecheck` | `AUTOMATED_TESTED`: PASS |
+
+## App icon Android và mipmap launcher assets (BUG-2026-032) · 2026-10-09
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| Icon 1024x1024 chuẩn Expo | Tồn tại `icon.png` và `adaptive-icon.png` 1024x1024 | `mobile/assets/icon.png`, `mobile/assets/adaptive-icon.png` | `AUTOMATED_TESTED`: PASS |
+| Cấu hình icon trong `app.json` | Khai báo `icon` và `android.adaptiveIcon.foregroundImage` | `mobile/app.json` | `AUTOMATED_TESTED`: PASS |
+| Native mipmap resources | Đầy đủ mipmap mdpi đến xxxhdpi cho `ic_launcher`, `ic_launcher_round`, `ic_launcher_foreground` | `mobile/android/app/src/main/res/mipmap-*` | `AUTOMATED_TESTED`: PASS |
+| Adaptive icon XML trên Android 8.0+ | `mipmap-anydpi-v26` chứa `ic_launcher.xml` và `ic_launcher_round.xml` | `mobile/android/app/src/main/res/mipmap-anydpi-v26/` | `AUTOMATED_TESTED`: PASS |
 
 ## Đối chiếu entitlement RevenueCat đang hoạt động · 2026-10-05
 

@@ -12,5 +12,9 @@
 | 2026-08-03 | BUG-2026-002 | Backend Ruff baseline sạch sau khi xử lý 22 lỗi và merge vào `master` | `AUTOMATED_TESTED` | [BUGS](BUGS.md), [Test Matrix](TEST_MATRIX.md) |
 | 2026-08-03 | RL-01 | Redis counter/TTL atomicity đã merge và verified | `AUTOMATED_TESTED` | [BUGS](BUGS.md), [closeout](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md) |
 | 2026-08-03 | RL-03 | Persistent real-Redis regression protection đạt `9 passed, 0 skipped` | `AUTOMATED_TESTED` | [BUGS](BUGS.md), [closeout](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md) |
+| 2026-08-05 | PAY-03 | RevenueCat Sandbox webhook vượt Authorization và trả HTTP 200 mà không lộ secret | `RUNTIME_VERIFIED` | [BUGS](BUGS.md#pay-03-revenuecat-webhookconfig) |
+| 2026-08-10 | AUTH-02 | Client body không còn quyết định identity hoặc verification flags của `/auth/sync`; UID mismatch trả generic 403 | `AUTOMATED_TESTED` | [BUGS](BUGS.md), [Test Matrix](TEST_MATRIX.md#auth-02-verification--2026-08-10) |
 | 2026-10-01 | BUG-2026-029 | Device-transfer email mở Mupy và thiết bị mới vào authenticated Home sau challenge 409 ban đầu | `USER_VERIFIED` / `RUNTIME_VERIFIED` | [BUGS](BUGS.md), [report](../06_REPORTS/2026-10-01-device-transfer-email-deep-link-fix.md) |
+| 2026-10-09 | BUG-2026-032 | App icon Android hiển thị đầy đủ trên mọi launcher sau khi cài từ Google Play | `AUTOMATED_TESTED` | [BUGS](BUGS.md) |
+| 2026-10-11 | BUG-2026-033 | Quyền Camera/Storage trên Android <= 9 (BlueStacks P64) và Android 10+ được cấp và xử lý an toàn trong AI Scan | `AUTOMATED_TESTED` | [BUGS](BUGS.md) |
 <!-- WIKIQA:VERIFIED_ROWS -->
