@@ -1,5 +1,8 @@
 # Changelog
 
+> 2026-10-12 · Status: VERIFIED · Scope: EAS Production Build versionCode 29 & Deploy GitHub master · Source: user request, commit d66d35f
+- 2026-10-12 — Deploy mã nguồn lên GitHub (commit `d66d35f`) và hoàn tất tạo bản phát hành Production AAB trên EAS Build: Build ID `13d758c2-573e-4fdd-bbf5-aca5b16c9197`, `versionCode` 29 hoàn tất thành công. Bản AAB (`https://expo.dev/artifacts/eas/4QaeTAlGxS3npVlFdHOGUfw8roZoSBAVuon1ptugKWA.aab`) sẵn sàng tải và phát hành trên Google Play Console với đầy đủ bản vá luồng xác nhận email qua Web Bridge, Route Params, transient handoff và thương hiệu Mupy.
+
 > 2026-10-11 · Status: FIXED · Scope: BUG-2026-034 Sửa lỗi luồng xác nhận email Android & cập nhật thương hiệu Mupy · Source: user report, ảnh lỗi web {"detail":"Not Found"} tại nutritionhealth.id.vn và màn hình verify-email; user request đổi copy Supabase -> Mupy
 - 2026-10-11 — Khắc phục triệt để lỗi luồng xác nhận email đăng ký trên Android (`BUG-2026-034`):
   1. Thêm trang đích tĩnh Auth Bridge (`backend/app/static/auth-bridge.html` & `docs/auth-bridge.html`) phục vụ tại các route `/`, `/verify-email`, `/verify-email.html`, `/auth/callback`, `/reset-password` của FastAPI backend. Khi link xác nhận từ Supabase redirect về Site URL (`https://nutritionhealth.id.vn`), trang Auth Bridge sẽ tự động chuyển hướng sang Android Intent (`intent://verify-email...#Intent;scheme=ainutrition;package=com.ainutrition.app;end`) và cung cấp nút bấm rõ ràng "Mở ứng dụng Mupy" thay vì trả về lỗi 404 thô JSON `{"detail":"Not Found"}`.

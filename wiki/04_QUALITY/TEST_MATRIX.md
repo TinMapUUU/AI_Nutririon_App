@@ -22,6 +22,7 @@
 | Mobile test suite | Toàn bộ 82 unit tests mobile chạy thành công | `npm run test:v1` | `AUTOMATED_TESTED`: 82/82 PASS |
 | Backend test suite | Toàn bộ 181 unit tests backend chạy thành công | `pytest -q -p no:cacheprovider` | `AUTOMATED_TESTED`: 181/181 PASS |
 | TypeScript check | Mã nguồn TypeScript biên dịch không lỗi | `npm run typecheck` | `AUTOMATED_TESTED`: PASS |
+| EAS Production Build versionCode 29 | Tạo artifact AAB sẵn sàng nộp Play Console | Build ID `13d758c2-573e-4fdd-bbf5-aca5b16c9197` | `RUNTIME_VERIFIED`: PASS (`4QaeTAlGxS3npVlFdHOGUfw8roZoSBAVuon1ptugKWA.aab`) |
 
 ## Quyền Camera và Storage Android trong AI Scan (BUG-2026-033) · 2026-10-11
 
