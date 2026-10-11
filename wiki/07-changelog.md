@@ -1,5 +1,8 @@
 # Changelog
 
+> 2026-10-11 · Status: IN_PROGRESS · Scope: EAS Production Build versionCode 28 & Deploy GitHub master · Source: user request, commit da1b7d9
+- 2026-10-11 — Deploy mã nguồn lên GitHub (commit `da1b7d9`) và kích hoạt tiến trình tạo bản phát hành Production AAB trên EAS Build: Build ID `9c3ae77d-8d6d-4e88-817c-9ac4a9ceb938`, tự động tăng `versionCode` từ 27 lên 28. Bản build đóng gói đầy đủ tinh chỉnh xử lý quyền camera/thư viện ảnh trong AI Scan và toàn bộ hồ sơ wiki đồng bộ.
+
 > 2026-10-11 · Status: VERIFIED · Scope: [DRIFT FIX] Đồng bộ hóa toàn diện hệ thống wiki và hoàn thiện xử lý quyền truy cập AI Scan · Source: repository-wide audit, mobile/backend regression suites
 - 2026-10-11 — [DRIFT FIX] Đồng bộ hóa wiki và hoàn thiện xử lý lỗi quyền: Đưa `BUG-2026-033` vào bảng Bug chính trong `wiki/04_QUALITY/BUGS.md`; bổ sung các kết quả đã xác minh (`PAY-03`, `AUTH-02`, `BUG-2026-032`, `BUG-2026-033`) vào `wiki/04_QUALITY/SUCCESS.md`; cập nhật ma trận kiểm thử cho `BUG-2026-032` và `BUG-2026-033` trong `wiki/04_QUALITY/TEST_MATRIX.md`; cập nhật trạng thái `AD-MOB-FREE-01` trong `wiki/01_PROJECT/FEATURES.md` (JS stubs cho Closed Testing); tinh chỉnh khối bắt lỗi quyền trong `mobile/app/(tabs)/scan.tsx` để phân biệt và thông báo Alert chính xác theo nguồn (Camera vs Thư viện ảnh) cùng khả năng chịu lỗi API level string/number. Toàn bộ các bộ kiểm thử tự động đều PASS: Mobile `tsc --noEmit`, 79/79 unit tests (`test:v1`), `i18n:check`, `theme:check`, `ui:check`, `subscription:check`, `quota:check`; Backend 175/175 tests pass.
 
