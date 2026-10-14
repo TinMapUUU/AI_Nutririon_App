@@ -1,5 +1,15 @@
 # Changelog
 
+> 2026-10-15 · Status: FIXED · Scope: BUG-2026-036 Sửa lỗi Google OAuth trên Android khi xác thực 2 bước (2FA) qua Gmail/Authenticator làm đóng Custom Tab · Source: user report, người dùng đăng nhập/đăng ký bằng Google sau khi xác nhận 2 bước ở Gmail thì app bị báo lỗi không thể đăng nhập
+- 2026-10-15 — Khắc phục triệt để lỗi đăng nhập/đăng ký Google OAuth khi xác thực 2 bước 2FA trên Android (`BUG-2026-036`):
+  1. Khi người dùng chuyển app sang Gmail hoặc Authenticator để bấm xác nhận 2 bước, Custom Tab của trình duyệt trên nhiều dòng Android (Samsung, Xiaomi, Oppo...) bị đóng hoặc giải phóng tài nguyên nền, khiến `WebBrowser.openAuthSessionAsync` trả về `{ type: "cancel" }` hoặc `{ type: "dismiss" }`.
+  2. Bổ sung cơ chế lưu trữ tạm thời `rememberPendingGoogleOAuthCallback` và `consumePendingGoogleOAuthCallback` trong `mobile/lib/auth-flow.ts`, kích hoạt ngay khi nhận callback qua `Linking.addEventListener("url")` tại root `mobile/app/_layout.tsx`.
+  3. Bổ sung hàm `buildGoogleOAuthCallbackUrlFromRouteParams` nhằm tái tạo URL callback hợp lệ khi Expo Router bóc tách các tham số query (`code`, `access_token`, `refresh_token`) thành route parameters tại màn hình `mobile/app/(auth)/auth/callback.tsx`.
+  4. Nâng cấp hàm `signInWithGoogle()` trong `mobile/stores/authStore.ts`: nếu Custom Tab trả về hủy/đóng, hệ thống lập tức kiểm tra callback tạm thời hoặc phiên xác thực đã được tạo qua `supabase.auth.getSession()` để hoàn tất đăng nhập thay vì quăng lỗi hay báo hủy sai.
+  5. Chặn Alert "Đã hủy đăng nhập" giả lập tại `mobile/app/(auth)/login.tsx` khi phiên xác thực đã được tạo hoặc phục hồi thành công.
+  6. Bổ sung 2 automated unit test cases mới trong `mobile/tests/auth-flow.test.mjs` bảo vệ luồng route param fallback và transient handoff.
+  7. Kiểm thử: Mobile `test:v1` đạt 84/84 PASS (tăng từ 82), `tsc --noEmit` PASS, toàn bộ contract scripts (`i18n:check`, `theme:check`, `ui:check`, `subscription:check`, `quota:check`) PASS 100%.
+
 > 2026-10-14 · Status: FIXED · Scope: BUG-2026-035 Sửa lỗi bàn phím Android che khuất ô nhập Auth, bổ sung feedback lỗi mật khẩu Đăng ký và xử lý Rate Limit gửi lại email · Source: user report, ảnh lỗi giao diện bàn phím che form đăng ký, nút Đăng ký vô hiệu hóa khi mật khẩu 4 ký tự; ảnh lỗi verify-email resend
 - 2026-10-14 — Khắc phục triệt để lỗi UX và bàn phím trên các màn hình xác thực Android (`BUG-2026-035`):
   1. Loại bỏ cấu hình `justifyContent: "center"` với `flexGrow: 1` gây khóa cuộn và cắt xén nội dung khi bàn phím xuất hiện trên toàn bộ các màn hình auth (`register`, `login`, `forgot-password`, `reset-password`, `verify-email`).

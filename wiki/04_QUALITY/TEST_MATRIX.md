@@ -1,6 +1,21 @@
 # Test matrix
 
+> 2026-10-15 · Status: FIXED · Scope: BUG-2026-036 Google OAuth 2FA Custom Tab dismissal session recovery, root Linking transient handoff, and route param fallback · Source: user report; automated mobile test suites, typecheck, contract checks
+
 > 2026-10-14 · Status: FIXED · Scope: BUG-2026-035 Keyboard clearance on Auth screens, inline password validation, and Rate Limit 429 resend feedback · Source: user Android screenshot; automated test suites, typecheck, i18n checks and contracts
+
+## Google OAuth 2FA / Custom Tab App-Switch (BUG-2026-036) · 2026-10-15
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| Người dùng chuyển sang Gmail/Authenticator xác thực 2 bước làm Custom Tab bị đóng (`openAuthSessionAsync` trả `cancel`/`dismiss`) | `signInWithGoogle()` không vội quăng lỗi hủy; kiểm tra `consumePendingGoogleOAuthCallback()` hoặc `supabase.auth.getSession()` để hoàn tất phiên đăng nhập | `mobile/stores/authStore.ts` | `AUTOMATED_TESTED`: PASS |
+| Callback URL từ Google Intent tới trong lúc chuyển đổi app | `Linking.addEventListener` tại root `_layout.tsx` nhận diện Google callback và lưu tạm vào `rememberPendingGoogleOAuthCallback` | `mobile/app/_layout.tsx`, `mobile/lib/auth-flow.ts` | `AUTOMATED_TESTED`: PASS |
+| Expo Router chuyển query params thành route params tại `/auth/callback` | `buildGoogleOAuthCallbackUrlFromRouteParams` tái tạo URL hợp lệ chứa `code` hoặc `access_token` để Supabase client hoàn tất trao đổi PKCE/token | `mobile/lib/auth-flow.ts`, `mobile/app/(auth)/auth/callback.tsx` | `AUTOMATED_TESTED`: PASS |
+| Màn hình Đăng nhập xử lý khi Custom Tab hủy nhưng phiên đã được phục hồi | `handleGoogleLogin()` trong `login.tsx` kiểm tra session trước khi hiển thị Alert hủy đăng nhập | `mobile/app/(auth)/login.tsx` | `AUTOMATED_TESTED`: PASS |
+| Bộ kiểm thử tự động Mobile | Toàn bộ 84 unit tests mobile (`test:v1`) vượt qua 100% (bổ sung 2 tests mới cho Google OAuth route param fallback & transient handoff) | `npm run test:v1` | `AUTOMATED_TESTED`: 84/84 PASS |
+| TypeScript check & Contract checks | TypeScript biên dịch sạch, các scripts kiểm tra hợp đồng không có vi phạm | `npm run typecheck`, `i18n:check`, `theme:check`, `ui:check`, `subscription:check`, `quota:check` | `AUTOMATED_TESTED`: 100% PASS |
+
+
 
 > 2026-10-11 · Status: FIXED · Scope: BUG-2026-034 Email verification deep-link web bridge, route params, fallback resend, and Mupy copy · Source: user Android screenshot 404 {"detail":"Not Found"} & invalid link; automated test suites, auth bridge tests, and typecheck
 

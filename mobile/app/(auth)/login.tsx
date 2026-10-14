@@ -61,6 +61,9 @@ export default function LoginScreen() {
     try {
       const outcome = await signInWithGoogle();
       if (outcome === "cancelled") {
+        if (useAuthStore.getState().session) {
+          return;
+        }
         Alert.alert(
           t("auth:login.alerts.googleCancelledTitle"),
           t("auth:login.alerts.googleCancelledMessage"),

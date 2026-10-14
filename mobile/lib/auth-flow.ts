@@ -109,6 +109,7 @@ export type PasswordRecoveryHandoffPath =
 let pendingPasswordRecoveryCallbackUrl: string | null = null;
 let pendingDeviceTransferCallbackUrl: string | null = null;
 let pendingEmailVerificationCallbackUrl: string | null = null;
+let pendingGoogleOAuthCallbackUrl: string | null = null;
 
 export type AuthCallbackRouteParams = {
   access_token?: string | string[];
@@ -190,6 +191,12 @@ export function buildEmailVerificationCallbackUrlFromRouteParams(
   ...sources: ReadonlyArray<AuthCallbackRouteParams>
 ): string | null {
   return buildAuthCallbackUrlFromRouteParams(AUTH_REDIRECT_PATHS.emailVerification, sources);
+}
+
+export function buildGoogleOAuthCallbackUrlFromRouteParams(
+  ...sources: ReadonlyArray<AuthCallbackRouteParams>
+): string | null {
+  return buildAuthCallbackUrlFromRouteParams(AUTH_REDIRECT_PATHS.googleOAuth, sources);
 }
 
 export function logPasswordRecoveryDiagnostic(
@@ -327,6 +334,20 @@ export function isGoogleOAuthCallbackUrl(url: string | null): url is string {
       params.get("code") ||
       (params.get("access_token") && params.get("refresh_token")),
   );
+}
+
+/** Keeps one Google OAuth callback transiently until the callback route can consume it. */
+export function rememberPendingGoogleOAuthCallback(url: string | null): void {
+  if (pendingGoogleOAuthCallbackUrl || !isGoogleOAuthCallbackUrl(url)) {
+    return;
+  }
+  pendingGoogleOAuthCallbackUrl = url;
+}
+
+export function consumePendingGoogleOAuthCallback(): string | null {
+  const callbackUrl = pendingGoogleOAuthCallbackUrl;
+  pendingGoogleOAuthCallbackUrl = null;
+  return callbackUrl;
 }
 
 /** Confirms the app-owned password recovery route before consuming credentials. */

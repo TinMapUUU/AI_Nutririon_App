@@ -4,8 +4,10 @@ import test from "node:test";
 import {
   buildDeviceTransferCallbackUrlFromRouteParams,
   buildEmailVerificationCallbackUrlFromRouteParams,
+  buildGoogleOAuthCallbackUrlFromRouteParams,
   consumePendingDeviceTransferCallback,
   consumePendingEmailVerificationCallback,
+  consumePendingGoogleOAuthCallback,
   DEVICE_TRANSFER_REDIRECT_URL,
   hasAuthCallbackCredentials,
   isDeviceTransferCallbackRouteUrl,
@@ -17,6 +19,7 @@ import {
   parseAuthCallbackParams,
   rememberPendingDeviceTransferCallback,
   rememberPendingEmailVerificationCallback,
+  rememberPendingGoogleOAuthCallback,
   validateAuthRedirectUrl,
 } from "../lib/auth-flow.ts";
 
@@ -116,3 +119,21 @@ test("email verification root handoff is transient, first-valid-wins, and consum
   assert.equal(consumePendingEmailVerificationCallback(), first);
   assert.equal(consumePendingEmailVerificationCallback(), null);
 });
+
+test("Google OAuth rebuilds callback credentials delivered as route params", () => {
+  const callbackUrl = buildGoogleOAuthCallbackUrlFromRouteParams({
+    code: "google-pkce-code-123",
+  });
+  assert.equal(callbackUrl, "ainutrition://auth/callback?code=google-pkce-code-123");
+});
+
+test("Google OAuth root handoff is transient, first-valid-wins, and consumed once", () => {
+  const first = "ainutrition://auth/callback?code=first-google-code";
+  const later = "ainutrition://auth/callback?code=later-google-code";
+
+  rememberPendingGoogleOAuthCallback(first);
+  rememberPendingGoogleOAuthCallback(later);
+  assert.equal(consumePendingGoogleOAuthCallback(), first);
+  assert.equal(consumePendingGoogleOAuthCallback(), null);
+});
+

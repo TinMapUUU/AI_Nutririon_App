@@ -8,14 +8,20 @@ import {
   Text,
 } from "react-native";
 import * as Linking from "expo-linking";
-import { useRouter } from "expo-router";
+import { useGlobalSearchParams, useLocalSearchParams, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { colors, spacing, typography } from "@/constants/theme";
 import { getApiErrorCode } from "@/lib/api";
-import { isGoogleOAuthCallbackRouteUrl } from "@/lib/auth-flow";
+import {
+  buildGoogleOAuthCallbackUrlFromRouteParams,
+  consumePendingGoogleOAuthCallback,
+  isGoogleOAuthCallbackRouteUrl,
+  isGoogleOAuthCallbackUrl,
+  type AuthCallbackRouteParams,
+} from "@/lib/auth-flow";
 import { isBackendSyncFailure } from "@/lib/backend-sync";
 import { supabase } from "@/lib/supabase";
 import {
@@ -37,6 +43,12 @@ async function getCurrentSupabaseSession(): Promise<boolean> {
 export default function GoogleOAuthCallbackScreen() {
   const router = useRouter();
   const { t } = useTranslation("auth");
+  const localSearchParams = useLocalSearchParams<AuthCallbackRouteParams>();
+  const globalSearchParams = useGlobalSearchParams<AuthCallbackRouteParams>();
+  const routeParamUrl = buildGoogleOAuthCallbackUrlFromRouteParams(
+    localSearchParams,
+    globalSearchParams,
+  );
   const currentUrl = Linking.useURL();
   const completeGoogleOAuth = useAuthStore((state) => state.completeGoogleOAuth);
   const clearAuthError = useAuthStore((state) => state.clearError);
@@ -121,12 +133,20 @@ export default function GoogleOAuthCallbackScreen() {
     let active = true;
 
     function acceptUrl(url: string | null): void {
-      if (active && mountedRef.current && isGoogleOAuthCallbackRouteUrl(url)) {
+      if (active && mountedRef.current && (isGoogleOAuthCallbackRouteUrl(url) || isGoogleOAuthCallbackUrl(url))) {
         setCallbackUrl((previousUrl) => (previousUrl === url ? previousUrl : url));
       }
     }
 
-    acceptUrl(currentUrl);
+    const pendingUrl = consumePendingGoogleOAuthCallback();
+    if (pendingUrl) {
+      acceptUrl(pendingUrl);
+    } else if (routeParamUrl) {
+      acceptUrl(routeParamUrl);
+    } else if (currentUrl) {
+      acceptUrl(currentUrl);
+    }
+
     const subscription = Linking.addEventListener("url", ({ url }) => acceptUrl(url));
 
     void Linking.getInitialURL().then((initialUrl) => {
@@ -137,7 +157,7 @@ export default function GoogleOAuthCallbackScreen() {
       active = false;
       subscription.remove();
     };
-  }, [currentUrl]);
+  }, [currentUrl, routeParamUrl]);
 
   useEffect(() => {
     if (

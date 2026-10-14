@@ -17,6 +17,7 @@ import {
 } from "@/lib/api";
 import {
   AUTH_REDIRECT_PATHS,
+  consumePendingGoogleOAuthCallback,
   getUrlScheme,
   logPasswordRecoveryDiagnostic,
   validateAuthRedirectUrl,
@@ -778,6 +779,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       logAuthDiagnostic("GOOGLE_AUTH_BROWSER_OPEN");
       const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
       if (result.type !== "success") {
+        const pendingCallback = consumePendingGoogleOAuthCallback();
+        if (pendingCallback) {
+          logAuthDiagnostic("GOOGLE_AUTH_BROWSER_SUCCESS");
+          await get().completeGoogleOAuth(pendingCallback);
+          return "success";
+        }
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (sessionData.session) {
+          logAuthDiagnostic("GOOGLE_AUTH_BROWSER_SUCCESS");
+          await get().syncBackend(sessionData.session);
+          return "success";
+        }
         logAuthDiagnostic("GOOGLE_AUTH_BROWSER_CANCEL", { code: result.type });
         return "cancelled";
       }

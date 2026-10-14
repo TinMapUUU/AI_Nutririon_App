@@ -8,8 +8,10 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import {
   isDeviceTransferCallbackUrl,
   isEmailVerificationCallbackUrl,
+  isGoogleOAuthCallbackUrl,
   rememberPendingDeviceTransferCallback,
   rememberPendingEmailVerificationCallback,
+  rememberPendingGoogleOAuthCallback,
   rememberPendingPasswordRecoveryCallback,
   getPasswordRecoveryHandoffMetadata,
   isPasswordRecoveryCallbackUrl,
@@ -61,6 +63,9 @@ export default function RootLayout() {
       if (isEmailVerificationCallbackUrl(url)) {
         rememberPendingEmailVerificationCallback(url);
       }
+      if (isGoogleOAuthCallbackUrl(url)) {
+        rememberPendingGoogleOAuthCallback(url);
+      }
     });
     return () => {
       subscription.remove();
@@ -111,7 +116,8 @@ export default function RootLayout() {
     const isAuthRoute = group === "(auth)";
     const isGoogleOAuthCallbackRoute =
       (isAuthRoute && route === "auth" && segments[2] === "callback") ||
-      (group === "auth" && route === "callback");
+      (group === "auth" && route === "callback") ||
+      (segments[0] === "auth" && segments[1] === "callback");
     const isPublicAuthRoute =
       isGoogleOAuthCallbackRoute ||
       (isAuthRoute &&
