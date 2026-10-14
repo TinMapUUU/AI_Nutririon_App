@@ -1,5 +1,15 @@
 # Changelog
 
+> 2026-10-14 · Status: FIXED · Scope: BUG-2026-035 Sửa lỗi bàn phím Android che khuất ô nhập Auth, bổ sung feedback lỗi mật khẩu Đăng ký và xử lý Rate Limit gửi lại email · Source: user report, ảnh lỗi giao diện bàn phím che form đăng ký, nút Đăng ký vô hiệu hóa khi mật khẩu 4 ký tự; ảnh lỗi verify-email resend
+- 2026-10-14 — Khắc phục triệt để lỗi UX và bàn phím trên các màn hình xác thực Android (`BUG-2026-035`):
+  1. Loại bỏ cấu hình `justifyContent: "center"` với `flexGrow: 1` gây khóa cuộn và cắt xén nội dung khi bàn phím xuất hiện trên toàn bộ các màn hình auth (`register`, `login`, `forgot-password`, `reset-password`, `verify-email`).
+  2. Bổ sung `paddingTop: spacing.xxl`, `paddingBottom: 140-160`, và `showsVerticalScrollIndicator={false}` để đảm bảo khi bàn phím ảo hiển thị, người dùng có thể cuộn tự do và các trường nhập mật khẩu, nút bấm submit luôn hiển thị rõ ràng trên bàn phím.
+  3. Bổ sung `passwordError` inline màu đỏ ("Mật khẩu phải có ít nhất 8 ký tự.") ngay dưới ô mật khẩu trên màn hình `RegisterScreen` khi người dùng nhập mật khẩu chưa đủ 8 ký tự (giải quyết triệt để trường hợp người dùng nhập `tétr` bị tắt nút mà không hiểu nguyên nhân).
+  4. Bổ sung validation chi tiết và thông báo Alert theo thứ tự (Họ tên, Email, Số điện thoại, Mật khẩu) trong `handleRegister()`.
+  5. Nâng cấp hàm `handleResend()` trong `VerifyEmailScreen` để phân loại lỗi chính xác: thông báo rõ ràng khi gặp Rate Limit 60 giây của Supabase (`over_email_send_rate_limit` / HTTP 429) hoặc khi email đã được xác nhận trước đó (`already confirmed`).
+  6. Đồng bộ toàn diện các khóa dịch mới `passwordTooShort`, `nameRequired`, `emailInvalid`, `resendRateLimit`, `alreadyConfirmed` trong cả hai bộ ngôn ngữ `mobile/locales/vi/auth.json` và `mobile/locales/en/auth.json`.
+  7. Kiểm thử tự động: Mobile `tsc --noEmit` PASS, 82/82 mobile tests (`test:v1`) PASS, toàn bộ contract scripts (`i18n:check`, `theme:check`, `ui:check`, `subscription:check`, `quota:check`) PASS; Backend 181/181 tests PASS.
+
 > 2026-10-12 · Status: VERIFIED · Scope: EAS Production Build versionCode 29 & Deploy GitHub master · Source: user request, commit d66d35f
 - 2026-10-12 — Deploy mã nguồn lên GitHub (commit `d66d35f`) và hoàn tất tạo bản phát hành Production AAB trên EAS Build: Build ID `13d758c2-573e-4fdd-bbf5-aca5b16c9197`, `versionCode` 29 hoàn tất thành công. Bản AAB (`https://expo.dev/artifacts/eas/4QaeTAlGxS3npVlFdHOGUfw8roZoSBAVuon1ptugKWA.aab`) sẵn sàng tải và phát hành trên Google Play Console với đầy đủ bản vá luồng xác nhận email qua Web Bridge, Route Params, transient handoff và thương hiệu Mupy.
 

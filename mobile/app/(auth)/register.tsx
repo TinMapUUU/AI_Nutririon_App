@@ -27,6 +27,12 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState("");
 
   const phoneError = phone.trim().length === 0 ? null : validatePhone(phone) ? null : t("register.phoneInvalid");
+  const passwordError =
+    password.length === 0
+      ? null
+      : getNewPasswordIssue(password) === "too_short"
+      ? t("register.passwordTooShort")
+      : null;
   const canSubmit =
     name.trim().length >= 2 &&
     email.includes("@") &&
@@ -34,12 +40,24 @@ export default function RegisterScreen() {
     getNewPasswordIssue(password) === null;
 
   async function handleRegister() {
+    if (name.trim().length < 2) {
+      Alert.alert(t("register.alerts.registerFailedTitle"), t("register.nameRequired"));
+      return;
+    }
+    if (!email.includes("@")) {
+      Alert.alert(t("register.alerts.registerFailedTitle"), t("register.emailInvalid"));
+      return;
+    }
     if (!phone.trim()) {
       Alert.alert(t("register.phoneRequired"), t("register.phonePlaceholder"));
       return;
     }
     if (!validatePhone(phone)) {
       Alert.alert(t("register.phoneInvalid"), t("register.phonePlaceholder"));
+      return;
+    }
+    if (getNewPasswordIssue(password) !== null) {
+      Alert.alert(t("register.alerts.registerFailedTitle"), t("register.passwordTooShort"));
       return;
     }
 
@@ -66,6 +84,7 @@ export default function RegisterScreen() {
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
         <Text style={styles.title}>{t("register.title")}</Text>
         <Text style={styles.subtitle}>{t("register.subtitle")}</Text>
@@ -83,15 +102,16 @@ export default function RegisterScreen() {
           />
           <Input
             autoComplete="tel"
+            error={phoneError}
             keyboardType="phone-pad"
             label={t("register.phone")}
             onChangeText={setPhone}
             placeholder={t("register.phonePlaceholder")}
             value={phone}
           />
-          {phoneError ? <Text style={styles.error}>{phoneError}</Text> : null}
           <Input
             autoCapitalize="none"
+            error={passwordError}
             label={t("register.password")}
             onChangeText={setPassword}
             passwordToggle
@@ -119,9 +139,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   content: {
-    flexGrow: 1,
-    justifyContent: "center",
-    padding: spacing.xl,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.xxl,
+    paddingBottom: 160,
     gap: spacing.lg,
   },
   title: {

@@ -117,15 +117,43 @@ export default function VerifyEmailScreen() {
     };
   }, [currentUrl, processCallback, routeParamUrl]);
 
+  function getResendErrorMessage(error: unknown): string {
+    if (error && typeof error === "object") {
+      const err = error as { message?: string; code?: string; status?: number };
+      const code = String(err.code || "").toLowerCase();
+      const message = String(err.message || "").toLowerCase();
+      if (
+        err.status === 429 ||
+        code.includes("rate_limit") ||
+        message.includes("security purposes") ||
+        message.includes("rate limit") ||
+        message.includes("60 seconds")
+      ) {
+        return t("emailVerification.resendRateLimit");
+      }
+      if (
+        code.includes("already_confirmed") ||
+        message.includes("already confirmed") ||
+        message.includes("đã được xác nhận")
+      ) {
+        return t("emailVerification.alreadyConfirmed");
+      }
+      if (err.message && typeof err.message === "string") {
+        return err.message;
+      }
+    }
+    return t("emailVerification.resendFailed");
+  }
+
   async function handleResend() {
     setFeedback(null);
     setHasError(false);
     try {
       await resendSignUpConfirmation(email);
       setFeedback(t("emailVerification.resendSuccess"));
-    } catch {
+    } catch (error) {
       setHasError(true);
-      setFeedback(t("emailVerification.resendFailed"));
+      setFeedback(getResendErrorMessage(error));
     }
   }
 
@@ -165,6 +193,7 @@ export default function VerifyEmailScreen() {
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
         <Text style={styles.title}>{t("emailVerification.title")}</Text>
         <Text style={styles.subtitle}>
@@ -239,9 +268,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   content: {
-    flexGrow: 1,
-    justifyContent: "center",
-    padding: spacing.xl,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.xxl,
+    paddingBottom: 140,
     gap: spacing.lg,
   },
   title: {

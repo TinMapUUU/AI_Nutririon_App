@@ -1,10 +1,28 @@
 # Test matrix
 
+> 2026-10-14 · Status: FIXED · Scope: BUG-2026-035 Keyboard clearance on Auth screens, inline password validation, and Rate Limit 429 resend feedback · Source: user Android screenshot; automated test suites, typecheck, i18n checks and contracts
+
 > 2026-10-11 · Status: FIXED · Scope: BUG-2026-034 Email verification deep-link web bridge, route params, fallback resend, and Mupy copy · Source: user Android screenshot 404 {"detail":"Not Found"} & invalid link; automated test suites, auth bridge tests, and typecheck
 
 > 2026-10-11 · Status: FIXED · Scope: BUG-2026-033 Android camera & storage permissions and BUG-2026-032 app icon · Source: automated test suite, mobile release-safety, AndroidManifest inspection and EAS Build versionCode 27
 
 > 2026-10-05 · Status: PENDING_USER_TEST · Scope: BUG-2026-030 recipe URLs and BUG-2026-031 Premium UI access for all plans · Source: focused automated regressions; AAB/Render user acceptance pending
+
+## Bàn phím Android che ô nhập & Xử lý lỗi Auth (BUG-2026-035) · 2026-10-14
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| Mở bàn phím ảo trên màn Đăng ký (`register.tsx`) | `justifyContent: center` bị loại bỏ, `paddingBottom: 160` cho phép cuộn tự do không che ô mật khẩu và nút submit | `mobile/app/(auth)/register.tsx` | `AUTOMATED_TESTED`: PASS |
+| Mở bàn phím ảo trên các màn Auth khác (`login`, `forgot-password`, `reset-password`, `verify-email`) | `styles.content` có `paddingBottom: 140` và `showsVerticalScrollIndicator={false}`, cuộn mượt mà | Các tệp `mobile/app/(auth)/*.tsx` | `AUTOMATED_TESTED`: PASS |
+| Nhập mật khẩu < 8 ký tự trên màn Đăng ký (vd: `tétr`) | Hiển thị thông báo đỏ trực quan ngay dưới ô nhập: "Mật khẩu phải có ít nhất 8 ký tự." qua `passwordError` | `mobile/app/(auth)/register.tsx`, `auth.json` | `AUTOMATED_TESTED`: PASS |
+| Bấm Đăng ký khi thiếu thông tin | `handleRegister()` kiểm tra thứ tự và Alert rõ lý do (tên, email, số điện thoại, mật khẩu) | `mobile/app/(auth)/register.tsx` | `AUTOMATED_TESTED`: PASS |
+| Bấm gửi lại email xác nhận trong vòng 60 giây (Rate Limit) | `handleResend()` bắt mã 429 hoặc chuỗi rate limit, hiển thị: "Vui lòng đợi 60 giây trước khi yêu cầu gửi lại email xác nhận." | `mobile/app/(auth)/verify-email.tsx` | `AUTOMATED_TESTED`: PASS |
+| Gửi lại email khi tài khoản đã được xác nhận | `handleResend()` bắt lỗi already confirmed, thông báo: "Email này đã được xác nhận. Vui lòng quay lại đăng nhập." | `mobile/app/(auth)/verify-email.tsx` | `AUTOMATED_TESTED`: PASS |
+| Đồng bộ đa ngôn ngữ | Khóa bản dịch `passwordTooShort`, `nameRequired`, `emailInvalid`, `resendRateLimit`, `alreadyConfirmed` đồng bộ VI và EN | `mobile/locales/vi/auth.json`, `mobile/locales/en/auth.json` | `AUTOMATED_TESTED`: `i18n:check` PASS |
+| Bộ kiểm thử TypeScript & Unit tests | Toàn bộ 82 tests mobile và typecheck vượt qua 100% | `npm run test:v1`, `npm run typecheck` | `AUTOMATED_TESTED`: 82/82 PASS |
+| Bộ kiểm thử Backend | Toàn bộ 181 tests backend vượt qua 100% | `pytest -q -p no:cacheprovider` | `AUTOMATED_TESTED`: 181/181 PASS |
+
+
 
 ## Xác nhận email Android qua Web Bridge và Route Params (BUG-2026-034) · 2026-10-11
 

@@ -537,6 +537,7 @@ export default function ResetPasswordScreen() {
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
         <Text style={styles.title}>{t("resetPassword.title")}</Text>
         <Text style={styles.subtitle}>{t("resetPassword.subtitle")}</Text>
@@ -603,9 +604,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   content: {
-    flexGrow: 1,
-    justifyContent: "center",
-    padding: spacing.xl,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.xxl,
+    paddingBottom: 140,
     gap: spacing.lg,
   },
   title: {
