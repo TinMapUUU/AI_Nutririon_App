@@ -529,6 +529,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   resendSignUpConfirmation: async (email) => {
     set({ isLoading: true, error: null });
+    logAuthDiagnostic("EMAIL_RESEND_START");
     try {
       assertSupabaseConfigured();
       const emailRedirectTo = createAuthRedirectUrl("emailVerification");
@@ -540,6 +541,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       if (error) {
         throw error;
       }
+      logAuthDiagnostic("EMAIL_RESEND_SUCCESS");
+    } catch (error) {
+      const err = error as { code?: string; status?: number };
+      logAuthDiagnostic("EMAIL_RESEND_ERROR", {
+        code: err?.code ?? "unknown",
+        status: err?.status ?? "none",
+      });
+      throw error;
     } finally {
       set({ isLoading: false });
     }

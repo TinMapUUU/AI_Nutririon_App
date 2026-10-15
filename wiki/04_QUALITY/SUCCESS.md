@@ -22,4 +22,5 @@
 | 2026-10-15 | BUG-2026-036 | Phục hồi phiên Google OAuth khi Custom Tab bị đóng do chuyển app xác thực 2 bước (2FA) trên Android; transient callback handoff | `AUTOMATED_TESTED` | [BUGS](BUGS.md) |
 | 2026-10-15 | BUG-2026-037 | Bàn phím Android Edge-to-Edge không che ô nhập/submit trên 5 màn hình Auth qua AuthScreenWrapper và KeyboardAwareScrollView | `AUTOMATED_TESTED` / `PENDING_USER_TEST` | [BUGS](BUGS.md) |
 | 2026-10-15 | BUG-2026-038 | Google Sign-In native bằng @react-native-google-signin/google-signin và Supabase signInWithIdToken, giữ web fallback, đồng bộ app locale | `AUTOMATED_TESTED` | [BUGS](BUGS.md) |
+| 2026-10-15 | BUG-2026-039 | Countdown đếm ngược 60s nút gửi lại email xác nhận, phân loại lỗi (Rate Limit 429, Already Confirmed, SMTP 500, Network), dọn thương hiệu Supabase ở UI copy | `AUTOMATED_TESTED` | [BUGS](BUGS.md) |
 <!-- WIKIQA:VERIFIED_ROWS -->

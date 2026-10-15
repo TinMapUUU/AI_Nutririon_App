@@ -1,5 +1,20 @@
 # Test matrix
 
+> 2026-10-15 · Status: FIXED · Scope: BUG-2026-039 Email resend 60s countdown, classified error handling (Rate Limit 429, Already Confirmed, SMTP 500, Network Offline), 'Supabase' brand cleanup, and PII protection in logs · Source: Resend SMTP 60s rate limit; automated test suites, typecheck, contract checks
+
+## Email Resend Rate-Limit & Brand Cleanup (BUG-2026-039) · 2026-10-15
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| Đếm ngược 60 giây khi vào màn hình từ Đăng ký hoặc sau khi bấm gửi lại | Nút hiển thị "Gửi lại sau 59s" / "Resend in 59s" và bị disabled cho đến khi hết 60s | `mobile/app/(auth)/verify-email.tsx`, `mobile/lib/email-verification.ts` | `AUTOMATED_TESTED`: PASS |
+| Gặp lỗi Rate Limit (HTTP 429 / over_email_send_rate_limit) | Phân loại chính xác, hiển thị thông báo "Vui lòng đợi 60 giây..." và kích hoạt lại countdown 60s | `mobile/lib/email-verification.ts`, `mobile/app/(auth)/verify-email.tsx` | `AUTOMATED_TESTED`: PASS |
+| Email đã được xác nhận trước đó | Phân loại `already_confirmed`, thông báo người dùng quay lại đăng nhập | `mobile/lib/email-verification.ts`, `mobile/app/(auth)/verify-email.tsx` | `AUTOMATED_TESTED`: PASS |
+| Lỗi máy chủ gửi email / SMTP (HTTP 500, connection drop) | Phân loại `smtp_error`, thông báo lỗi máy chủ gửi email thay vì báo chung chung thất bại | `mobile/lib/email-verification.ts`, `mobile/app/(auth)/verify-email.tsx` | `AUTOMATED_TESTED`: PASS |
+| Mất kết nối internet / lỗi mạng (TypeError, offline) | Phân loại `network_error`, thông báo kiểm tra kết nối mạng | `mobile/lib/email-verification.ts`, `mobile/app/(auth)/verify-email.tsx` | `AUTOMATED_TESTED`: PASS |
+| Không ghi log email / PII khi gọi `resendSignUpConfirmation` | Diagnostic log chỉ ghi `code` và `status`, tuyệt đối không ghi email hay tên người dùng | `mobile/stores/authStore.ts`, `mobile/tests/email-verification.test.mjs` | `AUTOMATED_TESTED`: PASS |
+| Loại bỏ hoàn toàn thương hiệu "Supabase" ở UI | Toàn bộ chuỗi hiển thị cho người dùng ở `vi/auth.json` và `en/auth.json` không còn từ "Supabase" | `mobile/locales/vi/auth.json`, `mobile/locales/en/auth.json` | `AUTOMATED_TESTED`: PASS |
+| Bộ kiểm thử tự động Mobile | Toàn bộ 105 unit tests mobile (`test:v1`) vượt qua 100% (bổ sung 8 tests mới cho email verification), `tsc --noEmit` PASS | `npm run test:v1`, `tsc --noEmit` | `AUTOMATED_TESTED`: 105/105 PASS |
+
 > 2026-10-15 · Status: FIXED · Scope: BUG-2026-038 Native Google Sign-In with @react-native-google-signin/google-signin, Supabase signInWithIdToken, web OAuth fallback, locale persistence, and classified error handling · Source: user report on 2FA app-switch kill; automated test suites, typecheck, contract checks
 
 > 2026-10-15 · Status: PENDING_USER_TEST · Scope: BUG-2026-037 Auth screen keyboard clearance with AuthScreenWrapper, KeyboardAwareScrollView, and dynamic safe insets · Source: user report; automated mobile test suites, typecheck, contract checks

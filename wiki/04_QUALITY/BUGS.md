@@ -1,5 +1,7 @@
 # Bug và Success
 
+> 2026-10-15 · Status: FIXED · Scope: BUG-2026-039 Countdown đếm ngược 60s cho nút gửi lại email xác nhận (verify-email), phân loại lỗi chi tiết (Rate Limit 429, Already Confirmed, SMTP 500, Network Offline), loại bỏ hoàn toàn thương hiệu Supabase ở UI copy và bảo vệ PII trong log · Source: Resend SMTP áp dụng giới hạn tối thiểu 60s/lần gửi; người dùng bấm liên tục gây 429 không rõ nguyên nhân; copy cũ còn chứa tên Supabase
+
 > 2026-10-15 · Status: FIXED · Scope: BUG-2026-038 Triển khai Google Sign-In native bằng @react-native-google-signin/google-signin và Supabase signInWithIdToken, giữ web OAuth fallback bằng GOOGLE_SIGNIN_MODE, đồng bộ app locale vào user_metadata và phân loại lỗi rõ ràng (PLAY_SERVICES_NOT_AVAILABLE, DEVELOPER_ERROR, NETWORK_ERROR, silent cancel) · Source: Chrome Custom Tab bị kill khi người dùng chuyển sang Gmail/Authenticator 2FA; giải quyết triệt để ở tầng native với Play Services token và fallback cấu hình
 
 > 2026-10-15 · Status: PENDING_USER_TEST · Scope: BUG-2026-037 Sửa lỗi bàn phím Android che khuất ô nhập và nút submit trên 5 màn hình xác thực Auth bằng AuthScreenWrapper và react-native-keyboard-controller · Source: user report, bàn phím ảo che khuất ô mật khẩu và nút submit trên Android edge-to-edge; giải quyết bằng component AuthScreenWrapper dùng KeyboardAwareScrollView, đệm động theo insets, hỗ trợ fallback an toàn

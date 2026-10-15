@@ -1,5 +1,18 @@
 # Changelog
 
+> 2026-10-15 · Status: FIXED · Scope: BUG-2026-039 Countdown đếm ngược 60s cho nút gửi lại email xác nhận (verify-email), phân loại lỗi chi tiết (Rate Limit 429, Already Confirmed, SMTP 500, Network Offline), loại bỏ hoàn toàn thương hiệu Supabase ở UI copy và bảo vệ PII trong log · Source: Resend SMTP áp dụng giới hạn tối thiểu 60s/lần gửi; người dùng bấm liên tục gây 429 không rõ nguyên nhân; copy cũ còn chứa tên Supabase
+- 2026-10-15 — Triển khai giải pháp đếm ngược gửi lại email xác nhận, phân loại lỗi và làm sạch thương hiệu Supabase (`BUG-2026-039`):
+  1. Thêm bộ đếm ngược 60 giây (`countdown`) trên màn hình `mobile/app/(auth)/verify-email.tsx`: tự động kích hoạt 60s khi người dùng vừa đăng ký thành công chuyển sang, hoặc sau khi bấm gửi lại email.
+  2. Nút "Gửi lại email xác nhận" chuyển thành "Gửi lại sau 59s" ("Resend in 59s") và bị vô hiệu hóa trong suốt thời gian đếm ngược, ngăn chặn việc bấm liên tục gây lỗi Rate Limit của Resend SMTP.
+  3. Bổ sung module `mobile/lib/email-verification.ts` phân loại chi tiết các trường hợp lỗi từ backend/Supabase:
+     - `rate_limit` (HTTP 429 / `over_email_send_rate_limit`): hiển thị thông báo đợi 60s và kích hoạt lại countdown.
+     - `already_confirmed`: thông báo email đã xác nhận, hướng dẫn người dùng quay lại đăng nhập.
+     - `smtp_error` (HTTP 500 / lỗi giao vận SMTP): hiển thị thông báo lỗi máy chủ gửi email thay vì báo chung chung.
+     - `network_error`: hiển thị thông báo mất kết nối mạng.
+  4. Nâng cấp `resendSignUpConfirmation` trong `mobile/stores/authStore.ts`: bổ sung diagnostic logs `EMAIL_RESEND_START`, `EMAIL_RESEND_SUCCESS`, `EMAIL_RESEND_ERROR` chỉ ghi `code` và `status`, tuyệt đối không ghi email hay PII ra console/log.
+  5. Rà soát và loại bỏ 100% các chuỗi chứa tên "Supabase" hiển thị cho người dùng trong `mobile/locales/vi/auth.json` và `mobile/locales/en/auth.json` (`backendUnavailableMessage`), thay bằng "Mupy".
+  6. Bổ sung bộ kiểm thử `mobile/tests/email-verification.test.mjs` (8 test cases kiểm tra phân loại lỗi, format tin nhắn, kiểm tra PII safety và audit sạch thương hiệu Supabase). Toàn bộ 105/105 tests mobile PASS, `tsc --noEmit` PASS, 100% contract checks PASS, backend pytest 181 PASS.
+
 > 2026-10-15 · Status: FIXED · Scope: BUG-2026-038 Triển khai Google Sign-In native bằng @react-native-google-signin/google-signin và Supabase signInWithIdToken, giữ web OAuth fallback bằng GOOGLE_SIGNIN_MODE, đồng bộ app locale vào user_metadata và phân loại lỗi rõ ràng (PLAY_SERVICES_NOT_AVAILABLE, DEVELOPER_ERROR, NETWORK_ERROR, silent cancel) · Source: Chrome Custom Tab bị kill khi người dùng chuyển sang Gmail/Authenticator 2FA; giải quyết triệt để ở tầng native với Play Services token và fallback cấu hình
 - 2026-10-15 — Triển khai giải pháp Google Sign-In Native thay thế Custom Tab trên Android (`BUG-2026-038`):
   1. Cài đặt thư viện `@react-native-google-signin/google-signin@16.1.5` tương thích Expo SDK 54, React Native 0.81.5 và kiến trúc New Architecture (`newArchEnabled=true`).

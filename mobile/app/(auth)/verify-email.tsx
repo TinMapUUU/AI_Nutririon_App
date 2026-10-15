@@ -20,6 +20,11 @@ import {
   hasAuthCallbackCredentials,
   type AuthCallbackRouteParams,
 } from "@/lib/auth-flow";
+import {
+  classifyEmailResendError,
+  getEmailResendErrorMessage,
+  EMAIL_RESEND_COUNTDOWN_SECONDS,
+} from "@/lib/email-verification";
 import { isBackendSyncFailure } from "@/lib/backend-sync";
 import { useAuthStore } from "@/stores/authStore";
 
@@ -44,6 +49,9 @@ export default function VerifyEmailScreen() {
   const { completeEmailVerification, isLoading, resendSignUpConfirmation, syncBackend } = useAuthStore();
   const processedUrl = useRef<string | null>(null);
   const [email, setEmail] = useState(initialEmail);
+  const [countdown, setCountdown] = useState(
+    initialEmail && reason !== "login" ? EMAIL_RESEND_COUNTDOWN_SECONDS : 0,
+  );
   const [feedback, setFeedback] = useState<string | null>(null);
   const [hasError, setHasError] = useState(false);
   const [isCallbackMode, setIsCallbackMode] = useState(false);
@@ -53,8 +61,21 @@ export default function VerifyEmailScreen() {
   useEffect(() => {
     if (initialEmail) {
       setEmail(initialEmail);
+      if (reason !== "login") {
+        setCountdown(EMAIL_RESEND_COUNTDOWN_SECONDS);
+      }
     }
-  }, [initialEmail]);
+  }, [initialEmail, reason]);
+
+  useEffect(() => {
+    if (countdown <= 0) {
+      return;
+    }
+    const timer = setInterval(() => {
+      setCountdown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [countdown]);
 
   const processCallback = useCallback(
     async (url: string) => {
@@ -116,43 +137,23 @@ export default function VerifyEmailScreen() {
     };
   }, [currentUrl, processCallback, routeParamUrl]);
 
-  function getResendErrorMessage(error: unknown): string {
-    if (error && typeof error === "object") {
-      const err = error as { message?: string; code?: string; status?: number };
-      const code = String(err.code || "").toLowerCase();
-      const message = String(err.message || "").toLowerCase();
-      if (
-        err.status === 429 ||
-        code.includes("rate_limit") ||
-        message.includes("security purposes") ||
-        message.includes("rate limit") ||
-        message.includes("60 seconds")
-      ) {
-        return t("emailVerification.resendRateLimit");
-      }
-      if (
-        code.includes("already_confirmed") ||
-        message.includes("already confirmed") ||
-        message.includes("đã được xác nhận")
-      ) {
-        return t("emailVerification.alreadyConfirmed");
-      }
-      if (err.message && typeof err.message === "string") {
-        return err.message;
-      }
-    }
-    return t("emailVerification.resendFailed");
-  }
-
   async function handleResend() {
+    if (countdown > 0) {
+      return;
+    }
     setFeedback(null);
     setHasError(false);
     try {
       await resendSignUpConfirmation(email);
       setFeedback(t("emailVerification.resendSuccess"));
+      setCountdown(EMAIL_RESEND_COUNTDOWN_SECONDS);
     } catch (error) {
       setHasError(true);
-      setFeedback(getResendErrorMessage(error));
+      const errorKind = classifyEmailResendError(error);
+      setFeedback(getEmailResendErrorMessage(error, t));
+      if (errorKind === "rate_limit") {
+        setCountdown(EMAIL_RESEND_COUNTDOWN_SECONDS);
+      }
     }
   }
 
@@ -232,10 +233,14 @@ export default function VerifyEmailScreen() {
               <Text style={hasError ? styles.error : styles.success}>{feedback}</Text>
             ) : null}
             <Button
-              disabled={!email.includes("@")}
+              disabled={countdown > 0 || !email.includes("@")}
               loading={isLoading}
               onPress={handleResend}
-              title={t("emailVerification.resend")}
+              title={
+                countdown > 0
+                  ? t("emailVerification.resendCountdown", { seconds: countdown })
+                  : t("emailVerification.resend")
+              }
             />
           </>
         )}
