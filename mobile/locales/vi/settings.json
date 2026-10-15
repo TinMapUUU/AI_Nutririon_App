@@ -129,7 +129,14 @@
     "alreadySet": "T\u00e0i kho\u1ea3n n\u00e0y \u0111\u00e3 c\u00f3 m\u1eadt kh\u1ea9u. H\u00e3y d\u00f9ng \u0110\u1ed5i m\u1eadt kh\u1ea9u ho\u1eb7c Qu\u00ean m\u1eadt kh\u1ea9u hi\u1ec7n t\u1ea1i.",
     "successTitle": "\u0110\u00e3 c\u1eadp nh\u1eadt m\u1eadt kh\u1ea9u",
     "successMessage": "M\u1eadt kh\u1ea9u c\u1ee7a b\u1ea1n \u0111\u00e3 \u0111\u01b0\u1ee3c thay \u0111\u1ed5i.",
-    "failed": "Kh\u00f4ng th\u1ec3 \u0111\u1ed5i m\u1eadt kh\u1ea9u. Vui l\u00f2ng th\u1eed l\u1ea1i."
+    "failed": "Kh\u00f4ng th\u1ec3 \u0111\u1ed5i m\u1eadt kh\u1ea9u. Vui l\u00f2ng th\u1eed l\u1ea1i.",
+    "googleBackupHint": "Mẹo: Nếu quên mật khẩu hoặc không có quyền truy cập Google, bạn luôn có thể dùng tính năng 'Quên mật khẩu' trên màn hình đăng nhập với email Google này để nhận liên kết đặt mật khẩu mới."
+  },
+  "passwordReminder": {
+    "title": "Mật khẩu dự phòng",
+    "desc": "Tài khoản Google của bạn chưa có mật khẩu. Đặt mật khẩu để có thể đăng nhập linh hoạt khi cần.",
+    "cta": "Đặt mật khẩu",
+    "dismiss": "Để sau"
   },
   "securityNote": "Th\u00f4ng tin \u0111\u0103ng nh\u1eadp \u0111\u01b0\u1ee3c b\u1ea3o v\u1ec7. B\u1ea1n c\u00f3 th\u1ec3 \u0111\u1ed5i m\u1eadt kh\u1ea9u t\u1ea1i \u0111\u00e2y; \u0111\u1ed5i email v\u00e0 S\u0110T ch\u01b0a \u0111\u01b0\u1ee3c h\u1ed7 tr\u1ee3.",
   "signOutNote": "\u0110\u0103ng xu\u1ea5t s\u1ebd x\u00f3a phi\u00ean \u0111\u0103ng nh\u1eadp tr\u00ean thi\u1ebft b\u1ecb hi\u1ec7n t\u1ea1i.",

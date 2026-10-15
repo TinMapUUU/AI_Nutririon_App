@@ -1,5 +1,17 @@
 # Changelog
 
+> 2026-10-15 · Status: FIXED · Scope: BUG-2026-041 Password Reminder Banner cho tài khoản Google-only trên Home, chuyển số điện thoại thành tùy chọn khi đăng ký (không gây hiểu nhầm xác thực OTP) và bổ sung gợi ý phục hồi mật khẩu qua email · Source: Người dùng đăng nhập hoàn toàn bằng Google không có mật khẩu độc lập, dễ bị khóa nếu mất phiên Google; số điện thoại bị bắt buộc trong khi chưa có dịch vụ SMS/OTP và Settings hiển thị nhãn xác thực sai
+- 2026-10-15 — Triển khai banner nhắc tạo mật khẩu cho tài khoản Google và chuyển số điện thoại thành tùy chọn (`BUG-2026-041`):
+  1. Xây dựng module kiểm tra tần suất thông minh `mobile/lib/password-reminder.ts`: chỉ kích hoạt với tài khoản đăng nhập thuần Google (`isGoogleOnlyUser`), tài khoản tạo được ít nhất 2 ngày (`MIN_ACCOUNT_AGE_MS`), chu kỳ nhắc lại tối thiểu 7 ngày (`REMINDER_INTERVAL_MS`), và tối đa 3 lần nhắc (`MAX_REMINDER_COUNT`).
+  2. Xây dựng `mobile/lib/password-reminder-storage.ts` lưu trữ bền vững trạng thái số lần và thời điểm nhắc (`loadPasswordReminderStats`, `dismissPasswordReminder`) thông qua `secureStorage`.
+  3. Tạo component giao diện `PasswordReminderBanner` (`mobile/components/auth/PasswordReminderBanner.tsx`) với phong cách trực quan, hỗ trợ nút "Để sau", nút đóng và CTA "Thiết lập mật khẩu" dẫn trực tiếp đến `/change-password?mode=create`.
+  4. Nhúng banner vào màn hình chính `mobile/app/(tabs)/index.tsx` dưới khu vực AdBanner.
+  5. Cải tiến form đăng ký `mobile/app/(auth)/register.tsx`: đổi nhãn số điện thoại thành "Số điện thoại (tùy chọn)", chỉ validate regex khi người dùng có nhập, bỏ chặn đăng ký khi để trống.
+  6. Gỡ bỏ huy hiệu xác thực giả (`verified`) đối với số điện thoại trong `mobile/app/settings.tsx`, bảo vệ tính minh bạch khi hệ thống chưa tích hợp cổng SMS/OTP.
+  7. Bổ sung ghi chú `googleBackupHint` ở `mobile/app/change-password.tsx` hướng dẫn tài khoản Google luôn có thể phục hồi/tạo mật khẩu qua email bằng tính năng "Quên mật khẩu".
+  8. Bản địa hóa toàn bộ chuỗi UI sang tiếng Việt và tiếng Anh (`settings.json`, `auth.json`).
+  9. Bổ sung bộ kiểm thử tự động `mobile/tests/password-reminder-and-phone.test.mjs` (8 test cases). Toàn bộ 117/117 mobile unit tests PASS, `tsc --noEmit` PASS, 100% contract checks PASS, backend pytest 181 PASS.
+
 > 2026-10-15 · Status: FIXED · Scope: BUG-2026-040 Đồng bộ ngôn ngữ app (vi/en) vào Supabase user_metadata (signUp, setLocale, Google Auth), bộ 6 email template song ngữ Mupy theo chuẩn Go template và script kiểm tra check_email_templates.py · Source: Supabase gửi email mặc định tiếng Anh và mang nhãn Supabase; thiếu locale trong signUp và khi đổi ngôn ngữ dẫn đến reset password rơi về tiếng Anh
 - 2026-10-15 — Triển khai giải pháp đồng bộ ngôn ngữ người dùng và 6 template email song ngữ (`BUG-2026-040`):
   1. Cập nhật hàm `signUp` trong `mobile/stores/authStore.ts`: tự động truyền `locale: getCurrentAppLanguage()` vào `options.data` để Supabase lưu ngôn ngữ của người dùng vào `user_metadata.locale` ngay khi đăng ký.

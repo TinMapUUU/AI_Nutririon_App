@@ -25,7 +25,8 @@ export default function RegisterScreen() {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
 
-  const phoneError = phone.trim().length === 0 ? null : validatePhone(phone) ? null : t("register.phoneInvalid");
+  const isPhoneFilled = phone.trim().length > 0;
+  const phoneError = isPhoneFilled && !validatePhone(phone) ? t("register.phoneInvalid") : null;
   const passwordError =
     password.length === 0
       ? null
@@ -35,7 +36,7 @@ export default function RegisterScreen() {
   const canSubmit =
     name.trim().length >= 2 &&
     email.includes("@") &&
-    validatePhone(phone) &&
+    (!isPhoneFilled || validatePhone(phone)) &&
     getNewPasswordIssue(password) === null;
 
   async function handleRegister() {
@@ -47,11 +48,7 @@ export default function RegisterScreen() {
       Alert.alert(t("register.alerts.registerFailedTitle"), t("register.emailInvalid"));
       return;
     }
-    if (!phone.trim()) {
-      Alert.alert(t("register.phoneRequired"), t("register.phonePlaceholder"));
-      return;
-    }
-    if (!validatePhone(phone)) {
+    if (isPhoneFilled && !validatePhone(phone)) {
       Alert.alert(t("register.phoneInvalid"), t("register.phonePlaceholder"));
       return;
     }
@@ -61,7 +58,8 @@ export default function RegisterScreen() {
     }
 
     try {
-      const hasSession = await signUp(email, password, name, normalizePhone(phone));
+      const normalizedPhone = isPhoneFilled ? normalizePhone(phone) : "";
+      const hasSession = await signUp(email, password, name, normalizedPhone);
       if (hasSession) {
         router.replace("/(auth)/onboarding");
         return;
@@ -95,7 +93,7 @@ export default function RegisterScreen() {
           autoComplete="tel"
           error={phoneError}
           keyboardType="phone-pad"
-          label={t("register.phone")}
+          label={t("register.phoneOptional")}
           onChangeText={setPhone}
           placeholder={t("register.phonePlaceholder")}
           value={phone}

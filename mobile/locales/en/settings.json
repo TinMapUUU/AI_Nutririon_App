@@ -129,7 +129,14 @@
     "alreadySet": "This account already has a password. Use Change password or Forgot current password instead.",
     "successTitle": "Password updated",
     "successMessage": "Your password has been changed.",
-    "failed": "We couldn't update your password. Please try again."
+    "failed": "We couldn't update your password. Please try again.",
+    "googleBackupHint": "Tip: If you ever lose access to Google, you can always use 'Forgot password' on the login screen with your Google email to receive a password reset link."
+  },
+  "passwordReminder": {
+    "title": "Backup Password",
+    "desc": "Your Google account doesn't have a password yet. Set one as a backup to sign in anytime.",
+    "cta": "Set password",
+    "dismiss": "Later"
   },
   "securityNote": "Sign-in details are protected. Password changes are available here; email and phone changes are not yet supported.",
   "signOutNote": "Signing out removes the session from this device.",

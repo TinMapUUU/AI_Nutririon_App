@@ -1,5 +1,7 @@
 # Bug và Success
 
+> 2026-10-15 · Status: FIXED · Scope: BUG-2026-041 Password Reminder Banner cho tài khoản Google-only trên Home, chuyển số điện thoại thành tùy chọn khi đăng ký (không gây hiểu nhầm xác thực OTP) và bổ sung gợi ý phục hồi mật khẩu qua email · Source: Người dùng đăng nhập hoàn toàn bằng Google không có mật khẩu độc lập, dễ bị khóa nếu mất phiên Google; số điện thoại bị bắt buộc trong khi chưa có dịch vụ SMS/OTP và Settings hiển thị nhãn xác thực sai
+
 > 2026-10-15 · Status: FIXED · Scope: BUG-2026-040 Đồng bộ ngôn ngữ app (vi/en) vào Supabase user_metadata (signUp, setLocale, Google Auth), bộ 6 email template song ngữ Mupy theo chuẩn Go template và script kiểm tra check_email_templates.py · Source: Supabase gửi email mặc định tiếng Anh và mang nhãn Supabase; thiếu locale trong signUp và khi đổi ngôn ngữ dẫn đến reset password rơi về tiếng Anh
 
 > 2026-10-15 · Status: FIXED · Scope: BUG-2026-039 Countdown đếm ngược 60s cho nút gửi lại email xác nhận (verify-email), phân loại lỗi chi tiết (Rate Limit 429, Already Confirmed, SMTP 500, Network Offline), loại bỏ hoàn toàn thương hiệu Supabase ở UI copy và bảo vệ PII trong log · Source: Resend SMTP áp dụng giới hạn tối thiểu 60s/lần gửi; người dùng bấm liên tục gây 429 không rõ nguyên nhân; copy cũ còn chứa tên Supabase

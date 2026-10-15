@@ -223,7 +223,6 @@ export default function SettingsScreen() {
             icon={<Phone color={colors.primary} size={18} />}
             label={t("settings:account.phone")}
             value={phone ? maskPhone(phone) : t("settings:account.notAdded")}
-            verified={phone ? Boolean(backendUser?.phone_verified) : undefined}
           />
           <SecurityRow
             actionLabel={hasPassword ? t("settings:account.changePassword") : t("settings:account.createPassword")}

@@ -1,5 +1,19 @@
 # Test matrix
 
+> 2026-10-15 · Status: FIXED · Scope: BUG-2026-041 Google user password reminder banner, non-intrusive frequency logic, optional registration phone number without false verification claims, and password recovery backup hint · Source: Google-only user resilience, registration friction, and SMS capability boundary; automated test suites, typecheck, contract checks
+
+## Password Reminder Banner & Optional Phone (BUG-2026-041) · 2026-10-15
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| Điều kiện hiển thị Banner trên Home (`shouldShowPasswordReminder`) | Chỉ hiển thị cho tài khoản Google-only (`isGoogleOnlyUser`), tài khoản tạo >= 2 ngày, chưa đạt tối đa 3 lần nhắc, cách lần nhắc trước >= 7 ngày | `mobile/lib/password-reminder.ts`, `mobile/tests/password-reminder-and-phone.test.mjs` | `AUTOMATED_TESTED`: PASS |
+| Bấm "Để sau" hoặc nút Đóng trên Banner | Tăng `count`, cập nhật `lastPromptAt = now`, lưu bền vững vào `secureStorage`, ẩn banner ngay lập tức | `mobile/lib/password-reminder-storage.ts`, `mobile/components/auth/PasswordReminderBanner.tsx` | `AUTOMATED_TESTED`: PASS |
+| Bấm "Thiết lập mật khẩu" trên Banner | Điều hướng đến `/change-password?mode=create` cho phép tạo mật khẩu mới trực tiếp | `mobile/components/auth/PasswordReminderBanner.tsx` | `AUTOMATED_TESTED`: PASS |
+| Nhập số điện thoại khi Đăng ký mới | Số điện thoại là trường tùy chọn (`t("register.phoneOptional")`). Nếu để trống, cho phép đăng ký bình thường; nếu nhập, kiểm tra định dạng hợp lệ | `mobile/app/(auth)/register.tsx`, `mobile/tests/password-reminder-and-phone.test.mjs` | `AUTOMATED_TESTED`: PASS |
+| Không hiển thị nhãn "Đã xác thực" cho SĐT trong Settings | Xóa prop `verified` ở dòng Phone trong Settings, không tạo kỳ vọng sai lệch về tính năng SMS OTP | `mobile/app/settings.tsx`, `mobile/tests/password-reminder-and-phone.test.mjs` | `AUTOMATED_TESTED`: PASS |
+| Gợi ý phục hồi tài khoản ở màn hình tạo mật khẩu | Hiển thị hướng dẫn `googleBackupHint` cho user Google: có thể dùng tính năng "Quên mật khẩu" bất kỳ lúc nào để thiết lập lại mật khẩu qua email | `mobile/app/change-password.tsx`, `mobile/tests/password-reminder-and-phone.test.mjs` | `AUTOMATED_TESTED`: PASS |
+| Bộ kiểm thử tự động Mobile | Toàn bộ 117 unit tests mobile (`test:v1`) vượt qua 100% (bổ sung 8 tests mới cho password reminder và optional phone), `tsc --noEmit` PASS | `npm run test:v1`, `tsc --noEmit` | `AUTOMATED_TESTED`: 117/117 PASS |
+
 > 2026-10-15 · Status: FIXED · Scope: BUG-2026-040 Bilingual Mupy email templates (vi/en), app locale synchronization into Supabase user_metadata (signUp, setLocale, Google Auth), and automated check_email_templates.py gate · Source: default Supabase English templates and missing user locale in Auth metadata; automated test suites, typecheck, contract checks
 
 ## Bilingual Email Templates & Locale Persistence (BUG-2026-040) · 2026-10-15

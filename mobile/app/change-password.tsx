@@ -109,6 +109,9 @@ export default function ChangePasswordScreen() {
           <Text style={styles.subtitle}>
             {t(isCreateMode ? "settings:changePassword.createSubtitle" : "settings:changePassword.subtitle")}
           </Text>
+          {isCreateMode ? (
+            <Text style={styles.hintText}>{t("settings:changePassword.googleBackupHint")}</Text>
+          ) : null}
         </View>
 
         <Card style={styles.form}>
@@ -204,5 +207,11 @@ const styles = StyleSheet.create({
     color: colors.danger,
     fontSize: typography.caption,
     fontWeight: "800",
+  },
+  hintText: {
+    color: colors.primaryCTA,
+    fontSize: typography.caption,
+    lineHeight: 18,
+    marginTop: spacing.xs,
   },
 });
