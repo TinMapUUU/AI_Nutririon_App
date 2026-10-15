@@ -1,5 +1,7 @@
 # Bug và Success
 
+> 2026-10-15 · Status: FIXED · Scope: BUG-2026-040 Đồng bộ ngôn ngữ app (vi/en) vào Supabase user_metadata (signUp, setLocale, Google Auth), bộ 6 email template song ngữ Mupy theo chuẩn Go template và script kiểm tra check_email_templates.py · Source: Supabase gửi email mặc định tiếng Anh và mang nhãn Supabase; thiếu locale trong signUp và khi đổi ngôn ngữ dẫn đến reset password rơi về tiếng Anh
+
 > 2026-10-15 · Status: FIXED · Scope: BUG-2026-039 Countdown đếm ngược 60s cho nút gửi lại email xác nhận (verify-email), phân loại lỗi chi tiết (Rate Limit 429, Already Confirmed, SMTP 500, Network Offline), loại bỏ hoàn toàn thương hiệu Supabase ở UI copy và bảo vệ PII trong log · Source: Resend SMTP áp dụng giới hạn tối thiểu 60s/lần gửi; người dùng bấm liên tục gây 429 không rõ nguyên nhân; copy cũ còn chứa tên Supabase
 
 > 2026-10-15 · Status: FIXED · Scope: BUG-2026-038 Triển khai Google Sign-In native bằng @react-native-google-signin/google-signin và Supabase signInWithIdToken, giữ web OAuth fallback bằng GOOGLE_SIGNIN_MODE, đồng bộ app locale vào user_metadata và phân loại lỗi rõ ràng (PLAY_SERVICES_NOT_AVAILABLE, DEVELOPER_ERROR, NETWORK_ERROR, silent cancel) · Source: Chrome Custom Tab bị kill khi người dùng chuyển sang Gmail/Authenticator 2FA; giải quyết triệt để ở tầng native với Play Services token và fallback cấu hình

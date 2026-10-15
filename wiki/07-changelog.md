@@ -1,5 +1,16 @@
 # Changelog
 
+> 2026-10-15 · Status: FIXED · Scope: BUG-2026-040 Đồng bộ ngôn ngữ app (vi/en) vào Supabase user_metadata (signUp, setLocale, Google Auth), bộ 6 email template song ngữ Mupy theo chuẩn Go template và script kiểm tra check_email_templates.py · Source: Supabase gửi email mặc định tiếng Anh và mang nhãn Supabase; thiếu locale trong signUp và khi đổi ngôn ngữ dẫn đến reset password rơi về tiếng Anh
+- 2026-10-15 — Triển khai giải pháp đồng bộ ngôn ngữ người dùng và 6 template email song ngữ (`BUG-2026-040`):
+  1. Cập nhật hàm `signUp` trong `mobile/stores/authStore.ts`: tự động truyền `locale: getCurrentAppLanguage()` vào `options.data` để Supabase lưu ngôn ngữ của người dùng vào `user_metadata.locale` ngay khi đăng ký.
+  2. Nâng cấp hàm `setLocale` trong `mobile/stores/authStore.ts`: khi người dùng đã đăng nhập và đổi ngôn ngữ trong Cài đặt, hệ thống tự động gọi `supabase.auth.updateUser({ data: { locale: normalizedLocale } })` để cập nhật `user_metadata.locale`, đảm bảo các email phát sinh sau này (như Reset password, Change email) luôn hiển thị đúng ngôn ngữ mới.
+  3. Hoàn thiện đồng bộ `locale` cho tài khoản Google Sign-In ở cả chế độ Native (`signInWithGoogle`) và Web OAuth fallback (`onSessionReady`).
+  4. Tạo thư mục tài liệu và template chuẩn `docs/email-templates/` chứa 6 mẫu email HTML song ngữ Mupy (`confirm-sign-up`, `invite-user`, `magic-link-or-otp`, `change-email-address`, `reset-password`, `reauthentication`) và file tiêu đề `subjects.json`.
+  5. Thiết kế template tuân thủ chặt chẽ cú pháp Go template của Supabase: `{{ if and .Data.locale (eq .Data.locale "vi") }} ... {{ else }} ... {{ end }}`, CSS inline an toàn cho mobile email client, màu thương hiệu `#2E9E6B`, footer "Mupy by Sunn Labs", 100% không chứa từ "Supabase".
+  6. Soạn thảo `docs/email-templates/README.md` hướng dẫn chi tiết các bước cho Owner dán từng template và subject vào Supabase Dashboard (Authentication -> Email Templates).
+  7. Bổ sung script kiểm tra tự động `scripts/check_email_templates.py` kiểm tra cấu trúc if/else/end, biến bắt buộc, nhánh tiếng Việt và loại trừ chữ "Supabase".
+  8. Bổ sung bộ kiểm thử `mobile/tests/email-template-locale.test.mjs` (4 test cases kiểm tra truyền locale ở signUp, setLocale, Google auth và kiểm tra template). Toàn bộ 109/109 tests mobile PASS, `tsc --noEmit` PASS, 100% contract checks PASS, `check_email_templates.py` 6/6 PASS, backend pytest 181 PASS.
+
 > 2026-10-15 · Status: FIXED · Scope: BUG-2026-039 Countdown đếm ngược 60s cho nút gửi lại email xác nhận (verify-email), phân loại lỗi chi tiết (Rate Limit 429, Already Confirmed, SMTP 500, Network Offline), loại bỏ hoàn toàn thương hiệu Supabase ở UI copy và bảo vệ PII trong log · Source: Resend SMTP áp dụng giới hạn tối thiểu 60s/lần gửi; người dùng bấm liên tục gây 429 không rõ nguyên nhân; copy cũ còn chứa tên Supabase
 - 2026-10-15 — Triển khai giải pháp đếm ngược gửi lại email xác nhận, phân loại lỗi và làm sạch thương hiệu Supabase (`BUG-2026-039`):
   1. Thêm bộ đếm ngược 60 giây (`countdown`) trên màn hình `mobile/app/(auth)/verify-email.tsx`: tự động kích hoạt 60s khi người dùng vừa đăng ký thành công chuyển sang, hoặc sau khi bấm gửi lại email.

@@ -1,0 +1,14 @@
+<div style="font-family:Arial,Helvetica,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#1f2937;">
+{{ if and .Data.locale (eq .Data.locale "vi") }}
+  <h2 style="margin:0 0 16px;color:#2E9E6B;">Bạn được mời tham gia Mupy</h2>
+  <p style="line-height:1.6;">Nhấn nút bên dưới để chấp nhận lời mời và tạo tài khoản Mupy.</p>
+  <p style="margin:28px 0;"><a href="{{ .ConfirmationURL }}" style="background:#2E9E6B;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:8px;font-weight:bold;display:inline-block;">Chấp nhận lời mời</a></p>
+  <p style="font-size:14px;color:#6b7280;line-height:1.6;">Nếu bạn không mong đợi lời mời này, hãy bỏ qua email.</p>
+{{ else }}
+  <h2 style="margin:0 0 16px;color:#2E9E6B;">You're invited to join Mupy</h2>
+  <p style="line-height:1.6;">Tap the button below to accept the invitation and create your Mupy account.</p>
+  <p style="margin:28px 0;"><a href="{{ .ConfirmationURL }}" style="background:#2E9E6B;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:8px;font-weight:bold;display:inline-block;">Accept invitation</a></p>
+  <p style="font-size:14px;color:#6b7280;line-height:1.6;">If you weren't expecting this invitation, you can ignore this email.</p>
+{{ end }}
+  <p style="font-size:12px;color:#9ca3af;margin-top:24px;">Mupy by Sunn Labs</p>
+</div>

@@ -1,0 +1,14 @@
+<div style="font-family:Arial,Helvetica,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#1f2937;">
+{{ if and .Data.locale (eq .Data.locale "vi") }}
+  <h2 style="margin:0 0 16px;color:#2E9E6B;">Mã xác minh</h2>
+  <p style="line-height:1.6;">Nhập mã này vào app để xác nhận thao tác của bạn:</p>
+  <p style="font-size:26px;letter-spacing:6px;font-weight:bold;margin:16px 0;">{{ .Token }}</p>
+  <p style="font-size:14px;color:#6b7280;line-height:1.6;">Nếu không phải bạn, hãy bỏ qua email này và cân nhắc đổi mật khẩu.</p>
+{{ else }}
+  <h2 style="margin:0 0 16px;color:#2E9E6B;">Verification code</h2>
+  <p style="line-height:1.6;">Enter this code in the app to confirm your action:</p>
+  <p style="font-size:26px;letter-spacing:6px;font-weight:bold;margin:16px 0;">{{ .Token }}</p>
+  <p style="font-size:14px;color:#6b7280;line-height:1.6;">If this wasn't you, ignore this email and consider changing your password.</p>
+{{ end }}
+  <p style="font-size:12px;color:#9ca3af;margin-top:24px;">Mupy by Sunn Labs</p>
+</div>

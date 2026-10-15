@@ -1,0 +1,14 @@
+<div style="font-family:Arial,Helvetica,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#1f2937;">
+{{ if and .Data.locale (eq .Data.locale "vi") }}
+  <h2 style="margin:0 0 16px;color:#2E9E6B;">Chào mừng bạn đến với Mupy</h2>
+  <p style="line-height:1.6;">Nhấn nút bên dưới để xác nhận email và bắt đầu theo dõi dinh dưỡng.</p>
+  <p style="margin:28px 0;"><a href="{{ .ConfirmationURL }}" style="background:#2E9E6B;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:8px;font-weight:bold;display:inline-block;">Xác nhận email</a></p>
+  <p style="font-size:14px;color:#6b7280;line-height:1.6;">Nếu bạn không đăng ký, hãy bỏ qua email này.</p>
+{{ else }}
+  <h2 style="margin:0 0 16px;color:#2E9E6B;">Welcome to Mupy</h2>
+  <p style="line-height:1.6;">Tap the button below to confirm your email and start tracking your nutrition.</p>
+  <p style="margin:28px 0;"><a href="{{ .ConfirmationURL }}" style="background:#2E9E6B;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:8px;font-weight:bold;display:inline-block;">Confirm email</a></p>
+  <p style="font-size:14px;color:#6b7280;line-height:1.6;">If you didn't sign up, you can ignore this email.</p>
+{{ end }}
+  <p style="font-size:12px;color:#9ca3af;margin-top:24px;">Mupy by Sunn Labs</p>
+</div>

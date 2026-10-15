@@ -1,5 +1,19 @@
 # Test matrix
 
+> 2026-10-15 · Status: FIXED · Scope: BUG-2026-040 Bilingual Mupy email templates (vi/en), app locale synchronization into Supabase user_metadata (signUp, setLocale, Google Auth), and automated check_email_templates.py gate · Source: default Supabase English templates and missing user locale in Auth metadata; automated test suites, typecheck, contract checks
+
+## Bilingual Email Templates & Locale Persistence (BUG-2026-040) · 2026-10-15
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| Đăng ký tài khoản mới (`signUp`) | Tự động truyền `locale: getCurrentAppLanguage()` vào `options.data` để Supabase lưu vào `user_metadata.locale` | `mobile/stores/authStore.ts`, `mobile/tests/email-template-locale.test.mjs` | `AUTOMATED_TESTED`: PASS |
+| Thay đổi ngôn ngữ trong Cài đặt (`setLocale`) | Cập nhật cả app language, backend user profile và gọi `supabase.auth.updateUser({ data: { locale } })` khi đã đăng nhập | `mobile/stores/authStore.ts`, `mobile/tests/email-template-locale.test.mjs` | `AUTOMATED_TESTED`: PASS |
+| Đăng nhập Google Native hoặc Web OAuth Fallback | Tự động đồng bộ ngôn ngữ app vào `user_metadata.locale` nếu khác hoặc chưa có | `mobile/stores/authStore.ts`, `mobile/tests/email-template-locale.test.mjs` | `AUTOMATED_TESTED`: PASS |
+| 6 file template email (`docs/email-templates/`) | Cấu trúc Go template chuẩn (`{{ if and .Data.locale (eq .Data.locale "vi") }} ... {{ else }} ... {{ end }}`), không chứa chữ Supabase, nút CSS `#2E9E6B`, footer Mupy | `docs/email-templates/*.html`, `scripts/check_email_templates.py` | `AUTOMATED_TESTED`: PASS |
+| Tiêu đề email (`subjects.json`) | Tiêu đề song ngữ vi/en cho cả 6 loại email, không chứa từ "Supabase" | `docs/email-templates/subjects.json`, `scripts/check_email_templates.py` | `AUTOMATED_TESTED`: PASS |
+| Script kiểm tra chất lượng template | `python scripts/check_email_templates.py docs/email-templates` đạt 100% OK cho cả 6 template | `scripts/check_email_templates.py` | `AUTOMATED_TESTED`: 6/6 PASS |
+| Bộ kiểm thử tự động Mobile | Toàn bộ 109 unit tests mobile (`test:v1`) vượt qua 100% (bổ sung 4 tests mới cho locale sync và email templates), `tsc --noEmit` PASS | `npm run test:v1`, `tsc --noEmit` | `AUTOMATED_TESTED`: 109/109 PASS |
+
 > 2026-10-15 · Status: FIXED · Scope: BUG-2026-039 Email resend 60s countdown, classified error handling (Rate Limit 429, Already Confirmed, SMTP 500, Network Offline), 'Supabase' brand cleanup, and PII protection in logs · Source: Resend SMTP 60s rate limit; automated test suites, typecheck, contract checks
 
 ## Email Resend Rate-Limit & Brand Cleanup (BUG-2026-039) · 2026-10-15

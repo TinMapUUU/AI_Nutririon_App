@@ -491,14 +491,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       assertSupabaseConfigured();
       logAuthDiagnostic("SUPABASE_SIGNUP_START");
       const emailRedirectTo = createAuthRedirectUrl("emailVerification");
-      const { data, error } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: {
-          data: { name: name.trim(), phone: phone.trim() },
-          emailRedirectTo,
-        },
-      });
+        const currentLocale = getCurrentAppLanguage();
+        const { data, error } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: {
+            data: {
+              name: name.trim(),
+              phone: phone.trim(),
+              locale: currentLocale,
+            },
+            emailRedirectTo,
+          },
+        });
       if (error) {
         throw error;
       }
@@ -1144,6 +1149,17 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       backendUser: backendUser ? { ...backendUser, locale: normalizedLocale } : backendUser,
     });
 
+    const session = get().session;
+    if (session?.user || get().supabaseUser) {
+      await supabase.auth.updateUser({
+        data: { locale: normalizedLocale },
+      }).catch((updateErr) => {
+        logAuthDiagnostic("SET_LOCALE_SUPABASE_UPDATE_FAILED", {
+          reason: String(updateErr),
+        });
+      });
+    }
+
     if (backendUser?.profile) {
       await updateProfile({ locale: normalizedLocale });
     }
@@ -1163,6 +1179,16 @@ googleOAuthCompletionHandler = createGoogleOAuthCompletionHandler({
     return data.session;
   },
   onSessionReady: (session) => {
+    const currentLocale = getCurrentAppLanguage();
+    if (session.user && session.user.user_metadata?.locale !== currentLocale) {
+      void supabase.auth.updateUser({
+        data: { locale: currentLocale },
+      }).catch((err) => {
+        logAuthDiagnostic("GOOGLE_AUTH_LOCALE_UPDATE_FAILED", {
+          reason: String(err),
+        });
+      });
+    }
     useAuthStore.setState((currentState) => {
       const identityChanged = currentState.supabaseUser?.id !== session.user.id;
       return {

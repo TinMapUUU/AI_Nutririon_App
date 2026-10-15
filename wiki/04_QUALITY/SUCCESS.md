@@ -23,4 +23,5 @@
 | 2026-10-15 | BUG-2026-037 | Bàn phím Android Edge-to-Edge không che ô nhập/submit trên 5 màn hình Auth qua AuthScreenWrapper và KeyboardAwareScrollView | `AUTOMATED_TESTED` / `PENDING_USER_TEST` | [BUGS](BUGS.md) |
 | 2026-10-15 | BUG-2026-038 | Google Sign-In native bằng @react-native-google-signin/google-signin và Supabase signInWithIdToken, giữ web fallback, đồng bộ app locale | `AUTOMATED_TESTED` | [BUGS](BUGS.md) |
 | 2026-10-15 | BUG-2026-039 | Countdown đếm ngược 60s nút gửi lại email xác nhận, phân loại lỗi (Rate Limit 429, Already Confirmed, SMTP 500, Network), dọn thương hiệu Supabase ở UI copy | `AUTOMATED_TESTED` | [BUGS](BUGS.md) |
+| 2026-10-15 | BUG-2026-040 | Đồng bộ locale vào Supabase user_metadata (signUp, setLocale, Google Auth), bộ 6 template email song ngữ Mupy và check_email_templates.py | `AUTOMATED_TESTED` | [BUGS](BUGS.md) |
 <!-- WIKIQA:VERIFIED_ROWS -->
