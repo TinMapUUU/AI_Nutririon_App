@@ -1,5 +1,7 @@
 # Bug và Success
 
+> 2026-10-15 · Status: PENDING_USER_TEST · Scope: BUG-2026-037 Sửa lỗi bàn phím Android che khuất ô nhập và nút submit trên 5 màn hình xác thực Auth bằng AuthScreenWrapper và react-native-keyboard-controller · Source: user report, bàn phím ảo che khuất ô mật khẩu và nút submit trên Android edge-to-edge; giải quyết bằng component AuthScreenWrapper dùng KeyboardAwareScrollView, đệm động theo insets, hỗ trợ fallback an toàn
+
 > 2026-10-15 · Status: FIXED · Scope: BUG-2026-036 Lỗi Google Sign-In/Sign-Up trên Android khi thực hiện xác thực 2 bước (2FA) qua Gmail/Authenticator làm đóng Custom Tab dẫn đến không thể hoàn tất đăng nhập · Source: user report, người dùng chuyển sang Gmail xác nhận 2 bước rồi quay lại app bị báo hủy hoặc lỗi; giải quyết bằng transient callback handoff ở root Linking, hỗ trợ route params fallback và cơ chế phục hồi phiên trong signInWithGoogle
 
 > 2026-10-14 · Status: FIXED · Scope: BUG-2026-035 Bàn phím Android che khuất ô nhập liệu các màn hình Auth, thiếu feedback lỗi mật khẩu Đăng ký và xử lý Rate Limit gửi lại email · Source: user report, ảnh giao diện đăng ký bị bàn phím che và nút Đăng ký vô hiệu hóa khi mật khẩu 4 ký tự; ảnh màn hình verify-email lỗi gửi lại email; giải quyết bằng loại bỏ justifyContent center, tăng paddingBottom 140-160, hiển thị passwordError inline, phân loại lỗi Rate Limit 429 và Email đã xác nhận

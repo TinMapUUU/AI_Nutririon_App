@@ -1,9 +1,6 @@
 import { useState } from "react";
 import {
   Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -11,6 +8,8 @@ import {
 import { Link, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Chrome } from "lucide-react-native";
+
+import { AuthScreenWrapper } from "@/components/auth/AuthScreenWrapper";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -93,73 +92,57 @@ export default function LoginScreen() {
   }
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.select({ ios: "padding", android: undefined })}
-      style={styles.container}
-    >
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.header}>
-          <Text style={styles.eyebrow}>{t("common:appName")}</Text>
-          <Text style={styles.title}>{t("auth:login.heroTitle")}</Text>
-          <Text style={styles.subtitle}>{t("auth:login.heroSubtitle")}</Text>
-        </View>
+    <AuthScreenWrapper contentContainerStyle={styles.content}>
+      <View style={styles.header}>
+        <Text style={styles.eyebrow}>{t("common:appName")}</Text>
+        <Text style={styles.title}>{t("auth:login.heroTitle")}</Text>
+        <Text style={styles.subtitle}>{t("auth:login.heroSubtitle")}</Text>
+      </View>
 
-        <Card style={styles.form}>
-          <Input
-            autoCapitalize="none"
-            autoComplete="email"
-            keyboardType="email-address"
-            label={t("auth:login.email")}
-            onChangeText={setEmail}
-            placeholder="you@example.com"
-            value={email}
-          />
-          <Input
-            autoCapitalize="none"
-            label={t("auth:login.password")}
-            onChangeText={setPassword}
-            passwordToggle
-            placeholder={t("auth:login.passwordPlaceholder")}
-            secureTextEntry
-            value={password}
-          />
-          <Link href="/(auth)/forgot-password" style={styles.forgotPasswordLink}>
-            {t("auth:login.forgotPassword")}
-          </Link>
-          <Button disabled={!canSubmit} loading={isLoading} onPress={handleEmailLogin} title={t("auth:login.submit")} />
-          <Button
-            icon={<Chrome color={colors.text} size={18} />}
-            loading={isLoading}
-            onPress={handleGoogleLogin}
-            title={t("auth:login.google")}
-            variant="secondary"
-          />
-        </Card>
+      <Card style={styles.form}>
+        <Input
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+          label={t("auth:login.email")}
+          onChangeText={setEmail}
+          placeholder="you@example.com"
+          value={email}
+        />
+        <Input
+          autoCapitalize="none"
+          label={t("auth:login.password")}
+          onChangeText={setPassword}
+          passwordToggle
+          placeholder={t("auth:login.passwordPlaceholder")}
+          secureTextEntry
+          value={password}
+        />
+        <Link href="/(auth)/forgot-password" style={styles.forgotPasswordLink}>
+          {t("auth:login.forgotPassword")}
+        </Link>
+        <Button disabled={!canSubmit} loading={isLoading} onPress={handleEmailLogin} title={t("auth:login.submit")} />
+        <Button
+          icon={<Chrome color={colors.text} size={18} />}
+          loading={isLoading}
+          onPress={handleGoogleLogin}
+          title={t("auth:login.google")}
+          variant="secondary"
+        />
+      </Card>
 
-        <Text style={styles.footer}>
-          {t("auth:login.noAccount")}{" "}
-          <Link href="/(auth)/register" style={styles.link}>
-            {t("auth:login.registerLink")}
-          </Link>
-        </Text>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      <Text style={styles.footer}>
+        {t("auth:login.noAccount")}{" "}
+        <Link href="/(auth)/register" style={styles.link}>
+          {t("auth:login.registerLink")}
+        </Link>
+      </Text>
+    </AuthScreenWrapper>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
   content: {
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.xxl,
-    paddingBottom: 140,
     gap: spacing.xl,
   },
   header: {

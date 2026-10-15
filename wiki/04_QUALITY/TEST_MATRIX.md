@@ -1,8 +1,20 @@
 # Test matrix
 
+> 2026-10-15 · Status: PENDING_USER_TEST · Scope: BUG-2026-037 Auth screen keyboard clearance with AuthScreenWrapper, KeyboardAwareScrollView, and dynamic safe insets · Source: user report; automated mobile test suites, typecheck, contract checks
+
 > 2026-10-15 · Status: FIXED · Scope: BUG-2026-036 Google OAuth 2FA Custom Tab dismissal session recovery, root Linking transient handoff, and route param fallback · Source: user report; automated mobile test suites, typecheck, contract checks
 
 > 2026-10-14 · Status: FIXED · Scope: BUG-2026-035 Keyboard clearance on Auth screens, inline password validation, and Rate Limit 429 resend feedback · Source: user Android screenshot; automated test suites, typecheck, i18n checks and contracts
+
+## Bàn phím Android che ô nhập & AuthScreenWrapper (BUG-2026-037) · 2026-10-15
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| 5 màn hình Auth (`register`, `login`, `forgot-password`, `reset-password`, `verify-email`) bọc trong `AuthScreenWrapper` | Dùng `KeyboardAwareScrollView` từ `react-native-keyboard-controller`, gỡ `paddingBottom: 160/140` cứng, dùng đệm động `insets.bottom + spacing.xl` | `mobile/components/auth/AuthScreenWrapper.tsx` | `AUTOMATED_TESTED`: PASS |
+| Bàn phím ảo mở trên thiết bị Android Edge-to-Edge | Layout tự động cuộn hiển thị rõ ràng ô mật khẩu và nút submit, không bị che khuất | `mobile/components/auth/AuthScreenWrapper.tsx` | `PENDING_USER_TEST`: Chờ preview APK |
+| Chuyển đổi cờ cấu hình `AUTH_KEYBOARD_MODE` sang fallback | Rơi về `KeyboardAvoidingView` với `behavior` rõ ràng ("height" trên Android, "padding" trên iOS), không bao giờ là `undefined` | `mobile/components/auth/AuthScreenWrapper.tsx` | `AUTOMATED_TESTED`: PASS |
+| Root layout bọc `KeyboardProvider` | Cấu hình `statusBarTranslucent` và `navigationBarTranslucent` đồng bộ với `edgeToEdgeEnabled=true` trong `gradle.properties` | `mobile/app/_layout.tsx` | `AUTOMATED_TESTED`: PASS |
+| Bộ kiểm thử tự động Mobile | Toàn bộ 87 unit tests mobile (`test:v1`) vượt qua (bổ sung 3 tests mới cho `AuthScreenWrapper`), `tsc --noEmit` PASS | `npm run test:v1`, `tsc --noEmit` | `AUTOMATED_TESTED`: 87/87 PASS |
 
 ## Google OAuth 2FA / Custom Tab App-Switch (BUG-2026-036) · 2026-10-15
 

@@ -4,6 +4,7 @@ import * as Linking from "expo-linking";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 
 import {
   isDeviceTransferCallbackUrl,
@@ -207,38 +208,40 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <StatusBar style={themeMode === "dark" ? "light" : "dark"} />
+      <KeyboardProvider navigationBarTranslucent statusBarTranslucent>
+        <StatusBar style={themeMode === "dark" ? "light" : "dark"} />
 
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="(auth)" />
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen
-          name="settings"
-          options={{
-            animation: "slide_from_right",
-            gestureEnabled: true,
-          }}
-        />
-        <Stack.Screen
-          name="change-password"
-          options={{ animation: "slide_from_right", gestureEnabled: true }}
-        />
-        <Stack.Screen
-          name="preferences"
-          options={{ animation: "slide_from_right", gestureEnabled: true }}
-        />
-        <Stack.Screen
-          name="nutrition-insights"
-          options={{ animation: "slide_from_right", gestureEnabled: true }}
-        />
-        <Stack.Screen
-          name="paywall"
-          options={{
-            animation: "slide_from_bottom",
-            presentation: "modal",
-          }}
-        />
-      </Stack>
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="(auth)" />
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen
+            name="settings"
+            options={{
+              animation: "slide_from_right",
+              gestureEnabled: true,
+            }}
+          />
+          <Stack.Screen
+            name="change-password"
+            options={{ animation: "slide_from_right", gestureEnabled: true }}
+          />
+          <Stack.Screen
+            name="preferences"
+            options={{ animation: "slide_from_right", gestureEnabled: true }}
+          />
+          <Stack.Screen
+            name="nutrition-insights"
+            options={{ animation: "slide_from_right", gestureEnabled: true }}
+          />
+          <Stack.Screen
+            name="paywall"
+            options={{
+              animation: "slide_from_bottom",
+              presentation: "modal",
+            }}
+          />
+        </Stack>
+      </KeyboardProvider>
     </SafeAreaProvider>
   );
 }

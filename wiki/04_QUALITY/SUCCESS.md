@@ -20,4 +20,5 @@
 | 2026-10-11 | BUG-2026-034 | Deep link xác thực email qua web bridge và route param handoff; thay text Supabase thành Mupy | `AUTOMATED_TESTED` | [BUGS](BUGS.md) |
 | 2026-10-14 | BUG-2026-035 | Bàn phím Android cuộn an toàn không che ô nhập; inline password validation error; phân loại lỗi resend 429 Rate Limit | `AUTOMATED_TESTED` | [BUGS](BUGS.md) |
 | 2026-10-15 | BUG-2026-036 | Phục hồi phiên Google OAuth khi Custom Tab bị đóng do chuyển app xác thực 2 bước (2FA) trên Android; transient callback handoff | `AUTOMATED_TESTED` | [BUGS](BUGS.md) |
+| 2026-10-15 | BUG-2026-037 | Bàn phím Android Edge-to-Edge không che ô nhập/submit trên 5 màn hình Auth qua AuthScreenWrapper và KeyboardAwareScrollView | `AUTOMATED_TESTED` / `PENDING_USER_TEST` | [BUGS](BUGS.md) |
 <!-- WIKIQA:VERIFIED_ROWS -->

@@ -1,14 +1,13 @@
 import { useState } from "react";
 import {
   Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   StyleSheet,
   Text,
 } from "react-native";
 import { Link, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
+
+import { AuthScreenWrapper } from "@/components/auth/AuthScreenWrapper";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -77,73 +76,54 @@ export default function RegisterScreen() {
   }
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.select({ ios: "padding", android: undefined })}
-      style={styles.container}
-    >
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <Text style={styles.title}>{t("register.title")}</Text>
-        <Text style={styles.subtitle}>{t("register.subtitle")}</Text>
+    <AuthScreenWrapper>
+      <Text style={styles.title}>{t("register.title")}</Text>
+      <Text style={styles.subtitle}>{t("register.subtitle")}</Text>
 
-        <Card style={styles.form}>
-          <Input label={t("register.name")} onChangeText={setName} placeholder={t("register.namePlaceholder")} value={name} />
-          <Input
-            autoCapitalize="none"
-            autoComplete="email"
-            keyboardType="email-address"
-            label={t("register.email")}
-            onChangeText={setEmail}
-            placeholder="you@example.com"
-            value={email}
-          />
-          <Input
-            autoComplete="tel"
-            error={phoneError}
-            keyboardType="phone-pad"
-            label={t("register.phone")}
-            onChangeText={setPhone}
-            placeholder={t("register.phonePlaceholder")}
-            value={phone}
-          />
-          <Input
-            autoCapitalize="none"
-            error={passwordError}
-            label={t("register.password")}
-            onChangeText={setPassword}
-            passwordToggle
-            placeholder={t("register.passwordPlaceholder")}
-            secureTextEntry
-            value={password}
-          />
-          <Button disabled={!canSubmit} loading={isLoading} onPress={handleRegister} title={t("register.submit")} />
-        </Card>
+      <Card style={styles.form}>
+        <Input label={t("register.name")} onChangeText={setName} placeholder={t("register.namePlaceholder")} value={name} />
+        <Input
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+          label={t("register.email")}
+          onChangeText={setEmail}
+          placeholder="you@example.com"
+          value={email}
+        />
+        <Input
+          autoComplete="tel"
+          error={phoneError}
+          keyboardType="phone-pad"
+          label={t("register.phone")}
+          onChangeText={setPhone}
+          placeholder={t("register.phonePlaceholder")}
+          value={phone}
+        />
+        <Input
+          autoCapitalize="none"
+          error={passwordError}
+          label={t("register.password")}
+          onChangeText={setPassword}
+          passwordToggle
+          placeholder={t("register.passwordPlaceholder")}
+          secureTextEntry
+          value={password}
+        />
+        <Button disabled={!canSubmit} loading={isLoading} onPress={handleRegister} title={t("register.submit")} />
+      </Card>
 
-        <Text style={styles.footer}>
-          {t("register.hasAccount")}{" "}
-          <Link href="/(auth)/login" style={styles.link}>
-            {t("register.loginLink")}
-          </Link>
-        </Text>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      <Text style={styles.footer}>
+        {t("register.hasAccount")}{" "}
+        <Link href="/(auth)/login" style={styles.link}>
+          {t("register.loginLink")}
+        </Link>
+      </Text>
+    </AuthScreenWrapper>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  content: {
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.xxl,
-    paddingBottom: 160,
-    gap: spacing.lg,
-  },
   title: {
     color: colors.text,
     fontSize: typography.title,

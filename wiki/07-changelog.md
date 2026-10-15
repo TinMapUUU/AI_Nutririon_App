@@ -1,5 +1,15 @@
 # Changelog
 
+> 2026-10-15 · Status: PENDING_USER_TEST · Scope: BUG-2026-037 Sửa lỗi bàn phím Android che khuất ô nhập và nút submit trên 5 màn hình Auth bằng AuthScreenWrapper và react-native-keyboard-controller · Source: user report, bàn phím ảo che khuất form Auth trên Android edge-to-edge
+- 2026-10-15 — Triển khai giải pháp chống che khuất bàn phím toàn diện trên Android Edge-to-Edge (`BUG-2026-037`):
+  1. Cài đặt và tích hợp `react-native-keyboard-controller@1.22.7` cùng config plugin trong `mobile/app.json`.
+  2. Bọc toàn bộ ứng dụng trong `<KeyboardProvider statusBarTranslucent navigationBarTranslucent>` tại `mobile/app/_layout.tsx`, đồng bộ hoàn hảo với cấu hình `edgeToEdgeEnabled=true` trong `mobile/android/gradle.properties`.
+  3. Xây dựng component dùng chung `AuthScreenWrapper` (`mobile/components/auth/AuthScreenWrapper.tsx`) tích hợp `KeyboardAwareScrollView` với khoảng đệm `bottomOffset={spacing.xl}`, `keyboardShouldPersistTaps="handled"`, và gỡ bỏ hoàn toàn hardcode `paddingBottom: 140/160`.
+  4. Thay thế padding cố định bằng khoảng đệm động thông minh dựa trên `useSafeAreaInsets`: `paddingBottom = insets.bottom + spacing.xl`, `paddingTop = Math.max(insets.top, spacing.lg)` giúp hiển thị an toàn trên mọi kích thước màn hình và tai thỏ.
+  5. Cung cấp cờ cấu hình `AUTH_KEYBOARD_MODE` hỗ trợ fallback an toàn về `KeyboardAvoidingView` với behavior chuẩn hệ điều hành ("height" trên Android, "padding" trên iOS).
+  6. Áp dụng `AuthScreenWrapper` đồng bộ trên toàn bộ 5 màn hình auth (`register`, `login`, `forgot-password`, `reset-password`, `verify-email`).
+  7. Bổ sung test tự động `mobile/tests/auth-screen-wrapper.test.mjs` (3 test cases kiểm tra hợp đồng cấu trúc và việc áp dụng trên 5 màn hình). Toàn bộ 87/87 mobile unit tests PASS, `tsc --noEmit` PASS, 100% contract checks PASS, backend pytest 181 PASS. Trạng thái thực tế: Chờ xác minh trên preview APK.
+
 > 2026-10-15 · Status: FIXED · Scope: BUG-2026-036 Sửa lỗi Google OAuth trên Android khi xác thực 2 bước (2FA) qua Gmail/Authenticator làm đóng Custom Tab · Source: user report, người dùng đăng nhập/đăng ký bằng Google sau khi xác nhận 2 bước ở Gmail thì app bị báo lỗi không thể đăng nhập
 - 2026-10-15 — Khắc phục triệt để lỗi đăng nhập/đăng ký Google OAuth khi xác thực 2 bước 2FA trên Android (`BUG-2026-036`):
   1. Khi người dùng chuyển app sang Gmail hoặc Authenticator để bấm xác nhận 2 bước, Custom Tab của trình duyệt trên nhiều dòng Android (Samsung, Xiaomi, Oppo...) bị đóng hoặc giải phóng tài nguyên nền, khiến `WebBrowser.openAuthSessionAsync` trả về `{ type: "cancel" }` hoặc `{ type: "dismiss" }`.

@@ -2,9 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   StyleSheet,
   Text,
 } from "react-native";
@@ -15,6 +12,8 @@ import {
   useRouter,
 } from "expo-router";
 import { useTranslation } from "react-i18next";
+
+import { AuthScreenWrapper } from "@/components/auth/AuthScreenWrapper";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -530,85 +529,66 @@ export default function ResetPasswordScreen() {
   const canSubmit = recoveryState === "readyForNewPassword" && getNewPasswordIssue(password, confirmPassword) === null;
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.select({ ios: "padding", android: undefined })}
-      style={styles.container}
-    >
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <Text style={styles.title}>{t("resetPassword.title")}</Text>
-        <Text style={styles.subtitle}>{t("resetPassword.subtitle")}</Text>
+    <AuthScreenWrapper>
+      <Text style={styles.title}>{t("resetPassword.title")}</Text>
+      <Text style={styles.subtitle}>{t("resetPassword.subtitle")}</Text>
 
-        <Card style={styles.form}>
-          {recoveryState === "waitingForCallback" || recoveryState === "processingCallback" ? (
-            <ActivityIndicator color={colors.primary} size="large" />
-          ) : recoveryState === "readyForNewPassword" || recoveryState === "submitting" ? (
-            <>
-              <Input
-                autoCapitalize="none"
-                autoComplete="new-password"
-                label={t("resetPassword.password")}
-                onChangeText={setPassword}
-                passwordToggle
-                placeholder={t("resetPassword.passwordPlaceholder")}
-                secureTextEntry
-                value={password}
-              />
-              <Input
-                autoCapitalize="none"
-                autoComplete="new-password"
-                label={t("resetPassword.confirmPassword")}
-                onChangeText={setConfirmPassword}
-                passwordToggle
-                placeholder={t("resetPassword.passwordPlaceholder")}
-                secureTextEntry
-                value={confirmPassword}
-              />
-            </>
-          ) : null}
-          {feedback && recoveryState !== "success" ? <Text style={styles.error}>{feedback}</Text> : null}
-          {recoveryState === "readyForNewPassword" || recoveryState === "submitting" ? (
-            <Button
-              disabled={!canSubmit}
-              loading={isLoading || recoveryState === "submitting"}
-              onPress={() => void handleUpdatePassword()}
-              title={t("resetPassword.submit")}
+      <Card style={styles.form}>
+        {recoveryState === "waitingForCallback" || recoveryState === "processingCallback" ? (
+          <ActivityIndicator color={colors.primary} size="large" />
+        ) : recoveryState === "readyForNewPassword" || recoveryState === "submitting" ? (
+          <>
+            <Input
+              autoCapitalize="none"
+              autoComplete="new-password"
+              label={t("resetPassword.password")}
+              onChangeText={setPassword}
+              passwordToggle
+              placeholder={t("resetPassword.passwordPlaceholder")}
+              secureTextEntry
+              value={password}
             />
-          ) : recoveryState === "success" ? (
-            <>
-              <Text style={styles.success}>{t("resetPassword.successMessage")}</Text>
-              <Button
-                onPress={() => router.replace("/(auth)/login")}
-                title={t("resetPassword.backToLogin")}
-              />
-            </>
-          ) : recoveryState === "error" ? (
-            <Button
-              onPress={() => router.replace("/(auth)/forgot-password")}
-              title={t("resetPassword.requestNewLink")}
-              variant="secondary"
+            <Input
+              autoCapitalize="none"
+              autoComplete="new-password"
+              label={t("resetPassword.confirmPassword")}
+              onChangeText={setConfirmPassword}
+              passwordToggle
+              placeholder={t("resetPassword.passwordPlaceholder")}
+              secureTextEntry
+              value={confirmPassword}
             />
-          ) : null}
-        </Card>
-      </ScrollView>
-    </KeyboardAvoidingView>
+          </>
+        ) : null}
+        {feedback && recoveryState !== "success" ? <Text style={styles.error}>{feedback}</Text> : null}
+        {recoveryState === "readyForNewPassword" || recoveryState === "submitting" ? (
+          <Button
+            disabled={!canSubmit}
+            loading={isLoading || recoveryState === "submitting"}
+            onPress={() => void handleUpdatePassword()}
+            title={t("resetPassword.submit")}
+          />
+        ) : recoveryState === "success" ? (
+          <>
+            <Text style={styles.success}>{t("resetPassword.successMessage")}</Text>
+            <Button
+              onPress={() => router.replace("/(auth)/login")}
+              title={t("resetPassword.backToLogin")}
+            />
+          </>
+        ) : recoveryState === "error" ? (
+          <Button
+            onPress={() => router.replace("/(auth)/forgot-password")}
+            title={t("resetPassword.requestNewLink")}
+            variant="secondary"
+          />
+        ) : null}
+      </Card>
+    </AuthScreenWrapper>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  content: {
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.xxl,
-    paddingBottom: 140,
-    gap: spacing.lg,
-  },
   title: {
     color: colors.text,
     fontSize: typography.title,

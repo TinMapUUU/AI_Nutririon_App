@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   StyleSheet,
   Text,
 } from "react-native";
 import * as Linking from "expo-linking";
 import { Link, useGlobalSearchParams, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
+
+import { AuthScreenWrapper } from "@/components/auth/AuthScreenWrapper";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -186,75 +185,66 @@ export default function VerifyEmailScreen() {
   }
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.select({ ios: "padding", android: undefined })}
-      style={styles.container}
-    >
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <Text style={styles.title}>{t("emailVerification.title")}</Text>
-        <Text style={styles.subtitle}>
-          {reason === "login"
-            ? t("emailVerification.loginMessage")
-            : t("emailVerification.signupMessage")}
-        </Text>
+    <AuthScreenWrapper>
+      <Text style={styles.title}>{t("emailVerification.title")}</Text>
+      <Text style={styles.subtitle}>
+        {reason === "login"
+          ? t("emailVerification.loginMessage")
+          : t("emailVerification.signupMessage")}
+      </Text>
 
-        <Card style={styles.form}>
-          {isCallbackMode ? (
-            <>
-              {isVerifying ? <ActivityIndicator color={colors.primary} size="large" /> : null}
-              {feedback ? (
-                <Text style={hasError ? styles.error : styles.success}>{feedback}</Text>
-              ) : null}
-              {canRetryBackend ? (
-                <Button
-                  loading={isVerifying}
-                  onPress={handleBackendRetry}
-                  title={t("emailVerification.retryBackend")}
-                />
-              ) : null}
-              {hasError && !canRetryBackend ? (
-                <Button
-                  onPress={() => {
-                    setIsCallbackMode(false);
-                  }}
-                  title={t("emailVerification.resend")}
-                  variant="secondary"
-                />
-              ) : null}
-            </>
-          ) : (
-            <>
-              <Input
-                autoCapitalize="none"
-                autoComplete="email"
-                keyboardType="email-address"
-                label={t("emailVerification.email")}
-                onChangeText={setEmail}
-                placeholder="you@example.com"
-                value={email}
-              />
-              {feedback ? (
-                <Text style={hasError ? styles.error : styles.success}>{feedback}</Text>
-              ) : null}
+      <Card style={styles.form}>
+        {isCallbackMode ? (
+          <>
+            {isVerifying ? <ActivityIndicator color={colors.primary} size="large" /> : null}
+            {feedback ? (
+              <Text style={hasError ? styles.error : styles.success}>{feedback}</Text>
+            ) : null}
+            {canRetryBackend ? (
               <Button
-                disabled={!email.includes("@")}
-                loading={isLoading}
-                onPress={handleResend}
-                title={t("emailVerification.resend")}
+                loading={isVerifying}
+                onPress={handleBackendRetry}
+                title={t("emailVerification.retryBackend")}
               />
-            </>
-          )}
-        </Card>
+            ) : null}
+            {hasError && !canRetryBackend ? (
+              <Button
+                onPress={() => {
+                  setIsCallbackMode(false);
+                }}
+                title={t("emailVerification.resend")}
+                variant="secondary"
+              />
+            ) : null}
+          </>
+        ) : (
+          <>
+            <Input
+              autoCapitalize="none"
+              autoComplete="email"
+              keyboardType="email-address"
+              label={t("emailVerification.email")}
+              onChangeText={setEmail}
+              placeholder="you@example.com"
+              value={email}
+            />
+            {feedback ? (
+              <Text style={hasError ? styles.error : styles.success}>{feedback}</Text>
+            ) : null}
+            <Button
+              disabled={!email.includes("@")}
+              loading={isLoading}
+              onPress={handleResend}
+              title={t("emailVerification.resend")}
+            />
+          </>
+        )}
+      </Card>
 
-        <Link href="/(auth)/login" style={styles.link}>
-          {t("emailVerification.backToLogin")}
-        </Link>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      <Link href="/(auth)/login" style={styles.link}>
+        {t("emailVerification.backToLogin")}
+      </Link>
+    </AuthScreenWrapper>
   );
 }
 
@@ -263,16 +253,6 @@ function getFirstParam(value: string | string[] | undefined): string {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  content: {
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.xxl,
-    paddingBottom: 140,
-    gap: spacing.lg,
-  },
   title: {
     color: colors.text,
     fontSize: typography.title,

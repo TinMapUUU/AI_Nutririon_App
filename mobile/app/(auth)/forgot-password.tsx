@@ -1,13 +1,12 @@
 import { useState } from "react";
 import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   StyleSheet,
   Text,
 } from "react-native";
 import { Link } from "expo-router";
 import { useTranslation } from "react-i18next";
+
+import { AuthScreenWrapper } from "@/components/auth/AuthScreenWrapper";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -35,58 +34,39 @@ export default function ForgotPasswordScreen() {
   }
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.select({ ios: "padding", android: undefined })}
-      style={styles.container}
-    >
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <Text style={styles.title}>{t("forgotPassword.title")}</Text>
-        <Text style={styles.subtitle}>{t("forgotPassword.subtitle")}</Text>
+    <AuthScreenWrapper>
+      <Text style={styles.title}>{t("forgotPassword.title")}</Text>
+      <Text style={styles.subtitle}>{t("forgotPassword.subtitle")}</Text>
 
-        <Card style={styles.form}>
-          <Input
-            autoCapitalize="none"
-            autoComplete="email"
-            keyboardType="email-address"
-            label={t("forgotPassword.email")}
-            onChangeText={setEmail}
-            placeholder="you@example.com"
-            value={email}
-          />
-          {feedback ? (
-            <Text style={hasError ? styles.error : styles.success}>{feedback}</Text>
-          ) : null}
-          <Button
-            disabled={!email.includes("@")}
-            loading={isLoading}
-            onPress={handleResetRequest}
-            title={t("forgotPassword.submit")}
-          />
-        </Card>
+      <Card style={styles.form}>
+        <Input
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+          label={t("forgotPassword.email")}
+          onChangeText={setEmail}
+          placeholder="you@example.com"
+          value={email}
+        />
+        {feedback ? (
+          <Text style={hasError ? styles.error : styles.success}>{feedback}</Text>
+        ) : null}
+        <Button
+          disabled={!email.includes("@")}
+          loading={isLoading}
+          onPress={handleResetRequest}
+          title={t("forgotPassword.submit")}
+        />
+      </Card>
 
-        <Link href="/(auth)/login" style={styles.link}>
-          {t("forgotPassword.backToLogin")}
-        </Link>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      <Link href="/(auth)/login" style={styles.link}>
+        {t("forgotPassword.backToLogin")}
+      </Link>
+    </AuthScreenWrapper>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  content: {
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.xxl,
-    paddingBottom: 140,
-    gap: spacing.lg,
-  },
   title: {
     color: colors.text,
     fontSize: typography.title,
