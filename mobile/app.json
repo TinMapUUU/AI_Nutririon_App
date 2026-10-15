@@ -38,8 +38,7 @@
         }
       ],
       "expo-font",
-      "expo-localization",
-      "react-native-keyboard-controller"
+      "expo-localization"
     ],
     "extra": {
       "router": {
