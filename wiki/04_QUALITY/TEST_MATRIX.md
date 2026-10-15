@@ -1,8 +1,23 @@
 # Test matrix
 
+> 2026-10-15 · Status: FIXED · Scope: BUG-2026-038 Native Google Sign-In with @react-native-google-signin/google-signin, Supabase signInWithIdToken, web OAuth fallback, locale persistence, and classified error handling · Source: user report on 2FA app-switch kill; automated test suites, typecheck, contract checks
+
 > 2026-10-15 · Status: PENDING_USER_TEST · Scope: BUG-2026-037 Auth screen keyboard clearance with AuthScreenWrapper, KeyboardAwareScrollView, and dynamic safe insets · Source: user report; automated mobile test suites, typecheck, contract checks
 
 > 2026-10-15 · Status: FIXED · Scope: BUG-2026-036 Google OAuth 2FA Custom Tab dismissal session recovery, root Linking transient handoff, and route param fallback · Source: user report; automated mobile test suites, typecheck, contract checks
+
+## Native Google Sign-In & Web OAuth Fallback (BUG-2026-038) · 2026-10-15
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| Đăng nhập Google Native trên Android | Gọi `@react-native-google-signin/google-signin` native prompt, lấy `idToken` và gọi `supabase.auth.signInWithIdToken({ provider: "google", token: idToken })` | `mobile/lib/google-signin.ts`, `mobile/stores/authStore.ts` | `AUTOMATED_TESTED`: PASS |
+| Người dùng bấm hủy chọn tài khoản Google (SIGN_IN_CANCELLED) | Bắt lỗi êm dịu, không hiển thị popup alert khó chịu, trả về "cancelled" | `mobile/lib/google-signin.ts`, `mobile/app/(auth)/login.tsx` | `AUTOMATED_TESTED`: PASS |
+| Thiết bị thiếu hoặc lỗi Google Play Services | Phân loại lỗi `isGooglePlayServicesError`, hiển thị thông báo localized rõ ràng yêu cầu cập nhật Play Services | `mobile/lib/google-signin.ts`, `mobile/app/(auth)/login.tsx` | `AUTOMATED_TESTED`: PASS |
+| Lệch SHA-1 / Package Name / Web Client ID (DEVELOPER_ERROR) | Phân loại `isGoogleDeveloperError`, log diagnostic chi tiết và hiển thị thông báo hướng dẫn liên hệ hỗ trợ | `mobile/lib/google-signin.ts`, `mobile/app/(auth)/login.tsx` | `AUTOMATED_TESTED`: PASS |
+| Lỗi kết nối mạng khi xác thực Google | Phân loại `isNetworkError`, hiển thị thông báo lỗi mạng | `mobile/lib/google-signin.ts`, `mobile/app/(auth)/login.tsx` | `AUTOMATED_TESTED`: PASS |
+| Cấu hình fallback web OAuth (`GOOGLE_SIGNIN_MODE="web_fallback"`) hoặc thiếu Web Client ID | Tự động hoặc cấu hình fallback sang luồng WebBrowser OAuth cũ (giữ nguyên callback URL và router guard) | `mobile/lib/google-signin.ts`, `mobile/stores/authStore.ts` | `AUTOMATED_TESTED`: PASS |
+| Đồng bộ ngôn ngữ vào `user_metadata` sau khi đăng nhập Google | Tự động ghi `appLocale = getCurrentAppLanguage()` vào `user_metadata.locale` của Supabase | `mobile/stores/authStore.ts` | `AUTOMATED_TESTED`: PASS |
+| Bộ kiểm thử tự động Mobile | Toàn bộ 97 unit tests mobile (`test:v1`) vượt qua 100% (bổ sung 10 tests mới cho native google sign in), `tsc --noEmit` PASS | `npm run test:v1`, `tsc --noEmit` | `AUTOMATED_TESTED`: 97/97 PASS |
 
 > 2026-10-14 · Status: FIXED · Scope: BUG-2026-035 Keyboard clearance on Auth screens, inline password validation, and Rate Limit 429 resend feedback · Source: user Android screenshot; automated test suites, typecheck, i18n checks and contracts
 

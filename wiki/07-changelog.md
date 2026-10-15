@@ -1,5 +1,15 @@
 # Changelog
 
+> 2026-10-15 · Status: FIXED · Scope: BUG-2026-038 Triển khai Google Sign-In native bằng @react-native-google-signin/google-signin và Supabase signInWithIdToken, giữ web OAuth fallback bằng GOOGLE_SIGNIN_MODE, đồng bộ app locale vào user_metadata và phân loại lỗi rõ ràng (PLAY_SERVICES_NOT_AVAILABLE, DEVELOPER_ERROR, NETWORK_ERROR, silent cancel) · Source: Chrome Custom Tab bị kill khi người dùng chuyển sang Gmail/Authenticator 2FA; giải quyết triệt để ở tầng native với Play Services token và fallback cấu hình
+- 2026-10-15 — Triển khai giải pháp Google Sign-In Native thay thế Custom Tab trên Android (`BUG-2026-038`):
+  1. Cài đặt thư viện `@react-native-google-signin/google-signin@16.1.5` tương thích Expo SDK 54, React Native 0.81.5 và kiến trúc New Architecture (`newArchEnabled=true`).
+  2. Bổ sung module helper `mobile/lib/google-signin.ts` bọc `GoogleSignin` native của Play Services, tích hợp kiểm tra Play Services, phân loại lỗi chi tiết (`isGooglePlayServicesError`, `isGoogleDeveloperError`, `isGoogleSignInCancelled`, `isNetworkError`).
+  3. Cung cấp cờ cấu hình `GOOGLE_SIGNIN_MODE` ("native" hoặc "web_fallback") cho phép chuyển đổi linh hoạt hoặc tự động fallback sang WebBrowser OAuth nếu chạy trong môi trường không có native module hoặc chưa cấu hình `webClientId`.
+  4. Nâng cấp hàm `signInWithGoogle()` trong `mobile/stores/authStore.ts`: ở chế độ native, lấy `idToken` từ Google Play Services và xác thực vào Supabase qua `supabase.auth.signInWithIdToken({ provider: "google", token: idToken })`.
+  5. Sau khi đăng nhập Google thành công, tự động đồng bộ ngôn ngữ ứng dụng (`appLocale = getCurrentAppLanguage()`) vào trường `user_metadata.locale` của Supabase để các email và thông báo tiếp theo hiển thị đúng ngôn ngữ.
+  6. Tối ưu UX tại `mobile/app/(auth)/login.tsx`: xử lý hủy đăng nhập (`SIGN_IN_CANCELLED`) hoàn toàn êm dịu (silent cancel), không bật popup làm phiền; hiển thị thông báo localized rõ ràng khi gặp lỗi Play Services, cấu hình SHA-1 / Client ID (Developer Error) hoặc mất kết nối mạng.
+  7. Đồng bộ chuỗi UI qua i18n (`mobile/locales/vi/auth.json` và `mobile/locales/en/auth.json`), bổ sung 10 automated unit test cases trong `mobile/tests/google-signin.test.mjs`. Toàn bộ 97/97 tests mobile PASS, `tsc --noEmit` PASS, 100% contract checks PASS, backend pytest 181 PASS.
+
 > 2026-10-15 · Status: PENDING_USER_TEST · Scope: BUG-2026-037 Sửa lỗi bàn phím Android che khuất ô nhập và nút submit trên 5 màn hình Auth bằng AuthScreenWrapper và react-native-keyboard-controller · Source: user report, bàn phím ảo che khuất form Auth trên Android edge-to-edge
 - 2026-10-15 — Triển khai giải pháp chống che khuất bàn phím toàn diện trên Android Edge-to-Edge (`BUG-2026-037`):
   1. Cài đặt và tích hợp `react-native-keyboard-controller@1.22.7` cùng config plugin trong `mobile/app.json`.

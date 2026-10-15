@@ -18,6 +18,12 @@ import { colors, spacing, typography } from "@/constants/theme";
 import { useAuthStore } from "@/stores/authStore";
 import { getApiErrorCode } from "@/lib/api";
 import { isBackendSyncFailure } from "@/lib/backend-sync";
+import {
+  GOOGLE_SIGNIN_MODE,
+  isGoogleDeveloperError,
+  isGooglePlayServicesError,
+  isNetworkError,
+} from "@/lib/google-signin";
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -60,13 +66,15 @@ export default function LoginScreen() {
     try {
       const outcome = await signInWithGoogle();
       if (outcome === "cancelled") {
-        if (useAuthStore.getState().session) {
+        // Native Google Sign-In handles cancellation silently without jarring alerts.
+        if (GOOGLE_SIGNIN_MODE === "native" || useAuthStore.getState().session) {
           return;
         }
         Alert.alert(
           t("auth:login.alerts.googleCancelledTitle"),
           t("auth:login.alerts.googleCancelledMessage"),
         );
+        return;
       }
     } catch (caughtError) {
       if (getApiErrorCode(caughtError) === "device_transfer_required") {
@@ -84,6 +92,27 @@ export default function LoginScreen() {
         Alert.alert(
           t("auth:login.alerts.backendUnavailableTitle"),
           t("auth:login.alerts.backendUnavailableMessage"),
+        );
+        return;
+      }
+      if (isGooglePlayServicesError(caughtError)) {
+        Alert.alert(
+          t("auth:login.alerts.googleFailedTitle"),
+          t("auth:login.alerts.googlePlayServicesUnavailable"),
+        );
+        return;
+      }
+      if (isGoogleDeveloperError(caughtError)) {
+        Alert.alert(
+          t("auth:login.alerts.googleFailedTitle"),
+          t("auth:login.alerts.googleDeveloperError"),
+        );
+        return;
+      }
+      if (isNetworkError(caughtError)) {
+        Alert.alert(
+          t("auth:login.alerts.googleFailedTitle"),
+          t("auth:login.alerts.networkError"),
         );
         return;
       }

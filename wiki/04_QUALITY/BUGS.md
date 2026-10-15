@@ -1,5 +1,7 @@
 # Bug và Success
 
+> 2026-10-15 · Status: FIXED · Scope: BUG-2026-038 Triển khai Google Sign-In native bằng @react-native-google-signin/google-signin và Supabase signInWithIdToken, giữ web OAuth fallback bằng GOOGLE_SIGNIN_MODE, đồng bộ app locale vào user_metadata và phân loại lỗi rõ ràng (PLAY_SERVICES_NOT_AVAILABLE, DEVELOPER_ERROR, NETWORK_ERROR, silent cancel) · Source: Chrome Custom Tab bị kill khi người dùng chuyển sang Gmail/Authenticator 2FA; giải quyết triệt để ở tầng native với Play Services token và fallback cấu hình
+
 > 2026-10-15 · Status: PENDING_USER_TEST · Scope: BUG-2026-037 Sửa lỗi bàn phím Android che khuất ô nhập và nút submit trên 5 màn hình xác thực Auth bằng AuthScreenWrapper và react-native-keyboard-controller · Source: user report, bàn phím ảo che khuất ô mật khẩu và nút submit trên Android edge-to-edge; giải quyết bằng component AuthScreenWrapper dùng KeyboardAwareScrollView, đệm động theo insets, hỗ trợ fallback an toàn
 
 > 2026-10-15 · Status: FIXED · Scope: BUG-2026-036 Lỗi Google Sign-In/Sign-Up trên Android khi thực hiện xác thực 2 bước (2FA) qua Gmail/Authenticator làm đóng Custom Tab dẫn đến không thể hoàn tất đăng nhập · Source: user report, người dùng chuyển sang Gmail xác nhận 2 bước rồi quay lại app bị báo hủy hoặc lỗi; giải quyết bằng transient callback handoff ở root Linking, hỗ trợ route params fallback và cơ chế phục hồi phiên trong signInWithGoogle
@@ -138,6 +140,8 @@
 | 2026-10-09 | BUG-2026-032 | App icon Android hiển thị đầy đủ trên mọi launcher sau khi cài từ Google Play | `AUTOMATED_TESTED` | Python verification suite, app.json icon/adaptiveIcon, mipmap assets |
 | 2026-10-11 | BUG-2026-033 | Quyền Camera/Storage trên Android <= 9 (BlueStacks P64) và Android 10+ được cấp và xử lý an toàn trong AI Scan | `AUTOMATED_TESTED` | TypeScript, 79/79 mobile unit tests, Android manifest tests, EAS Build versionCode 27 |
 | 2026-10-11 | BUG-2026-034 | Deep link xác thực email qua web bridge và route param handoff; thay text Supabase thành Mupy | `AUTOMATED_TESTED` | TypeScript, 82/82 mobile tests, 181/181 backend tests, auth-bridge routes |
+| 2026-10-15 | BUG-2026-037 | Bàn phím Android che khuất ô nhập và nút submit trên 5 màn hình auth; giải quyết bằng AuthScreenWrapper | `AUTOMATED_TESTED` | TypeScript, 87/87 mobile unit tests, auth-screen-wrapper regression |
+| 2026-10-15 | BUG-2026-038 | Google Sign-In native bằng @react-native-google-signin/google-signin và Supabase signInWithIdToken, giữ web fallback, đồng bộ app locale | `AUTOMATED_TESTED` | TypeScript, 97/97 mobile unit tests, 181/181 backend tests |
 <!-- WIKIQA:SUCCESS_ROWS -->
 
 ## PAY-03 RevenueCat webhook/config

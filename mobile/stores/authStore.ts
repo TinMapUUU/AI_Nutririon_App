@@ -38,6 +38,10 @@ import {
   createGoogleOAuthCompletionHandler,
   type GoogleOAuthDiagnosticMarker,
 } from "@/lib/google-oauth";
+import {
+  GOOGLE_SIGNIN_MODE,
+  performGoogleNativeSignIn,
+} from "@/lib/google-signin";
 import { getCurrentAppLanguage, setAppLanguage } from "@/lib/i18n";
 import { clearRecipeLibraryState } from "@/lib/recipe-library-storage";
 import {
@@ -757,6 +761,58 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       assertSupabaseConfigured();
       logAuthDiagnostic("GOOGLE_AUTH_START");
+
+      if (GOOGLE_SIGNIN_MODE === "native") {
+        const nativeResult = await performGoogleNativeSignIn({
+          onDiagnostic: (marker, fields) => logAuthDiagnostic(marker, fields),
+        });
+
+        if (nativeResult.type === "cancelled") {
+          logAuthDiagnostic("GOOGLE_AUTH_CANCELLED");
+          return "cancelled";
+        }
+
+        if (nativeResult.type === "success") {
+          logAuthDiagnostic("GOOGLE_AUTH_ID_TOKEN_RECEIVED");
+          const { data, error } = await supabase.auth.signInWithIdToken({
+            provider: "google",
+            token: nativeResult.idToken,
+          });
+
+          if (error) {
+            throw error;
+          }
+
+          if (!data.session) {
+            throw new Error("Supabase session was not established from Google ID token.");
+          }
+
+          const currentLocale = getCurrentAppLanguage();
+          if (data.user && data.user.user_metadata?.locale !== currentLocale) {
+            await supabase.auth.updateUser({
+              data: {
+                locale: currentLocale,
+              },
+            }).catch((localeErr) => {
+              logAuthDiagnostic("GOOGLE_AUTH_LOCALE_UPDATE_FAILED", {
+                reason: String(localeErr),
+              });
+            });
+          }
+
+          logAuthDiagnostic("GOOGLE_AUTH_BACKEND_SYNC_START");
+          await get().syncBackend(data.session);
+          logAuthDiagnostic("GOOGLE_AUTH_SUCCESS");
+          return "success";
+        }
+
+        logAuthDiagnostic("GOOGLE_AUTH_NATIVE_FALLBACK_TO_WEB", {
+          reason: nativeResult.reason,
+        });
+      }
+
+      // Web OAuth Fallback flow
+      logAuthDiagnostic("GOOGLE_AUTH_WEB_FALLBACK_START");
       const redirectTo = createAuthRedirectUrl("googleOAuth");
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
