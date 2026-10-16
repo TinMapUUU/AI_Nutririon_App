@@ -160,6 +160,11 @@
     "failedTitle": "Could not delete account",
     "failedMessage": "We couldn't delete your account. Please try again."
   },
+  "adPrivacy": {
+    "button": "Ad Privacy Options",
+    "title": "Ad Privacy",
+    "notRequiredOrUnavailable": "Privacy options form is currently unavailable or not required in your region."
+  },
   "alerts": {
     "signOutFailedTitle": "Sign-out failed",
     "signOutFailedMessage": "Try again in a few seconds."

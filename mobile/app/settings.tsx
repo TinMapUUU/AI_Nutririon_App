@@ -28,6 +28,8 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import { getSupabaseAuthProviders, hasPasswordAuthMethod } from "@/lib/auth-methods";
+import { isAdsFeatureEnabled } from "@/lib/ads-policy";
+import { showPrivacyOptions } from "@/lib/ads-service";
 import { supportedLanguages } from "@/lib/i18n";
 import { useAuthStore } from "@/stores/authStore";
 import { type ThemeMode, useThemeStore } from "@/stores/themeStore";
@@ -66,6 +68,18 @@ export default function SettingsScreen() {
       return;
     }
     router.push("/change-password?mode=create");
+  }
+
+  const adsFeatureEnabled = isAdsFeatureEnabled();
+
+  async function handleOpenAdPrivacy() {
+    const success = await showPrivacyOptions();
+    if (!success) {
+      Alert.alert(
+        t("settings:adPrivacy.title"),
+        t("settings:adPrivacy.notRequiredOrUnavailable"),
+      );
+    }
   }
 
   async function handleSignOut() {
@@ -178,6 +192,13 @@ export default function SettingsScreen() {
             title={t("settings:insights.open")}
             variant="secondary"
           />
+          {adsFeatureEnabled ? (
+            <Button
+              onPress={() => void handleOpenAdPrivacy()}
+              title={t("settings:adPrivacy.button")}
+              variant="secondary"
+            />
+          ) : null}
           <Text style={styles.rowLabel}>{t("settings:theme.label")}</Text>
           <View style={styles.languageSegment}>
             {(["light", "dark"] as const).map((mode) => {

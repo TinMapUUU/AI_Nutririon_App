@@ -160,6 +160,11 @@
     "failedTitle": "Không thể xóa tài khoản",
     "failedMessage": "Không thể xóa tài khoản. Vui lòng thử lại."
   },
+  "adPrivacy": {
+    "button": "Tùy chọn quyền riêng tư quảng cáo",
+    "title": "Quyền riêng tư quảng cáo",
+    "notRequiredOrUnavailable": "Biểu mẫu tùy chọn quyền riêng tư hiện không khả dụng hoặc không bắt buộc tại khu vực của bạn."
+  },
   "alerts": {
     "signOutFailedTitle": "\u0110\u0103ng xu\u1ea5t th\u1ea5t b\u1ea1i",
     "signOutFailedMessage": "Th\u1eed l\u1ea1i sau v\u00e0i gi\u00e2y."

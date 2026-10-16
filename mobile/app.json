@@ -22,7 +22,8 @@
         "backgroundColor": "#FAF7F5"
       },
       "permissions": [
-        "android.permission.CAMERA"
+        "android.permission.CAMERA",
+        "com.google.android.gms.permission.AD_ID"
       ]
     },
     "plugins": [
@@ -39,7 +40,13 @@
       ],
       "expo-font",
       "expo-localization",
-      "@react-native-google-signin/google-signin"
+      "@react-native-google-signin/google-signin",
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-3940256099942544~3347511713"
+        }
+      ]
     ],
     "extra": {
       "router": {

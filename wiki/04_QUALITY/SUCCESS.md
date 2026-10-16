@@ -8,6 +8,7 @@
 
 | Ngày | ID | Kết quả | Verification | Feature/Bug nguồn |
 |---|---|---|---|---|
+| 2026-10-16 | BUG-2026-047 | Google Mobile Ads & UMP Consent (Phase 6): react-native-google-mobile-ads@17.0.0; AndroidManifest sửa tay; useAdsEnabled fail-closed; chặn dữ liệu sức khỏe tuyệt đối; bộ đếm Interstitial UTC+7 & scan backend per-user; UMP privacy button Settings | `AUTOMATED_TESTED` | [BUGS](BUGS.md), [Test Matrix](TEST_MATRIX.md) |
 | 2026-10-16 | BUG-2026-046 | Nghiệm thu audit phát hành & đóng băng (5F): stats thật per-user vào PasswordReminderBanner, dismiss gọi cả storage + updateProfile + authStore, test gọi hàm thật với secureStorage mock, migration 018 test upgrade/downgrade trực tiếp trên Postgres engine, phân định ranh giới máy thật | `AUTOMATED_TESTED` | [BUGS](BUGS.md), [Test Matrix](TEST_MATRIX.md) |
 | 2026-10-16 | BUG-2026-045 | Đóng băng & vá dứt điểm Phase 1-5D (5E): Password reminder key/dismiss per-user; chủ đích hiện lại reminder khi API lỗi; migration 018 so sánh chuỗi mupy_password_set = 'true'; getDeviceAuthLocale fallback 'en'; phone chỉ ở options.data; app-update dùng Linking react-native & fallback web; tương thích worklets 0.5.1 + RN 0.81 | `AUTOMATED_TESTED` | [BUGS](BUGS.md), [Test Matrix](TEST_MATRIX.md) |
 | 2026-10-16 | BUG-2026-044 | Vá Phase 5D: hỗ trợ song song name & full_name; getDeviceAuthLocale fallback app locale; immutable update store; bounds 0..10; migration RAISE NOTICE; fallback marker; direct market openURL; quy trình APP_MIN_VERSION | `AUTOMATED_TESTED` | [BUGS](BUGS.md), [Test Matrix](TEST_MATRIX.md) |

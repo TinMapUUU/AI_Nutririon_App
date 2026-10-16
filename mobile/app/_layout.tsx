@@ -20,6 +20,7 @@ import {
 } from "@/lib/auth-flow";
 import { waitForI18nReady } from "@/lib/i18n";
 import { colors } from "@/constants/theme";
+import { initializeAdsSDK } from "@/lib/ads-service";
 import { useAuthStore } from "@/stores/authStore";
 import { useSubscriptionStore } from "@/stores/subscriptionStore";
 import { useThemeStore } from "@/stores/themeStore";
@@ -108,6 +109,13 @@ export default function RootLayout() {
       void resetSubscription();
     }
   }, [backendUser?.id, initializeSubscription, initialized, resetSubscription, session]);
+
+  useEffect(() => {
+    if (!initialized || isLoading || !session) {
+      return;
+    }
+    void initializeAdsSDK();
+  }, [initialized, isLoading, session]);
 
   useEffect(() => {
     if (!initialized || isLoading) {

@@ -22,6 +22,7 @@ import { DatePicker } from "@/components/ui/DatePicker";
 import { Input } from "@/components/ui/Input";
 import { NutritionHeatmap } from "@/components/profile/NutritionHeatmap";
 import { PasswordReminderBanner } from "@/components/auth/PasswordReminderBanner";
+import { AdBanner } from "@/components/AdBanner";
 import {
   ActivityHabitPicker,
   activityInfoEquals,
@@ -875,6 +876,9 @@ export default function ProfileScreen() {
         </Card>
 
         {saveMessage ? <Text style={styles.success}>{saveMessage}</Text> : null}
+
+        {/* Ad Banner - cuối màn hình Profile, cách xa các thao tác quan trọng */}
+        <AdBanner />
       </View>
 
       <Modal animationType="slide" onRequestClose={() => { resetProfileDrafts(); setEditSection(null); }} transparent visible={editSection !== null}>
