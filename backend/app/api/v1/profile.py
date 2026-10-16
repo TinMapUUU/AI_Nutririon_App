@@ -4,7 +4,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
-from app.models.user import User, UserProfile
+from app.core.locale import get_locale_message
+from app.models.user import User, UserGoal, UserProfile
 from app.models.weight_goal import WeightGoal
 from app.schemas.user import (
     DeadlineValidationRequest,
@@ -40,6 +41,15 @@ async def preview_weight_goal_recommendation(
             detail="Complete age, gender, and height before calculating a recommendation",
         )
 
+    if age < 18 and body.goal == UserGoal.LOSE_WEIGHT:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=get_locale_message(
+                "under_18_weight_loss_warning",
+                locale=getattr(current_user, "locale", "vi"),
+            ),
+        )
+
     return calculate_weight_goal(
         gender=current_user.gender,
         weight_kg=body.weight_kg,
@@ -54,6 +64,7 @@ async def preview_weight_goal_recommendation(
         target_weight_kg=body.target_weight_kg,
         target_date=body.target_date,
         weekly_rate_kg=body.weekly_goal_kg,
+        locale=getattr(current_user, "locale", "vi"),
     )
 
 

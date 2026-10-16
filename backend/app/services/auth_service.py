@@ -15,6 +15,8 @@ from app.schemas.user import OnboardingRequest
 from app.services.weight_goal_service import create_weight_goal_snapshot, get_or_create_profile
 import uuid
 
+from app.core.locale import normalize_auth_locale
+
 
 async def get_or_create_user(
     db: AsyncSession,
@@ -99,7 +101,7 @@ async def _insert_new_user(
         phone=phone,
         phone_verified=phone_verified,
         email_verified=email_verified,
-        locale=locale or "vi",
+        locale=normalize_auth_locale(locale),
     )
     user.profile = UserProfile(id=str(uuid.uuid4()), user_id=user_id)
     user.subscription = Subscription(
@@ -183,7 +185,7 @@ async def _apply_user_identity(
     if email_verified:
         user.email_verified = True
     if locale:
-        user.locale = locale
+        user.locale = normalize_auth_locale(locale)
 
 
 async def _phone_available_for_user(db: AsyncSession, phone: str, user_id: str) -> bool:
@@ -212,7 +214,7 @@ async def _merge_stale_email_user(
             id=user_id,
             email=email,
             name=name,
-            locale=locale or stale_user.locale or "vi",
+            locale=normalize_auth_locale(locale or stale_user.locale),
         )
         db.add(target_user)
     else:

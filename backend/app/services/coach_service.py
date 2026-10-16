@@ -10,6 +10,7 @@ from uuid import uuid4
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.core.locale import get_locale_message
 from app.schemas.coach import CoachIntent, CoachModelResponse, CoachTrace, ConversationState, ToolTrace
 from app.schemas.recommendation import (
     CoachAppliedConstraint,
@@ -26,7 +27,9 @@ from app.services.coach_context_service import (
 )
 from app.services.coach_provider import AIProvider, CoachProviderInput, initial_provider_messages
 from app.services.coach_safety_service import (
+    build_applied_constraints,
     build_safe_fallback,
+    check_specialist_referral,
     validate_and_normalize_model_response,
 )
 from app.services.coach_state_service import CoachStateStore, IdempotencyClaim
@@ -89,6 +92,8 @@ async def build_legacy_coach_response(
     user,
     body: CoachChatRequest,
 ) -> CoachChatResponse:
+    core = await build_core_user_context(db, user, body.date or date.today(), new_conversation_state())
+    specialist_msg = check_specialist_referral(body.message, core)
     session, offer_profile_save = update_session_from_message(body.message, body.session)
     result = await recommend_next_meal(
         db,
@@ -97,18 +102,28 @@ async def build_legacy_coach_response(
         session,
         meal_context_override=session.meal_context,
     )
+    if specialist_msg:
+        return CoachChatResponse(
+            answer=specialist_msg,
+            result=result,
+            session=session,
+            offer_profile_save=[],
+            recommendations=[],
+            applied_constraints=build_applied_constraints(core),
+            quick_replies=[],
+            confidence="high",
+            disclaimer_required=True,
+        )
+
     session.last_recommendation_ids = [item.id for item in result.recommendations]
     recommendations = _client_recommendations(result)
     names = "; ".join(item.name for item in recommendations)
-    vi = user.locale.startswith("vi")
     answer = (
-        f"Các món phù hợp: {names}"
-        if vi and names
-        else f"Suitable meals: {names}"
+        get_locale_message("suitable_meals_prefix", user.locale, names=names)
         if names
         else result.safety_notices[0]
         if result.safety_notices
-        else "Chưa có món phù hợp đã xác minh." if vi else "No verified match is available."
+        else get_locale_message("no_verified_match", user.locale)
     )
     constraints = [
         CoachAppliedConstraint(type="allergy", label=value)
@@ -117,6 +132,11 @@ async def build_legacy_coach_response(
         CoachAppliedConstraint(type="diet", label=value)
         for value in result.applied_personalization.diet_rules
     ]
+    quick_replies = [
+        get_locale_message("quick_reply_different", user.locale),
+        get_locale_message("quick_reply_lower_cal", user.locale),
+        get_locale_message("quick_reply_higher_prot", user.locale),
+    ]
     return CoachChatResponse(
         answer=answer,
         result=result,
@@ -124,7 +144,7 @@ async def build_legacy_coach_response(
         offer_profile_save=offer_profile_save,
         recommendations=recommendations,
         applied_constraints=constraints,
-        quick_replies=["Đổi món", "Ít calo hơn", "Nhiều protein hơn"] if vi else ["Different options", "Lower calorie", "More protein"],
+        quick_replies=quick_replies,
         confidence=result.data_confidence,
         disclaimer_required=False,
     )
@@ -311,11 +331,7 @@ async def _provider_response(
         response = validation.response
         reason_codes: list[str] = []
         if any(not trace.success for trace in tool_traces):
-            unavailable_notice = (
-                "Một phần dữ liệu chi tiết tạm thời chưa khả dụng; mình chỉ dùng dữ liệu đã xác minh còn lại. "
-                if core.locale.startswith("vi")
-                else "Some detailed data is temporarily unavailable; I used only the remaining verified context. "
-            )
+            unavailable_notice = get_locale_message("tool_data_unavailable", core.locale)
             normalized_answer = response.answer.casefold()
             if not any(value in normalized_answer for value in ("chưa khả dụng", "chưa lấy được", "unavailable")):
                 response = response.model_copy(
@@ -364,7 +380,7 @@ async def run_coach_v2(
     trace_id = str(uuid4())
     claim: IdempotencyClaim | None = None
     if persist and body.request_id:
-        claim = await state_store.claim_request(str(user.id), body.request_id)
+        claim = await state_store.claim_request(str(user.id), body.request_id, locale=user.locale)
         if claim.replay is not None:
             return claim.replay
     try:
@@ -384,7 +400,27 @@ async def run_coach_v2(
             meal_context_override=conversation.meal_context,
         )
 
-        if intent in {"allergy_query", "profile_query"}:
+        specialist_msg = check_specialist_referral(body.message, core)
+        if specialist_msg:
+            referral_response = CoachModelResponse(
+                answer=specialist_msg,
+                recommendations=[],
+                applied_constraints=build_applied_constraints(core),
+                quick_replies=[],
+                confidence="high",
+                disclaimer_required=True,
+            )
+            provider_run = ProviderRun(
+                response=referral_response,
+                safety_result="specialist_referral",
+                reason_codes=["SPECIALIST_REFERRAL_REQUIRED"],
+                safety_retry_count=0,
+                safety_fallback_used=False,
+                tool_traces=[],
+                input_tokens=None,
+                output_tokens=None,
+            )
+        elif intent in {"allergy_query", "profile_query"}:
             provider_run = ProviderRun(
                 response=build_safe_fallback(intent=intent, result=result, core=core),
                 safety_result="deterministic",

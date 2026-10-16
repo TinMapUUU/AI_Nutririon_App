@@ -1,8 +1,9 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from math import ceil
 from typing import Any, Mapping
 
+from app.core.locale import get_locale_message
 from app.models.user import ActivityLevel, Gender, UserGoal
 from app.services.activity_calculator import calculate_activity_tdee, lookup_activity_met, INTENSITY_MULTIPLIERS
 
@@ -53,6 +54,16 @@ class MacroResult:
 
 
 @dataclass(frozen=True)
+class CalorieSafetyEvaluation:
+    is_safe: bool
+    warnings: list[str]
+    recommended_floor: int
+    is_underage_weight_loss: bool = False
+    is_eating_disorder: bool = False
+    specialist_referral_suggested: bool = False
+
+
+@dataclass(frozen=True)
 class WeightGoalCalculation:
     bmr: float
     tdee: float
@@ -63,6 +74,9 @@ class WeightGoalCalculation:
     weekly_rate_kg: float
     is_feasible: bool
     suggested_target_date: date | None
+    warning_message: str | None = None
+    warnings: list[str] = field(default_factory=list)
+    recommended_floor: int = 1200
 
 
 @dataclass(frozen=True)
@@ -85,7 +99,9 @@ class TDEEChangeEstimate:
     message: str
 
 
-def _enum_value(value: str | Gender | UserGoal | ActivityLevel) -> str:
+def _enum_value(value: str | Gender | UserGoal | ActivityLevel | None) -> str:
+    if value is None:
+        return ""
     return value.value if hasattr(value, "value") else str(value)
 
 
@@ -114,6 +130,7 @@ def validate_deadline(
         )
 
     safe_weekly_rate = weekly_rate if weekly_rate > 0 else max_weekly_rate
+    safe_weekly_rate = max(safe_weekly_rate, 0.01)
     min_weeks = max(ceil(delta_kg / safe_weekly_rate), 1)
     days_available = (deadline_date - today).days
     actual_weeks = days_available / 7
@@ -170,9 +187,17 @@ def _get_deadline_max_weekly_rate(
     return MAX_WEEKLY_LOSS
 
 
-def calculate_bmr(gender: str | Gender, weight_kg: float, height_cm: float, age: int) -> float:
-    base = 10 * weight_kg + 6.25 * height_cm - 5 * age
-    if _enum_value(gender) == Gender.FEMALE.value:
+def calculate_bmr(
+    gender: str | Gender | None = None,
+    weight_kg: float | None = None,
+    height_cm: float | None = None,
+    age: int | None = None,
+) -> float:
+    w = float(weight_kg) if (weight_kg is not None and float(weight_kg) > 0) else 65.0
+    h = float(height_cm) if (height_cm is not None and float(height_cm) > 0) else 165.0
+    a = int(age) if (age is not None and int(age) > 0) else 30
+    base = 10 * w + 6.25 * h - 5 * a
+    if gender and _enum_value(gender) == Gender.FEMALE.value:
         return base - 161
     return base + 5
 
@@ -460,6 +485,73 @@ def calculate_macros(calories: int, weight_kg: float, goal: str | UserGoal) -> M
     return MacroResult(protein_g=protein_g, fat_g=fat_g, carb_g=carb_g)
 
 
+def get_recommended_calorie_floor(
+    gender: str | Gender | None = None,
+    weight_kg: float | None = None,
+    height_cm: float | None = None,
+    age: int | None = None,
+) -> int:
+    base_floor = FEMALE_MIN_CALORIES if gender and _enum_value(gender) == Gender.FEMALE.value else MALE_OTHER_MIN_CALORIES
+    if weight_kg and height_cm and float(weight_kg) > 0 and float(height_cm) > 0:
+        bmr = calculate_bmr(gender=gender, weight_kg=weight_kg, height_cm=height_cm, age=age)
+        return max(base_floor, int(round(bmr * 0.8)))
+    return base_floor
+
+
+def evaluate_calorie_safety(
+    daily_calories: int,
+    tdee: float,
+    gender: str | Gender | None = None,
+    weight_kg: float | None = None,
+    height_cm: float | None = None,
+    age: int | None = None,
+    goal: str | UserGoal | None = None,
+    locale: str = "vi",
+) -> CalorieSafetyEvaluation:
+    floor = get_recommended_calorie_floor(gender, weight_kg, height_cm, age)
+    warnings: list[str] = []
+    is_safe = True
+    is_underage_weight_loss = False
+    is_eating_disorder = False
+
+    if age is not None and age < 18 and goal and _enum_value(goal) == UserGoal.LOSE_WEIGHT.value:
+        is_safe = False
+        is_underage_weight_loss = True
+        warnings.append(get_locale_message("under_18_weight_loss_warning", locale=locale))
+
+    deficit = tdee - daily_calories
+    if deficit > 1000:
+        is_safe = False
+        warnings.append(
+            get_locale_message(
+                "deficit_too_large_warning",
+                locale=locale,
+                deficit=round(deficit),
+                floor=floor,
+            )
+        )
+
+    if daily_calories < 1200 or daily_calories < floor:
+        is_safe = False
+        warnings.append(
+            get_locale_message(
+                "calorie_below_floor_warning",
+                locale=locale,
+                calories=daily_calories,
+                floor=floor,
+            )
+        )
+
+    return CalorieSafetyEvaluation(
+        is_safe=is_safe,
+        warnings=warnings,
+        recommended_floor=floor,
+        is_underage_weight_loss=is_underage_weight_loss,
+        is_eating_disorder=is_eating_disorder,
+        specialist_referral_suggested=is_underage_weight_loss or is_eating_disorder or (not is_safe),
+    )
+
+
 def calculate_weight_goal(
     gender: str | Gender,
     weight_kg: float,
@@ -478,6 +570,7 @@ def calculate_weight_goal(
     activity_types: list[str] | None = None,
     intensity: str | None = None,
     sub_activity: str | None = None,
+    locale: str = "vi",
 ) -> WeightGoalCalculation:
     bmr = calculate_bmr(gender, weight_kg, height_cm, age)
     tdee = calculate_tdee(
@@ -503,6 +596,18 @@ def calculate_weight_goal(
     daily_calorie_goal = calculate_daily_calorie_goal(tdee, goal, rate.weekly_rate_kg, gender)
     macros = calculate_macros(daily_calorie_goal, weight_kg, goal)
 
+    safety = evaluate_calorie_safety(
+        daily_calories=daily_calorie_goal,
+        tdee=tdee,
+        gender=gender,
+        weight_kg=weight_kg,
+        height_cm=height_cm,
+        age=age,
+        goal=goal,
+        locale=locale,
+    )
+    warning_message = " ".join(safety.warnings) if safety.warnings else None
+
     return WeightGoalCalculation(
         bmr=round(bmr, 1),
         tdee=round(tdee, 1),
@@ -513,4 +618,7 @@ def calculate_weight_goal(
         weekly_rate_kg=rate.weekly_rate_kg,
         is_feasible=rate.is_feasible,
         suggested_target_date=rate.suggested_target_date,
+        warning_message=warning_message,
+        warnings=safety.warnings,
+        recommended_floor=safety.recommended_floor,
     )

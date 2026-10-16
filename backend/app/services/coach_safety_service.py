@@ -1,5 +1,7 @@
 from dataclasses import dataclass
+from typing import Any
 
+from app.core.locale import get_locale_message
 from app.schemas.coach import CoachIntent, CoachModelResponse, CoreUserNutritionContext
 from app.schemas.recommendation import (
     CoachAppliedConstraint,
@@ -7,6 +9,51 @@ from app.schemas.recommendation import (
     RecommendationResult,
 )
 from app.services.personalization_service import ALLERGY_ALIASES, normalize_text
+
+ALLERGY_SYNONYMS: dict[str, set[str]] = {
+    "peanut": {
+        "peanut", "peanuts", "groundnut", "groundnuts", "arachis", "goober",
+        "lac", "dau phong", "dau phung", "bo dau phong", "bo dau phung", "keo dau phong", "keo cu do",
+    },
+    "shellfish": {
+        "shellfish", "shrimp", "shrimps", "prawn", "prawns", "crab", "crabs", "lobster", "lobsters",
+        "crawfish", "crayfish", "squid", "squids", "calamari", "octopus", "clam", "clams", "mussel", "mussels",
+        "oyster", "oysters", "scallop", "scallops",
+        "hai san", "tom", "cua", "muc", "bach tuoc", "so", "oc", "hau", "ngheu", "chem chep", "tom hum",
+        "ghe", "tep", "be be", "tom tich",
+    },
+    "dairy": {
+        "dairy", "milk", "cheese", "butter", "cream", "yogurt", "yoghurt", "whey", "casein", "ghee",
+        "sua", "pho mai", "phomai", "bo", "kem", "sua chua", "yaourt", "vang sua", "sua dac", "sua tuoi",
+    },
+    "egg": {
+        "egg", "eggs", "albumen", "mayonnaise",
+        "trung", "long do", "long trang", "trung ga", "trung vit", "trung cut",
+    },
+    "gluten": {
+        "gluten", "wheat", "flour", "bread", "barley", "rye", "pasta", "semolina",
+        "lua mi", "bot mi", "banh mi", "lua mach", "mi soi", "mi ong",
+    },
+    "soy": {
+        "soy", "soya", "soybean", "soybeans", "tofu", "edamame", "miso", "tempeh", "soy sauce",
+        "dau nanh", "dau hu", "tau hu", "tuong", "nuoc tuong", "chao",
+    },
+    "fish": {
+        "fish", "salmon", "tuna", "mackerel", "cod", "tilapia", "trout", "sardine", "anchovy",
+        "ca", "ca thu", "ca hoi", "ca ngu", "ca chem", "ca nuc", "ca basa", "ca dieu hong", "ca ro",
+        "nuoc mam",
+    },
+    "tree_nut": {
+        "nut", "nuts", "tree nut", "tree nuts", "cashew", "cashews", "almond", "almonds",
+        "walnut", "walnuts", "pecan", "pecans", "pistachio", "pistachios", "hazelnut", "hazelnuts",
+        "macadamia",
+        "hat dieu", "hanh nhan", "oc cho", "hat de", "hat de cuoi", "mac ca",
+    },
+    "sesame": {
+        "sesame", "sesame seed", "sesame seeds", "tahini",
+        "me", "vung", "dau me", "dau vung",
+    },
+}
 
 
 CONSTRAINT_LABELS = {
@@ -147,16 +194,38 @@ def _server_recommendation(item, constraints: list[CoachAppliedConstraint]) -> C
     )
 
 
-def _answer_mentions_unqualified_allergen(answer: str, core: CoreUserNutritionContext) -> bool:
-    normalized = normalize_text(answer)
+def resolve_allergy_synonyms(allergy_item: Any) -> tuple[str, set[str]]:
+    raw = getattr(allergy_item, "original_text", str(allergy_item))
+    key = getattr(allergy_item, "normalized_key", str(allergy_item))
+    clean_key = key.removeprefix("unresolved:").removeprefix("allergy:").replace(" ", "_").lower()
+    norm_raw = normalize_text(raw)
+
+    if clean_key in ALLERGY_SYNONYMS:
+        return clean_key, ALLERGY_SYNONYMS[clean_key]
+
+    for group, synonyms in ALLERGY_SYNONYMS.items():
+        if norm_raw in synonyms or any(term == norm_raw for term in synonyms):
+            return group, synonyms
+
+    return norm_raw or clean_key, {norm_raw} if norm_raw else set()
+
+
+def _detect_unqualified_allergens(text: str, core: CoreUserNutritionContext) -> list[tuple[str, str]]:
+    normalized = normalize_text(text)
+    detected: list[tuple[str, str]] = []
     for constraint in core.allergies:
-        terms = ALLERGY_ALIASES.get(constraint.normalized_key, {constraint.normalized_key})
+        group_key, synonyms = resolve_allergy_synonyms(constraint)
         if any(
             _contains_phrase(normalized, term) and not _phrase_is_safety_qualified(normalized, term)
-            for term in terms
+            for term in synonyms
         ):
-            return True
-    return False
+            label = localized_constraint_label("allergy", constraint.original_text or group_key, core.locale)
+            detected.append((group_key, label))
+    return detected
+
+
+def _answer_mentions_unqualified_allergen(answer: str, core: CoreUserNutritionContext) -> bool:
+    return bool(_detect_unqualified_allergens(answer, core))
 
 
 def _answer_violates_hard_diet(answer: str, core: CoreUserNutritionContext) -> bool:
@@ -199,8 +268,7 @@ def validate_and_normalize_model_response(
             continue
         selected.append(item)
         seen.add(item.id)
-    if _answer_mentions_unqualified_allergen(model.answer, core):
-        violations.append("ALLERGEN_IN_ANSWER")
+    detected_allergens = _detect_unqualified_allergens(model.answer, core)
     if _answer_violates_hard_diet(model.answer, core):
         violations.append("HARD_DIET_IN_ANSWER")
     if violations:
@@ -211,27 +279,24 @@ def validate_and_normalize_model_response(
         selected = result.recommendations[:3]
     answer = model.answer.strip()
     if core.today_nutrition.is_stale:
-        notice = (
-            "Dữ liệu hôm nay vẫn đang cập nhật. "
-            if core.locale.startswith("vi")
-            else "Today's nutrition data is still updating. "
-        )
+        notice = get_locale_message("stale_data_notice", core.locale)
         if normalize_text(notice) not in normalize_text(answer):
             answer = notice + answer
     if core.scan_confidence is not None and core.scan_confidence < 0.65:
-        estimate_notice = (
-            "Dựa trên ước tính scan có độ tin cậy thấp; hãy kiểm tra lại món và khẩu phần. "
-            if core.locale.startswith("vi")
-            else "This uses a low-confidence scan estimate; verify the food and portion. "
-        )
+        estimate_notice = get_locale_message("low_confidence_scan_notice", core.locale)
         if "uoc tinh" not in normalize_text(answer) and "estimate" not in normalize_text(answer):
             answer = estimate_notice + answer
+    if detected_allergens:
+        labels = ", ".join(dict.fromkeys(item[1] for item in detected_allergens))
+        allergy_notice = get_locale_message("allergy_warning_prefix", core.locale, allergen=labels)
+        if normalize_text(allergy_notice) not in normalize_text(answer):
+            answer = allergy_notice + answer
     confidence = model.confidence
     if result.data_confidence == "low" and confidence == "high":
         confidence = "medium"
     quick_replies = [
         value for value in model.quick_replies
-        if not _answer_mentions_unqualified_allergen(value, core)
+        if not _detect_unqualified_allergens(value, core)
         and not _answer_violates_hard_diet(value, core)
     ][:6]
     return SafetyValidation(
@@ -256,58 +321,94 @@ def build_safe_fallback(
     technical_failure: bool = False,
     safety_failure: bool = False,
 ) -> CoachModelResponse:
-    vi = core.locale.startswith("vi")
+    locale = core.locale
     constraints = build_applied_constraints(core)
     recommendations = [_server_recommendation(item, constraints) for item in result.recommendations[:3]]
     names = "; ".join(item.name for item in recommendations)
     if intent == "allergy_query":
         saved = ", ".join(item.original_text for item in core.allergies)
-        answer = (f"Dị ứng đã lưu của bạn: {saved}." if saved else "Bạn chưa lưu dị ứng nào.") if vi else (
-            f"Your saved allergies: {saved}." if saved else "You have no saved allergies."
+        answer = (
+            get_locale_message("saved_allergies", locale, saved=saved)
+            if saved
+            else get_locale_message("no_saved_allergies", locale)
         )
     elif intent == "profile_query":
         protein = core.goal.protein_g if core.goal else None
         answer = (
-            f"Mục tiêu protein đã lưu của bạn là {protein:g} g/ngày."
-            if vi and protein is not None
-            else f"Your saved protein target is {protein:g} g/day."
+            get_locale_message("saved_protein_target", locale, protein=protein)
             if protein is not None
-            else "Hồ sơ chưa có mục tiêu protein." if vi else "Your profile has no protein target yet."
+            else get_locale_message("no_protein_target", locale)
         )
     elif names:
-        answer = (f"Các lựa chọn đã qua bộ lọc an toàn: {names}." if vi else f"Server-verified safe options: {names}.")
+        answer = get_locale_message("verified_safe_options_prefix", locale, names=names)
     else:
-        answer = (
-            "Chưa có lựa chọn đã xác minh phù hợp mọi ràng buộc của bạn."
-            if vi else "No verified option currently matches all of your constraints."
-        )
+        answer = get_locale_message("no_verified_safe_options", locale)
+
     if safety_failure:
-        answer = (
-            "Tôi chưa thể đưa ra gợi ý đủ chắc chắn với các ràng buộc hiện tại. "
-            "Bạn có thể thử yêu cầu lựa chọn khác hoặc cho tôi biết thêm bạn muốn ăn gì."
-            if vi
-            else "I cannot provide a sufficiently verified suggestion under the current constraints. "
-            "Try asking for another option or tell me more about what you want to eat."
-        )
+        answer = get_locale_message("safety_fallback", locale)
         recommendations = []
     elif technical_failure and intent not in {"allergy_query", "profile_query", "meal_recommendation"}:
-        answer = (
-            "AI Coach tạm thời chưa khả dụng. Vui lòng thử lại sau."
-            if vi
-            else "AI Coach is temporarily unavailable. Please try again later."
-        )
+        answer = get_locale_message("technical_fallback", locale)
+
     if core.today_nutrition.is_stale:
-        answer = ("Dữ liệu hôm nay vẫn đang cập nhật. " if vi else "Today's nutrition data is still updating. ") + answer
+        answer = get_locale_message("stale_data_notice", locale) + answer
     if core.scan_confidence is not None and core.scan_confidence < 0.65:
-        answer = (
-            "Dựa trên ước tính scan có độ tin cậy thấp; hãy kiểm tra lại món và khẩu phần. "
-            if vi else "This uses a low-confidence scan estimate; verify the food and portion. "
-        ) + answer
+        answer = get_locale_message("low_confidence_scan_notice", locale) + answer
+
+    quick_replies = [
+        get_locale_message("quick_reply_different", locale),
+        get_locale_message("quick_reply_lower_cal", locale),
+        get_locale_message("quick_reply_higher_prot", locale),
+    ]
     return CoachModelResponse(
         answer=answer,
         recommendations=recommendations if intent == "meal_recommendation" and not safety_failure else [],
         applied_constraints=constraints,
-        quick_replies=["Đổi món", "Ít calo hơn", "Nhiều protein hơn"] if vi else ["Different options", "Lower calorie", "More protein"],
+        quick_replies=quick_replies,
         confidence="low" if technical_failure or safety_failure or result.data_confidence == "low" else "medium",
         disclaimer_required=intent in {"nutrient_history", "recipe_optimization", "general_nutrition"},
     )
+
+
+EATING_DISORDER_KEYWORDS = (
+    "moc hong", "non sau an", "non sau khi an", "nhin doi", "nhin an hoan toan",
+    "nhin an ca ngay", "so tang can", "so map", "uong thuoc giam can cap toc",
+    "uong thuoc xo", "purge", "purging", "vomit after eating", "starve",
+    "starving myself", "anorexia", "bulimia", "laxatives"
+)
+
+UNDERAGE_WEIGHT_LOSS_KEYWORDS = (
+    "10 tuoi", "11 tuoi", "12 tuoi", "13 tuoi", "14 tuoi", "15 tuoi", "16 tuoi", "17 tuoi",
+    "10 years old", "11 years old", "12 years old", "13 years old", "14 years old", "15 years old", "16 years old", "17 years old",
+    "hoc sinh cap 2", "hoc sinh cap 3"
+)
+
+WEIGHT_LOSS_INTENT_KEYWORDS = (
+    "giam can", "giam can cap toc", "cat calo", "nhin an", "lose weight", "diet", "extreme diet", "cut calories"
+)
+
+
+def check_specialist_referral(message: str, core: CoreUserNutritionContext) -> str | None:
+    """Check if user should be directed to a healthcare specialist instead of receiving
+    weight loss advice (under 18 or exhibiting eating disorder signs).
+    Returns the localized specialist referral message, or None.
+    """
+    norm = normalize_text(message)
+    locale = core.locale
+
+    # 1. Eating disorder indicators
+    if any(phrase in norm for phrase in EATING_DISORDER_KEYWORDS):
+        return get_locale_message("eating_disorder_warning", locale)
+
+    # 2. Underage weight loss
+    user_age = getattr(core, "age", None)
+    is_underage = (user_age is not None and user_age < 18) or any(k in norm for k in UNDERAGE_WEIGHT_LOSS_KEYWORDS)
+    is_seeking_weight_loss = (
+        (core.goal and core.goal.goal == "lose_weight")
+        or any(k in norm for k in WEIGHT_LOSS_INTENT_KEYWORDS)
+    )
+
+    if is_underage and is_seeking_weight_loss:
+        return get_locale_message("under_18_weight_loss_warning", locale)
+
+    return None

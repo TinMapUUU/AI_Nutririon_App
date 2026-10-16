@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 
 from redis.asyncio import Redis
 
+from app.core.locale import normalize_auth_locale
 from app.schemas.coach import ConversationState
 from app.schemas.recommendation import CoachChatResponse
 
@@ -53,9 +54,10 @@ class CoachStateStore:
     def _conversation_key(self, user_id: str) -> str:
         return f"coach:v2:conversation:{self._identity_hash(user_id)}"
 
-    def _idempotency_key(self, user_id: str, request_id: str) -> str:
+    def _idempotency_key(self, user_id: str, request_id: str, locale: str = "vi") -> str:
+        norm_locale = normalize_auth_locale(locale)
         digest = hashlib.sha256(request_id.encode("utf-8")).hexdigest()[:32]
-        return f"coach:v2:idempotency:{self._identity_hash(user_id)}:{digest}"
+        return f"coach:v2:idempotency:{self._identity_hash(user_id)}:{norm_locale}:{digest}"
 
     def _require_redis(self) -> Redis:
         if self.redis is None:
@@ -90,9 +92,9 @@ class CoachStateStore:
         except Exception as exc:
             raise CoachStateUnavailable("Coach state storage is unavailable") from exc
 
-    async def claim_request(self, user_id: str, request_id: str) -> IdempotencyClaim:
+    async def claim_request(self, user_id: str, request_id: str, locale: str = "vi") -> IdempotencyClaim:
         redis = self._require_redis()
-        key = self._idempotency_key(user_id, request_id)
+        key = self._idempotency_key(user_id, request_id, locale)
         marker = json.dumps({"status": "processing"})
         try:
             acquired = await redis.set(key, marker, nx=True, ex=self.idempotency_ttl_seconds)

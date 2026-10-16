@@ -4,7 +4,8 @@ from datetime import date
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.user import User, UserProfile
+from app.core.locale import get_locale_message
+from app.models.user import User, UserGoal, UserProfile
 from app.models.weight_goal import WeightGoal
 from app.schemas.user import OnboardingRequest, WeightGoalRequest
 from app.services.calorie_calculator import calculate_weight_goal, estimate_activity_level
@@ -75,6 +76,15 @@ async def create_weight_goal_snapshot(
         raise ValueError("goal is required to calculate calorie goals")
     if activity_level is None:
         raise ValueError("activity_level is required to calculate calorie goals")
+
+    goal_val = goal.value if hasattr(goal, "value") else str(goal)
+    if age < 18 and goal_val == UserGoal.LOSE_WEIGHT.value:
+        raise ValueError(
+            get_locale_message(
+                "under_18_weight_loss_warning",
+                locale=getattr(user, "locale", "vi"),
+            )
+        )
 
     calculation = calculate_weight_goal(
         gender=user.gender,

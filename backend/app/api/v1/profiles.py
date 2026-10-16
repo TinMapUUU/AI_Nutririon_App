@@ -5,6 +5,7 @@ from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.user import User, UserProfile
 from app.schemas.user import UserProfileResponse, UserProfileUpdate
+from app.core.locale import normalize_auth_locale
 from app.services.calorie_calculator import estimate_activity_level
 from app.services.personalization_service import normalize_food_preference_items
 import uuid
@@ -40,7 +41,15 @@ async def update_my_profile(
     if "age" in payload:
         current_user.age = payload.pop("age")
     if "locale" in payload:
-        current_user.locale = payload.pop("locale")
+        current_user.locale = normalize_auth_locale(payload.pop("locale"))
+    if "ad_free_scans_used" in payload:
+        current_scans = profile.ad_free_scans_used or 0
+        new_scans = payload["ad_free_scans_used"]
+        if new_scans < current_scans:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="ad_free_scans_used can only increase and cannot be decreased",
+            )
     if "food_preferences" in payload:
         payload["food_preferences"] = normalize_food_preference_items(payload["food_preferences"])
 

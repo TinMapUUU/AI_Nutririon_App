@@ -51,7 +51,7 @@ class UserProfileCreate(BaseModel):
     has_password: Optional[bool] = False
     password_prompt_count: Optional[int] = Field(default=0, ge=0, le=10)
     password_prompt_last_at: Optional[datetime] = None
-    ad_free_scans_used: Optional[int] = Field(default=0, ge=0)
+    ad_free_scans_used: Optional[int] = Field(default=0, ge=0, le=100)
 
     @field_validator("password_prompt_last_at")
     @classmethod
@@ -214,6 +214,9 @@ class WeightGoalRecommendationResponse(BaseModel):
     weekly_rate_kg: float
     is_feasible: bool
     suggested_target_date: Optional[date] = None
+    warning_message: Optional[str] = None
+    warnings: list[str] = Field(default_factory=list)
+    recommended_floor: int = 1200
 
     class Config:
         from_attributes = True
