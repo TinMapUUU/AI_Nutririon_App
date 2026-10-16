@@ -2,6 +2,24 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
+import { normalizeAuthLocale } from "../lib/locale-helper.ts";
+
+test("normalizeAuthLocale correctly maps vi variants to 'vi' and all other locales to 'en'", () => {
+  assert.equal(normalizeAuthLocale("vi"), "vi");
+  assert.equal(normalizeAuthLocale("vi-VN"), "vi");
+  assert.equal(normalizeAuthLocale("VI"), "vi");
+  assert.equal(normalizeAuthLocale("vi_vn"), "vi");
+
+  assert.equal(normalizeAuthLocale("en"), "en");
+  assert.equal(normalizeAuthLocale("en-US"), "en");
+  assert.equal(normalizeAuthLocale("fr"), "en");
+  assert.equal(normalizeAuthLocale("ja-JP"), "en");
+
+  assert.equal(normalizeAuthLocale(""), "vi");
+  assert.equal(normalizeAuthLocale(null), "vi");
+  assert.equal(normalizeAuthLocale(undefined), "vi");
+});
+
 test("signUp passes explicit app locale in user_metadata options.data", async () => {
   const source = await readFile(
     new URL("../stores/authStore.ts", import.meta.url),
@@ -13,7 +31,7 @@ test("signUp passes explicit app locale in user_metadata options.data", async ()
     source.indexOf("resendSignUpConfirmation: async"),
   );
 
-  assert.match(signUpBlock, /currentLocale = getCurrentAppLanguage\(\)/);
+  assert.match(signUpBlock, /currentLocale = normalizeAuthLocale\(getCurrentAppLanguage\(\)\)/);
   assert.match(signUpBlock, /options:\s*\{[\s\S]*data:\s*\{[\s\S]*locale:\s*currentLocale/);
 });
 
@@ -29,6 +47,7 @@ test("setLocale updates Supabase user_metadata with the new locale when authenti
     source.indexOf("clearError:", setLocaleStart),
   );
 
+  assert.match(setLocaleBlock, /normalizedLocale = normalizeAuthLocale\(locale\)/);
   assert.match(setLocaleBlock, /supabase\.auth\.updateUser/);
   assert.match(setLocaleBlock, /data:\s*\{\s*locale:\s*normalizedLocale\s*\}/);
 });
@@ -45,14 +64,14 @@ test("Google Sign-In updates Supabase user_metadata with the current app locale"
     googleNativeStart,
     source.indexOf("signOut: async", googleNativeStart),
   );
-  assert.match(googleNativeBlock, /currentLocale = getCurrentAppLanguage\(\)/);
+  assert.match(googleNativeBlock, /currentLocale = normalizeAuthLocale\(getCurrentAppLanguage\(\)\)/);
   assert.match(googleNativeBlock, /supabase\.auth\.updateUser\(\{[\s\S]*data:\s*\{[\s\S]*locale:\s*currentLocale/);
 
   // Web fallback Google OAuth completion handler
   const handlerBlock = source.slice(
     source.indexOf("createGoogleOAuthCompletionHandler("),
   );
-  assert.match(handlerBlock, /currentLocale = getCurrentAppLanguage\(\)/);
+  assert.match(handlerBlock, /currentLocale = normalizeAuthLocale\(getCurrentAppLanguage\(\)\)/);
   assert.match(handlerBlock, /supabase\.auth\.updateUser\(\{[\s\S]*data:\s*\{[\s\S]*locale:\s*currentLocale/);
 });
 

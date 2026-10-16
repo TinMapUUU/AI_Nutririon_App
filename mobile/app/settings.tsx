@@ -51,7 +51,10 @@ export default function SettingsScreen() {
   const activeLanguage = (i18n.resolvedLanguage ?? i18n.language).slice(0, 2);
   const languageOptions = supportedLanguages.filter((language) => ["vi", "en"].includes(language.code));
   const providers = getSupabaseAuthProviders(supabaseUser);
-  const hasPassword = passwordAuthEnabled || hasPasswordAuthMethod(supabaseUser);
+  const hasPassword =
+    passwordAuthEnabled ||
+    hasPasswordAuthMethod(supabaseUser) ||
+    Boolean(backendUser?.profile?.has_password);
   const phone = backendUser?.phone ?? supabaseUser?.phone ?? null;
   const providerLabel = providers
     .map((provider) => provider === "google" ? t("settings:account.google") : provider === "email" || provider === "password" ? t("settings:account.emailPassword") : t("settings:account.unknownProvider"))

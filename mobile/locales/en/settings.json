@@ -130,7 +130,14 @@
     "successTitle": "Password updated",
     "successMessage": "Your password has been changed.",
     "failed": "We couldn't update your password. Please try again.",
-    "googleBackupHint": "Tip: If you ever lose access to Google, you can always use 'Forgot password' on the login screen with your Google email to receive a password reset link."
+    "googleBackupHint": "Tip: If you ever lose access to Google, you can always use 'Forgot password' on the login screen with your Google email to receive a password reset link.",
+    "reauthTitle": "Security Verification",
+    "reauthSubtitle": "Enter the 6-digit verification code sent to your email to continue setting your password.",
+    "otpPlaceholder": "123456",
+    "verifyOtpSubmit": "Verify & Complete",
+    "resendOtp": "Resend code",
+    "resendOtpSuccess": "A new verification code has been sent to your email.",
+    "invalidOtp": "The verification code is incorrect or has expired. Please check and try again."
   },
   "passwordReminder": {
     "title": "Backup Password",

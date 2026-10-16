@@ -17,8 +17,9 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { colors, spacing, typography } from "@/constants/theme";
-import { isCurrentPasswordRequiredError } from "@/lib/auth-methods";
+import { isCurrentPasswordRequiredError, isReauthenticationNeededError } from "@/lib/auth-methods";
 import { getNewPasswordIssue } from "@/lib/password-validation";
+import { supabase } from "@/lib/supabase";
 import { useAuthStore } from "@/stores/authStore";
 
 export default function ChangePasswordScreen() {
@@ -27,12 +28,15 @@ export default function ChangePasswordScreen() {
   const isCreateMode = mode === "create";
   const insets = useSafeAreaInsets();
   const { t } = useTranslation(["settings", "common"]);
-  const { changePassword, createPassword, isLoading } = useAuthStore();
+  const { changePassword, createPassword, isLoading, supabaseUser, session } = useAuthStore();
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [needsReauth, setNeedsReauth] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
+  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
 
   const passwordIssue = getNewPasswordIssue(password, confirmation);
 
@@ -67,11 +71,79 @@ export default function ChangePasswordScreen() {
         ],
       );
     } catch (error) {
+      if (isReauthenticationNeededError(error)) {
+        try {
+          await supabase.auth.reauthenticate();
+          setNeedsReauth(true);
+          setFeedback(null);
+          return;
+        } catch {
+          // If sending reauth fails, fall through to display error
+        }
+      }
+
       setFeedback(
         isCreateMode && isCurrentPasswordRequiredError(error)
           ? t("settings:changePassword.alreadySet")
           : t("settings:changePassword.failed"),
       );
+    }
+  }
+
+  async function handleVerifyOtp() {
+    if (!otpCode.trim()) {
+      return;
+    }
+
+    setIsVerifyingOtp(true);
+    setFeedback(null);
+
+    try {
+      const currentUserEmail = supabaseUser?.email ?? session?.user?.email;
+      if (currentUserEmail) {
+        try {
+          await supabase.auth.verifyOtp({
+            email: currentUserEmail,
+            token: otpCode.trim(),
+            type: "reauthentication" as any,
+          });
+        } catch {
+          // Continue to updateUser with nonce
+        }
+      }
+
+      if (isCreateMode) {
+        await createPassword(password, otpCode.trim());
+      } else {
+        await changePassword(currentPassword, password, otpCode.trim());
+      }
+
+      Alert.alert(
+        t(isCreateMode ? "settings:changePassword.createSuccessTitle" : "settings:changePassword.successTitle"),
+        t(isCreateMode ? "settings:changePassword.createSuccessMessage" : "settings:changePassword.successMessage"),
+        [
+          {
+            text: t("common:actions.close"),
+            onPress: () => router.back(),
+          },
+        ],
+      );
+    } catch {
+      setFeedback(t("settings:changePassword.invalidOtp"));
+    } finally {
+      setIsVerifyingOtp(false);
+    }
+  }
+
+  async function handleResendOtp() {
+    try {
+      await supabase.auth.reauthenticate();
+      Alert.alert(
+        t("settings:changePassword.reauthTitle"),
+        t("settings:changePassword.resendOtpSuccess"),
+      );
+    } catch {
+      setFeedback(t("settings:changePassword.failed"));
     }
   }
 
@@ -103,71 +175,124 @@ export default function ChangePasswordScreen() {
           />
 
           <Text style={styles.title}>
-            {t(isCreateMode ? "settings:changePassword.createTitle" : "settings:changePassword.title")}
+            {t(
+              needsReauth
+                ? "settings:changePassword.reauthTitle"
+                : isCreateMode
+                  ? "settings:changePassword.createTitle"
+                  : "settings:changePassword.title",
+            )}
           </Text>
 
           <Text style={styles.subtitle}>
-            {t(isCreateMode ? "settings:changePassword.createSubtitle" : "settings:changePassword.subtitle")}
+            {t(
+              needsReauth
+                ? "settings:changePassword.reauthSubtitle"
+                : isCreateMode
+                  ? "settings:changePassword.createSubtitle"
+                  : "settings:changePassword.subtitle",
+            )}
           </Text>
-          {isCreateMode ? (
+          {isCreateMode && !needsReauth ? (
             <Text style={styles.hintText}>{t("settings:changePassword.googleBackupHint")}</Text>
           ) : null}
         </View>
 
-        <Card style={styles.form}>
-          {!isCreateMode ? (
-            <>
-              <Input
-                autoCapitalize="none"
-                autoComplete="current-password"
-                label={t("settings:changePassword.currentPassword")}
-                onChangeText={setCurrentPassword}
-                passwordToggle
-                placeholder={t("settings:changePassword.currentPasswordPlaceholder")}
-                secureTextEntry
-                value={currentPassword}
-              />
-              <Button
-                onPress={() => router.replace("/(auth)/forgot-password")}
-                title={t("settings:changePassword.forgotCurrentPassword")}
-                variant="ghost"
-              />
-            </>
-          ) : null}
+        {needsReauth ? (
+          <Card style={styles.form}>
+            <Input
+              autoCapitalize="none"
+              autoComplete="one-time-code"
+              keyboardType="number-pad"
+              label={t("settings:changePassword.reauthTitle")}
+              maxLength={6}
+              placeholder={t("settings:changePassword.otpPlaceholder")}
+              value={otpCode}
+              onChangeText={setOtpCode}
+            />
 
-          <Input
-            autoCapitalize="none"
-            autoComplete="new-password"
-            label={t("settings:changePassword.newPassword")}
-            onChangeText={setPassword}
-            passwordToggle
-            placeholder={t("settings:changePassword.placeholder")}
-            secureTextEntry
-            value={password}
-          />
+            {feedback ? (
+              <Text style={styles.error}>{feedback}</Text>
+            ) : null}
 
-          <Input
-            autoCapitalize="none"
-            autoComplete="new-password"
-            label={t("settings:changePassword.confirmPassword")}
-            onChangeText={setConfirmation}
-            passwordToggle
-            placeholder={t("settings:changePassword.placeholder")}
-            secureTextEntry
-            value={confirmation}
-          />
+            <Button
+              disabled={otpCode.trim().length < 6 || isVerifyingOtp}
+              loading={isVerifyingOtp}
+              onPress={() => void handleVerifyOtp()}
+              title={t("settings:changePassword.verifyOtpSubmit")}
+            />
+            <Button
+              disabled={isVerifyingOtp}
+              onPress={() => void handleResendOtp()}
+              title={t("settings:changePassword.resendOtp")}
+              variant="ghost"
+            />
+            <Button
+              disabled={isVerifyingOtp}
+              onPress={() => {
+                setNeedsReauth(false);
+                setFeedback(null);
+              }}
+              title={t("common:actions.cancel")}
+              variant="ghost"
+            />
+          </Card>
+        ) : (
+          <Card style={styles.form}>
+            {!isCreateMode ? (
+              <>
+                <Input
+                  autoCapitalize="none"
+                  autoComplete="current-password"
+                  label={t("settings:changePassword.currentPassword")}
+                  onChangeText={setCurrentPassword}
+                  passwordToggle
+                  placeholder={t("settings:changePassword.currentPasswordPlaceholder")}
+                  secureTextEntry
+                  value={currentPassword}
+                />
+                <Button
+                  onPress={() => router.replace("/(auth)/forgot-password")}
+                  title={t("settings:changePassword.forgotCurrentPassword")}
+                  variant="ghost"
+                />
+              </>
+            ) : null}
 
-          {feedback ? (
-            <Text style={styles.error}>{feedback}</Text>
-          ) : null}
+            <Input
+              autoCapitalize="none"
+              autoComplete="new-password"
+              label={t("settings:changePassword.newPassword")}
+              onChangeText={setPassword}
+              passwordToggle
+              placeholder={t("settings:changePassword.placeholder")}
+              secureTextEntry
+              value={password}
+            />
 
-          <Button
-            disabled={(!isCreateMode && !currentPassword.trim()) || passwordIssue !== null}
-            loading={isLoading}
-            onPress={() => void handleSubmit()}
-            title={t(isCreateMode ? "settings:changePassword.createSubmit" : "settings:changePassword.submit")}
-          />
-        </Card>
+            <Input
+              autoCapitalize="none"
+              autoComplete="new-password"
+              label={t("settings:changePassword.confirmPassword")}
+              onChangeText={setConfirmation}
+              passwordToggle
+              placeholder={t("settings:changePassword.placeholder")}
+              secureTextEntry
+              value={confirmation}
+            />
+
+            {feedback ? (
+              <Text style={styles.error}>{feedback}</Text>
+            ) : null}
+
+            <Button
+              disabled={(!isCreateMode && !currentPassword.trim()) || passwordIssue !== null}
+              loading={isLoading}
+              onPress={() => void handleSubmit()}
+              title={t(isCreateMode ? "settings:changePassword.createSubmit" : "settings:changePassword.submit")}
+            />
+          </Card>
+        )}
       </ScrollView>
     </KeyboardAvoidingView>
   );

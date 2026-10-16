@@ -72,6 +72,9 @@ export type UserProfile = {
   allergies: string[] | null;
   health_conditions: HealthCondition[] | null;
   food_preferences: FoodPreference[] | null;
+  has_password?: boolean | null;
+  password_prompt_count?: number | null;
+  password_prompt_last_at?: string | null;
   updated_at: string;
 };
 

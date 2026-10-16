@@ -12,25 +12,37 @@ test("EMAIL_RESEND_COUNTDOWN_SECONDS is configured to 60s matching SMTP rate lim
   assert.equal(EMAIL_RESEND_COUNTDOWN_SECONDS, 60);
 });
 
-test("classifyEmailResendError classifies rate-limit and 429 status", () => {
-  assert.equal(classifyEmailResendError({ status: 429 }), "rate_limit");
+test("classifyEmailResendError distinguishes user 60s cooldown from project rate limit", () => {
+  // User 60-second cooldown
+  assert.equal(
+    classifyEmailResendError({ message: "For security purposes, you can only request this once every 60 seconds." }),
+    "rate_limit_user",
+  );
+  assert.equal(
+    classifyEmailResendError({ message: "please wait 60 seconds before retrying" }),
+    "rate_limit_user",
+  );
+
+  // Project / general rate limit
+  assert.equal(classifyEmailResendError({ status: 429 }), "rate_limit_project");
   assert.equal(
     classifyEmailResendError({ code: "over_email_send_rate_limit" }),
-    "rate_limit",
+    "rate_limit_project",
   );
   assert.equal(
-    classifyEmailResendError({ message: "For security purposes, you can only request this after 60 seconds." }),
-    "rate_limit",
-  );
-  assert.equal(
-    classifyEmailResendError({ message: "rate limit exceeded" }),
-    "rate_limit",
+    classifyEmailResendError({ message: "Email rate limit exceeded" }),
+    "rate_limit_project",
   );
 });
 
-test("classifyEmailResendError classifies already confirmed errors", () => {
+test("classifyEmailResendError separates already_confirmed and email_not_confirmed", () => {
+  // Already confirmed
   assert.equal(
     classifyEmailResendError({ code: "already_confirmed" }),
+    "already_confirmed",
+  );
+  assert.equal(
+    classifyEmailResendError({ code: "email_already_confirmed" }),
     "already_confirmed",
   );
   assert.equal(
@@ -41,9 +53,23 @@ test("classifyEmailResendError classifies already confirmed errors", () => {
     classifyEmailResendError({ message: "Email này đã được xác nhận" }),
     "already_confirmed",
   );
+
+  // Not confirmed yet
+  assert.equal(
+    classifyEmailResendError({ code: "email_not_confirmed" }),
+    "email_not_confirmed",
+  );
+  assert.equal(
+    classifyEmailResendError({ message: "Email not confirmed" }),
+    "email_not_confirmed",
+  );
+  assert.equal(
+    classifyEmailResendError({ message: "Email chưa được xác nhận" }),
+    "email_not_confirmed",
+  );
 });
 
-test("classifyEmailResendError classifies network failures", () => {
+test("classifyEmailResendError classifies network failures without treating generic TypeErrors as network", () => {
   assert.equal(
     classifyEmailResendError({ message: "Network request failed" }),
     "network_error",
@@ -53,13 +79,18 @@ test("classifyEmailResendError classifies network failures", () => {
     "network_error",
   );
   assert.equal(
-    classifyEmailResendError({ name: "TypeError", message: "Failed to fetch" }),
-    "network_error",
-  );
-  assert.equal(
     classifyEmailResendError({ code: "network_error" }),
     "network_error",
   );
+  assert.equal(
+    classifyEmailResendError({ message: "Thiết bị không có kết nối internet" }),
+    "network_error",
+  );
+
+  // Generic TypeError without network message should NOT be classified as network error
+  const genericTypeError = new TypeError("Cannot read properties of undefined (reading 'foo')");
+  assert.notEqual(classifyEmailResendError(genericTypeError), "network_error");
+  assert.equal(classifyEmailResendError(genericTypeError), "unknown");
 });
 
 test("classifyEmailResendError classifies SMTP delivery / 500 errors", () => {
@@ -75,16 +106,24 @@ test("classifyEmailResendError classifies SMTP delivery / 500 errors", () => {
   );
 });
 
-test("getEmailResendErrorMessage maps classified errors to i18n keys", () => {
+test("getEmailResendErrorMessage maps all classified errors to correct i18n keys", () => {
   const mockT = (key) => `translated:${key}`;
 
   assert.equal(
-    getEmailResendErrorMessage({ status: 429 }, mockT),
+    getEmailResendErrorMessage({ message: "wait 60 seconds" }, mockT),
     "translated:emailVerification.resendRateLimit",
+  );
+  assert.equal(
+    getEmailResendErrorMessage({ status: 429 }, mockT),
+    "translated:emailVerification.resendRateLimitGeneral",
   );
   assert.equal(
     getEmailResendErrorMessage({ code: "already_confirmed" }, mockT),
     "translated:emailVerification.alreadyConfirmed",
+  );
+  assert.equal(
+    getEmailResendErrorMessage({ code: "email_not_confirmed" }, mockT),
+    "translated:emailVerification.emailNotConfirmedYet",
   );
   assert.equal(
     getEmailResendErrorMessage({ message: "Network request failed" }, mockT),
@@ -140,10 +179,14 @@ test("locale files contain no Supabase references in user-facing auth copy", asy
   const enJson = JSON.parse(enAuth);
 
   assert.ok(viJson.emailVerification.resendCountdown);
+  assert.ok(viJson.emailVerification.resendRateLimitGeneral);
+  assert.ok(viJson.emailVerification.emailNotConfirmedYet);
   assert.ok(viJson.emailVerification.smtpError);
   assert.ok(viJson.emailVerification.networkError);
 
   assert.ok(enJson.emailVerification.resendCountdown);
+  assert.ok(enJson.emailVerification.resendRateLimitGeneral);
+  assert.ok(enJson.emailVerification.emailNotConfirmedYet);
   assert.ok(enJson.emailVerification.smtpError);
   assert.ok(enJson.emailVerification.networkError);
 });

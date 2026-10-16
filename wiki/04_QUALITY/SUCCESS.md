@@ -8,6 +8,7 @@
 
 | Ngày | ID | Kết quả | Verification | Feature/Bug nguồn |
 |---|---|---|---|---|
+| 2026-10-16 | BUG-2026-042 | Phân loại chính xác auth verification; chuẩn hóa locale 'vi'/'en'; backend profile password prompt columns (migration 018); reauth OTP flow và gỡ offlineAccess | `AUTOMATED_TESTED` | [BUGS](BUGS.md), [Test Matrix](TEST_MATRIX.md) |
 | 2026-07-30 | BUG-2026-001 | Verified JWT là nguồn identity duy nhất; không merge theo client email | `AUTOMATED_TESTED` | [BUGS](BUGS.md), [security review](../06_REPORTS/2026-07-30-p0-auth-sync-security-review.md) |
 | 2026-08-03 | BUG-2026-002 | Backend Ruff baseline sạch sau khi xử lý 22 lỗi và merge vào `master` | `AUTOMATED_TESTED` | [BUGS](BUGS.md), [Test Matrix](TEST_MATRIX.md) |
 | 2026-08-03 | RL-01 | Redis counter/TTL atomicity đã merge và verified | `AUTOMATED_TESTED` | [BUGS](BUGS.md), [closeout](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md) |

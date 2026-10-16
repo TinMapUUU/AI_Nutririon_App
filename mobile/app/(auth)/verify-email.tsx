@@ -151,7 +151,7 @@ export default function VerifyEmailScreen() {
       setHasError(true);
       const errorKind = classifyEmailResendError(error);
       setFeedback(getEmailResendErrorMessage(error, t));
-      if (errorKind === "rate_limit") {
+      if (errorKind === "rate_limit_user" || errorKind === "rate_limit_project") {
         setCountdown(EMAIL_RESEND_COUNTDOWN_SECONDS);
       }
     }

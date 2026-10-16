@@ -42,7 +42,7 @@ import {
   GOOGLE_SIGNIN_MODE,
   performGoogleNativeSignIn,
 } from "@/lib/google-signin";
-import { getCurrentAppLanguage, setAppLanguage } from "@/lib/i18n";
+import { getCurrentAppLanguage, normalizeAuthLocale, setAppLanguage } from "@/lib/i18n";
 import { clearRecipeLibraryState } from "@/lib/recipe-library-storage";
 import {
   assertSupabaseConfigured,
@@ -90,11 +90,12 @@ type AuthState = {
   requestPasswordReset: (email: string) => Promise<void>;
   preparePasswordRecovery: (url: string | null) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
-  createPassword: (password: string) => Promise<void>;
+  createPassword: (password: string, nonce?: string) => Promise<void>;
   changePassword: (
-  currentPassword: string,
-  newPassword: string,
-) => Promise<void>;
+    currentPassword: string,
+    newPassword: string,
+    nonce?: string,
+  ) => Promise<void>;
   completeGoogleOAuth: (url: string) => Promise<Session>;
   signInWithGoogle: () => Promise<"success" | "cancelled">;
   signOut: () => Promise<void>;
@@ -491,7 +492,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       assertSupabaseConfigured();
       logAuthDiagnostic("SUPABASE_SIGNUP_START");
       const emailRedirectTo = createAuthRedirectUrl("emailVerification");
-        const currentLocale = getCurrentAppLanguage();
+        const currentLocale = normalizeAuthLocale(getCurrentAppLanguage());
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
@@ -656,15 +657,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  createPassword: async (password) => {
+  createPassword: async (password, nonce) => {
     set({ isLoading: true, error: null });
     try {
       assertSupabaseConfigured();
       const currentUser = get().session?.user ?? get().supabaseUser;
-      const { data, error } = await supabase.auth.updateUser({
+      const updatePayload: { password: string; nonce?: string; data: Record<string, unknown> } = {
         password,
         data: getUserMetadataWithPasswordMarker(currentUser),
-      });
+      };
+      if (nonce) {
+        updatePayload.nonce = nonce;
+      }
+      const { data, error } = await supabase.auth.updateUser(updatePayload);
       if (error) {
         if (isCurrentPasswordRequiredError(error)) {
           // This exact Supabase Auth code means the account requires the
@@ -694,6 +699,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         passwordAuthEnabled: true,
         passwordAuthUserId: nextUser?.id ?? null,
       });
+      if (get().backendUser?.profile) {
+        await updateProfile({ has_password: true }).catch(() => undefined);
+      }
       logAuthDiagnostic("PASSWORD_CREATE_SUCCESS");
     } catch (error) {
       set({ error: getApiErrorMessage(error) });
@@ -703,7 +711,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  changePassword: async (currentPassword, newPassword) => {
+  changePassword: async (currentPassword, newPassword, nonce) => {
     set({ isLoading: true, error: null });
 
     try {
@@ -714,11 +722,20 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
 
       const currentSession = get().session;
-      const { data, error } = await supabase.auth.updateUser({
+      const updatePayload: {
+        password: string;
+        current_password: string;
+        nonce?: string;
+        data: Record<string, unknown>;
+      } = {
         password: newPassword,
         current_password: currentPassword,
         data: getUserMetadataWithPasswordMarker(currentSession?.user ?? get().supabaseUser),
-      });
+      };
+      if (nonce) {
+        updatePayload.nonce = nonce;
+      }
+      const { data, error } = await supabase.auth.updateUser(updatePayload);
 
       if (error) {
         throw error;
@@ -730,6 +747,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         passwordAuthEnabled: true,
         passwordAuthUserId: nextUser?.id ?? null,
       });
+      if (get().backendUser?.profile) {
+        await updateProfile({ has_password: true }).catch(() => undefined);
+      }
     } catch (error) {
       set({ error: getApiErrorMessage(error) });
       throw error;
@@ -801,7 +821,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             throw new Error("Supabase session was not established from Google ID token.");
           }
 
-          const currentLocale = getCurrentAppLanguage();
+          const currentLocale = normalizeAuthLocale(getCurrentAppLanguage());
           if (data.user && data.user.user_metadata?.locale !== currentLocale) {
             await supabase.auth.updateUser({
               data: {
@@ -1139,7 +1159,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   setLocale: async (locale) => {
-    const normalizedLocale = locale.toLowerCase().slice(0, 10);
+    const normalizedLocale = normalizeAuthLocale(locale);
     await setAppLanguage(normalizedLocale);
     apiClient.defaults.headers.common["Accept-Language"] = normalizedLocale;
 
@@ -1179,7 +1199,7 @@ googleOAuthCompletionHandler = createGoogleOAuthCompletionHandler({
     return data.session;
   },
   onSessionReady: (session) => {
-    const currentLocale = getCurrentAppLanguage();
+    const currentLocale = normalizeAuthLocale(getCurrentAppLanguage());
     if (session.user && session.user.user_metadata?.locale !== currentLocale) {
       void supabase.auth.updateUser({
         data: { locale: currentLocale },

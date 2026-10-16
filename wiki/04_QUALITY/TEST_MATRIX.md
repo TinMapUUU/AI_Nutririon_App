@@ -1,5 +1,20 @@
 # Test matrix
 
+> 2026-10-16 · Status: FIXED · Scope: BUG-2026-042 Auth verification refinement, strict locale normalization ('vi'/'en'), backend profile password prompt columns (migration 018), reauthentication OTP flow, and removal of offlineAccess from native Google Sign-In · Source: Phase 5B release hardening review; automated test suites, typecheck, contract checks
+
+## Auth Verification Refinement & Backend Password Stats (BUG-2026-042) · 2026-10-16
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| Phân biệt `email_not_confirmed` và `already_confirmed` | `email_not_confirmed` phân loại thành `email_not_confirmed`, hiển thị thông báo chưa xác nhận; không gộp nhầm vào `already_confirmed` | `mobile/lib/email-verification.ts`, `mobile/tests/email-verification.test.mjs` | `AUTOMATED_TESTED`: PASS |
+| Phân loại Rate Limit User 60s vs Rate Limit Project | Phân biệt giới hạn 60s của user (`rate_limit_user` -> đếm ngược 60s) và giới hạn giờ/ngày của project (`rate_limit_project` -> thông báo trung tính) | `mobile/lib/email-verification.ts`, `mobile/tests/email-verification.test.mjs` | `AUTOMATED_TESTED`: PASS |
+| Loại bỏ `err.name === "TypeError"` khỏi lỗi mạng | Chỉ coi là lỗi mạng khi message/code chứa rõ từ khóa network/offline/fetch failed; không nuốt các lỗi JavaScript TypeError | `mobile/lib/email-verification.ts`, `mobile/tests/email-verification.test.mjs` | `AUTOMATED_TESTED`: PASS |
+| Chuẩn hóa ngôn ngữ ngặt nghèo (`normalizeAuthLocale`) | Mọi giá trị bắt đầu bằng "vi" -> "vi", mọi giá trị khác -> "en"; áp dụng đồng nhất cho `signUp`, `setLocale`, Google Native & Web OAuth, không lưu "vi-vn" hay "en-us" | `mobile/lib/locale-helper.ts`, `mobile/lib/i18n.ts`, `mobile/tests/email-template-locale.test.mjs` | `AUTOMATED_TESTED`: PASS |
+| Cột mật khẩu trong DB backend (`user_profiles`) | Migration `018_add_password_prompt_profile_columns.py` thêm `has_password`, `password_prompt_count`, `password_prompt_last_at`; schema `UserProfile` hỗ trợ đầy đủ | `backend/alembic/versions/018_*.py`, `backend/app/models/user.py`, `backend/app/schemas/user.py` | `AUTOMATED_TESTED`: 181 passed |
+| Luồng Reauthentication OTP (`change-password.tsx`) | Bắt `isReauthenticationNeededError`, gọi `supabase.auth.reauthenticate()`, hiển thị form nhập mã OTP 6 số, xác minh qua `verifyOtp` hoặc `nonce` | `mobile/lib/auth-methods.ts`, `mobile/app/change-password.tsx`, `mobile/tests/password-reminder-and-phone.test.mjs` | `AUTOMATED_TESTED`: PASS |
+| Gỡ `offlineAccess: true` ở Google Sign-In Native | Cấu hình `GoogleSignin.configure({ webClientId, scopes: ['profile', 'email'] })` không yêu cầu offline access thừa | `mobile/lib/google-signin.ts` | `AUTOMATED_TESTED`: PASS |
+| Bộ kiểm thử tự động Mobile | Toàn bộ 120 unit tests mobile (`test:v1`) vượt qua 100%, `tsc --noEmit` PASS, mọi contract check PASS | `npm run test:v1`, `tsc --noEmit` | `AUTOMATED_TESTED`: 120/120 PASS |
+
 > 2026-10-15 · Status: FIXED · Scope: BUG-2026-041 Google user password reminder banner, non-intrusive frequency logic, optional registration phone number without false verification claims, and password recovery backup hint · Source: Google-only user resilience, registration friction, and SMS capability boundary; automated test suites, typecheck, contract checks
 
 ## Password Reminder Banner & Optional Phone (BUG-2026-041) · 2026-10-15

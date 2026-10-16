@@ -1,15 +1,20 @@
 import type { User as SupabaseUser } from "@supabase/supabase-js";
 import { isGoogleOnlyUser } from "./auth-methods.ts";
 
-export const PASSWORD_REMINDER_STORAGE_KEY = "mupy.password_reminder_stats";
-
 export const MIN_ACCOUNT_AGE_MS = 2 * 24 * 60 * 60 * 1000; // 2 days
 export const REMINDER_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 export const MAX_REMINDER_COUNT = 3;
+export const PASSWORD_REMINDER_STORAGE_KEY = "mupy_password_reminder_stats";
 
 export type PasswordReminderStats = {
   count: number;
   lastPromptAt: number | null;
+};
+
+export type ProfilePasswordReminderData = {
+  has_password?: boolean | null;
+  password_prompt_count?: number | null;
+  password_prompt_last_at?: string | number | null;
 };
 
 export function parsePasswordReminderStats(raw: string | null): PasswordReminderStats {
@@ -28,21 +33,30 @@ export function parsePasswordReminderStats(raw: string | null): PasswordReminder
 }
 
 export function calculateNextReminderStats(
-  current: PasswordReminderStats,
+  current: PasswordReminderStats | ProfilePasswordReminderData | null | undefined,
   now: number = Date.now(),
 ): PasswordReminderStats {
+  const count =
+    (current as PasswordReminderStats)?.count ??
+    (current as ProfilePasswordReminderData)?.password_prompt_count ??
+    0;
   return {
-    count: current.count + 1,
+    count: count + 1,
     lastPromptAt: now,
   };
 }
 
 export function shouldShowPasswordReminder(
   user: SupabaseUser | null | undefined,
-  stats: PasswordReminderStats | null,
+  profileOrStats: ProfilePasswordReminderData | PasswordReminderStats | null | undefined,
   now: number = Date.now(),
 ): boolean {
   if (!user || !isGoogleOnlyUser(user)) {
+    return false;
+  }
+
+  // Profile-based has_password flag takes absolute precedence
+  if ((profileOrStats as ProfilePasswordReminderData)?.has_password === true) {
     return false;
   }
 
@@ -54,14 +68,27 @@ export function shouldShowPasswordReminder(
     }
   }
 
-  const promptCount = stats?.count ?? 0;
+  const promptCount =
+    (profileOrStats as ProfilePasswordReminderData)?.password_prompt_count ??
+    (profileOrStats as PasswordReminderStats)?.count ??
+    0;
+
   if (promptCount >= MAX_REMINDER_COUNT) {
     return false;
   }
 
-  const lastPromptAt = stats?.lastPromptAt ?? null;
-  if (lastPromptAt !== null && now - lastPromptAt < REMINDER_INTERVAL_MS) {
-    return false;
+  const rawLastPrompt =
+    (profileOrStats as ProfilePasswordReminderData)?.password_prompt_last_at ??
+    (profileOrStats as PasswordReminderStats)?.lastPromptAt;
+
+  if (rawLastPrompt != null) {
+    const lastPromptAt =
+      typeof rawLastPrompt === "number"
+        ? rawLastPrompt
+        : new Date(rawLastPrompt).getTime();
+    if (!isNaN(lastPromptAt) && now - lastPromptAt < REMINDER_INTERVAL_MS) {
+      return false;
+    }
   }
 
   return true;

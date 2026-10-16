@@ -115,8 +115,11 @@ export function applyRemoteTranslations(locale: string, translations: Record<str
   }
 }
 
-export function getCurrentAppLanguage(): AppLanguage {
-  return normalizeLanguage(i18n.resolvedLanguage ?? i18n.language) ?? "vi";
+import { normalizeAuthLocale } from "./locale-helper";
+export { normalizeAuthLocale };
+
+export function getCurrentAppLanguage(): "vi" | "en" {
+  return normalizeAuthLocale(i18n.resolvedLanguage ?? i18n.language);
 }
 
 let languageReadyPromise: Promise<AppLanguage> = Promise.resolve("vi");

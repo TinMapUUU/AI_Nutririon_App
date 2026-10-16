@@ -1,5 +1,16 @@
 # Changelog
 
+> 2026-10-16 · Status: FIXED · Scope: BUG-2026-042 Tinh chỉnh xác thực email (tách riêng email_not_confirmed, phân biệt rate limit user 60s vs rate limit project, gỡ lỗi mạng giả TypeError), chuẩn hóa ngôn ngữ ngặt nghèo (normalizeAuthLocale 'vi'|'en' duy nhất), lưu thống kê password reminder và has_password ở backend UserProfile (migration 018), luồng reauthentication OTP bảo mật khi đổi/tạo mật khẩu, gỡ offlineAccess ở native Google Sign-In · Source: Phase 5B release hardening review; automated test suites, typecheck, contract checks
+- 2026-10-16 — Hoàn thiện Phase 5B tinh chỉnh xác thực, chuẩn hóa locale, backend password columns và reauth OTP (`BUG-2026-042`):
+  1. Tinh chỉnh `mobile/lib/email-verification.ts`: tách bạch mã lỗi `email_not_confirmed` khỏi `already_confirmed`; phân biệt rõ giới hạn tần suất 60s của user (`rate_limit_user`) và giới hạn theo giờ của project (`rate_limit_project`); loại bỏ `err.name === "TypeError"` khỏi điều kiện nhận diện lỗi mạng.
+  2. Tạo module `mobile/lib/locale-helper.ts` xuất hàm `normalizeAuthLocale`: chuẩn hóa ngặt nghèo mọi chuỗi bắt đầu bằng "vi" thành `"vi"`, mọi chuỗi khác thành `"en"`, ngăn chặn rò rỉ mã vùng ("vi-vn", "en-us") vào Supabase `user_metadata.locale`.
+  3. Áp dụng `normalizeAuthLocale` thống nhất ở `signUp`, `setLocale`, Native Google Sign-In, và Web OAuth callback.
+  4. Tạo Alembic migration `018_add_password_prompt_profile_columns.py` bổ sung 3 cột `has_password`, `password_prompt_count`, `password_prompt_last_at` vào bảng `user_profiles` backend; đồng bộ models, schemas Pydantic và mobile types `UserProfile`.
+  5. Cập nhật `shouldShowPasswordReminder` ưu tiên dữ liệu `has_password` và lịch sử prompt từ backend user profile.
+  6. Xây dựng luồng Reauthentication OTP bảo mật trên `mobile/app/change-password.tsx`: bắt lỗi `isReauthenticationNeededError`, gọi `supabase.auth.reauthenticate()`, hiển thị form OTP 6 số và xác thực trước khi cập nhật mật khẩu.
+  7. Gỡ bỏ `offlineAccess: true` ở `GoogleSignin.configure(...)` trong `mobile/lib/google-signin.ts`.
+  8. Kiểm thử toàn diện: 120/120 unit tests mobile PASS, `tsc --noEmit` PASS, 100% mobile contract checks PASS, 6/6 email templates PASS, 181 backend tests PASS.
+
 > 2026-10-15 · Status: FIXED · Scope: BUG-2026-041 Password Reminder Banner cho tài khoản Google-only trên Home, chuyển số điện thoại thành tùy chọn khi đăng ký (không gây hiểu nhầm xác thực OTP) và bổ sung gợi ý phục hồi mật khẩu qua email · Source: Người dùng đăng nhập hoàn toàn bằng Google không có mật khẩu độc lập, dễ bị khóa nếu mất phiên Google; số điện thoại bị bắt buộc trong khi chưa có dịch vụ SMS/OTP và Settings hiển thị nhãn xác thực sai
 - 2026-10-15 — Triển khai banner nhắc tạo mật khẩu cho tài khoản Google và chuyển số điện thoại thành tùy chọn (`BUG-2026-041`):
   1. Xây dựng module kiểm tra tần suất thông minh `mobile/lib/password-reminder.ts`: chỉ kích hoạt với tài khoản đăng nhập thuần Google (`isGoogleOnlyUser`), tài khoản tạo được ít nhất 2 ngày (`MIN_ACCOUNT_AGE_MS`), chu kỳ nhắc lại tối thiểu 7 ngày (`REMINDER_INTERVAL_MS`), và tối đa 3 lần nhắc (`MAX_REMINDER_COUNT`).

@@ -156,6 +156,9 @@ class UserProfile(Base):
     allergies: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
     health_conditions: Mapped[list[dict] | None] = mapped_column(JSONB, nullable=True)
     food_preferences: Mapped[list[dict] | None] = mapped_column(JSONB, nullable=True)
+    has_password: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    password_prompt_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    password_prompt_last_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=datetime.utcnow,

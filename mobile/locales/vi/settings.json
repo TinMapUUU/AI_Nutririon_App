@@ -129,8 +129,15 @@
     "alreadySet": "T\u00e0i kho\u1ea3n n\u00e0y \u0111\u00e3 c\u00f3 m\u1eadt kh\u1ea9u. H\u00e3y d\u00f9ng \u0110\u1ed5i m\u1eadt kh\u1ea9u ho\u1eb7c Qu\u00ean m\u1eadt kh\u1ea9u hi\u1ec7n t\u1ea1i.",
     "successTitle": "\u0110\u00e3 c\u1eadp nh\u1eadt m\u1eadt kh\u1ea9u",
     "successMessage": "M\u1eadt kh\u1ea9u c\u1ee7a b\u1ea1n \u0111\u00e3 \u0111\u01b0\u1ee3c thay \u0111\u1ed5i.",
-    "failed": "Kh\u00f4ng th\u1ec3 \u0111\u1ed5i m\u1eadt kh\u1ea9u. Vui l\u00f2ng th\u1eed l\u1ea1i.",
-    "googleBackupHint": "Mẹo: Nếu quên mật khẩu hoặc không có quyền truy cập Google, bạn luôn có thể dùng tính năng 'Quên mật khẩu' trên màn hình đăng nhập với email Google này để nhận liên kết đặt mật khẩu mới."
+    "failed": "Không thể cập nhật mật khẩu lúc này. Vui lòng thử lại.",
+    "googleBackupHint": "Mẹo: Nếu quên mật khẩu hoặc không có quyền truy cập Google, bạn luôn có thể dùng tính năng 'Quên mật khẩu' trên màn hình đăng nhập với email Google này để nhận liên kết đặt mật khẩu mới.",
+    "reauthTitle": "Xác minh bảo mật",
+    "reauthSubtitle": "Nhập mã xác minh 6 số đã được gửi tới email của bạn để tiếp tục đặt mật khẩu.",
+    "otpPlaceholder": "123456",
+    "verifyOtpSubmit": "Xác minh & Hoàn tất",
+    "resendOtp": "Gửi lại mã",
+    "resendOtpSuccess": "Đã gửi lại mã xác minh qua email.",
+    "invalidOtp": "Mã xác minh không chính xác hoặc đã hết hạn. Vui lòng kiểm tra lại."
   },
   "passwordReminder": {
     "title": "Mật khẩu dự phòng",

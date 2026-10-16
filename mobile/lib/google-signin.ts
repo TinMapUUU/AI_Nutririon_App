@@ -165,7 +165,6 @@ export async function performGoogleNativeSignIn(options: {
     if (!isConfigured) {
       GoogleSignin.configure({
         webClientId,
-        offlineAccess: true,
         scopes: ["profile", "email"],
       });
       isConfigured = true;

@@ -7,32 +7,20 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { colors, radius, spacing, typography } from "@/constants/theme";
+import { updateProfile } from "@/lib/api";
 import { shouldShowPasswordReminder } from "@/lib/password-reminder";
-import {
-  dismissPasswordReminder,
-  loadPasswordReminderStats,
-} from "@/lib/password-reminder-storage";
 import { useAuthStore } from "@/stores/authStore";
 
 export function PasswordReminderBanner() {
   const router = useRouter();
   const { t } = useTranslation("settings");
-  const { supabaseUser } = useAuthStore();
+  const { backendUser, supabaseUser } = useAuthStore();
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    let mounted = true;
-    async function checkVisibility() {
-      const stats = await loadPasswordReminderStats();
-      if (mounted) {
-        setVisible(shouldShowPasswordReminder(supabaseUser, stats));
-      }
-    }
-    void checkVisibility();
-    return () => {
-      mounted = false;
-    };
-  }, [supabaseUser]);
+    const profile = backendUser?.profile;
+    setVisible(shouldShowPasswordReminder(supabaseUser, profile));
+  }, [backendUser?.profile, supabaseUser]);
 
   if (!visible) {
     return null;
@@ -40,7 +28,17 @@ export function PasswordReminderBanner() {
 
   async function handleDismiss() {
     setVisible(false);
-    await dismissPasswordReminder();
+    const profile = backendUser?.profile;
+    const currentCount = profile?.password_prompt_count ?? 0;
+    const nowIso = new Date().toISOString();
+    try {
+      await updateProfile({
+        password_prompt_count: currentCount + 1,
+        password_prompt_last_at: nowIso,
+      });
+    } catch {
+      // Graceful fallback
+    }
   }
 
   function handleSetPassword() {

@@ -21,6 +21,7 @@ import { Card } from "@/components/ui/Card";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { Input } from "@/components/ui/Input";
 import { NutritionHeatmap } from "@/components/profile/NutritionHeatmap";
+import { PasswordReminderBanner } from "@/components/auth/PasswordReminderBanner";
 import {
   ActivityHabitPicker,
   activityInfoEquals,
@@ -673,6 +674,8 @@ export default function ProfileScreen() {
             <Text numberOfLines={1} style={styles.identityEmail}>{backendUser?.email ?? "--"}</Text>
           </View>
         </View>
+
+        <PasswordReminderBanner />
 
         <Card style={styles.weightProgressCard}>
           <View style={styles.sectionHeading}>

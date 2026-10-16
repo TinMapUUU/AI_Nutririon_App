@@ -48,6 +48,9 @@ class UserProfileCreate(BaseModel):
     allergies: Optional[list[str]] = Field(default=None, max_length=30)
     health_conditions: Optional[list[HealthCondition]] = Field(default=None, max_length=12)
     food_preferences: Optional[list[FoodPreference]] = Field(default=None, max_length=20)
+    has_password: Optional[bool] = False
+    password_prompt_count: Optional[int] = 0
+    password_prompt_last_at: Optional[datetime] = None
 
     @field_validator("cuisine_preferences", "dietary_preferences", "allergies")
     @classmethod

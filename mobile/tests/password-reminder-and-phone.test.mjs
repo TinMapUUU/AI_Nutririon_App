@@ -94,6 +94,51 @@ test("shouldShowPasswordReminder respects 7-day interval and max 3 prompt limit"
   assert.equal(shouldShowPasswordReminder(googleUser, exhaustedStats, now), false);
 });
 
+test("shouldShowPasswordReminder respects backend profile password columns", () => {
+  const now = Date.now();
+  const googleUser = {
+    id: "usr_google_backend",
+    app_metadata: { provider: "google", providers: ["google"] },
+    created_at: new Date(now - 30 * 24 * 60 * 60 * 1000).toISOString(),
+  };
+
+  // Profile says has_password is true -> false
+  assert.equal(
+    shouldShowPasswordReminder(googleUser, { has_password: true, password_prompt_count: 0 }, now),
+    false,
+  );
+
+  // Profile prompt count exhausted (>= 3) -> false
+  assert.equal(
+    shouldShowPasswordReminder(
+      googleUser,
+      { has_password: false, password_prompt_count: 3, password_prompt_last_at: new Date(now - 14 * 86400000).toISOString() },
+      now,
+    ),
+    false,
+  );
+
+  // Profile prompted recently (< 7 days) -> false
+  assert.equal(
+    shouldShowPasswordReminder(
+      googleUser,
+      { has_password: false, password_prompt_count: 1, password_prompt_last_at: new Date(now - 3 * 86400000).toISOString() },
+      now,
+    ),
+    false,
+  );
+
+  // Profile eligible (has_password false, count 1, last prompted 8 days ago) -> true
+  assert.equal(
+    shouldShowPasswordReminder(
+      googleUser,
+      { has_password: false, password_prompt_count: 1, password_prompt_last_at: new Date(now - 8 * 86400000).toISOString() },
+      now,
+    ),
+    true,
+  );
+});
+
 test("registration screen treats phone number as optional", async () => {
   const registerSrc = await readFile(
     new URL("../app/(auth)/register.tsx", import.meta.url),
@@ -119,11 +164,24 @@ test("settings screen does not show false verification badges for phone", async 
   assert.doesNotMatch(phoneRowBlock, /verified=/);
 });
 
-test("change password screen includes Google fallback hint in create mode", async () => {
+test("change password screen includes Google fallback hint in create mode and supports reauth", async () => {
   const changePasswordSrc = await readFile(
     new URL("../app/change-password.tsx", import.meta.url),
     "utf8",
   );
 
   assert.match(changePasswordSrc, /googleBackupHint/);
+  assert.match(changePasswordSrc, /reauthTitle/);
+  assert.match(changePasswordSrc, /otpPlaceholder/);
+  assert.match(changePasswordSrc, /isReauthenticationNeededError/);
+});
+
+test("isReauthenticationNeededError recognizes reauthentication errors", async () => {
+  const { isReauthenticationNeededError } = await import("../lib/auth-methods.ts");
+
+  assert.equal(isReauthenticationNeededError({ code: "reauthentication_needed" }), true);
+  assert.equal(isReauthenticationNeededError({ message: "A user is required to reauthenticate before updating password" }), true);
+  assert.equal(isReauthenticationNeededError({ code: "invalid_credentials" }), false);
+  assert.equal(isReauthenticationNeededError(null), false);
+  assert.equal(isReauthenticationNeededError("string"), false);
 });

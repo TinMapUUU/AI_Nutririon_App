@@ -59,3 +59,18 @@ export function isGoogleOnlyUser(user: SupabaseUser | null | undefined): boolean
   const providers = getSupabaseAuthProviders(user);
   return providers.includes("google") && !hasPasswordAuthMethod(user);
 }
+
+export function isReauthenticationNeededError(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) {
+    return false;
+  }
+  const candidate = error as { code?: unknown; message?: unknown };
+  const code = String(candidate.code || "").toLowerCase();
+  const message = String(candidate.message || "").toLowerCase();
+  return (
+    code === "reauthentication_needed" ||
+    code.includes("reauthenticate") ||
+    message.includes("reauthenticate") ||
+    message.includes("reauthentication")
+  );
+}
