@@ -99,19 +99,6 @@ export default function ChangePasswordScreen() {
     setFeedback(null);
 
     try {
-      const currentUserEmail = supabaseUser?.email ?? session?.user?.email;
-      if (currentUserEmail) {
-        try {
-          await supabase.auth.verifyOtp({
-            email: currentUserEmail,
-            token: otpCode.trim(),
-            type: "reauthentication" as any,
-          });
-        } catch {
-          // Continue to updateUser with nonce
-        }
-      }
-
       if (isCreateMode) {
         await createPassword(password, otpCode.trim());
       } else {

@@ -350,7 +350,7 @@ function SecurityRow({
           accessibilityRole="button"
           disabled={!onPress}
           onPress={onPress}
-          style={styles.disabledAction}
+          style={[styles.disabledAction, onPress ? styles.enabledAction : null]}
         >
           <Text style={onPress ? styles.actionText : styles.disabledActionText}>{actionLabel}</Text>
         </Pressable>
@@ -553,6 +553,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: colors.surfaceMuted,
     paddingHorizontal: spacing.md,
+  },
+  enabledAction: {
+    backgroundColor: colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: colors.primaryCTA,
   },
   disabledActionText: {
     color: colors.textMuted,

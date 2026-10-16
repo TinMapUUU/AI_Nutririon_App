@@ -45,6 +45,10 @@ class Settings(BaseSettings):
     S3_REGION: str = "ap-southeast-1"
     AWS_ACCESS_KEY_ID: str = ""
     AWS_SECRET_ACCESS_KEY: str = ""
+    APP_MIN_VERSION: str = "1.0.0"
+    APP_LATEST_VERSION: str = "1.0.0"
+    APP_UPDATE_URL_ANDROID: str = "market://details?id=com.ainutrition.app"
+    APP_UPDATE_CHECK_ENABLED: bool = True
 
     @field_validator("DATABASE_URL", mode="before")
     @classmethod

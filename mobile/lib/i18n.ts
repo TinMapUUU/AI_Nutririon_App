@@ -115,8 +115,8 @@ export function applyRemoteTranslations(locale: string, translations: Record<str
   }
 }
 
-import { normalizeAuthLocale } from "./locale-helper";
-export { normalizeAuthLocale };
+import { normalizeAuthLocale, getDeviceAuthLocale } from "./locale-helper";
+export { normalizeAuthLocale, getDeviceAuthLocale };
 
 export function getCurrentAppLanguage(): "vi" | "en" {
   return normalizeAuthLocale(i18n.resolvedLanguage ?? i18n.language);

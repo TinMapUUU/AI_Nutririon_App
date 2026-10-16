@@ -30,6 +30,32 @@ def upgrade() -> None:
         sa.Column("password_prompt_last_at", sa.DateTime(timezone=True), nullable=True),
     )
 
+    # Backfill has_password = true for existing users with password credentials or mupy_password_set
+    bind = op.get_bind()
+    if bind.dialect.name == "postgresql":
+        op.execute(sa.text("""
+            DO $$
+            BEGIN
+                IF EXISTS (
+                    SELECT 1 FROM information_schema.tables 
+                    WHERE table_schema = 'auth' AND table_name = 'users'
+                ) THEN
+                    UPDATE user_profiles up
+                    SET has_password = true
+                    FROM auth.users au
+                    WHERE up.user_id = au.id
+                      AND (
+                          (au.encrypted_password IS NOT NULL AND au.encrypted_password <> '')
+                          OR (au.raw_user_meta_data->>'mupy_password_set')::boolean = true
+                          OR EXISTS (
+                              SELECT 1 FROM auth.identities ai 
+                              WHERE ai.user_id = au.id AND ai.provider = 'email'
+                          )
+                      );
+                END IF;
+            END $$;
+        """))
+
 
 def downgrade() -> None:
     op.drop_column("user_profiles", "password_prompt_last_at")

@@ -1,17 +1,32 @@
 /**
  * Pure locale normalization helper for authentication and email metadata.
- * Rule: any string starting with "vi" -> "vi", all other values -> "en".
- * Null/undefined/empty string defaults to "vi" (default app language).
+ * Rule: any string starting with "vi" -> "vi", all other values (including empty, null, undefined) -> "en".
  */
 export function normalizeAuthLocale(value?: string | null): "vi" | "en" {
-  if (typeof value === "string") {
-    const trimmed = value.trim().toLowerCase();
-    if (trimmed.startsWith("vi")) {
-      return "vi";
-    }
-    if (trimmed.length > 0) {
-      return "en";
-    }
+  if (typeof value === "string" && value.trim().toLowerCase().startsWith("vi")) {
+    return "vi";
   }
-  return "vi";
+  return "en";
+}
+
+export function getDeviceLocale(): string {
+  try {
+    // Dynamic import/require so unit tests in Node environment without native bridge run cleanly
+    const Localization = require("expo-localization");
+    const locales = Localization.getLocales?.();
+    if (Array.isArray(locales) && locales.length > 0) {
+      return locales[0]?.languageTag || locales[0]?.languageCode || "";
+    }
+  } catch {
+    // Fallback if native module is not present
+  }
+  return "";
+}
+
+export function getDeviceAuthLocale(): "vi" | "en" {
+  const deviceLocale = getDeviceLocale();
+  if (deviceLocale) {
+    return normalizeAuthLocale(deviceLocale);
+  }
+  return "en";
 }

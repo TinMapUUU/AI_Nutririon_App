@@ -64,5 +64,13 @@
     "protein": "Protein",
     "carbs": "Carbs",
     "fat": "Fat"
+  },
+  "appUpdate": {
+    "forceTitle": "Cập nhật bắt buộc",
+    "forceMessage": "Phiên bản hiện tại đã cũ và không còn được hỗ trợ. Vui lòng cập nhật lên phiên bản mới nhất để tiếp tục sử dụng Mupy.",
+    "softTitle": "Đã có bản cập nhật mới",
+    "softMessage": "Mupy đã có phiên bản mới với nhiều cải tiến và tính năng hữu ích. Bạn có muốn cập nhật ngay không?",
+    "updateNow": "Cập nhật ngay",
+    "later": "Để sau"
   }
 }

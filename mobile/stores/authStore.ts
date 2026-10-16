@@ -42,7 +42,7 @@ import {
   GOOGLE_SIGNIN_MODE,
   performGoogleNativeSignIn,
 } from "@/lib/google-signin";
-import { getCurrentAppLanguage, normalizeAuthLocale, setAppLanguage } from "@/lib/i18n";
+import { getCurrentAppLanguage, getDeviceAuthLocale, normalizeAuthLocale, setAppLanguage } from "@/lib/i18n";
 import { clearRecipeLibraryState } from "@/lib/recipe-library-storage";
 import {
   assertSupabaseConfigured,
@@ -492,8 +492,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       assertSupabaseConfigured();
       logAuthDiagnostic("SUPABASE_SIGNUP_START");
       const emailRedirectTo = createAuthRedirectUrl("emailVerification");
-        const currentLocale = normalizeAuthLocale(getCurrentAppLanguage());
-        const { data, error } = await supabase.auth.signUp({
+      const currentLocale = getDeviceAuthLocale();
+      const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
           options: {

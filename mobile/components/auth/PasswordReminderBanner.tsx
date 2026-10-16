@@ -32,10 +32,19 @@ export function PasswordReminderBanner() {
     const currentCount = profile?.password_prompt_count ?? 0;
     const nowIso = new Date().toISOString();
     try {
-      await updateProfile({
+      const updated = await updateProfile({
         password_prompt_count: currentCount + 1,
         password_prompt_last_at: nowIso,
       });
+      const currentBackendUser = useAuthStore.getState().backendUser;
+      if (currentBackendUser) {
+        useAuthStore.setState({
+          backendUser: {
+            ...currentBackendUser,
+            profile: updated,
+          },
+        });
+      }
     } catch {
       // Graceful fallback
     }

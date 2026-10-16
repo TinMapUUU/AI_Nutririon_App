@@ -493,3 +493,15 @@ export async function getWeightGoalRecommendation(
   );
   return data;
 }
+
+export type AppVersionCheckResponse = {
+  min_version: string;
+  latest_version: string;
+  update_url_android: string;
+  enabled: boolean;
+};
+
+export async function checkAppVersionApi(): Promise<AppVersionCheckResponse> {
+  const { data } = await apiClient.get<AppVersionCheckResponse>("/app/version-check");
+  return data;
+}

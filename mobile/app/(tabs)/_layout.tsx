@@ -6,6 +6,7 @@ import { BookOpen, CalendarDays, Camera, Home, UserRound } from "lucide-react-na
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Button } from "@/components/ui/Button";
+import { AppUpdateModal } from "@/components/system/AppUpdateModal";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import { useAuthStore } from "@/stores/authStore";
 
@@ -122,6 +123,7 @@ export default function TabsLayout() {
         }}
       />
       </Tabs>
+      <AppUpdateModal />
     </SafeAreaView>
   );
 }

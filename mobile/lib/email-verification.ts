@@ -27,8 +27,7 @@ export function classifyEmailResendError(error: unknown): EmailResendErrorKind {
   // Rate limit: distinguish per-user 60s cooldown from project hourly/daily rate limit
   if (
     message.includes("60 seconds") ||
-    message.includes("once every") ||
-    code.includes("over_email_send_rate_limit_user")
+    message.includes("once every")
   ) {
     return "rate_limit_user";
   }

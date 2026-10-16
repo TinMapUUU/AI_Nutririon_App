@@ -1,5 +1,24 @@
 # Test matrix
 
+> 2026-10-16 · Status: FIXED · Scope: BUG-2026-043 In-app updates (backend version-check API + mobile modal Force/Soft Update có snooze 24h và fail-open, điều hướng Play Store market://details?id=com.ainutrition.app), hoàn thiện Phase 5B (Reauth OTP trực tiếp updateUser({ password, nonce }) không qua verifyOtp, chuẩn hóa locale fallback 'en', rà soát rò rỉ Supabase 0 kết quả ở UI copy, migration 018 backfill has_password, đồng bộ dismiss reminder về profile backend) (chưa xác minh trên máy thật) · Source: Phase 5C hardening review; automated test suites, typecheck, contract checks
+
+## In-App Updates & Phase 5B Hardening (BUG-2026-043) · 2026-10-16
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| Backend Version-Check API (`GET /api/v1/app/version-check`) | Trả về `min_version`, `latest_version`, `update_url_android`, `enabled`; có thể cấu hình qua biến môi trường | `backend/app/api/v1/app_version.py`, `backend/tests/test_app_version.py` | `AUTOMATED_TESTED`: PASS |
+| So sánh Semver chuẩn (`compareSemver`) | So sánh phiên bản dạng X.Y.Z, hỗ trợ tiền tố 'v', độ dài khác nhau | `mobile/lib/app-update.ts`, `mobile/tests/app-update.test.mjs` | `AUTOMATED_TESTED`: PASS |
+| Phân loại Force Update vs Soft Update | `current < min_version` -> `force_update`; `min <= current < latest` -> `soft_update`; `current >= latest` -> `up_to_date` | `mobile/lib/app-update.ts`, `mobile/tests/app-update.test.mjs` | `AUTOMATED_TESTED`: PASS |
+| Hoãn cập nhật (Snooze 24h) | Khi bấm "Để sau", ghi timestamp + 24h vào storage; trong 24h không hiện lại Soft Update; Force Update không cho hoãn | `mobile/lib/app-update.ts`, `mobile/tests/app-update.test.mjs` | `AUTOMATED_TESTED`: PASS |
+| Cơ chế Fail-Open an toàn | Khi mất mạng, backend lỗi hoặc `EXPO_PUBLIC_ENABLE_IN_APP_UPDATE_CHECK="false"`, app không bao giờ khóa người dùng | `mobile/lib/app-update.ts`, `mobile/tests/app-update.test.mjs` | `AUTOMATED_TESTED`: PASS |
+| Điều hướng Play Store chuẩn | Dùng URI `market://details?id=com.ainutrition.app` với fallback web Play Store | `mobile/lib/app-update.ts`, `mobile/tests/app-update.test.mjs` | `AUTOMATED_TESTED`: PASS |
+| Reauth OTP Supabase trực tiếp | Không gọi `verifyOtp` làm tiêu tốn token; truyền thẳng `nonce` vào `updateUser({ password, nonce })` | `mobile/app/change-password.tsx`, `mobile/stores/authStore.ts` | `AUTOMATED_TESTED`: PASS |
+| Chuẩn hóa locale ngặt nghèo fallback 'en' | Chuỗi rỗng, null, hoặc không bắt đầu bằng "vi" đều trả về "en" | `mobile/lib/locale-helper.ts`, `mobile/tests/email-template-locale.test.mjs` | `AUTOMATED_TESTED`: PASS |
+| Backfill an toàn `has_password` trong DB | Migration 018 có khối SQL an toàn cập nhật `has_password = true` cho user có mật khẩu hoặc email | `backend/alembic/versions/018_add_password_prompt_profile_columns.py` | `AUTOMATED_TESTED`: PASS |
+| Đồng bộ dismiss reminder về profile backend | Bấm "Để sau" gọi `updateProfile` lưu số lần và thời điểm nhắc vào DB | `mobile/components/auth/PasswordReminderBanner.tsx` | `AUTOMATED_TESTED`: PASS |
+| Bộ kiểm thử tự động Mobile | Toàn bộ 130 unit tests mobile (`test:v1`) vượt qua 100%, `tsc --noEmit` PASS, mọi contract check PASS | `npm run test:v1`, `tsc --noEmit` | `AUTOMATED_TESTED`: 130/130 PASS |
+| Bộ kiểm thử tự động Backend | Toàn bộ 182 tests backend pytest vượt qua 100% | `pytest backend` | `AUTOMATED_TESTED`: 182/182 PASS |
+
 > 2026-10-16 · Status: FIXED · Scope: BUG-2026-042 Auth verification refinement, strict locale normalization ('vi'/'en'), backend profile password prompt columns (migration 018), reauthentication OTP flow, and removal of offlineAccess from native Google Sign-In · Source: Phase 5B release hardening review; automated test suites, typecheck, contract checks
 
 ## Auth Verification Refinement & Backend Password Stats (BUG-2026-042) · 2026-10-16

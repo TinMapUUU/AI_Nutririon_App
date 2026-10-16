@@ -15,12 +15,12 @@ test("normalizeAuthLocale correctly maps vi variants to 'vi' and all other local
   assert.equal(normalizeAuthLocale("fr"), "en");
   assert.equal(normalizeAuthLocale("ja-JP"), "en");
 
-  assert.equal(normalizeAuthLocale(""), "vi");
-  assert.equal(normalizeAuthLocale(null), "vi");
-  assert.equal(normalizeAuthLocale(undefined), "vi");
+  assert.equal(normalizeAuthLocale(""), "en");
+  assert.equal(normalizeAuthLocale(null), "en");
+  assert.equal(normalizeAuthLocale(undefined), "en");
 });
 
-test("signUp passes explicit app locale in user_metadata options.data", async () => {
+test("signUp passes device locale in user_metadata options.data", async () => {
   const source = await readFile(
     new URL("../stores/authStore.ts", import.meta.url),
     "utf8",
@@ -31,7 +31,7 @@ test("signUp passes explicit app locale in user_metadata options.data", async ()
     source.indexOf("resendSignUpConfirmation: async"),
   );
 
-  assert.match(signUpBlock, /currentLocale = normalizeAuthLocale\(getCurrentAppLanguage\(\)\)/);
+  assert.match(signUpBlock, /currentLocale = getDeviceAuthLocale\(\)/);
   assert.match(signUpBlock, /options:\s*\{[\s\S]*data:\s*\{[\s\S]*locale:\s*currentLocale/);
 });
 
