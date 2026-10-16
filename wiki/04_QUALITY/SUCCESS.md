@@ -8,6 +8,7 @@
 
 | Ngày | ID | Kết quả | Verification | Feature/Bug nguồn |
 |---|---|---|---|---|
+| 2026-10-16 | BUG-2026-045 | Đóng băng & vá dứt điểm Phase 1-5D (5E): Password reminder key/dismiss per-user; chủ đích hiện lại reminder khi API lỗi; migration 018 so sánh chuỗi mupy_password_set = 'true'; getDeviceAuthLocale fallback 'en'; phone chỉ ở options.data; app-update dùng Linking react-native & fallback web; tương thích worklets 0.5.1 + RN 0.81 | `AUTOMATED_TESTED` | [BUGS](BUGS.md), [Test Matrix](TEST_MATRIX.md) |
 | 2026-10-16 | BUG-2026-044 | Vá Phase 5D: hỗ trợ song song name & full_name; getDeviceAuthLocale fallback app locale; immutable update store; bounds 0..10; migration RAISE NOTICE; fallback marker; direct market openURL; quy trình APP_MIN_VERSION | `AUTOMATED_TESTED` | [BUGS](BUGS.md), [Test Matrix](TEST_MATRIX.md) |
 | 2026-10-16 | BUG-2026-043 | In-app updates (version-check backend, mobile modal force/soft update có snooze 24h & fail-open, market Play Store URI) và vá Phase 5B | `AUTOMATED_TESTED` | [BUGS](BUGS.md), [Test Matrix](TEST_MATRIX.md) |
 | 2026-10-16 | BUG-2026-042 | Phân loại chính xác auth verification; chuẩn hóa locale 'vi'/'en'; backend profile password prompt columns (migration 018); reauth OTP flow và gỡ offlineAccess | `AUTOMATED_TESTED` | [BUGS](BUGS.md), [Test Matrix](TEST_MATRIX.md) |

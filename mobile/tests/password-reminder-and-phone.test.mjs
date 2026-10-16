@@ -23,6 +23,34 @@ test("getPasswordReminderStorageKey produces per-user scoped storage key", () =>
   assert.equal(getPasswordReminderStorageKey(null), "mupy_password_reminder_stats");
 });
 
+test("two different userIds have completely isolated storage keys and do not share counter", () => {
+  const keyA = getPasswordReminderStorageKey("user_alice");
+  const keyB = getPasswordReminderStorageKey("user_bob");
+
+  assert.notEqual(keyA, keyB);
+  assert.equal(keyA, "mupy_password_reminder_stats_user_alice");
+  assert.equal(keyB, "mupy_password_reminder_stats_user_bob");
+
+  const storageMap = new Map();
+  function mockSave(userId, stats) {
+    storageMap.set(getPasswordReminderStorageKey(userId), JSON.stringify(stats));
+  }
+  function mockLoad(userId) {
+    return parsePasswordReminderStats(storageMap.get(getPasswordReminderStorageKey(userId)) ?? null);
+  }
+
+  mockSave("user_alice", calculateNextReminderStats(mockLoad("user_alice"), 100000));
+  mockSave("user_alice", calculateNextReminderStats(mockLoad("user_alice"), 200000));
+
+  const aliceStats = mockLoad("user_alice");
+  const bobStats = mockLoad("user_bob");
+
+  assert.equal(aliceStats.count, 2);
+  assert.equal(aliceStats.lastPromptAt, 200000);
+  assert.equal(bobStats.count, 0);
+  assert.equal(bobStats.lastPromptAt, null);
+});
+
 test("stats parser and incrementer handle missing and valid storage states", () => {
   assert.deepEqual(parsePasswordReminderStats(null), { count: 0, lastPromptAt: null });
   assert.deepEqual(parsePasswordReminderStats("invalid json"), { count: 0, lastPromptAt: null });

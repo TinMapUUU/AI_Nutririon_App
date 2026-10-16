@@ -493,7 +493,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       assertSupabaseConfigured();
       logAuthDiagnostic("SUPABASE_SIGNUP_START");
       const emailRedirectTo = createAuthRedirectUrl("emailVerification");
-      const currentLocale = getDeviceAuthLocale();
+      const currentLocale = getDeviceAuthLocale(getCurrentAppLanguage());
       const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,

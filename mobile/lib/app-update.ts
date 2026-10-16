@@ -129,23 +129,36 @@ export function buildDefaultPlayStoreUrl(appId: string = APP_UPDATE_APPLICATION_
   return `market://details?id=${appId}`;
 }
 
-export async function openAppUpdateStore(targetUrl?: string): Promise<void> {
+export async function openAppUpdateStore(
+  targetUrl?: string,
+  linkingOverride?: { openURL: (url: string) => Promise<any> },
+): Promise<void> {
   const primaryUrl = targetUrl || buildDefaultPlayStoreUrl();
   const webFallbackUrl = `https://play.google.com/store/apps/details?id=${APP_UPDATE_APPLICATION_ID}`;
 
-  try {
-    const Linking = require("expo-linking");
-    await Linking.openURL(primaryUrl);
-    return;
-  } catch {
-    // Fall back to web URL on failure (e.g. market:// not handled or filtered by package visibility)
+  let linking = linkingOverride;
+  if (!linking) {
+    try {
+      const { Linking } = require("react-native");
+      linking = Linking;
+    } catch {
+      // Graceful fallback if native module cannot be loaded
+    }
   }
 
-  try {
-    const Linking = require("expo-linking");
-    await Linking.openURL(webFallbackUrl);
-  } catch {
-    // Graceful fallback
+  if (linking) {
+    try {
+      await linking.openURL(primaryUrl);
+      return;
+    } catch {
+      // Fall back to web URL on failure (e.g. market:// not handled or filtered by package visibility)
+    }
+
+    try {
+      await linking.openURL(webFallbackUrl);
+    } catch {
+      // Graceful fallback
+    }
   }
 }
 

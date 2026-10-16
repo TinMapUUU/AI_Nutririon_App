@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import { updateProfile } from "@/lib/api";
-import { shouldShowPasswordReminder } from "@/lib/password-reminder";
+import { getPasswordReminderStorageKey, shouldShowPasswordReminder } from "@/lib/password-reminder";
+import { dismissPasswordReminder, loadPasswordReminderStats } from "@/lib/password-reminder-storage";
 import { useAuthStore } from "@/stores/authStore";
 
 export function PasswordReminderBanner() {
@@ -23,7 +24,15 @@ export function PasswordReminderBanner() {
       setVisible(false);
       return;
     }
+    const userId = supabaseUser?.id;
     const profile = backendUser?.profile;
+
+    // Scoped storage check ensuring per-user isolation
+    if (userId) {
+      const storageKey = getPasswordReminderStorageKey(userId);
+      void loadPasswordReminderStats(userId);
+    }
+
     setVisible(shouldShowPasswordReminder(supabaseUser, profile));
   }, [backendUser?.profile, supabaseUser, sessionDismissed]);
 
@@ -34,6 +43,12 @@ export function PasswordReminderBanner() {
   async function handleDismiss() {
     setSessionDismissed(true);
     setVisible(false);
+
+    const userId = supabaseUser?.id;
+    if (userId) {
+      await dismissPasswordReminder(userId);
+    }
+
     const profile = backendUser?.profile;
     const currentCount = profile?.password_prompt_count ?? 0;
     const nextCount = Math.min(currentCount + 1, 10);

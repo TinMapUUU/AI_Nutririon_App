@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import {
@@ -189,11 +190,58 @@ test("getCurrentAppVersion returns valid semver version string", async () => {
   assert.match(version, /^\d+\.\d+\.\d+/);
 });
 
-test("openAppUpdateStore handles fallback to web URL safely", async () => {
+test("openAppUpdateStore handles fallback to web URL safely without throwing", async () => {
   const { openAppUpdateStore } = await import("../lib/app-update.ts");
-  // Calling with nonexistent protocol or mock url should not throw unhandled exception
   await assert.doesNotReject(async () => {
     await openAppUpdateStore("invalid://scheme");
   });
 });
+
+test("openAppUpdateStore falls back to web link when market:// link throws", async () => {
+  const { openAppUpdateStore } = await import("../lib/app-update.ts");
+  const openedUrls = [];
+
+  const mockLinking = {
+    async openURL(url) {
+      openedUrls.push(url);
+      if (url.startsWith("market://")) {
+        throw new Error("No Activity found to handle market:// protocol");
+      }
+      return true;
+    },
+  };
+
+  await openAppUpdateStore("market://details?id=com.ainutrition.app", mockLinking);
+
+  assert.equal(openedUrls.length, 2);
+  assert.equal(openedUrls[0], "market://details?id=com.ainutrition.app");
+  assert.equal(openedUrls[1], "https://play.google.com/store/apps/details?id=com.ainutrition.app");
+});
+
+test("openAppUpdateStore opens primary market link when supported without falling back to web", async () => {
+  const { openAppUpdateStore } = await import("../lib/app-update.ts");
+  const openedUrls = [];
+
+  const mockLinking = {
+    async openURL(url) {
+      openedUrls.push(url);
+      return true;
+    },
+  };
+
+  await openAppUpdateStore("market://details?id=com.ainutrition.app", mockLinking);
+
+  assert.equal(openedUrls.length, 1);
+  assert.equal(openedUrls[0], "market://details?id=com.ainutrition.app");
+});
+
+test("app-update.ts does not use expo-linking and uses react-native Linking", async () => {
+  const source = await readFile(
+    new URL("../lib/app-update.ts", import.meta.url),
+    "utf8",
+  );
+  assert.doesNotMatch(source, /require\(["']expo-linking["']\)/);
+  assert.match(source, /require\(["']react-native["']\)/);
+});
+
 

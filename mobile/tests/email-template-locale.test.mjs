@@ -20,11 +20,12 @@ test("normalizeAuthLocale correctly maps vi variants to 'vi' and all other local
   assert.equal(normalizeAuthLocale(undefined), "en");
 });
 
-test("getDeviceAuthLocale falls back to app locale instead of defaulting blindly to 'en'", () => {
+test("getDeviceAuthLocale falls back to caller-provided app locale, and strictly to 'en' when absent", () => {
   assert.equal(getDeviceAuthLocale("vi"), "vi");
   assert.equal(getDeviceAuthLocale("en"), "en");
   assert.equal(getDeviceAuthLocale("vi-VN"), "vi");
-  assert.equal(getDeviceAuthLocale(""), "vi"); // Default app locale fallback
+  assert.equal(getDeviceAuthLocale(""), "en"); // No device locale and no fallback -> strict default "en"
+  assert.equal(getDeviceAuthLocale(), "en");
 });
 
 test("signUp passes both name and full_name and device locale in user_metadata options.data", async () => {
@@ -38,7 +39,7 @@ test("signUp passes both name and full_name and device locale in user_metadata o
     source.indexOf("resendSignUpConfirmation: async"),
   );
 
-  assert.match(signUpBlock, /currentLocale = getDeviceAuthLocale\(\)/);
+  assert.match(signUpBlock, /currentLocale = getDeviceAuthLocale\(getCurrentAppLanguage\(\)\)/);
   assert.match(signUpBlock, /name:\s*name\.trim\(\)/);
   assert.match(signUpBlock, /full_name:\s*name\.trim\(\)/);
   assert.match(signUpBlock, /locale:\s*currentLocale/);

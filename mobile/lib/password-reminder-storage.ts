@@ -2,24 +2,31 @@ import { secureStorage } from "@/lib/storage";
 import {
   calculateNextReminderStats,
   parsePasswordReminderStats,
-  PASSWORD_REMINDER_STORAGE_KEY,
+  getPasswordReminderStorageKey,
   type PasswordReminderStats,
 } from "@/lib/password-reminder";
 
-export async function loadPasswordReminderStats(): Promise<PasswordReminderStats> {
+export async function loadPasswordReminderStats(
+  userId?: string | null,
+): Promise<PasswordReminderStats> {
   try {
-    const raw = await secureStorage.getItem(PASSWORD_REMINDER_STORAGE_KEY);
+    const key = getPasswordReminderStorageKey(userId);
+    const raw = await secureStorage.getItem(key);
     return parsePasswordReminderStats(raw);
   } catch {
     return { count: 0, lastPromptAt: null };
   }
 }
 
-export async function dismissPasswordReminder(now: number = Date.now()): Promise<PasswordReminderStats> {
-  const current = await loadPasswordReminderStats();
+export async function dismissPasswordReminder(
+  userId?: string | null,
+  now: number = Date.now(),
+): Promise<PasswordReminderStats> {
+  const current = await loadPasswordReminderStats(userId);
   const next = calculateNextReminderStats(current, now);
   try {
-    await secureStorage.setItem(PASSWORD_REMINDER_STORAGE_KEY, JSON.stringify(next));
+    const key = getPasswordReminderStorageKey(userId);
+    await secureStorage.setItem(key, JSON.stringify(next));
   } catch {
     // Graceful fallback if storage fails
   }

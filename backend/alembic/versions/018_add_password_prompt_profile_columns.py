@@ -49,11 +49,7 @@ def upgrade() -> None:
                         WHERE up.user_id = au.id
                           AND (
                               (au.encrypted_password IS NOT NULL AND au.encrypted_password <> '')
-                              OR (au.raw_user_meta_data->>'mupy_password_set')::boolean = true
-                              OR EXISTS (
-                                  SELECT 1 FROM auth.identities ai 
-                                  WHERE ai.user_id = au.id AND ai.provider = 'email'
-                              )
+                              OR au.raw_user_meta_data->>'mupy_password_set' = 'true'
                           )
                         RETURNING up.id
                     )
