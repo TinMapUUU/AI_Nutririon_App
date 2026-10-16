@@ -54,7 +54,7 @@ import {
   refreshSupabaseSession,
   supabase,
 } from "@/lib/supabase";
-import type { OnboardingPayload, UserProfileUpdatePayload, UserResponse, WeightGoalPayload, WeightGoalResponse } from "@/types/api";
+import type { OnboardingPayload, UserProfile, UserProfileUpdatePayload, UserResponse, WeightGoalPayload, WeightGoalResponse } from "@/types/api";
 import { useFoodStore } from "@/stores/foodStore";
 import { useSubscriptionStore } from "@/stores/subscriptionStore";
 import { useUsageStore } from "@/stores/usageStore";
@@ -108,6 +108,7 @@ type AuthState = {
   updateProfileAge: (age: number) => Promise<WeightGoalResponse | null>;
   updateProfileMeasurement: (payload: UserProfileUpdatePayload) => Promise<WeightGoalResponse | null>;
   updateWeightGoal: (payload: WeightGoalPayload) => Promise<WeightGoalResponse>;
+  updateBackendUserProfile: (profile: Partial<UserProfile>) => void;
   setLocale: (locale: string) => Promise<void>;
   clearError: () => void;
 };
@@ -499,7 +500,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           options: {
             data: {
               name: name.trim(),
-              phone: phone.trim(),
+              full_name: name.trim(),
+              ...(phone ? { phone: phone.trim() } : {}),
               locale: currentLocale,
             },
             emailRedirectTo,
@@ -666,8 +668,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         password,
         data: getUserMetadataWithPasswordMarker(currentUser),
       };
-      if (nonce) {
-        updatePayload.nonce = nonce;
+      const trimmedNonce = typeof nonce === "string" ? nonce.trim() : undefined;
+      if (trimmedNonce) {
+        updatePayload.nonce = trimmedNonce;
       }
       const { data, error } = await supabase.auth.updateUser(updatePayload);
       if (error) {
@@ -732,8 +735,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         current_password: currentPassword,
         data: getUserMetadataWithPasswordMarker(currentSession?.user ?? get().supabaseUser),
       };
-      if (nonce) {
-        updatePayload.nonce = nonce;
+      const trimmedNonce = typeof nonce === "string" ? nonce.trim() : undefined;
+      if (trimmedNonce) {
+        updatePayload.nonce = trimmedNonce;
       }
       const { data, error } = await supabase.auth.updateUser(updatePayload);
 
@@ -1184,6 +1188,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       await updateProfile({ locale: normalizedLocale });
     }
   },
+
+  updateBackendUserProfile: (profile) =>
+    set((state) => ({
+      backendUser: state.backendUser
+        ? {
+            ...state.backendUser,
+            profile: {
+              ...state.backendUser.profile,
+              ...profile,
+            } as UserProfile,
+          }
+        : null,
+    })),
 
   clearError: () => set({ error: null }),
 }));

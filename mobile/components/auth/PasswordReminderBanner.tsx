@@ -14,39 +14,40 @@ import { useAuthStore } from "@/stores/authStore";
 export function PasswordReminderBanner() {
   const router = useRouter();
   const { t } = useTranslation("settings");
-  const { backendUser, supabaseUser } = useAuthStore();
+  const { backendUser, supabaseUser, updateBackendUserProfile } = useAuthStore();
+  const [sessionDismissed, setSessionDismissed] = useState(false);
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
+    if (sessionDismissed) {
+      setVisible(false);
+      return;
+    }
     const profile = backendUser?.profile;
     setVisible(shouldShowPasswordReminder(supabaseUser, profile));
-  }, [backendUser?.profile, supabaseUser]);
+  }, [backendUser?.profile, supabaseUser, sessionDismissed]);
 
-  if (!visible) {
+  if (!visible || sessionDismissed) {
     return null;
   }
 
   async function handleDismiss() {
+    setSessionDismissed(true);
     setVisible(false);
     const profile = backendUser?.profile;
     const currentCount = profile?.password_prompt_count ?? 0;
+    const nextCount = Math.min(currentCount + 1, 10);
     const nowIso = new Date().toISOString();
     try {
       const updated = await updateProfile({
-        password_prompt_count: currentCount + 1,
+        password_prompt_count: nextCount,
         password_prompt_last_at: nowIso,
       });
-      const currentBackendUser = useAuthStore.getState().backendUser;
-      if (currentBackendUser) {
-        useAuthStore.setState({
-          backendUser: {
-            ...currentBackendUser,
-            profile: updated,
-          },
-        });
-      }
-    } catch {
-      // Graceful fallback
+      updateBackendUserProfile(updated);
+    } catch (error: any) {
+      const errCode = error?.response?.status || error?.code || "unknown";
+      console.warn("PASSWORD_REMINDER_DISMISS_ERROR", { code: errCode });
+      // Keep sessionDismissed=true so banner does not flicker or repeatedly prompt user on network failure
     }
   }
 
@@ -84,7 +85,7 @@ export function PasswordReminderBanner() {
         <Button
           onPress={handleSetPassword}
           style={styles.actionBtn}
-          title={t("passwordReminder.cta")}
+          title={t("passwordReminder.setup")}
         />
       </View>
     </Card>
@@ -93,13 +94,14 @@ export function PasswordReminderBanner() {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.surface,
-    borderColor: colors.primaryCTA + "40",
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    gap: spacing.sm,
+    marginHorizontal: spacing.lg,
     marginVertical: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    gap: spacing.sm,
   },
   header: {
     flexDirection: "row",
@@ -113,9 +115,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   iconWrapper: {
-    backgroundColor: colors.primaryCTA + "15",
-    padding: spacing.xs,
-    borderRadius: radius.sm,
+    width: 32,
+    height: 32,
+    borderRadius: radius.pill,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surfaceMuted,
   },
   title: {
     color: colors.text,
@@ -123,11 +128,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   closeBtn: {
-    padding: 0,
-    width: 28,
-    height: 28,
-    alignItems: "center",
-    justifyContent: "center",
+    padding: spacing.xs,
   },
   description: {
     color: colors.textMuted,
@@ -136,12 +137,10 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: "row",
-    justifyContent: "flex-end",
     gap: spacing.sm,
     marginTop: spacing.xs,
   },
   actionBtn: {
-    minHeight: 38,
-    paddingHorizontal: spacing.md,
+    flex: 1,
   },
 });

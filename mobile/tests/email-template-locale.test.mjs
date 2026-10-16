@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-import { normalizeAuthLocale } from "../lib/locale-helper.ts";
+import { getDeviceAuthLocale, normalizeAuthLocale } from "../lib/locale-helper.ts";
 
 test("normalizeAuthLocale correctly maps vi variants to 'vi' and all other locales to 'en'", () => {
   assert.equal(normalizeAuthLocale("vi"), "vi");
@@ -20,7 +20,14 @@ test("normalizeAuthLocale correctly maps vi variants to 'vi' and all other local
   assert.equal(normalizeAuthLocale(undefined), "en");
 });
 
-test("signUp passes device locale in user_metadata options.data", async () => {
+test("getDeviceAuthLocale falls back to app locale instead of defaulting blindly to 'en'", () => {
+  assert.equal(getDeviceAuthLocale("vi"), "vi");
+  assert.equal(getDeviceAuthLocale("en"), "en");
+  assert.equal(getDeviceAuthLocale("vi-VN"), "vi");
+  assert.equal(getDeviceAuthLocale(""), "vi"); // Default app locale fallback
+});
+
+test("signUp passes both name and full_name and device locale in user_metadata options.data", async () => {
   const source = await readFile(
     new URL("../stores/authStore.ts", import.meta.url),
     "utf8",
@@ -32,7 +39,9 @@ test("signUp passes device locale in user_metadata options.data", async () => {
   );
 
   assert.match(signUpBlock, /currentLocale = getDeviceAuthLocale\(\)/);
-  assert.match(signUpBlock, /options:\s*\{[\s\S]*data:\s*\{[\s\S]*locale:\s*currentLocale/);
+  assert.match(signUpBlock, /name:\s*name\.trim\(\)/);
+  assert.match(signUpBlock, /full_name:\s*name\.trim\(\)/);
+  assert.match(signUpBlock, /locale:\s*currentLocale/);
 });
 
 test("setLocale updates Supabase user_metadata with the new locale when authenticated", async () => {

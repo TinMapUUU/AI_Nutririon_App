@@ -1,5 +1,23 @@
 # Test matrix
 
+> 2026-10-16 · Status: FIXED · Scope: BUG-2026-044 Vá toàn diện Phase 5D: hỗ trợ đồng thời name và full_name khi signUp; getDeviceAuthLocale fallback ngôn ngữ app; PasswordReminderBanner cập nhật store qua set() immutably và key per-user; schema UserProfile giới hạn prompt 0..10 và chặn ngày tương lai; migration 018 RAISE NOTICE số dòng backfill; mobile fallback has_password từ user_metadata.mupy_password_set; Reauth nonce undefined khi rỗng; User.phone_verified mặc định False trên bảng users; app-update đọc expo-application nativeApplicationVersion và mở market direct try-catch; quy trình phát hành: chỉ nâng APP_MIN_VERSION khi bản mới đã có trên Play cho mọi tester (chưa xác minh trên máy thật) · Source: Phase 5D release hardening audit; automated test suites, typecheck, contract checks
+
+## Release Hardening Refinement & Native Module Verification (BUG-2026-044) · 2026-10-16
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| signUp hỗ trợ đồng thời `name` và `full_name` | Truyền cả `name: name.trim()` và `full_name: name.trim()` trong `options.data`; không làm mất tên dù Supabase/backend đọc key nào | `mobile/stores/authStore.ts`, `mobile/tests/email-template-locale.test.mjs` | `AUTOMATED_TESTED`: PASS |
+| `getDeviceAuthLocale` fallback ngôn ngữ app | Nếu không đọc được locale hệ điều hành, tự động rơi về locale hiện tại của app (chuẩn hóa qua `normalizeAuthLocale`), không mặc định "en" mù quáng | `mobile/lib/locale-helper.ts`, `mobile/tests/email-template-locale.test.mjs` | `AUTOMATED_TESTED`: PASS |
+| Password Reminder Banner cập nhật immutable | Dùng `updateBackendUserProfile` trong `authStore` cập nhật qua `set()`; dùng key storage `mupy_password_reminder_stats_${userId}`; giữ `sessionDismissed` khi API lỗi | `mobile/components/auth/PasswordReminderBanner.tsx`, `mobile/stores/authStore.ts`, `mobile/lib/password-reminder.ts` | `AUTOMATED_TESTED`: PASS |
+| Giới hạn bounds backend cho `password_prompt` | Schema `UserProfileCreate` / `UserProfileUpdate` giới hạn `password_prompt_count: 0..10` và `password_prompt_last_at` không được ở tương lai | `backend/app/schemas/user.py`, `backend/tests/test_auth.py` | `AUTOMATED_TESTED`: PASS |
+| Migration 018 RAISE NOTICE & Mobile Fallback | Migration 018 đếm và log `RAISE NOTICE` số dòng cập nhật; mobile coi `user_metadata.mupy_password_set === true` là has_password dự phòng | `backend/alembic/versions/018_*.py`, `mobile/lib/password-reminder.ts`, `mobile/tests/password-reminder-and-phone.test.mjs` | `AUTOMATED_TESTED`: PASS |
+| Reauth `nonce` truyền an toàn | `nonce` là `undefined` khi không ở chế độ OTP; chỉ gán `updatePayload.nonce` khi có chuỗi không rỗng | `mobile/app/change-password.tsx`, `mobile/stores/authStore.ts` | `AUTOMATED_TESTED`: PASS |
+| `phone_verified` mặc định False trên bảng `users` | Cột `phone_verified` nằm ở bảng `users` (không phải `user_profiles`); ghi nhận `False` khi người dùng nhập SĐT lúc đăng ký | `backend/app/models/user.py`, `backend/app/api/v1/auth.py`, `backend/tests/test_auth.py` | `AUTOMATED_TESTED`: PASS |
+| App Version thật & Mở Play Store direct | Đọc `expo-application` `nativeApplicationVersion` (khớp `versionName: 1.0.0` trong `build.gradle`); mở `market://` trong try-catch không qua `canOpenURL` | `mobile/lib/app-update.ts`, `mobile/tests/app-update.test.mjs` | `AUTOMATED_TESTED`: PASS |
+| Quy trình phát hành `APP_MIN_VERSION` | Chỉ nâng `APP_MIN_VERSION` sau khi bản mới đã được duyệt và sẵn sàng cho toàn bộ tester trên Google Play Closed Testing | `wiki/04_QUALITY/BUGS.md`, `wiki/07-changelog.md` | `DOCUMENTED` |
+| Bộ kiểm thử tự động Mobile | Toàn bộ 136 unit tests mobile (`test:v1`) vượt qua 100%, `tsc --noEmit` PASS, mọi contract check PASS | `npm run test:v1`, `tsc --noEmit` | `AUTOMATED_TESTED`: 136/136 PASS |
+| Bộ kiểm thử tự động Backend | Toàn bộ 184 tests backend pytest vượt qua 100% | `pytest backend` | `AUTOMATED_TESTED`: 184/184 PASS |
+
 > 2026-10-16 · Status: FIXED · Scope: BUG-2026-043 In-app updates (backend version-check API + mobile modal Force/Soft Update có snooze 24h và fail-open, điều hướng Play Store market://details?id=com.ainutrition.app), hoàn thiện Phase 5B (Reauth OTP trực tiếp updateUser({ password, nonce }) không qua verifyOtp, chuẩn hóa locale fallback 'en', rà soát rò rỉ Supabase 0 kết quả ở UI copy, migration 018 backfill has_password, đồng bộ dismiss reminder về profile backend) (chưa xác minh trên máy thật) · Source: Phase 5C hardening review; automated test suites, typecheck, contract checks
 
 ## In-App Updates & Phase 5B Hardening (BUG-2026-043) · 2026-10-16

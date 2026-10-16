@@ -8,6 +8,7 @@
 
 | Ngày | ID | Kết quả | Verification | Feature/Bug nguồn |
 |---|---|---|---|---|
+| 2026-10-16 | BUG-2026-044 | Vá Phase 5D: hỗ trợ song song name & full_name; getDeviceAuthLocale fallback app locale; immutable update store; bounds 0..10; migration RAISE NOTICE; fallback marker; direct market openURL; quy trình APP_MIN_VERSION | `AUTOMATED_TESTED` | [BUGS](BUGS.md), [Test Matrix](TEST_MATRIX.md) |
 | 2026-10-16 | BUG-2026-043 | In-app updates (version-check backend, mobile modal force/soft update có snooze 24h & fail-open, market Play Store URI) và vá Phase 5B | `AUTOMATED_TESTED` | [BUGS](BUGS.md), [Test Matrix](TEST_MATRIX.md) |
 | 2026-10-16 | BUG-2026-042 | Phân loại chính xác auth verification; chuẩn hóa locale 'vi'/'en'; backend profile password prompt columns (migration 018); reauth OTP flow và gỡ offlineAccess | `AUTOMATED_TESTED` | [BUGS](BUGS.md), [Test Matrix](TEST_MATRIX.md) |
 | 2026-07-30 | BUG-2026-001 | Verified JWT là nguồn identity duy nhất; không merge theo client email | `AUTOMATED_TESTED` | [BUGS](BUGS.md), [security review](../06_REPORTS/2026-07-30-p0-auth-sync-security-review.md) |

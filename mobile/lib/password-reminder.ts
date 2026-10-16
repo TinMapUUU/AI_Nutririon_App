@@ -4,7 +4,12 @@ import { isGoogleOnlyUser } from "./auth-methods.ts";
 export const MIN_ACCOUNT_AGE_MS = 2 * 24 * 60 * 60 * 1000; // 2 days
 export const REMINDER_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 export const MAX_REMINDER_COUNT = 3;
-export const PASSWORD_REMINDER_STORAGE_KEY = "mupy_password_reminder_stats";
+export const DEFAULT_PASSWORD_REMINDER_STORAGE_KEY = "mupy_password_reminder_stats";
+export const PASSWORD_REMINDER_STORAGE_KEY = DEFAULT_PASSWORD_REMINDER_STORAGE_KEY;
+
+export function getPasswordReminderStorageKey(userId?: string | null): string {
+  return userId ? `mupy_password_reminder_stats_${userId}` : DEFAULT_PASSWORD_REMINDER_STORAGE_KEY;
+}
 
 export type PasswordReminderStats = {
   count: number;
@@ -57,6 +62,11 @@ export function shouldShowPasswordReminder(
 
   // Profile-based has_password flag takes absolute precedence
   if ((profileOrStats as ProfilePasswordReminderData)?.has_password === true) {
+    return false;
+  }
+
+  // Mobile fallback: user_metadata.mupy_password_set === true prevents prompt if profile backfill is missing
+  if (user.user_metadata?.mupy_password_set === true) {
     return false;
   }
 

@@ -99,10 +99,11 @@ export default function ChangePasswordScreen() {
     setFeedback(null);
 
     try {
+      const trimmedNonce = otpCode.trim() || undefined;
       if (isCreateMode) {
-        await createPassword(password, otpCode.trim());
+        await createPassword(password, trimmedNonce);
       } else {
-        await changePassword(currentPassword, password, otpCode.trim());
+        await changePassword(currentPassword, password, trimmedNonce);
       }
 
       Alert.alert(

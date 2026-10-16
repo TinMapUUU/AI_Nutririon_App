@@ -182,3 +182,18 @@ test("checkForAppUpdate respects EXPO_PUBLIC_ENABLE_IN_APP_UPDATE_CHECK=false", 
     process.env.EXPO_PUBLIC_ENABLE_IN_APP_UPDATE_CHECK = prevEnv;
   }
 });
+
+test("getCurrentAppVersion returns valid semver version string", async () => {
+  const { getCurrentAppVersion } = await import("../lib/app-update.ts");
+  const version = getCurrentAppVersion();
+  assert.match(version, /^\d+\.\d+\.\d+/);
+});
+
+test("openAppUpdateStore handles fallback to web URL safely", async () => {
+  const { openAppUpdateStore } = await import("../lib/app-update.ts");
+  // Calling with nonexistent protocol or mock url should not throw unhandled exception
+  await assert.doesNotReject(async () => {
+    await openAppUpdateStore("invalid://scheme");
+  });
+});
+

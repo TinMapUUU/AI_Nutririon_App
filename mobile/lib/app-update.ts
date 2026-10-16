@@ -45,6 +45,14 @@ export function compareSemver(v1: string, v2: string): number {
 
 export function getCurrentAppVersion(): string {
   try {
+    const Application = require("expo-application");
+    if (Application.nativeApplicationVersion) {
+      return Application.nativeApplicationVersion;
+    }
+  } catch {
+    // Dynamic import fallback for testing environments
+  }
+  try {
     const Constants = require("expo-constants");
     const expoConfig = Constants.default?.expoConfig || Constants.expoConfig;
     if (expoConfig?.version) {
@@ -127,13 +135,10 @@ export async function openAppUpdateStore(targetUrl?: string): Promise<void> {
 
   try {
     const Linking = require("expo-linking");
-    const supported = await Linking.canOpenURL(primaryUrl);
-    if (supported) {
-      await Linking.openURL(primaryUrl);
-      return;
-    }
+    await Linking.openURL(primaryUrl);
+    return;
   } catch {
-    // Fall back to web URL
+    // Fall back to web URL on failure (e.g. market:// not handled or filtered by package visibility)
   }
 
   try {

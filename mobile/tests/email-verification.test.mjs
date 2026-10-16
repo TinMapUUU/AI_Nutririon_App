@@ -190,3 +190,23 @@ test("locale files contain no Supabase references in user-facing auth copy", asy
   assert.ok(enJson.emailVerification.smtpError);
   assert.ok(enJson.emailVerification.networkError);
 });
+
+test("verify-email.tsx handleResend activates 60s countdown on both rate_limit_user and rate_limit_project", async () => {
+  const verifyEmailSource = await readFile(
+    new URL("../app/(auth)/verify-email.tsx", import.meta.url),
+    "utf8",
+  );
+
+  const handleResendStart = verifyEmailSource.indexOf("async function handleResend()");
+  const handleResendBlock = verifyEmailSource.slice(
+    handleResendStart,
+    verifyEmailSource.indexOf("async function handleBackendRetry()", handleResendStart),
+  );
+
+  assert.match(handleResendBlock, /const errorKind = classifyEmailResendError\(error\)/);
+  assert.match(
+    handleResendBlock,
+    /if\s*\(\s*errorKind === "rate_limit_user" \|\| errorKind === "rate_limit_project"\s*\)\s*\{\s*setCountdown\(EMAIL_RESEND_COUNTDOWN_SECONDS\);\s*\}/,
+  );
+});
+

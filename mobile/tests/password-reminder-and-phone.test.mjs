@@ -6,6 +6,7 @@ import {
   shouldShowPasswordReminder,
   parsePasswordReminderStats,
   calculateNextReminderStats,
+  getPasswordReminderStorageKey,
   MIN_ACCOUNT_AGE_MS,
   REMINDER_INTERVAL_MS,
   MAX_REMINDER_COUNT,
@@ -15,6 +16,11 @@ test("constants match product specification: 2 days min age, 7 days interval, 3 
   assert.equal(MIN_ACCOUNT_AGE_MS, 2 * 24 * 60 * 60 * 1000);
   assert.equal(REMINDER_INTERVAL_MS, 7 * 24 * 60 * 60 * 1000);
   assert.equal(MAX_REMINDER_COUNT, 3);
+});
+
+test("getPasswordReminderStorageKey produces per-user scoped storage key", () => {
+  assert.equal(getPasswordReminderStorageKey("user_123"), "mupy_password_reminder_stats_user_123");
+  assert.equal(getPasswordReminderStorageKey(null), "mupy_password_reminder_stats");
 });
 
 test("stats parser and incrementer handle missing and valid storage states", () => {
@@ -45,6 +51,18 @@ test("shouldShowPasswordReminder returns false if user has a password or is not 
   };
   assert.equal(shouldShowPasswordReminder(googleUserWithPassword, null), false);
   assert.equal(shouldShowPasswordReminder(null, null), false);
+});
+
+test("shouldShowPasswordReminder falls back to user_metadata.mupy_password_set if profile has_password is false or missing", () => {
+  const googleUserWithMarker = {
+    id: "usr_google_marker",
+    app_metadata: { provider: "google", providers: ["google"] },
+    user_metadata: { mupy_password_set: true },
+    created_at: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
+  };
+
+  assert.equal(shouldShowPasswordReminder(googleUserWithMarker, { has_password: false }), false);
+  assert.equal(shouldShowPasswordReminder(googleUserWithMarker, { has_password: null }), false);
 });
 
 test("shouldShowPasswordReminder enforces account age of at least 2 days", () => {

@@ -23,10 +23,18 @@ export function getDeviceLocale(): string {
   return "";
 }
 
-export function getDeviceAuthLocale(): "vi" | "en" {
+export function getDeviceAuthLocale(fallbackAppLocale?: string): "vi" | "en" {
   const deviceLocale = getDeviceLocale();
   if (deviceLocale) {
     return normalizeAuthLocale(deviceLocale);
   }
-  return "en";
+  if (fallbackAppLocale) {
+    return normalizeAuthLocale(fallbackAppLocale);
+  }
+  try {
+    const { getCurrentAppLanguage } = require("./i18n.ts");
+    return normalizeAuthLocale(getCurrentAppLanguage());
+  } catch {
+    return "vi";
+  }
 }

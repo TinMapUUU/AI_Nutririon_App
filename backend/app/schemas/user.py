@@ -1,7 +1,7 @@
 import re
 
 from pydantic import BaseModel, EmailStr, Field, field_serializer, field_validator
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from typing import Literal, Optional
 from app.models.user import ActivityLevel, Gender, UserGoal
 from app.schemas.personalization import FoodPreference, HealthCondition
@@ -49,8 +49,18 @@ class UserProfileCreate(BaseModel):
     health_conditions: Optional[list[HealthCondition]] = Field(default=None, max_length=12)
     food_preferences: Optional[list[FoodPreference]] = Field(default=None, max_length=20)
     has_password: Optional[bool] = False
-    password_prompt_count: Optional[int] = 0
+    password_prompt_count: Optional[int] = Field(default=0, ge=0, le=10)
     password_prompt_last_at: Optional[datetime] = None
+
+    @field_validator("password_prompt_last_at")
+    @classmethod
+    def validate_password_prompt_last_at(cls, value: Optional[datetime]) -> Optional[datetime]:
+        if value is not None:
+            now = datetime.now(timezone.utc)
+            val_utc = value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+            if val_utc > now + timedelta(seconds=60):
+                raise ValueError("password_prompt_last_at cannot be in the future")
+        return value
 
     @field_validator("cuisine_preferences", "dietary_preferences", "allergies")
     @classmethod

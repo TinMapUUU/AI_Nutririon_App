@@ -456,3 +456,42 @@ async def test_new_user_defaults_use_only_verified_identity(monkeypatch):
     assert user.profile.user_id == "user-a"
     assert user.subscription is not None
     assert user.subscription.user_id == "user-a"
+
+
+@pytest.mark.asyncio
+async def test_user_phone_defaults_to_unverified_on_sync(monkeypatch):
+    db = SimpleNamespace(add=MagicMock(), flush=AsyncMock())
+
+    monkeypatch.setattr(auth_service, "_get_user_by_id", AsyncMock(return_value=None))
+    monkeypatch.setattr(auth_service, "_get_user_by_email", AsyncMock(return_value=None))
+    monkeypatch.setattr(auth_service, "_phone_available_for_user", AsyncMock(return_value=True))
+
+    user = await auth_service.get_or_create_user(
+        db,
+        "user-phone-test",
+        "phone@example.com",
+        "Phone Tester",
+        phone="+84912345678",
+        phone_verified=False,
+    )
+
+    assert user.id == "user-phone-test"
+    assert user.phone == "+84912345678"
+    assert user.phone_verified is False
+
+
+def test_user_profile_prompt_validation():
+    from app.schemas.user import UserProfileUpdate
+
+    # Valid bounds
+    valid = UserProfileUpdate(password_prompt_count=3, password_prompt_last_at=datetime.now(timezone.utc))
+    assert valid.password_prompt_count == 3
+
+    # Reject count > 10
+    with pytest.raises(ValueError):
+        UserProfileUpdate(password_prompt_count=15)
+
+    # Reject future timestamp
+    with pytest.raises(ValueError, match="cannot be in the future"):
+        UserProfileUpdate(password_prompt_last_at=datetime.now(timezone.utc) + timedelta(hours=2))
+
