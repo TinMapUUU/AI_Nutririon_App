@@ -342,3 +342,82 @@ test("Static contract: Interstitial is invoked after meal save at natural transi
   assert.match(scan, /await registerSuccessfulScan\(\);/);
   assert.match(scan, /await showAdIfReady\(\);/);
 });
+
+test("calculateNextScanStats strictly protects 3 free scans and avoids double-counting updated backend quota", () => {
+  let stats = { countToday: 0, lastImpressionDate: null, localScanCount: 0 };
+
+  // Scan 1: backend refreshed to 1 during AI scan
+  stats = calculateNextScanStats(stats, 1);
+  assert.equal(stats.localScanCount, 1, "First scan must yield count 1, not double-counted to 2");
+  assert.equal(
+    shouldShowInterstitialAd({
+      adsEnabled: true,
+      isPremium: false,
+      scanCount: stats.localScanCount,
+      countToday: 0,
+      lastImpressionDate: null,
+    }),
+    false,
+    "First scan must be ad-exempt",
+  );
+
+  // Scan 2: backend refreshed to 2
+  stats = calculateNextScanStats(stats, 2);
+  assert.equal(stats.localScanCount, 2);
+  assert.equal(
+    shouldShowInterstitialAd({
+      adsEnabled: true,
+      isPremium: false,
+      scanCount: stats.localScanCount,
+      countToday: 0,
+      lastImpressionDate: null,
+    }),
+    false,
+    "Second scan must be ad-exempt",
+  );
+
+  // Scan 3: backend refreshed to 3
+  stats = calculateNextScanStats(stats, 3);
+  assert.equal(stats.localScanCount, 3);
+  assert.equal(
+    shouldShowInterstitialAd({
+      adsEnabled: true,
+      isPremium: false,
+      scanCount: stats.localScanCount,
+      countToday: 0,
+      lastImpressionDate: null,
+    }),
+    false,
+    "Third scan must be ad-exempt",
+  );
+
+  // Scan 4: backend refreshed to 4
+  stats = calculateNextScanStats(stats, 4);
+  assert.equal(stats.localScanCount, 4);
+  assert.equal(
+    shouldShowInterstitialAd({
+      adsEnabled: true,
+      isPremium: false,
+      scanCount: stats.localScanCount,
+      countToday: 0,
+      lastImpressionDate: null,
+    }),
+    true,
+    "Fourth scan must show interstitial ad",
+  );
+});
+
+test("Static contract: useInterstitialAd lifecycle, impression timing, and promise resolution", async () => {
+  const source = await readFile(new URL("../hooks/useInterstitialAd.ts", import.meta.url), "utf8");
+
+  // Impression must be recorded at OPENED event, not prematurely
+  assert.match(source, /ad\.addAdEventListener\(AdEventType\.OPENED/);
+  assert.match(source, /recordInterstitialImpression/);
+
+  // Re-entrancy guard
+  assert.match(source, /isShowingRef/);
+
+  // Awaits close before returning
+  assert.match(source, /resolvePromiseRef/);
+  assert.match(source, /ad\.addAdEventListener\(AdEventType\.CLOSED/);
+});

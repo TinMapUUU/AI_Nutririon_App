@@ -242,7 +242,9 @@ export function calculateNextScanStats(
     typeof backendScanCount === "number" && !Number.isNaN(backendScanCount) && backendScanCount >= 0
       ? Math.floor(backendScanCount)
       : 0;
-  const nextLocal = Math.max(current.localScanCount, safeBackend) + 1;
+  // If backend has already counted the scan, safeBackend will match current progress.
+  // We advance localScanCount by 1, and ensure it is at least safeBackend (to prevent reinstall reset).
+  const nextLocal = Math.max(current.localScanCount + 1, safeBackend);
 
   return {
     ...current,

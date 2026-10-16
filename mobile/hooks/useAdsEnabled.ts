@@ -10,7 +10,9 @@ export function useAdsEnabled(): {
   const isLoading = useSubscriptionStore((state) => state.isLoading);
   const isInitialized = useSubscriptionStore((state) => state.isInitialized);
   const error = useSubscriptionStore((state) => state.error);
-  const isPremium = useSubscriptionStore((state) => state.isPremium || state.backendEntitled);
+  const isPremium = useSubscriptionStore(
+    (state) => state.isPremium || state.backendEntitled || state.backendSyncPending,
+  );
 
   // Must fail closed:
   // - If feature flag EXPO_PUBLIC_ADS_ENABLED is not 'true' -> false

@@ -27,6 +27,8 @@ export function useInterstitialAd() {
   );
 
   const [isLoaded, setIsLoaded] = useState(false);
+  const isShowingRef = useRef(false);
+  const resolvePromiseRef = useRef<((shown: boolean) => void) | null>(null);
   const interstitialRef = useRef<InterstitialAd | null>(null);
 
   // Initialize or re-create Interstitial ad when adsEnabled status changes
@@ -45,13 +47,24 @@ export function useInterstitialAd() {
         setIsLoaded(true);
       });
 
+      const unsubscribeOpened = ad.addAdEventListener(AdEventType.OPENED, () => {
+        // Record impression accurately when the ad actually opens on screen
+        void recordInterstitialImpression(userId);
+      });
+
       const unsubscribeClosed = ad.addAdEventListener(AdEventType.CLOSED, () => {
+        isShowingRef.current = false;
         setIsLoaded(false);
         // Preload next ad
         try {
           ad.load();
         } catch {
           // ignore preload failures
+        }
+        if (resolvePromiseRef.current) {
+          const resolve = resolvePromiseRef.current;
+          resolvePromiseRef.current = null;
+          resolve(true);
         }
       });
 
@@ -60,6 +73,12 @@ export function useInterstitialAd() {
           console.warn("[useInterstitialAd] Ad loading error:", error);
         }
         setIsLoaded(false);
+        isShowingRef.current = false;
+        if (resolvePromiseRef.current) {
+          const resolve = resolvePromiseRef.current;
+          resolvePromiseRef.current = null;
+          resolve(false);
+        }
       });
 
       ad.load();
@@ -67,8 +86,14 @@ export function useInterstitialAd() {
 
       return () => {
         unsubscribeLoaded();
+        unsubscribeOpened();
         unsubscribeClosed();
         unsubscribeError();
+        if (resolvePromiseRef.current) {
+          const resolve = resolvePromiseRef.current;
+          resolvePromiseRef.current = null;
+          resolve(false);
+        }
         interstitialRef.current = null;
       };
     } catch (error) {
@@ -77,7 +102,7 @@ export function useInterstitialAd() {
       }
       setIsLoaded(false);
     }
-  }, [adsEnabled]);
+  }, [adsEnabled, userId]);
 
   const registerSuccessfulScan = useCallback(async (): Promise<void> => {
     try {
@@ -91,6 +116,10 @@ export function useInterstitialAd() {
 
   const showAdIfReady = useCallback(async (): Promise<boolean> => {
     if (!adsEnabled || isPremium || Platform.OS === "web") {
+      return false;
+    }
+
+    if (isShowingRef.current) {
       return false;
     }
 
@@ -115,12 +144,29 @@ export function useInterstitialAd() {
         return false;
       }
 
-      await ad.show();
-      await recordInterstitialImpression(userId);
-      return true;
+      return new Promise<boolean>((resolve) => {
+        resolvePromiseRef.current = resolve;
+        isShowingRef.current = true;
+        try {
+          ad.show();
+        } catch (error) {
+          if (__DEV__) {
+            console.warn("[useInterstitialAd] Error presenting interstitial ad:", error);
+          }
+          isShowingRef.current = false;
+          resolvePromiseRef.current = null;
+          resolve(false);
+        }
+      });
     } catch (error) {
       if (__DEV__) {
         console.warn("[useInterstitialAd] Error presenting interstitial ad:", error);
+      }
+      isShowingRef.current = false;
+      if (resolvePromiseRef.current) {
+        const resolve = resolvePromiseRef.current;
+        resolvePromiseRef.current = null;
+        resolve(false);
       }
       return false;
     }
