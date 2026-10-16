@@ -30,25 +30,77 @@ test("two different userIds have completely isolated storage keys and do not sha
   assert.notEqual(keyA, keyB);
   assert.equal(keyA, "mupy_password_reminder_stats_user_alice");
   assert.equal(keyB, "mupy_password_reminder_stats_user_bob");
+});
 
-  const storageMap = new Map();
-  function mockSave(userId, stats) {
-    storageMap.set(getPasswordReminderStorageKey(userId), JSON.stringify(stats));
-  }
-  function mockLoad(userId) {
-    return parsePasswordReminderStats(storageMap.get(getPasswordReminderStorageKey(userId)) ?? null);
-  }
+test("real loadPasswordReminderStats and dismissPasswordReminder with secureStorage mock enforce per-user isolation and stat progression", async () => {
+  const { loadPasswordReminderStats, dismissPasswordReminder } = await import(
+    "../lib/password-reminder-storage.ts"
+  );
 
-  mockSave("user_alice", calculateNextReminderStats(mockLoad("user_alice"), 100000));
-  mockSave("user_alice", calculateNextReminderStats(mockLoad("user_alice"), 200000));
+  const mockStorageMap = new Map();
+  const mockStorage = {
+    async getItem(key) {
+      return mockStorageMap.get(key) ?? null;
+    },
+    async setItem(key, value) {
+      mockStorageMap.set(key, value);
+    },
+  };
 
-  const aliceStats = mockLoad("user_alice");
-  const bobStats = mockLoad("user_bob");
+  // Alice dismisses twice
+  const aliceFirst = await dismissPasswordReminder("user_alice", 100000, null, mockStorage);
+  assert.equal(aliceFirst.count, 1);
+  assert.equal(aliceFirst.lastPromptAt, 100000);
 
-  assert.equal(aliceStats.count, 2);
-  assert.equal(aliceStats.lastPromptAt, 200000);
+  const aliceSecond = await dismissPasswordReminder("user_alice", 200000, null, mockStorage);
+  assert.equal(aliceSecond.count, 2);
+  assert.equal(aliceSecond.lastPromptAt, 200000);
+
+  // Bob is untouched
+  const bobStats = await loadPasswordReminderStats("user_bob", mockStorage);
   assert.equal(bobStats.count, 0);
   assert.equal(bobStats.lastPromptAt, null);
+
+  // Reading Alice from real storage function returns updated stats
+  const aliceLoaded = await loadPasswordReminderStats("user_alice", mockStorage);
+  assert.equal(aliceLoaded.count, 2);
+  assert.equal(aliceLoaded.lastPromptAt, 200000);
+
+  // Storage key in mock map matches expected per-user key
+  assert.equal(mockStorageMap.has("mupy_password_reminder_stats_user_alice"), true);
+  assert.equal(mockStorageMap.has("mupy_password_reminder_stats_user_bob"), false);
+
+  // Dismissing with backend profile baseStats takes the max count
+  const charlieDismiss = await dismissPasswordReminder(
+    "user_charlie",
+    300000,
+    { password_prompt_count: 2, password_prompt_last_at: null },
+    mockStorage,
+  );
+  assert.equal(charlieDismiss.count, 3);
+  assert.equal(charlieDismiss.lastPromptAt, 300000);
+
+  // setPasswordReminderStorageOverride allows calling without explicit adapter
+  const { setPasswordReminderStorageOverride } = await import(
+    "../lib/password-reminder-storage.ts"
+  );
+  setPasswordReminderStorageOverride(mockStorage);
+  try {
+    const overrideLoad = await loadPasswordReminderStats("user_charlie");
+    assert.equal(overrideLoad.count, 3);
+    assert.equal(overrideLoad.lastPromptAt, 300000);
+
+    // Malformed baseStats with invalid date string does NOT wipe out local lastPromptAt
+    const invalidDateDismiss = await dismissPasswordReminder(
+      "user_charlie",
+      400000,
+      { password_prompt_count: 1, password_prompt_last_at: "not-a-valid-date" },
+    );
+    assert.equal(invalidDateDismiss.count, 4);
+    assert.equal(invalidDateDismiss.lastPromptAt, 400000);
+  } finally {
+    setPasswordReminderStorageOverride(null);
+  }
 });
 
 test("stats parser and incrementer handle missing and valid storage states", () => {
@@ -58,9 +110,18 @@ test("stats parser and incrementer handle missing and valid storage states", () 
     count: 1,
     lastPromptAt: 12345,
   });
+  // Handles NaN or non-number properties safely
+  assert.deepEqual(parsePasswordReminderStats(JSON.stringify({ count: "one", lastPromptAt: "invalid" })), {
+    count: 0,
+    lastPromptAt: null,
+  });
 
   const next = calculateNextReminderStats({ count: 1, lastPromptAt: 12345 }, 99999);
   assert.deepEqual(next, { count: 2, lastPromptAt: 99999 });
+
+  // calculateNextReminderStats handles NaN safely
+  const nextNaN = calculateNextReminderStats({ count: NaN, lastPromptAt: null }, 99999);
+  assert.deepEqual(nextNaN, { count: 1, lastPromptAt: 99999 });
 });
 
 test("shouldShowPasswordReminder returns false if user has a password or is not Google user", () => {
@@ -231,3 +292,25 @@ test("isReauthenticationNeededError recognizes reauthentication errors", async (
   assert.equal(isReauthenticationNeededError(null), false);
   assert.equal(isReauthenticationNeededError("string"), false);
 });
+
+test("PasswordReminderBanner wiring feeds loaded stats into shouldShowPasswordReminder and updates backend on dismiss", async () => {
+  const bannerSrc = await readFile(
+    new URL("../components/auth/PasswordReminderBanner.tsx", import.meta.url),
+    "utf8",
+  );
+
+  // Stats are truly loaded and used
+  assert.match(bannerSrc, /await loadPasswordReminderStats\(userId\)/);
+  assert.match(bannerSrc, /shouldShowPasswordReminder\(supabaseUser,\s*effectiveStats\)/);
+
+  // Unused storageKey variable is removed
+  assert.doesNotMatch(bannerSrc, /const storageKey =/);
+
+  // Dismiss calls dismissPasswordReminder, updateProfile, and updateBackendUserProfile
+  assert.match(bannerSrc, /await dismissPasswordReminder\(userId/);
+  assert.match(bannerSrc, /updateProfile\(\{/);
+  assert.match(bannerSrc, /password_prompt_count:\s*nextCount/);
+  assert.match(bannerSrc, /password_prompt_last_at:\s*nowIso/);
+  assert.match(bannerSrc, /updateBackendUserProfile\(updated\)/);
+});
+

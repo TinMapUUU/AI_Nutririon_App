@@ -8,8 +8,14 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import { updateProfile } from "@/lib/api";
-import { getPasswordReminderStorageKey, shouldShowPasswordReminder } from "@/lib/password-reminder";
-import { dismissPasswordReminder, loadPasswordReminderStats } from "@/lib/password-reminder-storage";
+import {
+  shouldShowPasswordReminder,
+  type ProfilePasswordReminderData,
+} from "@/lib/password-reminder";
+import {
+  dismissPasswordReminder,
+  loadPasswordReminderStats,
+} from "@/lib/password-reminder-storage";
 import { useAuthStore } from "@/stores/authStore";
 
 export function PasswordReminderBanner() {
@@ -20,6 +26,7 @@ export function PasswordReminderBanner() {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
+    let isMounted = true;
     if (sessionDismissed) {
       setVisible(false);
       return;
@@ -27,13 +34,48 @@ export function PasswordReminderBanner() {
     const userId = supabaseUser?.id;
     const profile = backendUser?.profile;
 
-    // Scoped storage check ensuring per-user isolation
-    if (userId) {
-      const storageKey = getPasswordReminderStorageKey(userId);
-      void loadPasswordReminderStats(userId);
+    async function evaluateVisibility() {
+      const stats = userId ? await loadPasswordReminderStats(userId) : null;
+      if (!isMounted) return;
+
+      const profileRawLast = profile?.password_prompt_last_at;
+      const profileTime = profileRawLast
+        ? typeof profileRawLast === "number"
+          ? profileRawLast
+          : new Date(profileRawLast).getTime()
+        : 0;
+      const validProfileTime =
+        typeof profileTime === "number" && !Number.isNaN(profileTime) && profileTime > 0
+          ? profileTime
+          : 0;
+      const localTime = stats?.lastPromptAt ?? 0;
+      const validLocalTime =
+        typeof localTime === "number" && !Number.isNaN(localTime) && localTime > 0
+          ? localTime
+          : 0;
+      const maxTime = Math.max(validProfileTime, validLocalTime);
+
+      const effectiveStats: ProfilePasswordReminderData = {
+        has_password: profile?.has_password,
+        password_prompt_count: Math.max(
+          typeof profile?.password_prompt_count === "number" && !Number.isNaN(profile.password_prompt_count)
+            ? profile.password_prompt_count
+            : 0,
+          typeof stats?.count === "number" && !Number.isNaN(stats.count)
+            ? stats.count
+            : 0,
+        ),
+        password_prompt_last_at: maxTime > 0 ? maxTime : null,
+      };
+
+      setVisible(shouldShowPasswordReminder(supabaseUser, effectiveStats));
     }
 
-    setVisible(shouldShowPasswordReminder(supabaseUser, profile));
+    void evaluateVisibility();
+
+    return () => {
+      isMounted = false;
+    };
   }, [backendUser?.profile, supabaseUser, sessionDismissed]);
 
   if (!visible || sessionDismissed) {
@@ -45,13 +87,16 @@ export function PasswordReminderBanner() {
     setVisible(false);
 
     const userId = supabaseUser?.id;
+    const profile = backendUser?.profile;
+    let nextStats = null;
     if (userId) {
-      await dismissPasswordReminder(userId);
+      nextStats = await dismissPasswordReminder(userId, Date.now(), profile);
     }
 
-    const profile = backendUser?.profile;
-    const currentCount = profile?.password_prompt_count ?? 0;
-    const nextCount = Math.min(currentCount + 1, 10);
+    const nextCount = Math.min(
+      nextStats?.count ?? (profile?.password_prompt_count ?? 0) + 1,
+      10,
+    );
     const nowIso = new Date().toISOString();
     try {
       const updated = await updateProfile({

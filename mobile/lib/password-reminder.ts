@@ -29,8 +29,14 @@ export function parsePasswordReminderStats(raw: string | null): PasswordReminder
   try {
     const parsed = JSON.parse(raw);
     return {
-      count: typeof parsed?.count === "number" ? parsed.count : 0,
-      lastPromptAt: typeof parsed?.lastPromptAt === "number" ? parsed.lastPromptAt : null,
+      count:
+        typeof parsed?.count === "number" && !Number.isNaN(parsed.count)
+          ? parsed.count
+          : 0,
+      lastPromptAt:
+        typeof parsed?.lastPromptAt === "number" && !Number.isNaN(parsed.lastPromptAt)
+          ? parsed.lastPromptAt
+          : null,
     };
   } catch {
     return { count: 0, lastPromptAt: null };
@@ -41,10 +47,12 @@ export function calculateNextReminderStats(
   current: PasswordReminderStats | ProfilePasswordReminderData | null | undefined,
   now: number = Date.now(),
 ): PasswordReminderStats {
-  const count =
+  const rawCount =
     (current as PasswordReminderStats)?.count ??
     (current as ProfilePasswordReminderData)?.password_prompt_count ??
     0;
+  const count =
+    typeof rawCount === "number" && !Number.isNaN(rawCount) ? rawCount : 0;
   return {
     count: count + 1,
     lastPromptAt: now,

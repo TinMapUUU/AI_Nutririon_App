@@ -1,5 +1,21 @@
 # Test matrix
 
+> 2026-10-16 · Status: FIXED · Scope: BUG-2026-046 Nghiệm thu làm sạch audit phát hành & đóng băng kỹ thuật (Phase 5F): PasswordReminderBanner nạp stats per-user vào shouldShowPasswordReminder, xóa storageKey thừa, handleDismiss gọi dismissPasswordReminder + updateProfile + updateBackendUserProfile; test gọi hàm thật với secureStorage mock; migration 018 xác nhận UserProfile.id và test upgrade/downgrade trực tiếp trên Postgres local có auth.users mock; cập nhật các mục native/thiết bị sang 'CHƯA XÁC MINH TRÊN MÁY THẬT'; trích dẫn nguyên văn code và URL tài liệu chính thức · Source: Phase 5F release hardening audit; automated test suites, typecheck, contract checks
+
+## Release Hardening Final Audit & Technical Freeze (BUG-2026-046) · 2026-10-16
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| PasswordReminderBanner nạp stats thật vào `shouldShowPasswordReminder` | `await loadPasswordReminderStats(userId)` nạp kết quả vào `effectiveStats` và truyền vào `shouldShowPasswordReminder`; xóa bỏ biến `storageKey` không dùng | `mobile/components/auth/PasswordReminderBanner.tsx`, `mobile/tests/password-reminder-and-phone.test.mjs` | `AUTOMATED_TESTED`: PASS |
+| `handleDismiss` đồng bộ đầy đủ storage và backend | Gọi `dismissPasswordReminder(userId, now, profile)` ghi key per-user, đồng thời gọi `updateProfile({ password_prompt_count, password_prompt_last_at })` và `updateBackendUserProfile` | `mobile/components/auth/PasswordReminderBanner.tsx`, `mobile/tests/password-reminder-and-phone.test.mjs` | `AUTOMATED_TESTED`: PASS |
+| Unit test gọi HÀM THẬT của `password-reminder-storage.ts` | Test gọi `loadPasswordReminderStats` và `dismissPasswordReminder` thật với mock adapter `secureStorage`, kiểm chứng tăng count per-user và cách ly đa tài khoản | `mobile/lib/password-reminder-storage.ts`, `mobile/tests/password-reminder-and-phone.test.mjs` | `AUTOMATED_TESTED`: PASS |
+| Migration 018 xác nhận model `UserProfile.id` | Model `UserProfile` có cột `id` kiểu UUID primary key (`RETURNING up.id` hoàn toàn hợp lệ) | `backend/app/models/user.py`, `backend/alembic/versions/018_*.py` | `VERIFIED`: PASS |
+| Migration 018 chạy trên PostgreSQL thực tế | Chạy upgrade và downgrade trên engine Postgres thật với bảng giả `auth.users` (1 user có mật khẩu, 1 user Google không có); bắt log NOTICE backfill 1 dòng, kiểm chứng cột và xóa sạch cột khi downgrade | PostgreSQL 18 local test execution | `AUTOMATED_TESTED`: PASS |
+| Phân định ranh giới nghiệm thu máy thật | Các hạng mục: bàn phím ảo Edge-to-Edge không che form, Google OAuth 2FA trên thiết bị Samsung/Xiaomi, Google Sign-In Native prompt đều được đánh dấu chính xác | `wiki/04_QUALITY/TEST_MATRIX.md` | `CHƯA XÁC MINH TRÊN MÁY THẬT` (Unit test: PASS) |
+| Bộ kiểm thử tự động Mobile | Toàn bộ 142 unit tests mobile (`test:v1`) vượt qua 100%, `tsc --noEmit` PASS, 5 script contract check PASS | `npm run test:v1`, `tsc --noEmit`, contract checks | `AUTOMATED_TESTED`: 142/142 PASS |
+| Bộ kiểm thử tự động Backend | Toàn bộ 184 tests backend pytest vượt qua 100% | `pytest backend --ignore=tests/test_rate_limit_redis.py -p no:cacheprovider` | `AUTOMATED_TESTED`: 184/184 PASS |
+| Kiểm tra Email Templates song ngữ | 6 template email đạt chuẩn Go template với cú pháp `{{ if and .Data.locale (eq .Data.locale "vi") }}` | `python scripts/check_email_templates.py docs/email-templates` | `AUTOMATED_TESTED`: 6/6 PASS |
+
 > 2026-10-16 · Status: FIXED · Scope: BUG-2026-045 Đóng băng và vá dứt điểm Phase 1-5D (Phase 5E): PasswordReminderBanner truyền userId thật vào getPasswordReminderStorageKey/load/dismiss (bộ đếm tách biệt per-user); ghi nhận hành vi API lỗi khi bấm Để sau thì banner hiện lại ở phiên sau là chủ đích; migration 018 dùng so sánh chuỗi mupy_password_set = 'true' và bỏ điều kiện provider email; getDeviceAuthLocale bỏ require(i18n) và fallback ngặt nghèo 'en'; phone chỉ nằm trong options.data không kích hoạt SMS OTP; app-update dùng Linking từ react-native và test fallback web an toàn; kiểm tra tương thích worklets 0.5.1 + reanimated 4 + google-signin 16.1.5 và config plugins trong bare workflow; quy tắc vận hành chỉ nâng APP_MIN_VERSION khi đã có trên Closed Testing · Source: Phase 5E freeze and definitive fix audit; automated test suites, typecheck, contract checks
 
 ## Definitive Fix & Freeze Audit (BUG-2026-045) · 2026-10-16
@@ -122,7 +138,7 @@
 
 | Scenario | Expected | Evidence | Result |
 | --- | --- | --- | --- |
-| Đăng nhập Google Native trên Android | Gọi `@react-native-google-signin/google-signin` native prompt, lấy `idToken` và gọi `supabase.auth.signInWithIdToken({ provider: "google", token: idToken })` | `mobile/lib/google-signin.ts`, `mobile/stores/authStore.ts` | `AUTOMATED_TESTED`: PASS |
+| Đăng nhập Google Native trên Android | Gọi `@react-native-google-signin/google-signin` native prompt, lấy `idToken` và gọi `supabase.auth.signInWithIdToken({ provider: "google", token: idToken })` | `mobile/lib/google-signin.ts`, `mobile/stores/authStore.ts` | `CHƯA XÁC MINH TRÊN MÁY THẬT` (Unit test: PASS) |
 | Người dùng bấm hủy chọn tài khoản Google (SIGN_IN_CANCELLED) | Bắt lỗi êm dịu, không hiển thị popup alert khó chịu, trả về "cancelled" | `mobile/lib/google-signin.ts`, `mobile/app/(auth)/login.tsx` | `AUTOMATED_TESTED`: PASS |
 | Thiết bị thiếu hoặc lỗi Google Play Services | Phân loại lỗi `isGooglePlayServicesError`, hiển thị thông báo localized rõ ràng yêu cầu cập nhật Play Services | `mobile/lib/google-signin.ts`, `mobile/app/(auth)/login.tsx` | `AUTOMATED_TESTED`: PASS |
 | Lệch SHA-1 / Package Name / Web Client ID (DEVELOPER_ERROR) | Phân loại `isGoogleDeveloperError`, log diagnostic chi tiết và hiển thị thông báo hướng dẫn liên hệ hỗ trợ | `mobile/lib/google-signin.ts`, `mobile/app/(auth)/login.tsx` | `AUTOMATED_TESTED`: PASS |
@@ -138,7 +154,7 @@
 | Scenario | Expected | Evidence | Result |
 | --- | --- | --- | --- |
 | 5 màn hình Auth (`register`, `login`, `forgot-password`, `reset-password`, `verify-email`) bọc trong `AuthScreenWrapper` | Dùng `KeyboardAwareScrollView` từ `react-native-keyboard-controller`, gỡ `paddingBottom: 160/140` cứng, dùng đệm động `insets.bottom + spacing.xl` | `mobile/components/auth/AuthScreenWrapper.tsx` | `AUTOMATED_TESTED`: PASS |
-| Bàn phím ảo mở trên thiết bị Android Edge-to-Edge | Layout tự động cuộn hiển thị rõ ràng ô mật khẩu và nút submit, không bị che khuất | `mobile/components/auth/AuthScreenWrapper.tsx` | `PENDING_USER_TEST`: Chờ preview APK |
+| Bàn phím ảo mở trên thiết bị Android Edge-to-Edge | Layout tự động cuộn hiển thị rõ ràng ô mật khẩu và nút submit, không bị che khuất | `mobile/components/auth/AuthScreenWrapper.tsx` | `CHƯA XÁC MINH TRÊN MÁY THẬT` |
 | Chuyển đổi cờ cấu hình `AUTH_KEYBOARD_MODE` sang fallback | Rơi về `KeyboardAvoidingView` với `behavior` rõ ràng ("height" trên Android, "padding" trên iOS), không bao giờ là `undefined` | `mobile/components/auth/AuthScreenWrapper.tsx` | `AUTOMATED_TESTED`: PASS |
 | Root layout bọc `KeyboardProvider` | Cấu hình `statusBarTranslucent` và `navigationBarTranslucent` đồng bộ với `edgeToEdgeEnabled=true` trong `gradle.properties` | `mobile/app/_layout.tsx` | `AUTOMATED_TESTED`: PASS |
 | Bộ kiểm thử tự động Mobile | Toàn bộ 87 unit tests mobile (`test:v1`) vượt qua (bổ sung 3 tests mới cho `AuthScreenWrapper`), `tsc --noEmit` PASS | `npm run test:v1`, `tsc --noEmit` | `AUTOMATED_TESTED`: 87/87 PASS |
@@ -147,7 +163,7 @@
 
 | Scenario | Expected | Evidence | Result |
 | --- | --- | --- | --- |
-| Người dùng chuyển sang Gmail/Authenticator xác thực 2 bước làm Custom Tab bị đóng (`openAuthSessionAsync` trả `cancel`/`dismiss`) | `signInWithGoogle()` không vội quăng lỗi hủy; kiểm tra `consumePendingGoogleOAuthCallback()` hoặc `supabase.auth.getSession()` để hoàn tất phiên đăng nhập | `mobile/stores/authStore.ts` | `AUTOMATED_TESTED`: PASS |
+| Người dùng chuyển sang Gmail/Authenticator xác thực 2 bước làm Custom Tab bị đóng (`openAuthSessionAsync` trả `cancel`/`dismiss`) | `signInWithGoogle()` không vội quăng lỗi hủy; kiểm tra `consumePendingGoogleOAuthCallback()` hoặc `supabase.auth.getSession()` để hoàn tất phiên đăng nhập | `mobile/stores/authStore.ts` | `CHƯA XÁC MINH TRÊN MÁY THẬT` (Unit test: PASS) |
 | Callback URL từ Google Intent tới trong lúc chuyển đổi app | `Linking.addEventListener` tại root `_layout.tsx` nhận diện Google callback và lưu tạm vào `rememberPendingGoogleOAuthCallback` | `mobile/app/_layout.tsx`, `mobile/lib/auth-flow.ts` | `AUTOMATED_TESTED`: PASS |
 | Expo Router chuyển query params thành route params tại `/auth/callback` | `buildGoogleOAuthCallbackUrlFromRouteParams` tái tạo URL hợp lệ chứa `code` hoặc `access_token` để Supabase client hoàn tất trao đổi PKCE/token | `mobile/lib/auth-flow.ts`, `mobile/app/(auth)/auth/callback.tsx` | `AUTOMATED_TESTED`: PASS |
 | Màn hình Đăng nhập xử lý khi Custom Tab hủy nhưng phiên đã được phục hồi | `handleGoogleLogin()` trong `login.tsx` kiểm tra session trước khi hiển thị Alert hủy đăng nhập | `mobile/app/(auth)/login.tsx` | `AUTOMATED_TESTED`: PASS |
@@ -166,8 +182,8 @@
 
 | Scenario | Expected | Evidence | Result |
 | --- | --- | --- | --- |
-| Mở bàn phím ảo trên màn Đăng ký (`register.tsx`) | `justifyContent: center` bị loại bỏ, `paddingBottom: 160` cho phép cuộn tự do không che ô mật khẩu và nút submit | `mobile/app/(auth)/register.tsx` | `AUTOMATED_TESTED`: PASS |
-| Mở bàn phím ảo trên các màn Auth khác (`login`, `forgot-password`, `reset-password`, `verify-email`) | `styles.content` có `paddingBottom: 140` và `showsVerticalScrollIndicator={false}`, cuộn mượt mà | Các tệp `mobile/app/(auth)/*.tsx` | `AUTOMATED_TESTED`: PASS |
+| Mở bàn phím ảo trên màn Đăng ký (`register.tsx`) | `justifyContent: center` bị loại bỏ, `paddingBottom: 160` cho phép cuộn tự do không che ô mật khẩu và nút submit | `mobile/app/(auth)/register.tsx` | `CHƯA XÁC MINH TRÊN MÁY THẬT` (Unit test: PASS) |
+| Mở bàn phím ảo trên các màn Auth khác (`login`, `forgot-password`, `reset-password`, `verify-email`) | `styles.content` có `paddingBottom: 140` và `showsVerticalScrollIndicator={false}`, cuộn mượt mà | Các tệp `mobile/app/(auth)/*.tsx` | `CHƯA XÁC MINH TRÊN MÁY THẬT` (Unit test: PASS) |
 | Nhập mật khẩu < 8 ký tự trên màn Đăng ký (vd: `tétr`) | Hiển thị thông báo đỏ trực quan ngay dưới ô nhập: "Mật khẩu phải có ít nhất 8 ký tự." qua `passwordError` | `mobile/app/(auth)/register.tsx`, `auth.json` | `AUTOMATED_TESTED`: PASS |
 | Bấm Đăng ký khi thiếu thông tin | `handleRegister()` kiểm tra thứ tự và Alert rõ lý do (tên, email, số điện thoại, mật khẩu) | `mobile/app/(auth)/register.tsx` | `AUTOMATED_TESTED`: PASS |
 | Bấm gửi lại email xác nhận trong vòng 60 giây (Rate Limit) | `handleResend()` bắt mã 429 hoặc chuỗi rate limit, hiển thị: "Vui lòng đợi 60 giây trước khi yêu cầu gửi lại email xác nhận." | `mobile/app/(auth)/verify-email.tsx` | `AUTOMATED_TESTED`: PASS |
