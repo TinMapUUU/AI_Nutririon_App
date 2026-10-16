@@ -1,5 +1,17 @@
 # Release status
 
+## AdMob Production Activation Checklist (Phase 6/6B) · 2026-10-16
+
+> 2026-10-16 · Status: PENDING_DEPLOY · Scope: Quy trình bắt buộc khi chuyển từ ID Test sang ID AdMob thật · Source: Phase 6B hardening review
+
+| Bước | Hành động | Chi tiết kỹ thuật & Lý do |
+| --- | --- | --- |
+| 1. Sửa tay AndroidManifest.xml | **Sửa trực tiếp `APPLICATION_ID`** trong `mobile/android/app/src/main/AndroidManifest.xml` | `EXPO_PUBLIC_*` không thể inject vào native manifest, và trong bare workflow EAS Build KHÔNG chạy `prebuild` (config plugin `app.json` không ghi vào native). Phải sửa tay thẻ `<meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-THẬT~THẬT"/>`. Nếu quên, app vẫn chạy bằng ID test của Google và không có doanh thu. |
+| 2. Đăng ký Test Device ID | **Thêm thiết bị dev vào danh sách test** | Tuyệt đối không click hoặc request ad thật trên thiết bị cá nhân để tránh bị Google khóa tài khoản AdMob vĩnh viễn vì vi phạm lưu lượng không hợp lệ. Đăng ký Test Device ID trong AdMob Console hoặc qua cấu hình `testDeviceIdentifiers`. |
+| 3. Chặn danh mục nhạy cảm | **Chặn danh mục Giảm cân & Y tế trong AdMob** | Mupy là ứng dụng dinh dưỡng & sức khỏe khoa học. Trong Google AdMob Console -> Blocking Controls -> Sensitive Categories: chặn "Giảm cân / Dieting", "Thuốc & Thực phẩm chức năng giảm cân", "Phẫu thuật thẩm mỹ", "Nội dung y tế nhạy cảm". |
+| 4. Khai báo độ tuổi Play Console | **Xác nhận Target Audience trong Google Play Console** | Vào Play Console -> Chính sách ứng dụng (App Content) -> Target audience and content: xác nhận độ tuổi mục tiêu (từ 18 tuổi trở lên, hoặc 13+), đảm bảo quảng cáo phục vụ phù hợp với chính sách Google Play Families Policy. |
+| 5. Cấu hình biến môi trường EAS | **Đặt biến môi trường trên EAS** | Cung cấp `EXPO_PUBLIC_ADMOB_BANNER_ID`, `EXPO_PUBLIC_ADMOB_INTERSTITIAL_ID`, và chỉ đặt `EXPO_PUBLIC_ADS_ENABLED=true` khi đã sẵn sàng bật quảng cáo. Code đã fail-closed: nếu cờ bật mà ad unit ID rỗng thì tự động không hiện quảng cáo. |
+
 ## YouTube và RevenueCat rollout gate · 2026-10-02
 
 > 2026-10-02 · Status: IN_PROGRESS · Scope: BUG-2026-030 second backend patch và BUG-2026-031 Android Play artifact · Source: user production retest failure, commit 44ad33c, thumbnail/Vision fallback v2 and automated evidence

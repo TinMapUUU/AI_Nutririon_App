@@ -51,6 +51,7 @@ class UserProfileCreate(BaseModel):
     has_password: Optional[bool] = False
     password_prompt_count: Optional[int] = Field(default=0, ge=0, le=10)
     password_prompt_last_at: Optional[datetime] = None
+    ad_free_scans_used: Optional[int] = Field(default=0, ge=0)
 
     @field_validator("password_prompt_last_at")
     @classmethod

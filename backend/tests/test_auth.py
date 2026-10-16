@@ -495,3 +495,9 @@ def test_user_profile_prompt_validation():
     with pytest.raises(ValueError, match="cannot be in the future"):
         UserProfileUpdate(password_prompt_last_at=datetime.now(timezone.utc) + timedelta(hours=2))
 
+    # ad_free_scans_used validation
+    profile_update = UserProfileUpdate(ad_free_scans_used=3)
+    assert profile_update.ad_free_scans_used == 3
+    with pytest.raises(ValueError):
+        UserProfileUpdate(ad_free_scans_used=-1)
+

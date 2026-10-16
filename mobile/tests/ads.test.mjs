@@ -34,6 +34,14 @@ import {
   setAdStorageOverride,
 } from "../lib/ads-storage.ts";
 
+import { InterstitialAdSession } from "../lib/ads-interstitial-session.ts";
+import {
+  initializeAdsSDK,
+  resetAdsSDKInitializationForTesting,
+  setNativeAdsModuleOverride,
+  showPrivacyOptions,
+} from "../lib/ads-service.ts";
+
 function createMemoryStorage() {
   const store = new Map();
   return {
@@ -420,4 +428,409 @@ test("Static contract: useInterstitialAd lifecycle, impression timing, and promi
   // Awaits close before returning
   assert.match(source, /resolvePromiseRef/);
   assert.match(source, /ad\.addAdEventListener\(AdEventType\.CLOSED/);
+
+  // Safety timeout & AppState background handler
+  assert.match(source, /AD_SHOW_TIMEOUT_MS/);
+  assert.match(source, /AppState\.addEventListener/);
+  assert.match(source, /ad_free_scans_used/);
+});
+
+function createFakeInterstitialAd() {
+  const listeners = new Map();
+  let showCount = 0;
+  let loadCount = 0;
+
+  return {
+    addAdEventListener(event, callback) {
+      listeners.set(event, callback);
+      return () => listeners.delete(event);
+    },
+    load() {
+      loadCount++;
+    },
+    show() {
+      showCount++;
+    },
+    emit(event, payload) {
+      if (listeners.has(event)) {
+        listeners.get(event)(payload);
+      }
+    },
+    getShowCount: () => showCount,
+    getLoadCount: () => loadCount,
+  };
+}
+
+test("Behavioral contract: InterstitialAdSession CLOSED resolves true and triggers preload", async () => {
+  const fakeAd = createFakeInterstitialAd();
+  let impressionCount = 0;
+  const session = new InterstitialAdSession({
+    ad: fakeAd,
+    timeoutMs: 5000,
+    onImpression: () => {
+      impressionCount++;
+    },
+  });
+
+  session.setIsLoadedForTesting(true);
+  const showPromise = session.showAd();
+  assert.equal(session.getIsShowing(), true);
+  assert.equal(fakeAd.getShowCount(), 1);
+
+  // Ad opened on screen -> records impression
+  fakeAd.emit("opened");
+  assert.equal(impressionCount, 1);
+
+  // User watches and closes ad -> resolves true
+  fakeAd.emit("closed");
+  const result = await showPromise;
+
+  assert.equal(result, true, "CLOSED event must resolve promise to true");
+  assert.equal(session.getIsShowing(), false);
+  assert.equal(fakeAd.getLoadCount(), 1, "Closed ad must trigger next ad preload");
+});
+
+test("Behavioral contract: InterstitialAdSession ERROR resolves false without crashing", async () => {
+  const fakeAd = createFakeInterstitialAd();
+  const session = new InterstitialAdSession({
+    ad: fakeAd,
+    timeoutMs: 5000,
+  });
+
+  session.setIsLoadedForTesting(true);
+  const showPromise = session.showAd();
+  assert.equal(session.getIsShowing(), true);
+
+  fakeAd.emit("error", new Error("Ad presentation error"));
+  const result = await showPromise;
+
+  assert.equal(result, false, "ERROR event must resolve promise to false");
+  assert.equal(session.getIsShowing(), false);
+});
+
+test("Behavioral contract: InterstitialAdSession unmount (destroy) resolves false cleanly", async () => {
+  const fakeAd = createFakeInterstitialAd();
+  const session = new InterstitialAdSession({
+    ad: fakeAd,
+    timeoutMs: 5000,
+  });
+
+  session.setIsLoadedForTesting(true);
+  const showPromise = session.showAd();
+  assert.equal(session.getIsShowing(), true);
+
+  session.destroy();
+  const result = await showPromise;
+
+  assert.equal(result, false, "Destroy/unmount during display must resolve false immediately");
+  assert.equal(session.getIsShowing(), false);
+});
+
+test("Behavioral contract: double invocation while showing rejects second call with false", async () => {
+  const fakeAd = createFakeInterstitialAd();
+  const session = new InterstitialAdSession({
+    ad: fakeAd,
+    timeoutMs: 5000,
+  });
+
+  session.setIsLoadedForTesting(true);
+  const firstPromise = session.showAd();
+  assert.equal(session.getIsShowing(), true);
+
+  // Rapid second tap
+  const secondResult = await session.showAd();
+  assert.equal(secondResult, false, "Concurrent second invocation must return false immediately");
+
+  // First resolves when closed
+  fakeAd.emit("opened");
+  fakeAd.emit("closed");
+  const firstResult = await firstPromise;
+  assert.equal(firstResult, true);
+});
+
+test("Behavioral contract: timeout before OPENED resolves false to prevent UI hang", async () => {
+  const fakeAd = createFakeInterstitialAd();
+  const session = new InterstitialAdSession({
+    ad: fakeAd,
+    timeoutMs: 30, // Short timeout for test
+  });
+
+  session.setIsLoadedForTesting(true);
+  const showPromise = session.showAd();
+  assert.equal(session.getIsShowing(), true);
+
+  // Ad SDK never opens -> timeout expires
+  const result = await showPromise;
+  assert.equal(result, false, "Timeout without OPENED must resolve false to unblock navigation");
+  assert.equal(session.getIsShowing(), false);
+});
+
+test("Behavioral contract: AppState transition to background resolves false immediately", async () => {
+  const fakeAd = createFakeInterstitialAd();
+  const session = new InterstitialAdSession({
+    ad: fakeAd,
+    timeoutMs: 5000,
+  });
+
+  session.setIsLoadedForTesting(true);
+  const showPromise = session.showAd();
+  assert.equal(session.getIsShowing(), true);
+
+  // App is backgrounded by user
+  session.handleAppStateChange("background");
+  const result = await showPromise;
+
+  assert.equal(result, false, "Backgrounding the app must resolve false so user can navigate when resuming");
+  assert.equal(session.getIsShowing(), false);
+});
+
+test("Behavioral contract: AppState transition to background AFTER OPENED does not prematurely abort ad presentation; CLOSED resolves true", async () => {
+  const fakeAd = createFakeInterstitialAd();
+  const session = new InterstitialAdSession({
+    ad: fakeAd,
+    timeoutMs: 5000,
+  });
+
+  session.setIsLoadedForTesting(true);
+  const showPromise = session.showAd();
+  assert.equal(session.getIsShowing(), true);
+
+  // Ad successfully opens native activity on screen
+  fakeAd.emit("opened");
+  assert.equal(session.getHasOpened(), true);
+
+  // Android triggers onHostPause -> AppState: "background" when native AdActivity opens
+  session.handleAppStateChange("background");
+
+  // Ad presentation must NOT be prematurely cancelled while ad is open on screen
+  assert.equal(session.getIsShowing(), true, "Must stay showing while ad is open despite Android background transition");
+
+  // User watches ad and closes it
+  fakeAd.emit("closed");
+  const result = await showPromise;
+
+  assert.equal(result, true, "CLOSED event after ad display must resolve true");
+  assert.equal(session.getIsShowing(), false);
+});
+
+test("Behavioral contract: ad.show() async rejection resolves false immediately without waiting for timeout", async () => {
+  const rejectingAd = {
+    addAdEventListener: () => () => {},
+    load: () => {},
+    show: async () => {
+      throw new Error("Native activity failed to start");
+    },
+  };
+
+  const session = new InterstitialAdSession({
+    ad: rejectingAd,
+    timeoutMs: 5000,
+  });
+
+  session.setIsLoadedForTesting(true);
+  const showPromise = session.showAd();
+
+  const result = await showPromise;
+  assert.equal(result, false, "Asynchronous rejection in show() must resolve false immediately");
+  assert.equal(session.getIsShowing(), false);
+});
+
+test("Behavioral contract: calculateNextScanStats increments correctly after app reinstall when backend profile has prior scans", () => {
+  // Reinstalled app starts with localScanCount = 0
+  const reinstalledStats = { countToday: 0, lastImpressionDate: null, localScanCount: 0 };
+  const safeBackend = 1; // 1 AI scan done on current device
+  const profileAdFreeScansUsed = 2; // 2 scans previously completed and saved to backend profile
+
+  const nextStats = calculateNextScanStats(reinstalledStats, safeBackend, profileAdFreeScansUsed);
+
+  // Must be 3 (2 previous scans + 1 current scan), not swallowed back down to 2
+  assert.equal(
+    nextStats.localScanCount,
+    3,
+    "Reinstalled app must increment effective profile count (2 -> 3), not lose the scan increment",
+  );
+});
+
+test("Behavioral contract: ads flag OFF does NOT call initialize SDK, UMP, or privacy options", async () => {
+  const originalFlag = process.env.EXPO_PUBLIC_ADS_ENABLED;
+  try {
+    process.env.EXPO_PUBLIC_ADS_ENABLED = "false";
+    resetAdsSDKInitializationForTesting();
+
+    let initCount = 0;
+    let umpCount = 0;
+    let privacyCount = 0;
+
+    const mockAds = {
+      AdsConsent: {
+        requestInfoUpdate: async () => {
+          umpCount++;
+          return { isConsentFormAvailable: true };
+        },
+        loadAndShowConsentFormIfRequired: async () => {},
+        getConsentInfo: async () => ({ canRequestAds: true }),
+        showPrivacyOptionsForm: async () => {
+          privacyCount++;
+        },
+      },
+      default: () => ({
+        initialize: async () => {
+          initCount++;
+        },
+      }),
+    };
+
+    setNativeAdsModuleOverride(mockAds);
+
+    const initResult = await initializeAdsSDK();
+    assert.equal(initResult, false, "Must return false immediately when flag is off");
+    assert.equal(initCount, 0, "Must NEVER call mobileAds.initialize when ads flag is false");
+    assert.equal(umpCount, 0, "Must NEVER request UMP info update when ads flag is false");
+
+    const privacyResult = await showPrivacyOptions();
+    assert.equal(privacyResult, false);
+    assert.equal(privacyCount, 0, "Must NEVER present UMP privacy form when ads flag is false");
+  } finally {
+    if (originalFlag !== undefined) {
+      process.env.EXPO_PUBLIC_ADS_ENABLED = originalFlag;
+    } else {
+      delete process.env.EXPO_PUBLIC_ADS_ENABLED;
+    }
+    resetAdsSDKInitializationForTesting();
+  }
+});
+
+test("Behavioral contract: ads flag ON initializes UMP consent and MobileAds SDK", async () => {
+  const originalFlag = process.env.EXPO_PUBLIC_ADS_ENABLED;
+  try {
+    process.env.EXPO_PUBLIC_ADS_ENABLED = "true";
+    resetAdsSDKInitializationForTesting();
+
+    let initCount = 0;
+    let umpCount = 0;
+
+    const mockAds = {
+      AdsConsent: {
+        requestInfoUpdate: async () => {
+          umpCount++;
+          return { isConsentFormAvailable: true };
+        },
+        loadAndShowConsentFormIfRequired: async () => {},
+        getConsentInfo: async () => ({ canRequestAds: true }),
+      },
+      default: () => ({
+        initialize: async () => {
+          initCount++;
+        },
+      }),
+    };
+
+    setNativeAdsModuleOverride(mockAds);
+
+    const initResult = await initializeAdsSDK();
+    assert.equal(initResult, true, "Must return true on successful initialization");
+    assert.equal(umpCount, 1, "Must request UMP consent update when ads flag is true");
+    assert.equal(initCount, 1, "Must initialize MobileAds SDK when ads flag is true");
+  } finally {
+    if (originalFlag !== undefined) {
+      process.env.EXPO_PUBLIC_ADS_ENABLED = originalFlag;
+    } else {
+      delete process.env.EXPO_PUBLIC_ADS_ENABLED;
+    }
+    resetAdsSDKInitializationForTesting();
+  }
+});
+
+test("Behavioral contract: production ad unit ID fails closed when env is empty", () => {
+  const originalNodeEnv = process.env.NODE_ENV;
+  const originalBanner = process.env.EXPO_PUBLIC_ADMOB_BANNER_ID;
+  const originalInterstitial = process.env.EXPO_PUBLIC_ADMOB_INTERSTITIAL_ID;
+
+  try {
+    process.env.NODE_ENV = "production";
+    delete process.env.EXPO_PUBLIC_ADMOB_BANNER_ID;
+    delete process.env.EXPO_PUBLIC_ADMOB_INTERSTITIAL_ID;
+
+    assert.equal(getBannerAdUnitId(), null, "Production banner ID must return null when unset");
+    assert.equal(getInterstitialAdUnitId(), null, "Production interstitial ID must return null when unset");
+
+    process.env.EXPO_PUBLIC_ADMOB_BANNER_ID = "   ";
+    assert.equal(getBannerAdUnitId(), null, "Production banner ID must return null when whitespace");
+  } finally {
+    process.env.NODE_ENV = originalNodeEnv;
+    if (originalBanner !== undefined) {
+      process.env.EXPO_PUBLIC_ADMOB_BANNER_ID = originalBanner;
+    } else {
+      delete process.env.EXPO_PUBLIC_ADMOB_BANNER_ID;
+    }
+    if (originalInterstitial !== undefined) {
+      process.env.EXPO_PUBLIC_ADMOB_INTERSTITIAL_ID = originalInterstitial;
+    } else {
+      delete process.env.EXPO_PUBLIC_ADMOB_INTERSTITIAL_ID;
+    }
+  }
+});
+
+test("Behavioral contract: profile ad_free_scans_used prevents free scan re-grant on reinstall / daily reset", () => {
+  const emptyStats = { countToday: 0, lastImpressionDate: null, localScanCount: 0 };
+  const dailyResetBackendQuotas = 0; // nutrition_scan.used resets to 0 every utc_day
+
+  // Without profile column, a reinstalled app would see effectiveScanCount = 0 and be exempt from ads
+  assert.equal(getEffectiveScanCount(emptyStats, dailyResetBackendQuotas, null), 0);
+  assert.equal(
+    shouldShowInterstitialAd({
+      adsEnabled: true,
+      isPremium: false,
+      scanCount: 0,
+      countToday: 0,
+      lastImpressionDate: null,
+    }),
+    false,
+  );
+
+  // With profile column restored from backend (e.g. ad_free_scans_used = 4)
+  const profileAdFreeScansUsed = 4;
+  const effectiveCount = getEffectiveScanCount(emptyStats, dailyResetBackendQuotas, profileAdFreeScansUsed);
+  assert.equal(effectiveCount, 4, "Must preserve backend profile ad_free_scans_used count");
+
+  assert.equal(
+    shouldShowInterstitialAd({
+      adsEnabled: true,
+      isPremium: false,
+      scanCount: effectiveCount,
+      countToday: 0,
+      lastImpressionDate: null,
+    }),
+    true,
+    "User with 4 previous scans in backend profile must NOT be re-granted free scans upon reinstall or daily reset",
+  );
+});
+
+test("Behavioral contract: evaluateAdsEnabled fails closed on backendSyncPending without conflating isPremium", () => {
+  // backendSyncPending = true must suppress ads (fail closed while syncing entitlement)
+  assert.equal(
+    evaluateAdsEnabled({
+      isFeatureEnabled: true,
+      isInitialized: true,
+      isLoading: false,
+      error: null,
+      isPremium: false,
+      backendSyncPending: true,
+    }),
+    false,
+    "Must fail closed when backendSyncPending is true",
+  );
+
+  // Normal free user without pending sync sees ads
+  assert.equal(
+    evaluateAdsEnabled({
+      isFeatureEnabled: true,
+      isInitialized: true,
+      isLoading: false,
+      error: null,
+      isPremium: false,
+      backendSyncPending: false,
+    }),
+    true,
+  );
 });

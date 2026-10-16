@@ -1,10 +1,32 @@
-import { Platform } from "react-native";
 import { isAdsFeatureEnabled } from "./ads-policy.ts";
 
 let isAdsInitialized = false;
+let nativeAdsModuleOverride: any = null;
+
+export function setNativeAdsModuleOverride(override: any): void {
+  nativeAdsModuleOverride = override;
+}
+
+export function resetAdsSDKInitializationForTesting(): void {
+  isAdsInitialized = false;
+  nativeAdsModuleOverride = null;
+}
+
+function getPlatformOS(): string {
+  try {
+    const { Platform } = require("react-native");
+    return Platform?.OS ?? "unknown";
+  } catch {
+    return "unknown";
+  }
+}
 
 function getNativeAdsModule() {
-  if (Platform.OS !== "android" && Platform.OS !== "ios") {
+  if (nativeAdsModuleOverride !== null) {
+    return nativeAdsModuleOverride;
+  }
+  const os = getPlatformOS();
+  if (os !== "android" && os !== "ios") {
     return null;
   }
   try {

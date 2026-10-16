@@ -10,13 +10,13 @@ export function AdBanner() {
   const { adsEnabled } = useAdsEnabled();
   const [loadFailed, setLoadFailed] = useState(false);
 
+  const adUnitId = getBannerAdUnitId();
+
   // Return null if ads are disabled (free only, not loading, no error, flag on)
-  // or on non-native platforms, or if the ad failed to load.
-  if (!adsEnabled || Platform.OS === "web" || loadFailed) {
+  // or on non-native platforms, or if the ad failed to load, or if adUnitId is missing.
+  if (!adsEnabled || Platform.OS === "web" || loadFailed || !adUnitId) {
     return null;
   }
-
-  const adUnitId = getBannerAdUnitId();
 
   return (
     <View style={styles.container}>

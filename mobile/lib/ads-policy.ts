@@ -62,9 +62,16 @@ export function isAdsFeatureEnabled(): boolean {
   return process.env.EXPO_PUBLIC_ADS_ENABLED === "true";
 }
 
+export function isDevEnvironment(): boolean {
+  if (typeof __DEV__ !== "undefined") {
+    return Boolean(__DEV__);
+  }
+  return process.env.NODE_ENV !== "production";
+}
+
 /**
  * Pure evaluation function for whether ads should be displayed.
- * Fail-closed: returns false if flag OFF, or subscription is loading/uninitialized/error, or user is premium.
+ * Fail-closed: returns false if flag OFF, or subscription is loading/uninitialized/error, or user is premium/backendSyncPending.
  */
 export function evaluateAdsEnabled(params: {
   isFeatureEnabled: boolean;
@@ -72,24 +79,32 @@ export function evaluateAdsEnabled(params: {
   isLoading: boolean;
   error: string | null;
   isPremium: boolean;
+  backendSyncPending?: boolean;
 }): boolean {
   return Boolean(
     params.isFeatureEnabled &&
       params.isInitialized &&
       !params.isLoading &&
       !params.error &&
-      !params.isPremium,
+      !params.isPremium &&
+      !params.backendSyncPending,
   );
 }
 
-export function getBannerAdUnitId(): string {
+export function getBannerAdUnitId(): string | null {
   const envId = process.env.EXPO_PUBLIC_ADMOB_BANNER_ID?.trim();
-  return envId || GOOGLE_TEST_BANNER_AD_UNIT_ID;
+  if (isDevEnvironment()) {
+    return envId || GOOGLE_TEST_BANNER_AD_UNIT_ID;
+  }
+  return envId || null;
 }
 
-export function getInterstitialAdUnitId(): string {
+export function getInterstitialAdUnitId(): string | null {
   const envId = process.env.EXPO_PUBLIC_ADMOB_INTERSTITIAL_ID?.trim();
-  return envId || GOOGLE_TEST_INTERSTITIAL_AD_UNIT_ID;
+  if (isDevEnvironment()) {
+    return envId || GOOGLE_TEST_INTERSTITIAL_AD_UNIT_ID;
+  }
+  return envId || null;
 }
 
 export function getAdInterstitialStorageKey(userId?: string | null): string {
@@ -237,14 +252,20 @@ export function shouldShowInterstitialAd(params: {
 export function calculateNextScanStats(
   current: AdInterstitialStats,
   backendScanCount?: number | null,
+  profileAdFreeScansUsed?: number | null,
 ): AdInterstitialStats {
   const safeBackend =
     typeof backendScanCount === "number" && !Number.isNaN(backendScanCount) && backendScanCount >= 0
       ? Math.floor(backendScanCount)
       : 0;
-  // If backend has already counted the scan, safeBackend will match current progress.
-  // We advance localScanCount by 1, and ensure it is at least safeBackend (to prevent reinstall reset).
-  const nextLocal = Math.max(current.localScanCount + 1, safeBackend);
+  const safeProfile =
+    typeof profileAdFreeScansUsed === "number" && !Number.isNaN(profileAdFreeScansUsed) && profileAdFreeScansUsed >= 0
+      ? Math.floor(profileAdFreeScansUsed)
+      : 0;
+  // Effective count before this scan is at least local count and profile count.
+  // We advance that by 1, and ensure it is also at least safeBackend (in case backend already recorded the current scan).
+  const effectiveBase = Math.max(current.localScanCount, safeProfile);
+  const nextLocal = Math.max(effectiveBase + 1, safeBackend);
 
   return {
     ...current,

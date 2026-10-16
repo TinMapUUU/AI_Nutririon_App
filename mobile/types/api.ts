@@ -75,6 +75,7 @@ export type UserProfile = {
   has_password?: boolean | null;
   password_prompt_count?: number | null;
   password_prompt_last_at?: string | null;
+  ad_free_scans_used?: number | null;
   updated_at: string;
 };
 

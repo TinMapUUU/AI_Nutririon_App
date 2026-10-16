@@ -42,23 +42,29 @@ export async function loadAdInterstitialStats(
 export function getEffectiveScanCount(
   stats: AdInterstitialStats,
   backendScanCount?: number | null,
+  profileAdFreeScansUsed?: number | null,
 ): number {
   const safeBackend =
     typeof backendScanCount === "number" && !Number.isNaN(backendScanCount) && backendScanCount >= 0
       ? Math.floor(backendScanCount)
       : 0;
-  return Math.max(stats.localScanCount, safeBackend);
+  const safeProfile =
+    typeof profileAdFreeScansUsed === "number" && !Number.isNaN(profileAdFreeScansUsed) && profileAdFreeScansUsed >= 0
+      ? Math.floor(profileAdFreeScansUsed)
+      : 0;
+  return Math.max(stats.localScanCount, safeBackend, safeProfile);
 }
 
 export async function recordScan(
   userId?: string | null,
   backendScanCount?: number | null,
+  profileAdFreeScansUsed?: number | null,
   storageOverride?: AdStorageAdapter | null,
 ): Promise<AdInterstitialStats> {
   const storage = getStorage(storageOverride);
   const key = getAdInterstitialStorageKey(userId);
   const current = await loadAdInterstitialStats(userId, storageOverride);
-  const next = calculateNextScanStats(current, backendScanCount);
+  const next = calculateNextScanStats(current, backendScanCount, profileAdFreeScansUsed);
 
   try {
     await storage.setItem(key, JSON.stringify(next));
