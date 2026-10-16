@@ -114,9 +114,11 @@ def validate_deadline(
     calculated_at: date | None = None,
 ) -> DeadlineValidationResult:
     today = calculated_at or date.today()
-    delta_kg = abs(target_weight - current_weight)
+    curr_w = float(current_weight or 65.0)
+    tgt_w = float(target_weight or curr_w)
+    delta_kg = abs(tgt_w - curr_w)
     goal_value = _enum_value(goal) if goal is not None else None
-    max_weekly_rate = _get_deadline_max_weekly_rate(goal_value, current_weight, target_weight)
+    max_weekly_rate = _get_deadline_max_weekly_rate(goal_value, curr_w, tgt_w)
 
     if delta_kg <= 0 or goal_value == UserGoal.MAINTAIN.value:
         return DeadlineValidationResult(
@@ -428,12 +430,13 @@ def resolve_weekly_rate(
 ) -> WeeklyRateResult:
     today = calculated_at or date.today()
     goal_value = _enum_value(goal)
-    max_safe_rate = get_max_safe_weekly_rate_kg(goal, current_weight_kg)
+    safe_current = float(current_weight_kg) if (current_weight_kg is not None and float(current_weight_kg) > 0) else 65.0
+    max_safe_rate = get_max_safe_weekly_rate_kg(goal, safe_current)
 
     if goal_value == UserGoal.MAINTAIN.value or max_safe_rate <= 0:
         return WeeklyRateResult(weekly_rate_kg=0.0, is_feasible=True, suggested_target_date=None)
 
-    weight_delta = abs((target_weight_kg or current_weight_kg) - current_weight_kg)
+    weight_delta = abs((target_weight_kg or safe_current) - safe_current)
     requested_rate = abs(weekly_rate_kg or 0.0)
 
     if target_date and weight_delta > 0:
@@ -478,8 +481,9 @@ def calculate_daily_calorie_goal(
 
 
 def calculate_macros(calories: int, weight_kg: float, goal: str | UserGoal) -> MacroResult:
+    safe_weight = float(weight_kg) if (weight_kg is not None and float(weight_kg) > 0) else 65.0
     protein_multiplier = 1.8 if _enum_value(goal) == UserGoal.MAINTAIN.value else 2.2
-    protein_g = int(round(weight_kg * protein_multiplier))
+    protein_g = int(round(safe_weight * protein_multiplier))
     fat_g = int(round((calories * FAT_CALORIE_RATIO) / 9))
     carb_g = int(round(max(calories - protein_g * 4 - fat_g * 9, 0) / 4))
     return MacroResult(protein_g=protein_g, fat_g=fat_g, carb_g=carb_g)
@@ -553,12 +557,12 @@ def evaluate_calorie_safety(
 
 
 def calculate_weight_goal(
-    gender: str | Gender,
-    weight_kg: float,
-    height_cm: float,
-    age: int,
-    goal: str | UserGoal,
-    activity_level: str | ActivityLevel,
+    gender: str | Gender | None = None,
+    weight_kg: float | None = None,
+    height_cm: float | None = None,
+    age: int | None = None,
+    goal: str | UserGoal | None = None,
+    activity_level: str | ActivityLevel | None = None,
     activity_type: list[str] | None = None,
     sessions_per_week: int | None = None,
     minutes_per_session: int | None = None,
@@ -572,11 +576,17 @@ def calculate_weight_goal(
     sub_activity: str | None = None,
     locale: str = "vi",
 ) -> WeightGoalCalculation:
-    bmr = calculate_bmr(gender, weight_kg, height_cm, age)
+    safe_weight = float(weight_kg) if (weight_kg is not None and float(weight_kg) > 0) else 65.0
+    safe_height = float(height_cm) if (height_cm is not None and float(height_cm) > 0) else 165.0
+    safe_age = int(age) if (age is not None and int(age) > 0) else 30
+    safe_goal = goal or UserGoal.MAINTAIN
+    safe_activity = activity_level or ActivityLevel.MODERATE
+
+    bmr = calculate_bmr(gender, safe_weight, safe_height, safe_age)
     tdee = calculate_tdee(
         bmr,
-        weight_kg,  # ✅ ADDED - Required for MET calculation
-        activity_level=activity_level,
+        safe_weight,
+        activity_level=safe_activity,
         activity_type=activity_type,
         sessions_per_week=sessions_per_week,
         minutes_per_session=minutes_per_session,
@@ -586,24 +596,24 @@ def calculate_weight_goal(
         sub_activity=sub_activity,
     )
     rate = resolve_weekly_rate(
-        goal=goal,
-        current_weight_kg=weight_kg,
+        goal=safe_goal,
+        current_weight_kg=safe_weight,
         target_weight_kg=target_weight_kg,
         target_date=target_date,
         weekly_rate_kg=weekly_rate_kg,
         calculated_at=calculated_at,
     )
-    daily_calorie_goal = calculate_daily_calorie_goal(tdee, goal, rate.weekly_rate_kg, gender)
-    macros = calculate_macros(daily_calorie_goal, weight_kg, goal)
+    daily_calorie_goal = calculate_daily_calorie_goal(tdee, safe_goal, rate.weekly_rate_kg, gender or Gender.OTHER)
+    macros = calculate_macros(daily_calorie_goal, safe_weight, safe_goal)
 
     safety = evaluate_calorie_safety(
         daily_calories=daily_calorie_goal,
         tdee=tdee,
         gender=gender,
-        weight_kg=weight_kg,
-        height_cm=height_cm,
-        age=age,
-        goal=goal,
+        weight_kg=safe_weight,
+        height_cm=safe_height,
+        age=safe_age,
+        goal=safe_goal,
         locale=locale,
     )
     warning_message = " ".join(safety.warnings) if safety.warnings else None

@@ -63,6 +63,8 @@ class CoreUserNutritionContext(BaseModel):
     today_nutrition: TodayNutritionSummary
     scan_confidence: float | None = None
     conversation_state: ConversationState
+    age: int | None = None
+    gender: str | None = None
 
 
 class CoachModelResponse(BaseModel):

@@ -15,6 +15,7 @@ from app.schemas.coach import (
 from app.schemas.personalization import FoodPreference, HealthCondition
 from app.services.nutrition_service import day_bounds, get_logs_between, sum_macros
 from app.services.personalization_service import build_personalization_context, normalize_text
+from app.services.weight_goal_service import get_user_age
 
 
 def detect_coach_intent(message: str) -> CoachIntent:
@@ -175,6 +176,8 @@ async def build_core_user_context(
         ),
         scan_confidence=latest_scan.confidence if latest_scan else None,
         conversation_state=conversation,
+        age=get_user_age(user),
+        gender=getattr(getattr(user, "gender", None), "value", getattr(user, "gender", None)),
     )
 
 

@@ -24,6 +24,7 @@ from app.schemas.coach import (
 from app.schemas.user import UserProfileCreate, UserProfileUpdate
 from app.services.calorie_calculator import (
     calculate_bmr,
+    calculate_macros,
     calculate_weight_goal,
     evaluate_calorie_safety,
     get_recommended_calorie_floor,
@@ -33,10 +34,12 @@ from app.services.coach_safety_service import (
     ALLERGY_SYNONYMS,
     build_safe_fallback,
     check_specialist_referral,
+    localized_constraint_label,
     resolve_allergy_synonyms,
     validate_and_normalize_model_response,
 )
 from app.services.coach_state_service import CoachStateStore, new_conversation_state
+from app.services.recommendation_engine import calculate_next_meal_target
 from app.services.weight_goal_service import create_weight_goal_snapshot
 from app.schemas.user import WeightGoalRequest
 from tests.test_coach_v2 import recommendation_result
@@ -205,6 +208,34 @@ def test_allergy_post_validator_safe_when_no_allergen_mentioned():
     assert validated.answer == "Bạn nên ăn ức gà áp chảo và cơm gạo lứt."
 
 
+def test_allergy_warning_sets_disclaimer_required():
+    core = _dummy_core_context(allergies=["peanut"], locale="vi")
+    raw_response = CoachModelResponse(
+        answer="Bạn có thể ăn gỏi tôm thịt thêm một ít đậu phộng giã nhỏ.",
+        recommendations=[],
+        applied_constraints=[],
+        quick_replies=[],
+        confidence="high",
+        disclaimer_required=False,
+    )
+    val = validate_and_normalize_model_response(
+        model=raw_response,
+        result=recommendation_result(),
+        core=core,
+        intent="meal_recommendation",
+    )
+    assert val.response is not None
+    assert val.response.disclaimer_required is True
+    assert val.response.answer.startswith("⚠️ Cảnh báo dị ứng: Phát hiện thành phần liên quan đến Đậu phộng.")
+
+
+def test_tree_nut_and_sesame_localized_labels():
+    assert localized_constraint_label("allergy", "tree_nut", "vi") == "Hạt cây"
+    assert localized_constraint_label("allergy", "tree_nut", "en") == "Tree nuts"
+    assert localized_constraint_label("allergy", "sesame", "vi") == "Mè / Vừng"
+    assert localized_constraint_label("allergy", "sesame", "en") == "Sesame"
+
+
 # ---------------------------------------------------------------------------
 # 3. Safety Thresholds: Calorie Deficit > 1000 & Floor < 1200
 # ---------------------------------------------------------------------------
@@ -353,6 +384,32 @@ def test_coach_specialist_referral_for_eating_disorder():
     # Normal healthy query -> no referral
     normal_query = check_specialist_referral("Hôm nay mình nên ăn gì cho bữa tối?", core)
     assert normal_query is None
+
+
+def test_under_18_weight_loss_blocked_via_profile_age():
+    # User is 16 in profile, goal is lose_weight, asks generic meal query without mentioning age in text
+    core_underage = _dummy_core_context(allergies=[], locale="vi")
+    core_underage.age = 16
+    core_underage.goal = NutritionGoalSummary(goal="lose_weight")
+
+    # Generic question with NO age keywords in text
+    referral = check_specialist_referral("Gợi ý cho mình thực đơn ăn tối hôm nay", core_underage)
+    assert referral is not None
+    assert "dưới 18 tuổi" in referral.lower()
+
+    # User is 16, no goal set, but asks for weight loss explicitly
+    core_no_goal = _dummy_core_context(allergies=[], locale="vi")
+    core_no_goal.age = 16
+    core_no_goal.goal = None
+    referral_diet = check_specialist_referral("Mình muốn giảm cân", core_no_goal)
+    assert referral_diet is not None
+    assert "dưới 18 tuổi" in referral_diet.lower()
+
+    # Adult (age 25) with lose_weight goal asking normal query -> no referral
+    core_adult = _dummy_core_context(allergies=[], locale="vi")
+    core_adult.age = 25
+    core_adult.goal = NutritionGoalSummary(goal="lose_weight")
+    assert check_specialist_referral("Gợi ý cho mình thực đơn ăn tối hôm nay", core_adult) is None
 
 
 # ---------------------------------------------------------------------------
@@ -538,6 +595,55 @@ def test_calculate_weight_goal_with_warnings():
     )
     assert res.recommended_floor >= 1500
     assert res.daily_calorie_goal >= res.recommended_floor
+
+
+def test_calculate_weight_goal_incomplete_profile_and_missing_goal_does_not_crash():
+    # User has no goal and incomplete profile (missing age, gender, height, weight)
+    res = calculate_weight_goal(
+        gender=None,
+        weight_kg=None,
+        height_cm=None,
+        age=None,
+        goal=None,
+        activity_level=None,
+    )
+    assert res is not None
+    assert res.daily_calorie_goal > 0
+    assert res.protein_g > 0
+    assert res.fat_g > 0
+    assert res.carb_g >= 0
+    assert res.recommended_floor > 0
+    assert res.weekly_rate_kg == 0.0
+
+
+def test_calculate_macros_none_weight_does_not_crash():
+    macros = calculate_macros(calories=2000, weight_kg=None, goal=None)
+    assert macros.protein_g > 0
+    assert macros.fat_g > 0
+    assert macros.carb_g > 0
+
+
+def test_validate_deadline_none_weights_does_not_crash():
+    res = validate_deadline(
+        current_weight=None,
+        target_weight=None,
+        weekly_rate=0.5,
+        deadline_date=date.today(),
+    )
+    assert res.is_valid is True
+    assert res.actual_weekly_rate == 0.0
+
+
+def test_calculate_next_meal_target_none_profile_does_not_crash():
+    target = calculate_next_meal_target(
+        profile=None,
+        totals={"calories": 0.0, "protein": 0.0, "carbs": 0.0, "fat": 0.0, "fiber": 0.0},
+        hour=12,
+        fiber_goal=25.0,
+    )
+    assert target.calories > 0
+    assert target.protein_g > 0
+    assert target.remaining_meals == 2
 
 
 # ---------------------------------------------------------------------------

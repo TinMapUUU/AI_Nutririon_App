@@ -62,6 +62,7 @@ CONSTRAINT_LABELS = {
         "allergy": {
             "peanut": "Đậu phộng", "shellfish": "Hải sản", "dairy": "Sữa", "milk": "Sữa",
             "egg": "Trứng", "gluten": "Gluten", "soy": "Đậu nành", "fish": "Cá",
+            "tree_nut": "Hạt cây", "sesame": "Mè / Vừng",
         },
         "diet": {
             "vegetarian": "Ăn chay", "vegan": "Thuần chay", "pescatarian": "Chay có cá",
@@ -86,6 +87,7 @@ CONSTRAINT_LABELS = {
         "allergy": {
             "peanut": "Peanut", "shellfish": "Shellfish", "dairy": "Dairy", "milk": "Milk",
             "egg": "Egg", "gluten": "Gluten", "soy": "Soy", "fish": "Fish",
+            "tree_nut": "Tree nuts", "sesame": "Sesame",
         },
         "diet": {
             "vegetarian": "Vegetarian", "vegan": "Vegan", "pescatarian": "Pescatarian",
@@ -307,6 +309,7 @@ def validate_and_normalize_model_response(
             quick_replies=quick_replies,
             confidence=confidence,
             disclaimer_required=model.disclaimer_required
+            or bool(detected_allergens)
             or intent in {"nutrient_history", "recipe_optimization", "general_nutrition"},
         ),
         violations=[],

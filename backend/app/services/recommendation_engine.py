@@ -11,6 +11,7 @@ from app.models.food import FoodDatabaseVN
 from app.models.ai_scan import AIScan
 from app.schemas.personalization import PersonalizationContext
 from app.schemas.recommendation import CoachSessionContext, RecommendationResult
+from app.core.locale import normalize_auth_locale
 from app.services.nutrition_service import APP_TIMEZONE, day_bounds, get_logs_between, sum_macros
 from app.services.personalization_service import build_personalization_context, candidate_is_safe, normalize_text
 from app.services.scientific_rules_service import daily_reference, load_health_considerations, load_scientific_rules
@@ -230,7 +231,7 @@ async def recommend_next_meal(
             select(FoodDatabaseVN.pth_class_name).where(FoodDatabaseVN.id.in_(recent_vn_ids))
         )).scalars().all())
     ranked = rank_candidates(await _hydrate_candidates(db), target, context, active_session, meal_context, recent_food_classes)
-    vi = user.locale.startswith("vi")
+    vi = normalize_auth_locale(getattr(user, "locale", "vi")) == "vi"
     notices = []
     if context.unresolved_hard_constraints:
         notices.append("Không thể xác minh an toàn cho ràng buộc tùy chỉnh; vui lòng chuẩn hóa trong Hồ sơ." if vi else "A custom hard constraint could not be verified; normalize it in Profile.")
