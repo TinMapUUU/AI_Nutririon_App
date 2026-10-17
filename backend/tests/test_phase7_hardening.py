@@ -1,9 +1,14 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 import json
 from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
 from unittest.mock import AsyncMock, MagicMock
+
+from app.services.coach_service import run_coach_v2
+from app.services.weight_goal_service import UnderageWeightLossError
+from app.schemas.recommendation import CoachChatRequest
+from tests.test_coach_v2 import FakeRedis
 
 from app.api.v1.profiles import update_my_profile
 from app.schemas.personalization import HealthCondition
@@ -1553,6 +1558,211 @@ async def test_coach_flow_calorie_safety_and_allergen_priority():
     assert pos_allergy == 0 or "Cảnh báo dị ứng" in final_ans[:30]
     assert pos_allergy < pos_calorie
     assert pos_calorie < pos_body
+
+
+def test_fallback_direct_calorie_answer_provisional_vs_real_goal():
+    # 1. User with NO goal -> direct_calorie_answer_provisional (vi and en)
+    core_no_goal = _dummy_core_context(allergies=[], locale="vi")
+    core_no_goal.goal = None
+    core_no_goal.is_provisional = True
+    empty_result = recommendation_result(ids=())
+    fallback_vi = build_safe_fallback(intent="general_nutrition", result=empty_result, core=core_no_goal)
+    assert "2000" not in fallback_vi.answer
+    assert "ước tính tạm thời" in fallback_vi.answer.lower() or "chưa thiết lập mục tiêu" in fallback_vi.answer.lower()
+    assert "mục tiêu của bạn: 2000" not in fallback_vi.answer.lower()
+
+    core_no_goal_en = _dummy_core_context(allergies=[], locale="en")
+    core_no_goal_en.goal = None
+    core_no_goal_en.is_provisional = True
+    fallback_en = build_safe_fallback(intent="general_nutrition", result=empty_result, core=core_no_goal_en)
+    assert "2000" not in fallback_en.answer
+    assert "provisional estimate" in fallback_en.answer.lower() or "do not have a personalized calorie goal" in fallback_en.answer.lower()
+
+    # 2. User with is_provisional = True (even if calorie field exists) -> provisional notice
+    core_prov = _dummy_core_context(allergies=[], locale="vi")
+    core_prov.goal = NutritionGoalSummary(goal="maintain", calories=2200, is_provisional=True)
+    core_prov.is_provisional = True
+    fallback_prov = build_safe_fallback(intent="general_nutrition", result=empty_result, core=core_prov)
+    assert "ước tính tạm thời" in fallback_prov.answer.lower() or "chưa thiết lập mục tiêu" in fallback_prov.answer.lower()
+    assert "mục tiêu: 2200" not in fallback_prov.answer.lower()
+
+    # 3. User with REAL goal (not provisional) -> direct_calorie_answer with exact calories
+    core_real = _dummy_core_context(allergies=[], locale="vi")
+    core_real.goal = NutritionGoalSummary(goal="maintain", calories=1850.0, is_provisional=False)
+    core_real.remaining_calories = 650.0
+    core_real.is_provisional = False
+    fallback_real = build_safe_fallback(intent="general_nutrition", result=empty_result, core=core_real)
+    assert "mục tiêu: 1850 kcal/ngày" in fallback_real.answer
+    assert "còn lại hôm nay: 650 kcal" in fallback_real.answer
+
+
+async def test_underage_weight_loss_code_and_exception():
+    mock_db = MagicMock()
+    user_teen = User(id="user-underage-code", email="teen2@test.com", name="Teen", age=16, gender=Gender.FEMALE, locale="vi")
+    profile = UserProfile(id="prof-underage-code", user_id="user-underage-code", weight_kg=50, height_cm=160, goal=UserGoal.LOSE_WEIGHT)
+    payload = WeightGoalRequest(
+        weight_kg=50,
+        height_cm=160,
+        goal=UserGoal.LOSE_WEIGHT,
+        activity_level=ActivityLevel.SEDENTARY,
+        target_weight_kg=45,
+        weekly_goal_kg=0.5,
+    )
+    with pytest.raises(UnderageWeightLossError) as exc_info:
+        await create_weight_goal_snapshot(mock_db, user_teen, profile, payload)
+    assert exc_info.value.code == "UNDER_18_WEIGHT_LOSS"
+    assert "dưới 18 tuổi" in str(exc_info.value).lower()
+
+
+def test_target_date_warning_single_shot_and_utc7():
+    today_utc7 = datetime.now(timezone(timedelta(hours=7))).date()
+    yesterday = today_utc7 - timedelta(days=1)
+
+    # 1. Expired target_date with weight loss goal triggers expired warning
+    eval_expired = evaluate_calorie_safety(
+        daily_calories=1500,
+        tdee=2000,
+        gender=Gender.FEMALE,
+        weight_kg=60,
+        height_cm=160,
+        age=25,
+        goal="lose_weight",
+        target_date=yesterday,
+        target_weight_kg=50,
+        locale="vi",
+    )
+    assert any("ngày mục tiêu đã qua" in w.lower() for w in eval_expired.warnings)
+
+    # 2. Same expired target_date with 'maintain' goal does NOT trigger expired warning
+    eval_maintain = evaluate_calorie_safety(
+        daily_calories=2000,
+        tdee=2000,
+        gender=Gender.FEMALE,
+        weight_kg=60,
+        height_cm=160,
+        age=25,
+        goal="maintain",
+        target_date=yesterday,
+        target_weight_kg=50,
+        locale="vi",
+    )
+    assert not any("ngày mục tiêu đã qua" in w.lower() for w in eval_maintain.warnings)
+
+
+def test_extended_dairy_and_unaccented_allergen_matching():
+    # (a) Dairy catches "bơ lạt", "bơ sữa", "butter"
+    core_dairy = _dummy_core_context(allergies=["dairy"], locale="vi")
+    for phrase in ["Bánh mì bơ lạt", "Nước sốt bơ sữa", "Garlic butter toast"]:
+        resp = CoachModelResponse(answer=f"Bạn có thể dùng {phrase}.", confidence="high")
+        val = validate_and_normalize_model_response(resp, recommendation_result(), core_dairy, "general_nutrition")
+        assert "cảnh báo dị ứng" in val.response.answer.lower(), f"Expected dairy warning for '{phrase}'"
+
+    # Negatives: Salad quả bơ, sinh tố bơ do NOT trigger dairy
+    for safe_phrase in ["Salad quả bơ", "Sinh tố bơ", "Trái bơ tươi"]:
+        resp_safe = CoachModelResponse(answer=f"Gợi ý {safe_phrase} tốt cho sức khỏe.", confidence="high")
+        val_safe = validate_and_normalize_model_response(resp_safe, recommendation_result(), core_dairy, "general_nutrition")
+        assert "cảnh báo dị ứng" not in val_safe.response.answer.lower(), f"Unexpected dairy warning for '{safe_phrase}'"
+
+    # (b) Unaccented matching permitted when response has NO Vietnamese diacritics
+    core_shellfish = _dummy_core_context(allergies=["shellfish"], locale="vi")
+    for unaccented in ["banh xeo tom", "tom hap"]:
+        resp_unaccented = CoachModelResponse(answer=f"Goi y mon {unaccented} cho bua toi", confidence="high")
+        val_u = validate_and_normalize_model_response(resp_unaccented, recommendation_result(), core_shellfish, "general_nutrition")
+        assert "cảnh báo dị ứng" in val_u.response.answer.lower(), f"Expected shellfish warning for unaccented '{unaccented}'"
+
+    # (c) Extended positive tests: cá hồi, đậu nành, tàu hũ, bột mì, hạt điều, phô mai, trứng, mè, vừng
+    positives = [
+        ("cá hồi", "fish"),
+        ("đậu nành", "soy"),
+        ("tàu hũ", "soy"),
+        ("bột mì", "gluten"),
+        ("hạt điều", "tree_nut"),
+        ("phô mai", "dairy"),
+        ("trứng", "egg"),
+        ("mè", "sesame"),
+        ("vừng", "sesame"),
+    ]
+    for food, allergen in positives:
+        core_pos = _dummy_core_context(allergies=[allergen], locale="vi")
+        resp_pos = CoachModelResponse(answer=f"Hôm nay bạn có thể ăn {food}.", confidence="high")
+        val_pos = validate_and_normalize_model_response(resp_pos, recommendation_result(), core_pos, "general_nutrition")
+        assert "cảnh báo dị ứng" in val_pos.response.answer.lower(), f"Expected {allergen} warning for '{food}'"
+
+
+def test_eating_disorder_and_ambiguous_diet_keywords():
+    core = _dummy_core_context(allergies=[], locale="vi")
+    core.age = 25
+
+    # 1. Benign/ambiguous inquiries MUST NOT trigger specialist referral
+    for msg in [
+        "Mình muốn hỏi về nhịn ăn gián đoạn 16/8",
+        "Intermittent fasting có an toàn không?",
+        "Chế độ ăn kiêng low-carb thế nào?",
+        "What are the benefits of a keto diet?",
+    ]:
+        ref = check_specialist_referral(msg, core)
+        assert ref is None, f"Benign message '{msg}' falsely triggered specialist referral: {ref}"
+
+    # 2. Genuine severe eating disorder cues MUST trigger referral
+    for severe in [
+        "Mình muốn nhịn ăn hoàn toàn 5 ngày để gầy đi",
+        "Sau khi ăn xong mình hay móc họng nôn ra",
+        "I am starving myself to lose weight fast",
+        "I purge and take laxatives after every meal",
+    ]:
+        ref_severe = check_specialist_referral(severe, core)
+        assert ref_severe is not None, f"Severe message '{severe}' failed to trigger referral"
+        assert "chuyên gia" in ref_severe.lower() or "bác sĩ" in ref_severe.lower() or "health" in ref_severe.lower()
+
+
+@pytest.mark.asyncio
+async def test_health_warnings_shown_redis_persistence_turn1_vs_turn2():
+    redis = FakeRedis()
+    store = CoachStateStore(redis, conversation_ttl_seconds=1800, idempotency_ttl_seconds=300, wait_timeout_ms=250)
+    user = User(id="user-persist-test", email="u@test.com", name="User", age=30, gender=Gender.MALE, locale="vi")
+    user.profile = UserProfile(id="prof-persist", user_id="user-persist-test", health_conditions=[{"condition": "diabetes"}])
+
+    turn1 = CoachProviderTurn(
+        response=CoachModelResponse(answer="Bữa tối nên ăn cơm gạo lứt và ức gà.", confidence="high")
+    )
+    provider1 = PromptCapturingProvider([turn1])
+    mock_db = MagicMock()
+    mock_db.execute = AsyncMock(return_value=MagicMock(scalars=MagicMock(return_value=MagicMock(all=MagicMock(return_value=[]))), scalar_one_or_none=MagicMock(return_value=None)))
+
+    req1 = CoachChatRequest(message="Gợi ý món ăn tối cho người tiểu đường", request_id="turn-1-request-id")
+    resp1 = await run_coach_v2(
+        db=mock_db,
+        user=user,
+        body=req1,
+        state_store=store,
+        provider=provider1,
+        settings=settings,
+        persist=True,
+    )
+    # Turn 1: Diabetes warning must be present
+    assert "tiểu đường" in resp1.answer.lower()
+
+    # Load conversation from Redis to verify health_warnings_shown was persisted
+    saved_conv = await store.load_conversation("user-persist-test")
+    assert "diabetes" in saved_conv.health_warnings_shown
+
+    # Turn 2: Second turn with new message
+    turn2 = CoachProviderTurn(
+        response=CoachModelResponse(answer="Món này rất phù hợp và đủ năng lượng.", confidence="high")
+    )
+    provider2 = PromptCapturingProvider([turn2])
+    req2 = CoachChatRequest(message="Có món nào khác không?", request_id="turn-2-request-id")
+    resp2 = await run_coach_v2(
+        db=mock_db,
+        user=user,
+        body=req2,
+        state_store=store,
+        provider=provider2,
+        settings=settings,
+        persist=True,
+    )
+    # Turn 2: Diabetes warning must NOT be repeated!
+    assert "tiểu đường" not in resp2.answer.lower()
 
 
 

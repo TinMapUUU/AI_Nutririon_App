@@ -1,7 +1,9 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+APP_TIMEZONE = timezone(timedelta(hours=7))
 
 from app.core.locale import normalize_auth_locale
 from app.models.ai_scan import AIScan
@@ -120,10 +122,14 @@ def _core_constraints(raw_items: list, normalized: list[str], unresolved: set[st
 async def build_core_user_context(
     db: AsyncSession,
     user,
-    selected_date: date,
-    conversation: ConversationState,
+    selected_date: date | None = None,
+    conversation: ConversationState | None = None,
     locale: str | None = None,
 ) -> CoreUserNutritionContext:
+    if selected_date is None:
+        selected_date = datetime.now(APP_TIMEZONE).date()
+    if conversation is None:
+        conversation = ConversationState(updated_at=datetime.now(timezone.utc))
     profile = getattr(user, "profile", None)
     personalization = build_personalization_context(profile) if profile else None
     start, end = day_bounds(selected_date)

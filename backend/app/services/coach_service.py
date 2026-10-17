@@ -3,9 +3,11 @@ import hashlib
 import json
 import logging
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from time import perf_counter
 from uuid import uuid4
+
+APP_TIMEZONE = timezone(timedelta(hours=7))
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -96,14 +98,18 @@ async def build_legacy_coach_response(
     locale: str | None = None,
 ) -> CoachChatResponse:
     eff_locale = locale or normalize_auth_locale(getattr(user, "locale", "en"))
+    eff_date = body.date or datetime.now(APP_TIMEZONE).date()
     core = await build_core_user_context(
         db,
         user,
-        body.date or date.today(),
+        eff_date,
         ConversationState(updated_at=datetime.now(timezone.utc)),
         locale=eff_locale,
     )
     specialist_msg = check_specialist_referral(body.message, core)
+    unspecified_age_msg = get_locale_message("cautious_unspecified_age_warning", core.locale)
+    is_only_unspecified_age_notice = (specialist_msg is not None and specialist_msg == unspecified_age_msg)
+
     calorie_safety_warning: str | None = None
     if core.goal and core.goal.calories and core.tdee:
         calorie_eval = evaluate_calorie_safety(
@@ -119,17 +125,36 @@ async def build_legacy_coach_response(
             locale=core.locale,
         )
         if not calorie_eval.is_safe and calorie_eval.warnings:
-            calorie_safety_warning = " ".join(calorie_eval.warnings)
+            shown_warnings = getattr(core.conversation_state, "health_warnings_shown", [])
+            expired_msg = get_locale_message("target_date_expired_warning", locale=core.locale)
+            active_warnings = []
+            for w in calorie_eval.warnings:
+                if w == expired_msg:
+                    if "target_date_expired" not in shown_warnings:
+                        active_warnings.append(w)
+                        if hasattr(core.conversation_state, "health_warnings_shown"):
+                            core.conversation_state.health_warnings_shown.append("target_date_expired")
+                else:
+                    active_warnings.append(w)
+            if active_warnings:
+                calorie_safety_warning = " ".join(active_warnings)
+
+    if is_only_unspecified_age_notice:
+        if calorie_safety_warning:
+            if normalize_text(unspecified_age_msg) not in normalize_text(calorie_safety_warning):
+                calorie_safety_warning = unspecified_age_msg + "\n\n" + calorie_safety_warning
+        else:
+            calorie_safety_warning = unspecified_age_msg
 
     session, offer_profile_save = update_session_from_message(body.message, body.session)
     result = await recommend_next_meal(
         db,
         user,
-        body.date or date.today(),
+        eff_date,
         session,
         meal_context_override=session.meal_context,
     )
-    if specialist_msg:
+    if specialist_msg and not is_only_unspecified_age_notice:
         detected_allergens = _detect_unqualified_allergens(body.message, core)
         if detected_allergens:
             labels = ", ".join(dict.fromkeys(item[1] for item in detected_allergens))
@@ -150,18 +175,27 @@ async def build_legacy_coach_response(
     session.last_recommendation_ids = [item.id for item in result.recommendations]
     recommendations = _client_recommendations(result)
     names = "; ".join(item.name for item in recommendations)
-    answer = (
-        get_locale_message("suitable_meals_prefix", core.locale, names=names)
-        if names
-        else result.safety_notices[0]
-        if result.safety_notices
-        else get_locale_message(
+    has_real_goal = (
+        core.goal is not None
+        and core.goal.calories is not None
+        and not getattr(core, "is_provisional", False)
+        and not getattr(core.goal, "is_provisional", False)
+    )
+    if names:
+        answer = get_locale_message("suitable_meals_prefix", core.locale, names=names)
+    elif result.safety_notices:
+        answer = result.safety_notices[0]
+    elif has_real_goal:
+        daily_cal = core.goal.calories
+        rem_cal = core.remaining_calories if core.remaining_calories is not None else daily_cal
+        answer = get_locale_message(
             "direct_calorie_answer",
             core.locale,
-            daily_calories=core.goal.calories if (core.goal and core.goal.calories) else 2000.0,
-            remaining_calories=core.remaining_calories if core.remaining_calories is not None else 2000.0,
+            daily_calories=daily_cal,
+            remaining_calories=rem_cal,
         )
-    )
+    else:
+        answer = get_locale_message("direct_calorie_answer_provisional", core.locale)
     if calorie_safety_warning:
         cal_notice = calorie_safety_warning if calorie_safety_warning.endswith(("\n\n", "\n")) else (calorie_safety_warning + "\n\n")
         if normalize_text(cal_notice) not in normalize_text(answer):
@@ -447,19 +481,23 @@ async def run_coach_v2(
         conversation, offer_profile_save = update_conversation_state(body.message, conversation)
         intent = detect_coach_intent(body.message)
         context_started = perf_counter()
-        core = await build_core_user_context(db, user, body.date or date.today(), conversation, locale=eff_locale)
+        eff_date = body.date or datetime.now(APP_TIMEZONE).date()
+        core = await build_core_user_context(db, user, eff_date, conversation, locale=eff_locale)
         model_context, context_used = select_model_context(core, intent)
         context_latency_ms = round((perf_counter() - context_started) * 1000)
         session = _state_session(conversation)
         result = await recommend_next_meal(
             db,
             user,
-            body.date or date.today(),
+            eff_date,
             session,
             meal_context_override=conversation.meal_context,
         )
 
         specialist_msg = check_specialist_referral(body.message, core)
+        unspecified_age_msg = get_locale_message("cautious_unspecified_age_warning", core.locale)
+        is_only_unspecified_age_notice = (specialist_msg is not None and specialist_msg == unspecified_age_msg)
+
         calorie_safety_warning: str | None = None
         if core.goal and core.goal.calories and core.tdee:
             calorie_eval = evaluate_calorie_safety(
@@ -475,14 +513,37 @@ async def run_coach_v2(
                 locale=core.locale,
             )
             if not calorie_eval.is_safe and calorie_eval.warnings:
-                calorie_safety_warning = " ".join(calorie_eval.warnings)
+                shown_warnings = getattr(core.conversation_state, "health_warnings_shown", [])
+                expired_msg = get_locale_message("target_date_expired_warning", locale=core.locale)
+                active_warnings = []
+                for w in calorie_eval.warnings:
+                    if w == expired_msg:
+                        if "target_date_expired" not in shown_warnings:
+                            active_warnings.append(w)
+                            if hasattr(core.conversation_state, "health_warnings_shown"):
+                                core.conversation_state.health_warnings_shown.append("target_date_expired")
+                    else:
+                        active_warnings.append(w)
+                if active_warnings:
+                    calorie_safety_warning = " ".join(active_warnings)
 
-        if specialist_msg:
+        if is_only_unspecified_age_notice:
+            if calorie_safety_warning:
+                if normalize_text(unspecified_age_msg) not in normalize_text(calorie_safety_warning):
+                    calorie_safety_warning = unspecified_age_msg + "\n\n" + calorie_safety_warning
+            else:
+                calorie_safety_warning = unspecified_age_msg
+
+        if specialist_msg and not is_only_unspecified_age_notice:
             detected_allergens = _detect_unqualified_allergens(body.message, core)
             if detected_allergens:
                 labels = ", ".join(dict.fromkeys(item[1] for item in detected_allergens))
                 allergy_notice = get_locale_message("allergy_warning_prefix", core.locale, allergen=labels)
                 specialist_msg = allergy_notice + specialist_msg
+            if calorie_safety_warning:
+                cal_notice = calorie_safety_warning if calorie_safety_warning.endswith(("\n\n", "\n")) else (calorie_safety_warning + "\n\n")
+                if normalize_text(cal_notice) not in normalize_text(specialist_msg):
+                    specialist_msg = cal_notice + specialist_msg
             referral_response = CoachModelResponse(
                 answer=specialist_msg,
                 recommendations=[],
@@ -579,6 +640,7 @@ async def run_coach_v2(
         conversation.last_recommendation_ids = [
             item.id for item in model.recommendations if item.id
         ]
+        conversation.health_warnings_shown = list(dict.fromkeys(core.conversation_state.health_warnings_shown))
         response = CoachChatResponse(
             answer=model.answer,
             result=result,

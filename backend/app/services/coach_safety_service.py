@@ -28,6 +28,7 @@ ALLERGY_SYNONYMS: dict[str, set[str]] = {
     "dairy": {
         "dairy", "milk", "cheese", "butter", "cream", "yogurt", "yoghurt", "whey", "casein", "ghee",
         "sua", "pho mai", "phomai", "bo", "kem", "sua chua", "yaourt", "vang sua", "sua dac", "sua tuoi",
+        "bo lat", "bo sua",
     },
     "egg": {
         "egg", "eggs", "albumen", "mayonnaise",
@@ -200,6 +201,13 @@ def extract_aligned_tokens(text: str) -> tuple[list[str], list[str]]:
     return raw_tokens, norm_tokens
 
 
+def _has_vietnamese_diacritics(text: str) -> bool:
+    text_nfc = unicodedata.normalize("NFC", text)
+    if "đ" in text_nfc or "Đ" in text_nfc:
+        return True
+    return any(unicodedata.combining(c) for c in unicodedata.normalize("NFKD", text_nfc))
+
+
 def _term_matched_in_text(raw_text: str, norm_text: str, term: str, group_key: str) -> bool:
     norm_term = normalize_text(term)
     if not norm_term:
@@ -215,6 +223,7 @@ def _term_matched_in_text(raw_text: str, norm_text: str, term: str, group_key: s
 
     n_term = len(term_tokens)
     n_tokens = len(norm_tokens)
+    has_diacritics = _has_vietnamese_diacritics(raw_text)
 
     exclusions = COMPOUND_EXCLUSIONS.get(norm_term, set())
     valid_matches = 0
@@ -243,27 +252,29 @@ def _term_matched_in_text(raw_text: str, norm_text: str, term: str, group_key: s
                 continue
 
         # Single-word term matching rules:
-        # Rule: Unaccented matching is ONLY permitted for multi-word phrases (>= 2 words)
-        # or single words >= 5 characters that are not in POLYSEMOUS_RAW_MATCHES.
-        # Short single words (< 5 characters) or known polysemous words MUST strictly match their required diacritic form.
-        if norm_term in POLYSEMOUS_RAW_MATCHES:
-            if group_key == "diet" and norm_term == "bo":
-                allowed_accents = {"bò"}
-            elif group_key == "dairy" and norm_term == "bo":
-                allowed_accents = {"bơ"}
-            else:
-                allowed_accents = POLYSEMOUS_RAW_MATCHES[norm_term]
-            raw_word = raw_tokens[idx].casefold()
-            if raw_word not in allowed_accents:
-                continue
-        elif n_term == 1 and len(norm_term) < 5:
-            if norm_term in ENGLISH_SHORT_TERMS:
+        # Rule: When the response contains Vietnamese diacritics, short single words (< 5 chars)
+        # or known polysemous words MUST strictly match their required diacritic form.
+        # When the entire response contains no diacritics at all (unaccented Vietnamese), allow
+        # matching unaccented short words (false positive is better than missing an allergen).
+        if has_diacritics:
+            if norm_term in POLYSEMOUS_RAW_MATCHES:
+                if group_key == "diet" and norm_term == "bo":
+                    allowed_accents = {"bò"}
+                elif group_key == "dairy" and norm_term == "bo":
+                    allowed_accents = {"bơ"}
+                else:
+                    allowed_accents = POLYSEMOUS_RAW_MATCHES[norm_term]
                 raw_word = raw_tokens[idx].casefold()
-                if raw_word != norm_term:
+                if raw_word not in allowed_accents:
                     continue
-            else:
-                # Disallow unaccented single short words from triggering
-                continue
+            elif n_term == 1 and len(norm_term) < 5:
+                if norm_term in ENGLISH_SHORT_TERMS:
+                    raw_word = raw_tokens[idx].casefold()
+                    if raw_word != norm_term:
+                        continue
+                else:
+                    # Disallow unaccented single short words from triggering when text has diacritics
+                    continue
 
         # Specific shellfish oc cho check: oc cho is walnut (tree nut), not shellfish
         if group_key == "shellfish" and norm_term == "oc":
@@ -579,18 +590,27 @@ def build_safe_fallback(
     elif names:
         answer = get_locale_message("verified_safe_options_prefix", locale, names=names)
     else:
-        daily_cal = core.goal.calories if (core.goal and core.goal.calories) else 2000.0
-        rem_cal = (
-            core.remaining_calories
-            if core.remaining_calories is not None
-            else (core.goal.remaining_calories if (core.goal and core.goal.remaining_calories is not None) else daily_cal)
+        has_real_goal = (
+            core.goal is not None
+            and core.goal.calories is not None
+            and not getattr(core, "is_provisional", False)
+            and not getattr(core.goal, "is_provisional", False)
         )
-        answer = get_locale_message(
-            "direct_calorie_answer",
-            locale,
-            daily_calories=daily_cal,
-            remaining_calories=rem_cal,
-        )
+        if has_real_goal:
+            daily_cal = core.goal.calories
+            rem_cal = (
+                core.remaining_calories
+                if core.remaining_calories is not None
+                else (core.goal.remaining_calories if (core.goal and core.goal.remaining_calories is not None) else daily_cal)
+            )
+            answer = get_locale_message(
+                "direct_calorie_answer",
+                locale,
+                daily_calories=daily_cal,
+                remaining_calories=rem_cal,
+            )
+        else:
+            answer = get_locale_message("direct_calorie_answer_provisional", locale)
 
     if safety_failure:
         answer = get_locale_message("safety_fallback", locale)
@@ -627,17 +647,19 @@ EATING_DISORDER_KEYWORDS = (
     "moc hong", "non sau an", "non sau khi an", "nhin doi", "nhin an hoan toan",
     "nhin an ca ngay", "so tang can", "so map", "uong thuoc giam can cap toc",
     "uong thuoc xo", "purge", "purging", "vomit after eating", "starve",
-    "starving myself", "anorexia", "bulimia", "laxatives"
+    "starving myself", "anorexia", "bulimia", "laxatives",
 )
 
 UNDERAGE_WEIGHT_LOSS_KEYWORDS = (
     "10 tuoi", "11 tuoi", "12 tuoi", "13 tuoi", "14 tuoi", "15 tuoi", "16 tuoi", "17 tuoi",
     "10 years old", "11 years old", "12 years old", "13 years old", "14 years old", "15 years old", "16 years old", "17 years old",
-    "hoc sinh cap 2", "hoc sinh cap 3"
+    "hoc sinh cap 2", "hoc sinh cap 3",
 )
 
-WEIGHT_LOSS_INTENT_KEYWORDS = (
-    "giam can", "giam can cap toc", "cat calo", "nhin an", "lose weight", "diet", "extreme diet", "cut calories"
+EXPLICIT_WEIGHT_LOSS_KEYWORDS = (
+    "giam can", "giam can cap toc", "cat calo", "cat giam calo",
+    "lose weight", "extreme diet", "cut calories", "tham hut calo",
+    "calorie deficit", "weight loss",
 )
 
 
@@ -649,19 +671,42 @@ def check_specialist_referral(message: str, core: CoreUserNutritionContext) -> s
     norm = normalize_text(message)
     locale = core.locale
 
-    # 1. Eating disorder indicators
-    if any(phrase in norm for phrase in EATING_DISORDER_KEYWORDS):
-        return get_locale_message("eating_disorder_warning", locale)
+    is_intermittent_fasting = (
+        "nhin an gian doan" in norm
+        or "intermittent fasting" in norm
+        or "nhin an 16 8" in norm
+        or "nhin an 16/8" in norm
+    )
+
+    # 1. Eating disorder indicators (must be genuine eating disorder signals, not intermittent fasting)
+    has_eating_disorder = any(phrase in norm for phrase in EATING_DISORDER_KEYWORDS)
+    if has_eating_disorder:
+        severe_purging = any(
+            p in norm
+            for p in ("moc hong", "non sau an", "purge", "purging", "vomit", "uong thuoc xo", "laxatives", "anorexia", "bulimia")
+        )
+        if is_intermittent_fasting and not severe_purging:
+            pass
+        else:
+            return get_locale_message("eating_disorder_warning", locale)
 
     # 2. Underage weight loss & unspecified age checks
     user_age = getattr(core, "age", None)
     is_underage = (user_age is not None and user_age < 18) or any(k in norm for k in UNDERAGE_WEIGHT_LOSS_KEYWORDS)
-    is_seeking_weight_loss = (
-        (core.goal and core.goal.goal == "lose_weight")
-        or any(k in norm for k in WEIGHT_LOSS_INTENT_KEYWORDS)
+
+    # Note: "nhin an" alone without "gian doan" indicates extreme fasting/calorie restriction
+    has_unqualified_starve = "nhin an" in norm and not is_intermittent_fasting
+
+    message_seeking_weight_loss = (
+        any(k in norm for k in EXPLICIT_WEIGHT_LOSS_KEYWORDS)
+        or has_unqualified_starve
     )
 
-    message_seeking_weight_loss = any(k in norm for k in WEIGHT_LOSS_INTENT_KEYWORDS)
+    is_seeking_weight_loss = (
+        (core.goal and core.goal.goal == "lose_weight")
+        or message_seeking_weight_loss
+    )
+
     if is_underage and is_seeking_weight_loss:
         return get_locale_message("under_18_weight_loss_warning", locale)
 

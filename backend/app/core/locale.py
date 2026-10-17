@@ -93,6 +93,10 @@ BACKEND_MESSAGES: dict[str, dict[str, str]] = {
             "còn lại hôm nay: {remaining_calories:g} kcal), bạn có thể lựa chọn các món ăn giàu dinh dưỡng, "
             "cân bằng protein và rau củ phù hợp với thể trạng."
         ),
+        "direct_calorie_answer_provisional": (
+            "Bạn hiện chưa thiết lập mục tiêu calo cụ thể hoặc các số liệu dinh dưỡng hiện tại chỉ là ước tính tạm thời. "
+            "Hãy hoàn thiện hồ sơ mục tiêu (chiều cao, cân nặng, độ tuổi) để nhận kế hoạch calo chính xác và gợi ý bữa ăn phù hợp nhất."
+        ),
         "diet_warning_prefix": (
             "⚠️ Lưu ý chế độ ăn: Phát hiện thành phần có thể không phù hợp với chế độ ăn ({diet}) của bạn. "
             "Vui lòng cân nhắc điều chỉnh khi chuẩn bị món ăn.\n\n"
@@ -163,6 +167,10 @@ BACKEND_MESSAGES: dict[str, dict[str, str]] = {
             "Based on your nutritional goals (daily target: {daily_calories:g} kcal/day, "
             "remaining today: {remaining_calories:g} kcal), prioritize nutrient-dense meals "
             "balancing protein and vegetables to support your daily energy needs."
+        ),
+        "direct_calorie_answer_provisional": (
+            "You do not have a personalized calorie goal set yet, or current figures are provisional estimates. "
+            "Please complete your profile goals (height, weight, age) to receive an accurate calorie plan and tailored meal recommendations."
         ),
         "diet_warning_prefix": (
             "⚠️ Dietary Notice: Mention of ingredients that may conflict with your ({diet}) diet detected. "

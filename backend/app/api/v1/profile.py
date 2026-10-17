@@ -16,6 +16,7 @@ from app.schemas.user import (
 )
 from app.services.calorie_calculator import calculate_weight_goal, validate_deadline
 from app.services.weight_goal_service import (
+    UnderageWeightLossError,
     create_weight_goal_snapshot,
     get_or_create_profile,
     get_user_age,
@@ -44,10 +45,13 @@ async def preview_weight_goal_recommendation(
     if age < 18 and body.goal == UserGoal.LOSE_WEIGHT:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=get_locale_message(
-                "under_18_weight_loss_warning",
-                locale=getattr(current_user, "locale", "en"),
-            ),
+            detail={
+                "code": "UNDER_18_WEIGHT_LOSS",
+                "message": get_locale_message(
+                    "under_18_weight_loss_warning",
+                    locale=getattr(current_user, "locale", "en"),
+                ),
+            },
         )
 
     return calculate_weight_goal(
@@ -92,6 +96,11 @@ async def update_weight_goal(
     profile = await get_or_create_profile(db, current_user)
     try:
         weight_goal = await create_weight_goal_snapshot(db, current_user, profile, body)
+    except UnderageWeightLossError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "UNDER_18_WEIGHT_LOSS", "message": str(exc)},
+        ) from exc
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
     return weight_goal
@@ -129,6 +138,11 @@ async def get_active_weight_goal(
     )
     try:
         weight_goal = await create_weight_goal_snapshot(db, current_user, profile, fallback_payload)
+    except UnderageWeightLossError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "UNDER_18_WEIGHT_LOSS", "message": str(exc)},
+        ) from exc
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
     return weight_goal

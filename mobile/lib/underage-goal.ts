@@ -1,6 +1,7 @@
 /**
  * Classifies whether an API error corresponds to an underage weight loss 422 error
- * or an aggressive deficit safety violation that requires offering a switch to "maintain".
+ * that requires offering a switch to "maintain".
+ * Recognizes structured error code `UNDER_18_WEIGHT_LOSS` from backend rather than raw string matching.
  */
 export function isUnderageWeightLoss422Error(
   err: unknown,
@@ -8,8 +9,11 @@ export function isUnderageWeightLoss422Error(
   goal: string | null | undefined
 ): boolean {
   const isWeightLoss = goal === "lose_weight";
+  if (!isWeightLoss) {
+    return false;
+  }
+
   const isUnderage = typeof userAge === "number" && userAge > 0 && userAge < 18;
-  const isUnderageWeightLoss = isWeightLoss && isUnderage;
 
   const errObj = err as {
     status?: number;
@@ -23,23 +27,32 @@ export function isUnderageWeightLoss422Error(
 
   const status = errObj?.response?.status ?? errObj?.status;
   const rawDetail = errObj?.response?.data?.detail;
-  const detail =
-    typeof rawDetail === "string"
-      ? rawDetail
-      : Array.isArray(rawDetail)
-      ? JSON.stringify(rawDetail)
-      : typeof rawDetail === "object" && rawDetail !== null
-      ? JSON.stringify(rawDetail)
-      : "";
 
-  const hasSafetyKeyword =
-    detail.includes("18") ||
-    detail.includes("thâm hụt") ||
-    detail.includes("deficit") ||
-    detail.includes("dưới 18") ||
-    detail.includes("under 18");
+  // Check structured backend code first
+  let hasUnderageCode = false;
+  if (typeof rawDetail === "string") {
+    hasUnderageCode = rawDetail === "UNDER_18_WEIGHT_LOSS";
+  } else if (typeof rawDetail === "object" && rawDetail !== null) {
+    if (Array.isArray(rawDetail)) {
+      hasUnderageCode = rawDetail.some(
+        (item) =>
+          (typeof item === "object" && item !== null && (item as any).code === "UNDER_18_WEIGHT_LOSS") ||
+          (typeof item === "string" && item === "UNDER_18_WEIGHT_LOSS")
+      );
+    } else {
+      hasUnderageCode = (rawDetail as any).code === "UNDER_18_WEIGHT_LOSS";
+    }
+  }
 
-  const is422Underage = status === 422 && isWeightLoss && (isUnderage || hasSafetyKeyword);
+  // Underage user selecting weight loss (client check or pre-network / network error)
+  if (isUnderage) {
+    return true;
+  }
 
-  return isUnderageWeightLoss || is422Underage;
+  // User with unknown age on client but recognized as underage by backend code
+  if (status === 422 && hasUnderageCode) {
+    return true;
+  }
+
+  return false;
 }

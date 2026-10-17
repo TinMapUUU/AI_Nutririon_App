@@ -1,7 +1,9 @@
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from math import ceil
 from typing import Any, Mapping
+
+APP_TIMEZONE = timezone(timedelta(hours=7))
 
 from app.core.locale import get_locale_message
 from app.models.user import ActivityLevel, Gender, UserGoal
@@ -541,9 +543,18 @@ def evaluate_calorie_safety(
         if deficit_msg not in warnings:
             warnings.append(deficit_msg)
 
-    # Evaluate deficit forced by target_date deadline
-    if target_date and target_weight_kg is not None and weight_kg is not None and abs(weight_kg - target_weight_kg) > 0.1:
-        days_to_target = (target_date - date.today()).days
+    # Evaluate deficit forced by target_date deadline only for weight adjustment goals
+    goal_val = _enum_value(goal) if goal else None
+    is_weight_goal = goal_val in {
+        UserGoal.LOSE_WEIGHT.value,
+        UserGoal.GAIN_MUSCLE.value,
+        "lose_weight",
+        "gain_weight",
+        "gain_muscle",
+    }
+    if is_weight_goal and target_date and target_weight_kg is not None and weight_kg is not None and abs(weight_kg - target_weight_kg) > 0.1:
+        today_utc7 = datetime.now(APP_TIMEZONE).date()
+        days_to_target = (target_date - today_utc7).days
         if days_to_target <= 0:
             is_safe = False
             expired_msg = get_locale_message("target_date_expired_warning", locale=locale)

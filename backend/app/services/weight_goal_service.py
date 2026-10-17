@@ -11,6 +11,11 @@ from app.schemas.user import OnboardingRequest, WeightGoalRequest
 from app.services.calorie_calculator import calculate_weight_goal, estimate_activity_level
 
 
+class UnderageWeightLossError(ValueError):
+    """Raised when an underage user attempts to select a calorie-deficit or weight-loss goal."""
+    code: str = "UNDER_18_WEIGHT_LOSS"
+
+
 def calculate_age(dob: date, today: date | None = None) -> int:
     current_date = today or date.today()
     age = current_date.year - dob.year - ((current_date.month, current_date.day) < (dob.month, dob.day))
@@ -80,7 +85,7 @@ async def create_weight_goal_snapshot(
     goal_val = goal.value if hasattr(goal, "value") else str(goal)
     eff_locale = getattr(user, "locale", "en") or "en"
     if age < 18 and goal_val == UserGoal.LOSE_WEIGHT.value:
-        raise ValueError(
+        raise UnderageWeightLossError(
             get_locale_message(
                 "under_18_weight_loss_warning",
                 locale=eff_locale,
