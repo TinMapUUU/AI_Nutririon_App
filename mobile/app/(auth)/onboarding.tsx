@@ -28,6 +28,7 @@ import { ScrollPicker } from "@/components/ui/ScrollPicker";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import { useAuthStore } from "@/stores/authStore";
 import type { Gender, UserGoal, WeightGoalResponse } from "@/types/api";
+import { isUnderageWeightLoss422Error } from "@/lib/underage-goal";
 
 const weeklyRateOptions = [0.25, 0.5, 0.75, 1];
 const MAX_WEEKLY_LOSS = 1.0;
@@ -186,18 +187,7 @@ export default function OnboardingScreen() {
       setResult(nextResult);
       setStep(3);
     } catch (err: unknown) {
-      const errObj = err as { response?: { status?: number; data?: { detail?: string } }; status?: number; message?: string };
-      const isWeightLoss = goal === "lose_weight";
-      const isUnderageWeightLoss = isWeightLoss && age < 18;
-      const detail = typeof errObj?.response?.data?.detail === "string" ? errObj.response.data.detail : "";
-      const is422Underage =
-        (errObj?.response?.status === 422 || errObj?.status === 422) &&
-        isWeightLoss &&
-        (age < 18 ||
-          detail.includes("18") ||
-          detail.includes("thâm hụt") ||
-          detail.includes("deficit"));
-      if (isUnderageWeightLoss || is422Underage) {
+      if (isUnderageWeightLoss422Error(err, age, goal)) {
         Alert.alert(
           t("auth:onboarding.alerts.under18WeightLossTitle"),
           t("auth:onboarding.alerts.under18WeightLossMessage"),

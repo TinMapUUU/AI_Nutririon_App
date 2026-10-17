@@ -114,6 +114,10 @@ BACKEND_MESSAGES: dict[str, dict[str, str]] = {
             "Đây là ước tính tạm thời do hồ sơ chưa đầy đủ. Hãy thiết lập hồ sơ chi tiết (chiều cao, cân nặng, độ tuổi) "
             "để nhận mục tiêu chính xác."
         ),
+        "target_date_expired_warning": (
+            "Cảnh báo: Ngày mục tiêu đã qua hoặc là hôm nay nhưng bạn vẫn còn chênh lệch cân nặng so với mục tiêu. "
+            "Vui lòng cập nhật lại ngày mục tiêu thực tế hơn để đảm bảo lộ trình dinh dưỡng an toàn."
+        ),
         "quick_reply_different": "Đổi món",
         "quick_reply_lower_cal": "Ít calo hơn",
         "quick_reply_higher_prot": "Nhiều protein hơn",
@@ -180,6 +184,10 @@ BACKEND_MESSAGES: dict[str, dict[str, str]] = {
         "provisional_goal_notice": (
             "This is a provisional estimate due to incomplete profile. Please set up your detailed "
             "profile (height, weight, age) for an accurate goal."
+        ),
+        "target_date_expired_warning": (
+            "Warning: The target date has already passed or is today, but there is still a difference between your current and target weight. "
+            "Please update your target date for a realistic and safe nutritional plan."
         ),
         "quick_reply_different": "Different options",
         "quick_reply_lower_cal": "Lower calorie",

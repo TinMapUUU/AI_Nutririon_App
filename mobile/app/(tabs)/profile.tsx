@@ -36,6 +36,7 @@ import { getApiErrorMessage, getEntitlement, getWeightGoalRecommendation, syncRe
 import { openRevenueCatCheckout, type PremiumProductId } from "@/lib/payments";
 import { formatResetDate } from "@/lib/quota";
 import { getSubscriptionPurchaseState } from "@/lib/subscriptionPurchasePolicy";
+import { isUnderageWeightLoss422Error } from "@/lib/underage-goal";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import { useAuthStore } from "@/stores/authStore";
 import { useSubscriptionStore } from "@/stores/subscriptionStore";
@@ -419,20 +420,8 @@ export default function ProfileScreen() {
         },
       );
     } catch (err: unknown) {
-      const errObj = err as { response?: { status?: number; data?: { detail?: string } }; status?: number; message?: string };
       const userAge = backendUser?.age ?? null;
-      const isWeightLoss = goal === "lose_weight";
-      const isUnderageWeightLoss = isWeightLoss && userAge !== null && userAge < 18;
-      const detail = typeof errObj?.response?.data?.detail === "string" ? errObj.response.data.detail : "";
-      const is422Underage =
-        (errObj?.response?.status === 422 || errObj?.status === 422) &&
-        isWeightLoss &&
-        ((userAge !== null && userAge < 18) ||
-          detail.includes("18") ||
-          detail.includes("thâm hụt") ||
-          detail.includes("deficit"));
-
-      if (isUnderageWeightLoss || is422Underage) {
+      if (isUnderageWeightLoss422Error(err, userAge, goal)) {
         Alert.alert(
           t("auth:onboarding.alerts.under18WeightLossTitle"),
           t("auth:onboarding.alerts.under18WeightLossMessage"),

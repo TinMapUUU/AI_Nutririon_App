@@ -542,9 +542,14 @@ def evaluate_calorie_safety(
             warnings.append(deficit_msg)
 
     # Evaluate deficit forced by target_date deadline
-    if target_date and target_weight_kg is not None and weight_kg is not None and weight_kg > target_weight_kg:
+    if target_date and target_weight_kg is not None and weight_kg is not None and abs(weight_kg - target_weight_kg) > 0.1:
         days_to_target = (target_date - date.today()).days
-        if days_to_target > 0:
+        if days_to_target <= 0:
+            is_safe = False
+            expired_msg = get_locale_message("target_date_expired_warning", locale=locale)
+            if expired_msg not in warnings:
+                warnings.append(expired_msg)
+        elif weight_kg > target_weight_kg:
             deadline_deficit = ((weight_kg - target_weight_kg) * KCAL_PER_KG_FAT) / days_to_target
             if deadline_deficit > 1000:
                 is_safe = False

@@ -56,6 +56,7 @@ class ConversationState(BaseModel):
     rejected_recommendation_ids: list[str] = Field(default_factory=list, max_length=12)
     meal_context: MealContext = "unknown"
     last_recommendation_ids: list[str] = Field(default_factory=list, max_length=12)
+    health_warnings_shown: list[str] = Field(default_factory=list, max_length=12)
     updated_at: datetime
 
 

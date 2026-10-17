@@ -1,4 +1,5 @@
 import re
+import unicodedata
 from dataclasses import dataclass
 from typing import Any
 
@@ -131,12 +132,42 @@ COMPOUND_EXCLUSIONS: dict[str, set[str]] = {
     "lac": {"lac quan", "lac duong", "lac hau", "lac de"},
 }
 
-ACCENTED_NEGATIVE_PATTERNS: dict[str, tuple[str, ...]] = {
-    "ca": ("cà", "cà chua", "cà tím", "cà rốt", "cà phê", "cà pháo", "ca cao"),
-    "me": ("mẹ", "mẹ nấu", "mẹ làm", "bố mẹ", "cha mẹ"),
-    "so": ("số", "số lượng", "chữ số", "con số", "sổ tay", "sơ đồ"),
-    "oc": ("óc chó",),
+POLYSEMOUS_RAW_MATCHES: dict[str, set[str]] = {
+    "cua": {"cua"},
+    "tom": {"tôm"},
+    "trung": {"trứng"},
+    "sua": {"sữa"},
+    "lac": {"lạc"},
+    "vung": {"vừng"},
+    "ca": {"cá"},
+    "me": {"mè"},
+    "so": {"sò"},
+    "oc": {"ốc"},
+    "bo": {"bơ"},
+    "muc": {"mực"},
+    "ghe": {"ghẹ"},
+    "hau": {"hàu"},
+    "tep": {"tép"},
 }
+
+
+def extract_aligned_tokens(text: str) -> tuple[list[str], list[str]]:
+    """Extract raw and normalized word tokens in a single aligned pass.
+    Guarantees len(raw_tokens) == len(norm_tokens) and exact 1-to-1 index alignment
+    regardless of punctuation, hyphens, slashes, numbers, or units.
+    """
+    text_nfc = unicodedata.normalize("NFC", text)
+    raw_tokens: list[str] = []
+    norm_tokens: list[str] = []
+    for m in re.finditer(r"[a-zA-Z0-9\u00C0-\u024F\u1EA0-\u1EF9]+", text_nfc):
+        word = m.group()
+        folded = unicodedata.normalize("NFKD", word.casefold().replace("đ", "d"))
+        norm_w = "".join(c for c in folded if not unicodedata.combining(c))
+        norm_w = re.sub(r"[^a-z0-9]+", "", norm_w)
+        if norm_w:
+            raw_tokens.append(word)
+            norm_tokens.append(norm_w)
+    return raw_tokens, norm_tokens
 
 
 def _term_matched_in_text(raw_text: str, norm_text: str, term: str, group_key: str) -> bool:
@@ -145,16 +176,15 @@ def _term_matched_in_text(raw_text: str, norm_text: str, term: str, group_key: s
         return False
 
     term_tokens = norm_term.split()
-    norm_tokens = norm_text.split()
-    if not term_tokens or not norm_tokens:
+    if not term_tokens:
+        return False
+
+    raw_tokens, norm_tokens = extract_aligned_tokens(raw_text)
+    if not norm_tokens:
         return False
 
     n_term = len(term_tokens)
     n_tokens = len(norm_tokens)
-
-    # Extract word tokens from raw text for accent alignment
-    raw_words = re.findall(r"[a-zA-Z0-9\u00C0-\u024F\u1EA0-\u1EF9]+", raw_text)
-    has_raw_align = (len(raw_words) == n_tokens)
 
     exclusions = COMPOUND_EXCLUSIONS.get(norm_term, set())
     valid_matches = 0
@@ -182,25 +212,17 @@ def _term_matched_in_text(raw_text: str, norm_text: str, term: str, group_key: s
             if is_excluded:
                 continue
 
-        # Check accented negative patterns when alignment with raw words is intact
-        if has_raw_align:
-            raw_match_tokens = [w.lower() for w in raw_words[idx : idx + n_term]]
-            if norm_term == "ca":
-                # 'ca' is fish if raw is 'cá' or unaccented 'ca'. Exclude 'cà' (eggplant/tomato), 'cả', etc.
-                if any(w in {"cà", "cả"} for w in raw_match_tokens):
-                    continue
-            elif norm_term == "me":
-                # 'me' is sesame ('mè', 'vừng', or unaccented 'me'). Exclude 'mẹ' (mother), 'mê', etc.
-                if any(w in {"mẹ", "mê"} for w in raw_match_tokens):
-                    continue
-            elif norm_term == "so":
-                # 'so' is shellfish ('sò' or unaccented 'so'). Exclude 'số', 'sổ', 'sơ', etc.
-                if any(w in {"số", "sổ", "sơ"} for w in raw_match_tokens):
-                    continue
-            elif norm_term == "oc" and group_key == "shellfish":
-                if idx + 1 < len(raw_words) and raw_words[idx + 1].lower() == "chó":
-                    continue
+        # Polysemous short words MUST match the exact accented form in raw_tokens
+        if norm_term in POLYSEMOUS_RAW_MATCHES:
+            if group_key == "diet" and norm_term == "bo":
+                allowed_accents = {"bò", "bo"}
+            else:
+                allowed_accents = POLYSEMOUS_RAW_MATCHES[norm_term]
+            raw_word = raw_tokens[idx].casefold()
+            if raw_word not in allowed_accents:
+                continue
 
+        # Specific shellfish oc cho check: oc cho is walnut (tree nut), not shellfish
         if group_key == "shellfish" and norm_term == "oc":
             if idx + 1 < n_tokens and norm_tokens[idx + 1] == "cho":
                 continue
@@ -346,11 +368,24 @@ def _answer_violates_hard_diet(answer: str, core: CoreUserNutritionContext) -> b
     return bool(_detect_diet_conflicts(answer, core))
 
 
+DIABETES_RELEVANT_KEYWORDS = (
+    "duong", "carb", "carbohydrate", "tinh bot", "gi", "chi so duong huyet",
+    "sugar", "glucose", "glycemic", "sweet", "ngot", "banh", "keo", "che", "com",
+)
+
+KIDNEY_RELEVANT_KEYWORDS = (
+    "dam", "protein", "kali", "potassium", "natri", "sodium", "muoi", "salt",
+    "phot pho", "phosphorus", "than", "kidney",
+)
+
+
 def validate_and_normalize_model_response(
     model: CoachModelResponse,
     result: RecommendationResult,
     core: CoreUserNutritionContext,
     intent: CoachIntent,
+    user_message: str = "",
+    calorie_safety_warning: str | None = None,
 ) -> SafetyValidation:
     safe_by_id = {item.id: item for item in result.recommendations}
     safe_by_name = {normalize_text(item.name): item for item in result.recommendations}
@@ -384,41 +419,66 @@ def validate_and_normalize_model_response(
     constraints = build_applied_constraints(core)
     if intent == "meal_recommendation" and not selected:
         selected = result.recommendations[:3]
-    answer = model.answer.strip()
-    if core.today_nutrition.is_stale:
-        notice = get_locale_message("stale_data_notice", core.locale)
-        if normalize_text(notice) not in normalize_text(answer):
-            answer = notice + answer
-    if core.scan_confidence is not None and core.scan_confidence < 0.65:
-        estimate_notice = get_locale_message("low_confidence_scan_notice", core.locale)
-        if "uoc tinh" not in normalize_text(answer) and "estimate" not in normalize_text(answer):
-            answer = estimate_notice + answer
+    body = model.answer.strip()
+    ordered_prefixes: list[str] = []
 
-    # Health conditions warnings: diabetes and kidney disease
-    has_diabetes = any(c.condition == "diabetes" for c in core.health_conditions)
-    has_kidney = any(c.condition in {"kidney_disease", "kidney"} for c in core.health_conditions)
-    if has_diabetes:
-        diabetes_notice = get_locale_message("diabetes_warning", core.locale)
-        if normalize_text(diabetes_notice) not in normalize_text(answer):
-            answer = diabetes_notice + answer
-    if has_kidney:
-        kidney_notice = get_locale_message("kidney_warning", core.locale)
-        if normalize_text(kidney_notice) not in normalize_text(answer):
-            answer = kidney_notice + answer
-
-    # Dietary rule conflicts: warn only, do not block
-    if detected_diet_conflicts:
-        diet_labels = ", ".join(dict.fromkeys(item[1] for item in detected_diet_conflicts))
-        diet_notice = get_locale_message("diet_warning_prefix", core.locale, diet=diet_labels)
-        if normalize_text(diet_notice) not in normalize_text(answer):
-            answer = diet_notice + answer
-
-    # Allergens: warn at the very beginning of the answer
+    # 1. Allergens: ALWAYS first at the very beginning of the response
     if detected_allergens:
         labels = ", ".join(dict.fromkeys(item[1] for item in detected_allergens))
         allergy_notice = get_locale_message("allergy_warning_prefix", core.locale, allergen=labels)
-        if normalize_text(allergy_notice) not in normalize_text(answer):
-            answer = allergy_notice + answer
+        if normalize_text(allergy_notice) not in normalize_text(body):
+            ordered_prefixes.append(allergy_notice)
+
+    # 2. Calorie threshold / underage safety warnings
+    if calorie_safety_warning:
+        cal_notice = calorie_safety_warning if calorie_safety_warning.endswith(("\n\n", "\n")) else (calorie_safety_warning + "\n\n")
+        if normalize_text(cal_notice) not in normalize_text(body):
+            ordered_prefixes.append(cal_notice)
+
+    # 3. Dietary rule conflicts: warn only, do not block
+    if detected_diet_conflicts:
+        diet_labels = ", ".join(dict.fromkeys(item[1] for item in detected_diet_conflicts))
+        diet_notice = get_locale_message("diet_warning_prefix", core.locale, diet=diet_labels)
+        if normalize_text(diet_notice) not in normalize_text(body):
+            ordered_prefixes.append(diet_notice)
+
+    # 4. Medical / Health condition warnings: diabetes and kidney disease
+    # Only inserted when question or answer is relevant, and at most once per conversation
+    combined_norm = normalize_text(f"{user_message} {body}")
+    is_diabetes_relevant = any(k in combined_norm for k in DIABETES_RELEVANT_KEYWORDS)
+    is_kidney_relevant = any(k in combined_norm for k in KIDNEY_RELEVANT_KEYWORDS)
+
+    shown_health = set(getattr(core.conversation_state, "health_warnings_shown", []))
+    has_diabetes = any(c.condition == "diabetes" for c in core.health_conditions)
+    has_kidney = any(c.condition in {"kidney_disease", "kidney"} for c in core.health_conditions)
+
+    if has_diabetes and (is_diabetes_relevant or not user_message) and "diabetes" not in shown_health:
+        diabetes_notice = get_locale_message("diabetes_warning", core.locale)
+        if normalize_text(diabetes_notice) not in normalize_text(body):
+            ordered_prefixes.append(diabetes_notice)
+            if hasattr(core.conversation_state, "health_warnings_shown"):
+                core.conversation_state.health_warnings_shown.append("diabetes")
+
+    if has_kidney and (is_kidney_relevant or not user_message) and "kidney" not in shown_health:
+        kidney_notice = get_locale_message("kidney_warning", core.locale)
+        if normalize_text(kidney_notice) not in normalize_text(body):
+            ordered_prefixes.append(kidney_notice)
+            if hasattr(core.conversation_state, "health_warnings_shown"):
+                core.conversation_state.health_warnings_shown.append("kidney")
+
+    # 5. Stale data notice
+    if core.today_nutrition.is_stale:
+        stale_notice = get_locale_message("stale_data_notice", core.locale)
+        if normalize_text(stale_notice) not in normalize_text(body):
+            ordered_prefixes.append(stale_notice if stale_notice.endswith((" ", "\n")) else (stale_notice + " "))
+
+    # 6. Low scan confidence notice
+    if core.scan_confidence is not None and core.scan_confidence < 0.65:
+        estimate_notice = get_locale_message("low_confidence_scan_notice", core.locale)
+        if "uoc tinh" not in normalize_text(body) and "estimate" not in normalize_text(body):
+            ordered_prefixes.append(estimate_notice if estimate_notice.endswith((" ", "\n")) else (estimate_notice + " "))
+
+    answer = "".join(ordered_prefixes) + body
 
     confidence = model.confidence
     if result.data_confidence == "low" and confidence == "high":

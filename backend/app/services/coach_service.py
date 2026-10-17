@@ -324,7 +324,7 @@ async def _provider_response(
     if model_response is None:
         raise ValueError("Coach provider exhausted its tool loop")
 
-    validation = validate_and_normalize_model_response(model_response, result, core, intent)
+    validation = validate_and_normalize_model_response(model_response, result, core, intent, user_message=message)
     retries = 0
     while not validation.passed and retries < settings.AI_COACH_MAX_SAFETY_RETRIES:
         retries += 1
@@ -340,7 +340,7 @@ async def _provider_response(
         output_tokens += turn.output_tokens or 0
         if turn.response is None:
             break
-        validation = validate_and_normalize_model_response(turn.response, result, core, intent)
+        validation = validate_and_normalize_model_response(turn.response, result, core, intent, user_message=message)
     if validation.passed:
         response = validation.response
         reason_codes: list[str] = []

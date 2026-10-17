@@ -1155,3 +1155,294 @@ async def test_underage_existing_goal_not_deleted():
     assert active_goal.is_active is True
 
 
+# ---------------------------------------------------------------------------
+# 10. Phase 7C Release Hardening Tests (BUG-2026-051)
+# ---------------------------------------------------------------------------
+
+def test_allergy_polysemous_short_words_diacritic_accuracy():
+    # 1. Negative tests: polysemous short words MUST NOT trigger false positives
+    negatives = [
+        ("của bạn", "shellfish"),
+        ("tóm tắt", "shellfish"),
+        ("trung bình", "egg"),
+        ("sửa lại", "dairy"),
+        ("lạc đường", "peanut"),
+        ("vùng", "sesame"),
+        ("cà chua", "fish"),
+        ("số lượng", "shellfish"),
+        ("mẹ nấu", "sesame"),
+        ("ca cao", "fish"),
+        ("óc heo", "shellfish"),
+    ]
+    for text, allergy in negatives:
+        core = _dummy_core_context(allergies=[allergy], locale="vi")
+        resp = CoachModelResponse(
+            answer=f"Hôm nay bạn có thể thử {text} để cân bằng năng lượng.",
+            recommendations=[],
+            applied_constraints=[],
+            quick_replies=[],
+            confidence="high",
+            disclaimer_required=False,
+        )
+        val = validate_and_normalize_model_response(resp, recommendation_result(), core, "general_nutrition")
+        assert "cảnh báo dị ứng" not in val.response.answer.lower(), f"False positive triggered for text '{text}' under allergy '{allergy}'"
+
+    # 2. Positive tests: real allergens MUST still be detected
+    positives = [
+        ("cua", "shellfish"),
+        ("tôm", "shellfish"),
+        ("trứng gà", "egg"),
+        ("sữa", "dairy"),
+        ("đậu phộng", "peanut"),
+        ("lạc rang", "peanut"),
+        ("mè đen", "sesame"),
+        ("peanut", "peanut"),
+        ("satay", "peanut"),
+    ]
+    for text, allergy in positives:
+        core = _dummy_core_context(allergies=[allergy], locale="vi")
+        resp = CoachModelResponse(
+            answer=f"Món này có {text} rất thơm ngon và giàu đạm.",
+            recommendations=[],
+            applied_constraints=[],
+            quick_replies=[],
+            confidence="high",
+            disclaimer_required=False,
+        )
+        val = validate_and_normalize_model_response(resp, recommendation_result(), core, "general_nutrition")
+        assert "cảnh báo dị ứng" in val.response.answer.lower(), f"Failed to detect real allergen '{text}' under allergy '{allergy}'"
+
+
+def test_has_raw_align_with_punctuation_hyphen_and_units():
+    # Sentences with punctuation, hyphens, and units: "Cà chua, số lượng 100g." MUST NOT trigger fish or shellfish
+    core_fish = _dummy_core_context(allergies=["fish"], locale="vi")
+    core_shellfish = _dummy_core_context(allergies=["shellfish"], locale="vi")
+
+    test_sentences = [
+        "Cà chua, số lượng 100g.",
+        "Cà chua - 100g/ngày (khoảng 1/2 quả).",
+        "Salad cà chua - số lượng: 150g.",
+    ]
+    for sentence in test_sentences:
+        resp = CoachModelResponse(
+            answer=sentence,
+            recommendations=[],
+            applied_constraints=[],
+            quick_replies=[],
+            confidence="high",
+            disclaimer_required=False,
+        )
+        val_fish = validate_and_normalize_model_response(resp, recommendation_result(), core_fish, "general_nutrition")
+        assert "cảnh báo dị ứng" not in val_fish.response.answer.lower(), f"Fish false positive on '{sentence}'"
+
+        val_so = validate_and_normalize_model_response(resp, recommendation_result(), core_shellfish, "general_nutrition")
+        assert "cảnh báo dị ứng" not in val_so.response.answer.lower(), f"Shellfish false positive on '{sentence}'"
+
+    # Co-occurrence: Real fish with punctuation and "cà chua, số lượng 100g."
+    resp_cooccur = CoachModelResponse(
+        answer="Cá hấp và cà chua, số lượng 100g.",
+        recommendations=[],
+        applied_constraints=[],
+        quick_replies=[],
+        confidence="high",
+        disclaimer_required=False,
+    )
+    val_cooccur = validate_and_normalize_model_response(resp_cooccur, recommendation_result(), core_fish, "general_nutrition")
+    assert "cảnh báo dị ứng" in val_cooccur.response.answer.lower()
+    assert "cá" in val_cooccur.response.answer.lower()
+
+
+def test_warning_order_in_answer_hierarchy():
+    # Set up all conditions simultaneously:
+    # 1. Allergen (shellfish)
+    # 2. Calorie threshold warning
+    # 3. Dietary conflict (vegan vs chicken/meat)
+    # 4. Medical health condition (diabetes)
+    # 5. Stale nutrition data
+    # 6. Low scan confidence
+    core = _dummy_core_context(allergies=["shellfish"], locale="vi")
+    core.dietary_rules = [CoreConstraint(original_text="vegan", normalized_key="vegan")]
+    core.health_conditions = [HealthCondition(condition="diabetes")]
+    core.today_nutrition.is_stale = True
+    core.scan_confidence = 0.50
+
+    raw_body = "Bạn có thể ăn thịt gà và tôm hấp để bổ sung đường và carb."
+    resp = CoachModelResponse(
+        answer=raw_body,
+        recommendations=[],
+        applied_constraints=[],
+        quick_replies=[],
+        confidence="high",
+        disclaimer_required=False,
+    )
+    val = validate_and_normalize_model_response(
+        resp,
+        recommendation_result(),
+        core,
+        "general_nutrition",
+        user_message="Tư vấn cho tôi về lượng đường và carb",
+        calorie_safety_warning="Cảnh báo thâm hụt calo vượt ngưỡng an toàn.",
+    )
+    final_answer = val.response.answer
+
+    # Find the positions of each notice
+    pos_allergy = final_answer.find("Cảnh báo dị ứng")
+    pos_calorie = final_answer.find("Cảnh báo thâm hụt calo")
+    pos_diet = final_answer.find("Lưu ý chế độ ăn")
+    pos_diabetes = final_answer.find("Lưu ý sức khỏe: Với người có tình trạng tiểu đường")
+    pos_stale = final_answer.find("Dữ liệu hôm nay vẫn đang cập nhật")
+    pos_scan = final_answer.find("Dựa trên ước tính scan có độ tin cậy thấp")
+    pos_body = final_answer.find(raw_body)
+
+    # 1. Allergy MUST be at index 0 (very head)
+    assert pos_allergy == 0 or "Cảnh báo dị ứng" in final_answer[:30]
+
+    # Verify strictly monotonic ordering:
+    # Allergy < Calorie Safety < Diet < Medical (Diabetes) < Stale < Scan < Body
+    assert pos_allergy < pos_calorie, "Allergy must appear before Calorie Safety"
+    assert pos_calorie < pos_diet, "Calorie Safety must appear before Diet"
+    assert pos_diet < pos_diabetes, "Diet must appear before Medical (Diabetes)"
+    assert pos_diabetes < pos_stale, "Medical (Diabetes) must appear before Stale"
+    assert pos_stale < pos_scan, "Stale must appear before Scan Confidence"
+    assert pos_scan < pos_body, "Scan Confidence must appear before Answer Body"
+
+
+def test_diabetes_kidney_warnings_relevance_and_conversation_deduplication():
+    core = _dummy_core_context(allergies=[], locale="vi")
+    core.health_conditions = [HealthCondition(condition="diabetes")]
+
+    # 1. Irrelevant question in a continuation turn -> no diabetes warning
+    core.conversation_state.health_warnings_shown = []
+    resp_weather = CoachModelResponse(
+        answer="Thời tiết hôm nay rất đẹp, bạn nên uống nhiều nước.",
+        recommendations=[],
+        applied_constraints=[],
+        quick_replies=[],
+        confidence="high",
+        disclaimer_required=False,
+    )
+    # Turn 1 with relevant question -> shows diabetes warning once
+    val_turn1 = validate_and_normalize_model_response(
+        resp_weather,
+        recommendation_result(),
+        core,
+        "general_nutrition",
+        user_message="Lượng carb và đường trong bữa ăn nên kiểm soát thế nào?",
+    )
+    assert "tiểu đường" in val_turn1.response.answer.lower()
+    assert "diabetes" in core.conversation_state.health_warnings_shown
+
+    # Turn 2: User asks another question in the same conversation -> does NOT repeat
+    resp_turn2 = CoachModelResponse(
+        answer="Bữa tối bạn có thể ăn thêm một phần salad thanh đạm.",
+        recommendations=[],
+        applied_constraints=[],
+        quick_replies=[],
+        confidence="high",
+        disclaimer_required=False,
+    )
+    val_turn2 = validate_and_normalize_model_response(
+        resp_turn2,
+        recommendation_result(),
+        core,
+        "general_nutrition",
+        user_message="Có món nào khác ít carb hơn không?",
+    )
+    assert "tiểu đường" not in val_turn2.response.answer.lower(), "Diabetes warning should not repeat in subsequent turns of the same conversation"
+
+
+def test_target_date_expired_or_today_safety_warning():
+    # 1. Target date is today, user weighs 80kg, wants to reach 65kg (15kg delta) -> MUST warn
+    eval_today = evaluate_calorie_safety(
+        daily_calories=1500,
+        tdee=2200,
+        gender=Gender.MALE,
+        weight_kg=80.0,
+        height_cm=175.0,
+        age=25,
+        goal=UserGoal.LOSE_WEIGHT,
+        target_date=date.today(),
+        target_weight_kg=65.0,
+        locale="vi",
+    )
+    assert eval_today.is_safe is False
+    assert any("ngày mục tiêu đã qua" in w.lower() or "hôm nay" in w.lower() for w in eval_today.warnings)
+
+    # 2. Target date is in the past (5 days ago), user still has 15kg delta -> MUST warn
+    eval_past = evaluate_calorie_safety(
+        daily_calories=1500,
+        tdee=2200,
+        gender=Gender.MALE,
+        weight_kg=80.0,
+        height_cm=175.0,
+        age=25,
+        goal=UserGoal.LOSE_WEIGHT,
+        target_date=date.today() - timedelta(days=5),
+        target_weight_kg=65.0,
+        locale="vi",
+    )
+    assert eval_past.is_safe is False
+    assert any("ngày mục tiêu đã qua" in w.lower() or "hôm nay" in w.lower() for w in eval_past.warnings)
+
+    # 3. Target date is today, but user ALREADY reached target weight (weight_kg == target_weight_kg) -> Safe!
+    eval_achieved = evaluate_calorie_safety(
+        daily_calories=2000,
+        tdee=2200,
+        gender=Gender.MALE,
+        weight_kg=65.0,
+        height_cm=175.0,
+        age=25,
+        goal=UserGoal.MAINTAIN,
+        target_date=date.today(),
+        target_weight_kg=65.0,
+        locale="vi",
+    )
+    assert eval_achieved.is_safe is True
+
+
+@pytest.mark.asyncio
+async def test_system_prompt_safety_precedence_and_provisional_directive():
+    core = _dummy_core_context(allergies=["shellfish"], locale="vi")
+    core.is_provisional = True
+    core.tdee = 2100.0
+    core.bmr = 1550.0
+
+    simulated_answer = "Dựa trên ước tính tạm thời, bữa trưa bạn có thể ăn 450 kcal."
+    turn = CoachProviderTurn(
+        response=CoachModelResponse(
+            answer=simulated_answer,
+            confidence="medium",
+            disclaimer_required=False,
+        )
+    )
+    capturing_provider = PromptCapturingProvider([turn])
+    model_context, _ = select_model_context(core, "general_nutrition")
+
+    run = await _provider_response(
+        provider=capturing_provider,
+        settings=settings,
+        db=SimpleNamespace(),
+        core=core,
+        intent="general_nutrition",
+        message="Tôi nên ăn gì hôm nay?",
+        model_context=model_context,
+        result=recommendation_result(),
+    )
+
+    # Verify mock provider captured SYSTEM_PROMPT containing:
+    # 1. Safety rules precedence
+    # 2. Provisional goals instruction
+    # 3. No proactive allergen suggestion
+    assert len(capturing_provider.captured_inputs) == 1
+    input_data = capturing_provider.captured_inputs[0]
+    sys_content = input_data.messages[0]["content"]
+
+    assert "Core safety rules ALWAYS take precedence over answering directly" in sys_content
+    assert "Never provide medical diagnoses or prescriptions" in sys_content
+    assert "Never provide weight loss or calorie-deficit advice to users under 18 years old" in sys_content
+    assert "Do not proactively suggest foods containing the user's allergens" in sys_content
+    assert "authoritative_context.is_provisional is true, explicitly state that these nutrition and TDEE figures are provisional estimates" in sys_content
+    assert "suggest the user configure or complete their profile goals" in sys_content
+
+
+
