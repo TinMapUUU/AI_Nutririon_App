@@ -53,7 +53,7 @@ Verification: Docker Compose PostgreSQL + isolated real Redis đạt `136 passed
 - `/auth/sync` now requires live remote Supabase verification so a stale JWT cannot recreate a deleted user mirror.
 - `backend/app/main.py` serves the existing deletion form as HTML for `GET/HEAD /delete-account` and `/delete-account.html`; `pathlib.Path` resolves the packaged `app/static/delete-account.html` independently of the process working directory.
 - CORS source/default includes `https://nutritionhealth.id.vn`; Render's environment value must still be updated and redeployed.
-- Repository migration head is `017`, directly after `016`. Production migration was not run.
+- Repository migration head is `019`, directly after `018` and `017`. Production migration was not run.
 
 ## Render backend compatibility · 2026-08-25
 
@@ -177,7 +177,7 @@ Verification: Docker Compose PostgreSQL + isolated real Redis đạt `136 passed
 - Full code-confirmed backend/mobile env-name inventory and run commands are owned by [Project Overview](../01_PROJECT/OVERVIEW.md).
 - `backend/app/core/config.py` hiện có `SUPABASE_JWT_SECRET`, `SUPABASE_SERVICE_KEY`, `REVENUECAT_API_KEY`, `REVENUECAT_WEBHOOK_SECRET` và các RevenueCat product alias settings. Không còn `AI_SCAN_FREE_LIMIT_ENABLED` hoặc `AI_SCAN_DAILY_FREE_LIMIT`.
 - `LOCAL_MODEL_CONFIDENCE_THRESHOLD` và `AI_SCAN_OPENAI_FALLBACK_ENABLED` chỉ điều khiển đường local/GPT; quota enforcement do `quota_manifest.py`/`usage_service.py`.
-- Không ghi secret/token/key value vào wiki. Repository migration head là `017`; migration mới chỉ chạy local, còn production configuration/schema vẫn `UNKNOWN`.
+- Không ghi secret/token/key value vào wiki. Repository migration head là `019`; migration mới chỉ chạy local, còn production configuration/schema vẫn `UNKNOWN`.
 
 ## Jobs/workers
 

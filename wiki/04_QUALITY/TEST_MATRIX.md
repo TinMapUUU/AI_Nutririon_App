@@ -746,6 +746,6 @@ Chi tiết, feature matrix và exact commands boundary: [Closed Testing audit](.
 | Backend full suite | `docker compose exec -T -e TEST_REDIS_URL=redis://redis:6379/15 backend pytest -q` | PostgreSQL 16 + Redis 7 test DB | `AUTOMATED_TESTED` | `139 passed, 2 skipped, 45 warnings` | Không chạy production Redis |
 | Mobile auth/network | `npm.cmd run typecheck`; `npm.cmd run test:v1` | Local Node/TypeScript | `AUTOMATED_TESTED` | `38/38`; typecheck PASS | Provider/email/device UAT pending |
 | Mobile contracts | `i18n:check`, `theme:check`, `ui:check`, `subscription:check`, `quota:check` | Local Node | `AUTOMATED_TESTED` | Tất cả PASS | Không thay thế signed AAB |
-| Migration chain | `alembic current`; `alembic heads` | Local Compose PostgreSQL | `RUNTIME_VERIFIED` | `017 (head)` cho current và heads | Production revision `UNKNOWN`; không migrate production |
+| Migration chain | `alembic current`; `alembic heads` | Local Compose PostgreSQL | `RUNTIME_VERIFIED` | `019 (head)` cho current và heads | Production revision `UNKNOWN`; không migrate production |
 | Public deletion route | HEAD `/delete-account`, `/delete-account.html`; OPTIONS exact CORS | Local backend | `RUNTIME_VERIFIED` | `200 text/html`; CORS allow-origin exact | Production POST/CORS chưa gửi |
 | Production probes | 3 direct/custom health attempts; 3 GET attempts mỗi deletion URL | Public HTTPS, read-only | `RUNTIME_VERIFIED` | Health direct/custom timeout; deletion URLs `200 text/html`, no loop | Stale deployed privacy link; edge/cold-start cần owner verify |

@@ -1,5 +1,12 @@
 # Changelog
 
+> 2026-10-18 · Status: VERIFIED · Scope: Backup DB, thực thi Alembic migration 018 và 019 lên local compose DB (head 019), xác minh NOTICE backfill has_password, push backup nhánh feature/mupy-release-hardening lên remote GitHub · Source: runtime execution, DB backup artifacts, Alembic upgrade
+- 2026-10-18 — Backup DB & Áp dụng Migration 018–019:
+  1. Git Backup: Đã push toàn bộ commit của nhánh `feature/mupy-release-hardening` lên remote GitHub (`origin/feature/mupy-release-hardening`), bảo lưu nguyên trạng không merge vào `master`.
+  2. Backup Database: Xuất bản sao lưu đầy đủ cơ sở dữ liệu `ai_nutrition` trước khi chạy migration thành `backups/backup_ai_nutrition_017_20261018_023038.dump` (4.1 MB) và `backups/backup_ai_nutrition_017_20261018_023038.sql` (5.4 MB); cập nhật `.gitignore` bỏ qua thư mục `backups/` và file dump.
+  3. Áp dụng Migration 018: Bổ sung 3 cột `has_password`, `password_prompt_count`, `password_prompt_last_at` vào bảng `user_profiles`. Khối DO block ghi nhận dòng NOTICE: `NOTICE: Migration 018: auth.users table does not exist in schema auth, skipping backfill` do bảng `auth.users` của Supabase Auth nằm trên Supabase Cloud chứ không nằm trong database ứng dụng độc lập; 0 dòng được backfill trực tiếp từ migration.
+  4. Áp dụng Migration 019: Bổ sung cột `ad_free_scans_used` vào bảng `user_profiles`. Alembic current đạt `019 (head)` khớp 100% với `alembic heads`.
+
 > 2026-10-18 · Status: FIXED · Scope: BUG-2026-054 Phase 9 Release Hardening & EAS Build Environment Verification: Cấu hình chuẩn hóa env cho preview (AdMob test IDs, Google Sign-in native, In-app update check) và production (ADS_ENABLED=false, cách ly test IDs, Web Client ID); script kiểm tra tĩnh check-eas-env.mjs và test tự động eas-env.test.mjs; audit versionCode/versionName, AndroidManifest.xml (AD_ID, APPLICATION_ID, portrait, deep link), Runbook DB migration 018-019, AdMob test device setup, checklist Google Play và rà quét bí mật không rò rỉ · Source: Phase 9 pre-build release hardening; automated test suites, typecheck, contract checks
 - 2026-10-18 — Release Hardening Phase 9 & EAS Build Environment Verification (`BUG-2026-054`):
   1. Cấu hình eas.json Profile Preview & Production: Bổ sung `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_SIGNIN_MODE="native"`, `EXPO_PUBLIC_ENABLE_IN_APP_UPDATE_CHECK="true"` cho cả 2 profile; preview bật `EXPO_PUBLIC_ADS_ENABLED="true"` kèm test banner/interstitial IDs; production khóa cứng `EXPO_PUBLIC_ADS_ENABLED="false"` và cách ly hoàn toàn test ad IDs.
