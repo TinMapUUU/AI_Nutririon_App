@@ -1,5 +1,16 @@
 # Test matrix
 
+> 2026-10-18 · Status: FIXED · Scope: BUG-2026-054 Phase 9 Release Hardening & EAS Build Environment Verification: Cấu hình chuẩn hóa env cho preview (AdMob test IDs, Google Sign-in native, In-app update check) và production (ADS_ENABLED=false, cách ly test IDs, Web Client ID); script kiểm tra tĩnh check-eas-env.mjs và test tự động eas-env.test.mjs; audit versionCode/versionName, AndroidManifest.xml (AD_ID, APPLICATION_ID, portrait, deep link), Runbook DB migration 018-019, AdMob test device setup, checklist Google Play và rà quét bí mật không rò rỉ · Source: Phase 9 pre-build release hardening; automated test suites, typecheck, contract checks
+
+## Release Hardening Phase 9 Acceptance (BUG-2026-054) · 2026-10-18
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| EAS Preview Environment Configuration | Profile preview chứa đầy đủ `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_SIGNIN_MODE="native"`, `EXPO_PUBLIC_ADS_ENABLED="true"`, `EXPO_PUBLIC_ADMOB_BANNER_ID`, `EXPO_PUBLIC_ADMOB_INTERSTITIAL_ID`, `EXPO_PUBLIC_ENABLE_IN_APP_UPDATE_CHECK="true"` | `mobile/eas.json`, `mobile/tests/eas-env.test.mjs`, `mobile/scripts/check-eas-env.mjs` | `AUTOMATED_TESTED`: PASS |
+| EAS Production Environment Protection | Profile production chứa đầy đủ biến bắt buộc, `EXPO_PUBLIC_ADS_ENABLED="false"`, tuyệt đối không chứa AdMob test IDs (`ca-app-pub-3940256099942544`) | `mobile/eas.json`, `mobile/tests/eas-env.test.mjs`, `mobile/scripts/check-eas-env.mjs` | `AUTOMATED_TESTED`: PASS |
+| Static EAS Environment Gate | `npm run eas:check` xác thực tính hợp lệ của `eas.json`, ngăn chặn thiếu biến hoặc lẫn lộn test IDs | `mobile/scripts/check-eas-env.mjs`, `mobile/package.json` | `AUTOMATED_TESTED`: PASS |
+| Secret Leakage Static Audit | Không có private key, client_secret hay service_role key trong git working tree | `git grep`, automated audit | `AUTOMATED_TESTED`: PASS |
+
 > 2026-10-17 · Status: FIXED · Scope: BUG-2026-053 Mobile Underage Error Guard & Google Mobile Ads App Config: Khắc phục lỗi isUnderageWeightLoss422Error trả về true cho mã lỗi HTTP non-422 (500, 401) khi user < 18 tuổi; bổ sung cấu hình gốc react-native-google-mobile-ads trong app.json cho Android Gradle plugin; mở rộng test suite bảo vệ hành vi lỗi 500/401 · Source: Phase 8 acceptance audit; automated test suites, typecheck, contract checks
 
 ## Mobile Underage Error Guard & Ads Config (BUG-2026-053) · 2026-10-17

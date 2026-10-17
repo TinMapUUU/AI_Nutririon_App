@@ -1,5 +1,14 @@
 # Changelog
 
+> 2026-10-18 · Status: FIXED · Scope: BUG-2026-054 Phase 9 Release Hardening & EAS Build Environment Verification: Cấu hình chuẩn hóa env cho preview (AdMob test IDs, Google Sign-in native, In-app update check) và production (ADS_ENABLED=false, cách ly test IDs, Web Client ID); script kiểm tra tĩnh check-eas-env.mjs và test tự động eas-env.test.mjs; audit versionCode/versionName, AndroidManifest.xml (AD_ID, APPLICATION_ID, portrait, deep link), Runbook DB migration 018-019, AdMob test device setup, checklist Google Play và rà quét bí mật không rò rỉ · Source: Phase 9 pre-build release hardening; automated test suites, typecheck, contract checks
+- 2026-10-18 — Release Hardening Phase 9 & EAS Build Environment Verification (`BUG-2026-054`):
+  1. Cấu hình eas.json Profile Preview & Production: Bổ sung `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_SIGNIN_MODE="native"`, `EXPO_PUBLIC_ENABLE_IN_APP_UPDATE_CHECK="true"` cho cả 2 profile; preview bật `EXPO_PUBLIC_ADS_ENABLED="true"` kèm test banner/interstitial IDs; production khóa cứng `EXPO_PUBLIC_ADS_ENABLED="false"` và cách ly hoàn toàn test ad IDs.
+  2. Công cụ kiểm tra tĩnh EAS Environment: Bổ sung `scripts/check-eas-env.mjs` và lệnh `npm run eas:check` cùng bộ kiểm thử tự động `tests/eas-env.test.mjs` đưa vào gate `test:v1`.
+  3. Khóa và Đánh giá Version Code / Version Name: Xác nhận `versionCode=2` trong build.gradle và app.json mang tính cục bộ (do eas.json dùng `appVersionSource="remote"` `autoIncrement=true`); lập đề xuất `versionCode=31` / `versionName="1.0.1"` cho bản phát hành Google Play tiếp theo.
+  4. Xác nhận AndroidManifest.xml: Kiểm chứng APPLICATION_ID test của Google, quyền AD_ID, deep link `ainutrition` và portrait.
+  5. Runbook Triển khai Backend/DB: Soạn thảo chi tiết các bước backup DB, áp dụng Alembic migration 018, 019 trên staging, câu SQL kiểm tra sau migration, thứ tự deploy và rollback.
+  6. Rà soát Bảo mật & Không Rò rỉ Bí mật: Quét toàn bộ repo xác nhận không commit service_role key, client_secret, private key hay file .env thực tế.
+
 > 2026-10-17 · Status: FIXED · Scope: BUG-2026-053 Mobile Underage Error Guard & Google Mobile Ads App Config: Khắc phục lỗi isUnderageWeightLoss422Error trả về true cho mã lỗi HTTP non-422 (500, 401) khi user < 18 tuổi; bổ sung cấu hình gốc react-native-google-mobile-ads trong app.json cho Android Gradle plugin; mở rộng test suite bảo vệ hành vi lỗi 500/401 · Source: Phase 8 acceptance audit; automated test suites, typecheck, contract checks
 - 2026-10-17 — Mobile Underage Error Guard & Google Mobile Ads App Config (`BUG-2026-053`):
   1. Phòng vệ Lỗi Non-422 cho Vị thành niên: Cập nhật `isUnderageWeightLoss422Error` để kiểm tra `status !== undefined && status !== 422` và trả về `false` ngay lập tức, khắc phục nguy cơ hiển thị nhầm hộp thoại vị thành niên khi người dùng dưới 18 tuổi gặp lỗi máy chủ nội bộ (HTTP 500) hoặc lỗi hết hạn phiên (HTTP 401).

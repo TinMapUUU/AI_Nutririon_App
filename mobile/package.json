@@ -20,7 +20,8 @@
     "api:check:public": "node scripts/check-api-connectivity.js --public",
     "subscription:check": "node scripts/check-subscription-contract.mjs",
     "quota:check": "node scripts/check-quota-sync.js",
-    "quota:generate": "python ../backend/scripts/export_quota_manifest.py"
+    "quota:generate": "python ../backend/scripts/export_quota_manifest.py",
+    "eas:check": "node scripts/check-eas-env.mjs"
   },
   "dependencies": {
     "@expo/metro-runtime": "~6.1.2",

@@ -20,12 +20,20 @@
         "EXPO_PUBLIC_SUPABASE_URL": "https://oxqmvrwgtkclbmevuzob.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_zMbEn_3PNcm5VbipVWohQg_QzoheDk6",
 
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "408379263875-m0254h1ml7ttb93gbqe8vpms62obeqdi.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_SIGNIN_MODE": "native",
+
         "EXPO_PUBLIC_REVENUECAT_MONTHLY_PRODUCT_ALIASES": "mupy_premium:monthly",
         "EXPO_PUBLIC_REVENUECAT_ANNUAL_PRODUCT_ALIASES": "mupy_premium:annual",
         "EXPO_PUBLIC_REVENUECAT_LIFETIME_PRODUCT_ALIASES": "mupy_premium_lifetime",
 
         "EXPO_PUBLIC_TERMS_OF_USE_URL": "https://tinmapuuu.github.io/ai-nutrition-legal/terms-of-use.html",
-        "EXPO_PUBLIC_PRIVACY_POLICY_URL": "https://tinmapuuu.github.io/ai-nutrition-legal/privacy-policy.html"
+        "EXPO_PUBLIC_PRIVACY_POLICY_URL": "https://tinmapuuu.github.io/ai-nutrition-legal/privacy-policy.html",
+
+        "EXPO_PUBLIC_ADS_ENABLED": "true",
+        "EXPO_PUBLIC_ADMOB_BANNER_ID": "ca-app-pub-3940256099942544/9214589741",
+        "EXPO_PUBLIC_ADMOB_INTERSTITIAL_ID": "ca-app-pub-3940256099942544/1033173712",
+        "EXPO_PUBLIC_ENABLE_IN_APP_UPDATE_CHECK": "true"
       }
     },
 
@@ -37,12 +45,18 @@
         "EXPO_PUBLIC_SUPABASE_URL": "https://oxqmvrwgtkclbmevuzob.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_zMbEn_3PNcm5VbipVWohQg_QzoheDk6",
 
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "408379263875-m0254h1ml7ttb93gbqe8vpms62obeqdi.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_SIGNIN_MODE": "native",
+
         "EXPO_PUBLIC_REVENUECAT_MONTHLY_PRODUCT_ALIASES": "mupy_premium:monthly",
         "EXPO_PUBLIC_REVENUECAT_ANNUAL_PRODUCT_ALIASES": "mupy_premium:annual",
         "EXPO_PUBLIC_REVENUECAT_LIFETIME_PRODUCT_ALIASES": "mupy_premium_lifetime",
 
         "EXPO_PUBLIC_TERMS_OF_USE_URL": "https://tinmapuuu.github.io/ai-nutrition-legal/terms-of-use.html",
-        "EXPO_PUBLIC_PRIVACY_POLICY_URL": "https://tinmapuuu.github.io/ai-nutrition-legal/privacy-policy.html"
+        "EXPO_PUBLIC_PRIVACY_POLICY_URL": "https://tinmapuuu.github.io/ai-nutrition-legal/privacy-policy.html",
+
+        "EXPO_PUBLIC_ADS_ENABLED": "false",
+        "EXPO_PUBLIC_ENABLE_IN_APP_UPDATE_CHECK": "true"
       }
     }
   }
