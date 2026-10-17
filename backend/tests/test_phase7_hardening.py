@@ -1173,6 +1173,12 @@ def test_allergy_polysemous_short_words_diacritic_accuracy():
         ("mẹ nấu", "sesame"),
         ("ca cao", "fish"),
         ("óc heo", "shellfish"),
+        ("Chào bạn", "soy"),
+        ("tôi tưởng", "soy"),
+        ("kèm theo", "dairy"),
+        ("chất lượng kém", "dairy"),
+        ("Salad quả bơ", "dairy"),
+        ("Bơ đậu phộng", "dairy"),
     ]
     for text, allergy in negatives:
         core = _dummy_core_context(allergies=[allergy], locale="vi")
@@ -1443,6 +1449,111 @@ async def test_system_prompt_safety_precedence_and_provisional_directive():
     assert "Do not proactively suggest foods containing the user's allergens" in sys_content
     assert "authoritative_context.is_provisional is true, explicitly state that these nutrition and TDEE figures are provisional estimates" in sys_content
     assert "suggest the user configure or complete their profile goals" in sys_content
+
+
+def test_diet_conflict_diacritic_and_compound_accuracy():
+    # 1. Negatives: False positives must NOT be triggered
+    core_pork = _dummy_core_context(allergies=[], locale="vi")
+    core_pork.dietary_rules = [CoreConstraint(original_text="exclude:pork", normalized_key="exclude:pork")]
+    resp_pork_neg = CoachModelResponse(
+        answer="Rau héo không nên dùng để nấu ăn.",
+        recommendations=[],
+        applied_constraints=[],
+        quick_replies=[],
+        confidence="high",
+        disclaimer_required=False,
+    )
+    val_pork_neg = validate_and_normalize_model_response(resp_pork_neg, recommendation_result(), core_pork, "general_nutrition")
+    assert "chế độ ăn" not in val_pork_neg.response.answer.lower()
+
+    core_vegan = _dummy_core_context(allergies=[], locale="vi")
+    core_vegan.dietary_rules = [CoreConstraint(original_text="vegan", normalized_key="vegan")]
+    resp_vegan_neg = CoachModelResponse(
+        answer="Gần nhà ga có quán nước rất mát.",
+        recommendations=[],
+        applied_constraints=[],
+        quick_replies=[],
+        confidence="high",
+        disclaimer_required=False,
+    )
+    val_vegan_neg = validate_and_normalize_model_response(resp_vegan_neg, recommendation_result(), core_vegan, "general_nutrition")
+    assert "chế độ ăn" not in val_vegan_neg.response.answer.lower()
+
+    core_veg = _dummy_core_context(allergies=[], locale="vi")
+    core_veg.dietary_rules = [CoreConstraint(original_text="vegetarian", normalized_key="vegetarian")]
+    resp_veg_neg = CoachModelResponse(
+        answer="Bạn có thể ăn quả bơ để bổ sung chất béo tốt.",
+        recommendations=[],
+        applied_constraints=[],
+        quick_replies=[],
+        confidence="high",
+        disclaimer_required=False,
+    )
+    val_veg_neg = validate_and_normalize_model_response(resp_veg_neg, recommendation_result(), core_veg, "general_nutrition")
+    assert "chế độ ăn" not in val_veg_neg.response.answer.lower()
+
+    # 2. Positives: Real diet conflicts MUST be detected
+    resp_pork_pos = CoachModelResponse(
+        answer="Món thịt heo kho này rất ngon.",
+        recommendations=[],
+        applied_constraints=[],
+        quick_replies=[],
+        confidence="high",
+        disclaimer_required=False,
+    )
+    val_pork_pos = validate_and_normalize_model_response(resp_pork_pos, recommendation_result(), core_pork, "general_nutrition")
+    assert "chế độ ăn" in val_pork_pos.response.answer.lower()
+
+    resp_vegan_pos = CoachModelResponse(
+        answer="Bữa trưa có phở gà thanh đạm.",
+        recommendations=[],
+        applied_constraints=[],
+        quick_replies=[],
+        confidence="high",
+        disclaimer_required=False,
+    )
+    val_vegan_pos = validate_and_normalize_model_response(resp_vegan_pos, recommendation_result(), core_vegan, "general_nutrition")
+    assert "chế độ ăn" in val_vegan_pos.response.answer.lower()
+
+
+@pytest.mark.asyncio
+async def test_coach_flow_calorie_safety_and_allergen_priority():
+    # 1. Flow test: Calorie safety warning flows through provider response into answer
+    core = _dummy_core_context(allergies=["shellfish"], locale="vi")
+    core.today_nutrition.is_stale = False
+    turn = CoachProviderTurn(
+        response=CoachModelResponse(
+            answer="Bữa trưa hôm nay có thể ăn tôm hấp và cơm gạo lứt.",
+            confidence="high",
+            disclaimer_required=False,
+        )
+    )
+    provider = PromptCapturingProvider([turn])
+    model_context, _ = select_model_context(core, "general_nutrition")
+
+    cal_warn = "Cảnh báo: Ngày mục tiêu đã qua nhưng bạn vẫn còn chênh lệch cân nặng."
+    run = await _provider_response(
+        provider=provider,
+        settings=settings,
+        db=SimpleNamespace(),
+        core=core,
+        intent="general_nutrition",
+        message="Gợi ý món ăn",
+        model_context=model_context,
+        result=recommendation_result(),
+        calorie_safety_warning=cal_warn,
+    )
+
+    final_ans = run.response.answer
+    pos_allergy = final_ans.find("Cảnh báo dị ứng")
+    pos_calorie = final_ans.find("Cảnh báo: Ngày mục tiêu")
+    pos_body = final_ans.find("Bữa trưa hôm nay")
+
+    # Order must be strictly: Allergen (1st) < Calorie Safety (2nd) < Body
+    assert pos_allergy == 0 or "Cảnh báo dị ứng" in final_ans[:30]
+    assert pos_allergy < pos_calorie
+    assert pos_calorie < pos_body
+
 
 
 

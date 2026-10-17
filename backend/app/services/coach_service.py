@@ -28,6 +28,7 @@ from app.services.coach_context_service import (
 )
 from app.services.coach_provider import AIProvider, CoachProviderInput, initial_provider_messages
 from app.services.coach_safety_service import (
+    _detect_unqualified_allergens,
     build_applied_constraints,
     build_safe_fallback,
     check_specialist_referral,
@@ -103,6 +104,23 @@ async def build_legacy_coach_response(
         locale=eff_locale,
     )
     specialist_msg = check_specialist_referral(body.message, core)
+    calorie_safety_warning: str | None = None
+    if core.goal and core.goal.calories and core.tdee:
+        calorie_eval = evaluate_calorie_safety(
+            daily_calories=int(round(core.goal.calories)),
+            tdee=core.tdee,
+            gender=core.gender,
+            weight_kg=core.current_weight_kg,
+            height_cm=getattr(getattr(user, "profile", None), "height_cm", None),
+            age=core.age,
+            goal=core.goal.goal,
+            target_date=core.target_date,
+            target_weight_kg=core.target_weight_kg,
+            locale=core.locale,
+        )
+        if not calorie_eval.is_safe and calorie_eval.warnings:
+            calorie_safety_warning = " ".join(calorie_eval.warnings)
+
     session, offer_profile_save = update_session_from_message(body.message, body.session)
     result = await recommend_next_meal(
         db,
@@ -112,6 +130,11 @@ async def build_legacy_coach_response(
         meal_context_override=session.meal_context,
     )
     if specialist_msg:
+        detected_allergens = _detect_unqualified_allergens(body.message, core)
+        if detected_allergens:
+            labels = ", ".join(dict.fromkeys(item[1] for item in detected_allergens))
+            allergy_notice = get_locale_message("allergy_warning_prefix", core.locale, allergen=labels)
+            specialist_msg = allergy_notice + specialist_msg
         return CoachChatResponse(
             answer=specialist_msg,
             result=result,
@@ -139,6 +162,10 @@ async def build_legacy_coach_response(
             remaining_calories=core.remaining_calories if core.remaining_calories is not None else 2000.0,
         )
     )
+    if calorie_safety_warning:
+        cal_notice = calorie_safety_warning if calorie_safety_warning.endswith(("\n\n", "\n")) else (calorie_safety_warning + "\n\n")
+        if normalize_text(cal_notice) not in normalize_text(answer):
+            answer = cal_notice + answer
     constraints = [
         CoachAppliedConstraint(type="allergy", label=value)
         for value in result.applied_personalization.allergies
@@ -278,6 +305,7 @@ async def _provider_response(
     message: str,
     model_context: dict,
     result,
+    calorie_safety_warning: str | None = None,
 ) -> ProviderRun:
     safe_recommendations = [
         {
@@ -324,7 +352,14 @@ async def _provider_response(
     if model_response is None:
         raise ValueError("Coach provider exhausted its tool loop")
 
-    validation = validate_and_normalize_model_response(model_response, result, core, intent, user_message=message)
+    validation = validate_and_normalize_model_response(
+        model_response,
+        result,
+        core,
+        intent,
+        user_message=message,
+        calorie_safety_warning=calorie_safety_warning,
+    )
     retries = 0
     while not validation.passed and retries < settings.AI_COACH_MAX_SAFETY_RETRIES:
         retries += 1
@@ -340,7 +375,14 @@ async def _provider_response(
         output_tokens += turn.output_tokens or 0
         if turn.response is None:
             break
-        validation = validate_and_normalize_model_response(turn.response, result, core, intent, user_message=message)
+        validation = validate_and_normalize_model_response(
+            turn.response,
+            result,
+            core,
+            intent,
+            user_message=message,
+            calorie_safety_warning=calorie_safety_warning,
+        )
     if validation.passed:
         response = validation.response
         reason_codes: list[str] = []
@@ -368,6 +410,7 @@ async def _provider_response(
             result=result,
             core=core,
             safety_failure=True,
+            calorie_safety_warning=calorie_safety_warning,
         ),
         safety_result="fallback",
         reason_codes=validation.violations or ["INVALID_PROVIDER_TURN"],
@@ -417,7 +460,8 @@ async def run_coach_v2(
         )
 
         specialist_msg = check_specialist_referral(body.message, core)
-        if not specialist_msg and core.goal and core.goal.calories and core.tdee:
+        calorie_safety_warning: str | None = None
+        if core.goal and core.goal.calories and core.tdee:
             calorie_eval = evaluate_calorie_safety(
                 daily_calories=int(round(core.goal.calories)),
                 tdee=core.tdee,
@@ -431,9 +475,14 @@ async def run_coach_v2(
                 locale=core.locale,
             )
             if not calorie_eval.is_safe and calorie_eval.warnings:
-                specialist_msg = " ".join(calorie_eval.warnings)
+                calorie_safety_warning = " ".join(calorie_eval.warnings)
 
         if specialist_msg:
+            detected_allergens = _detect_unqualified_allergens(body.message, core)
+            if detected_allergens:
+                labels = ", ".join(dict.fromkeys(item[1] for item in detected_allergens))
+                allergy_notice = get_locale_message("allergy_warning_prefix", core.locale, allergen=labels)
+                specialist_msg = allergy_notice + specialist_msg
             referral_response = CoachModelResponse(
                 answer=specialist_msg,
                 recommendations=[],
@@ -454,7 +503,12 @@ async def run_coach_v2(
             )
         elif intent in {"allergy_query", "profile_query"}:
             provider_run = ProviderRun(
-                response=build_safe_fallback(intent=intent, result=result, core=core),
+                response=build_safe_fallback(
+                    intent=intent,
+                    result=result,
+                    core=core,
+                    calorie_safety_warning=calorie_safety_warning,
+                ),
                 safety_result="deterministic",
                 reason_codes=["AUTHORITATIVE_DIRECT_ANSWER"],
                 safety_retry_count=0,
@@ -476,6 +530,7 @@ async def run_coach_v2(
                     result=result,
                     core=core,
                     technical_failure=True,
+                    calorie_safety_warning=calorie_safety_warning,
                 ),
                 safety_result="technical_fallback",
                 reason_codes=["PROVIDER_UNAVAILABLE"],
@@ -497,6 +552,7 @@ async def run_coach_v2(
                         message=body.message,
                         model_context=model_context,
                         result=result,
+                        calorie_safety_warning=calorie_safety_warning,
                     ),
                     timeout=max(1.0, settings.AI_COACH_TOTAL_TIMEOUT_MS / 1000),
                 )
@@ -508,6 +564,7 @@ async def run_coach_v2(
                         result=result,
                         core=core,
                         technical_failure=True,
+                        calorie_safety_warning=calorie_safety_warning,
                     ),
                     safety_result="technical_fallback",
                     reason_codes=["PROVIDER_TECHNICAL_FAILURE"],

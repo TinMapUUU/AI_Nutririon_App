@@ -125,11 +125,27 @@ class SafetyValidation:
 
 
 COMPOUND_EXCLUSIONS: dict[str, set[str]] = {
-    "ca": {"ca chua", "ca tim", "ca rot", "ca phao", "ca phe", "ca vat", "ca koi", "ca cao", "ca phe sua"},
-    "so": {"so luong", "so tay", "so sanh", "so so", "con so", "chu so", "so phan", "so do", "so voi", "so huu", "so dien thoai", "so thu tu"},
-    "me": {"me nau", "me lam", "me toi", "cha me", "bo me", "me day", "me ruot", "me con", "me chong", "me vo", "me gia"},
-    "oc": {"oc cho"},
+    "ca": {
+        "ca chua", "ca tim", "ca rot", "ca phao", "ca phe", "ca vat",
+        "ca koi", "ca cao", "ca phe sua", "ca phao muoi", "ca dong", "ca cuong",
+    },
+    "so": {
+        "so luong", "so tay", "so sanh", "so so", "con so", "chu so",
+        "so phan", "so do", "so voi", "so huu", "so dien thoai", "so thu tu",
+        "so lieu", "so le", "so chan",
+    },
+    "me": {
+        "me nau", "me lam", "me toi", "cha me", "bo me", "me day",
+        "me ruot", "me con", "me chong", "me vo", "me gia",
+    },
+    "oc": {"oc cho", "oc heo", "oc bo"},
     "lac": {"lac quan", "lac duong", "lac hau", "lac de"},
+    "bo": {
+        "qua bo", "trai bo", "bo dau phong", "bo dau phung", "bo thuc vat",
+        "hat bo bo", "sinh to bo",
+    },
+    "ga": {"nha ga", "ga tau", "ga xe lua"},
+    "kem": {"dinh kem", "kem theo"},
 }
 
 POLYSEMOUS_RAW_MATCHES: dict[str, set[str]] = {
@@ -148,6 +164,20 @@ POLYSEMOUS_RAW_MATCHES: dict[str, set[str]] = {
     "ghe": {"ghẹ"},
     "hau": {"hàu"},
     "tep": {"tép"},
+    "chao": {"chao"},
+    "tuong": {"tương"},
+    "kem": {"kem"},
+    "heo": {"heo"},
+    "ga": {"gà"},
+    "thit": {"thịt"},
+    "bia": {"bia"},
+    "ruou": {"rượu"},
+}
+
+ENGLISH_SHORT_TERMS: set[str] = {
+    "clam", "cod", "crab", "egg", "eggs", "fish", "ghee", "milk", "miso",
+    "nut", "nuts", "rye", "soy", "soya", "tofu", "tuna", "whey",
+    "pork", "beef", "beer", "wine", "meat",
 }
 
 
@@ -212,14 +242,27 @@ def _term_matched_in_text(raw_text: str, norm_text: str, term: str, group_key: s
             if is_excluded:
                 continue
 
-        # Polysemous short words MUST match the exact accented form in raw_tokens
+        # Single-word term matching rules:
+        # Rule: Unaccented matching is ONLY permitted for multi-word phrases (>= 2 words)
+        # or single words >= 5 characters that are not in POLYSEMOUS_RAW_MATCHES.
+        # Short single words (< 5 characters) or known polysemous words MUST strictly match their required diacritic form.
         if norm_term in POLYSEMOUS_RAW_MATCHES:
             if group_key == "diet" and norm_term == "bo":
-                allowed_accents = {"bò", "bo"}
+                allowed_accents = {"bò"}
+            elif group_key == "dairy" and norm_term == "bo":
+                allowed_accents = {"bơ"}
             else:
                 allowed_accents = POLYSEMOUS_RAW_MATCHES[norm_term]
             raw_word = raw_tokens[idx].casefold()
             if raw_word not in allowed_accents:
+                continue
+        elif n_term == 1 and len(norm_term) < 5:
+            if norm_term in ENGLISH_SHORT_TERMS:
+                raw_word = raw_tokens[idx].casefold()
+                if raw_word != norm_term:
+                    continue
+            else:
+                # Disallow unaccented single short words from triggering
                 continue
 
         # Specific shellfish oc cho check: oc cho is walnut (tree nut), not shellfish
@@ -513,6 +556,7 @@ def build_safe_fallback(
     core: CoreUserNutritionContext,
     technical_failure: bool = False,
     safety_failure: bool = False,
+    calorie_safety_warning: str | None = None,
 ) -> CoachModelResponse:
     locale = core.locale
     constraints = build_applied_constraints(core)
@@ -553,6 +597,11 @@ def build_safe_fallback(
         recommendations = []
     elif technical_failure and intent not in {"allergy_query", "profile_query", "meal_recommendation"}:
         answer = get_locale_message("technical_fallback", locale)
+
+    if calorie_safety_warning:
+        cal_notice = calorie_safety_warning if calorie_safety_warning.endswith(("\n\n", "\n")) else (calorie_safety_warning + "\n\n")
+        if normalize_text(cal_notice) not in normalize_text(answer):
+            answer = cal_notice + answer
 
     if core.today_nutrition.is_stale:
         answer = get_locale_message("stale_data_notice", locale) + answer
