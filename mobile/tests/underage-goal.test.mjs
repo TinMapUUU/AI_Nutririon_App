@@ -128,4 +128,7 @@ test("null, undefined, empty, or 500 error inputs return false safely", () => {
   assert.equal(isUnderageWeightLoss422Error(undefined, undefined, undefined), false);
   assert.equal(isUnderageWeightLoss422Error({}, null, "lose_weight"), false);
   assert.equal(isUnderageWeightLoss422Error({ status: 500 }, 25, "lose_weight"), false);
+  assert.equal(isUnderageWeightLoss422Error({ status: 500 }, 15, "lose_weight"), false);
+  assert.equal(isUnderageWeightLoss422Error({ response: { status: 500 } }, 15, "lose_weight"), false);
+  assert.equal(isUnderageWeightLoss422Error({ response: { status: 401 } }, 15, "lose_weight"), false);
 });

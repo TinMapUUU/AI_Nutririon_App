@@ -26,6 +26,10 @@ export function isUnderageWeightLoss422Error(
   };
 
   const status = errObj?.response?.status ?? errObj?.status;
+  if (status !== undefined && status !== 422) {
+    return false;
+  }
+
   const rawDetail = errObj?.response?.data?.detail;
 
   // Check structured backend code first
@@ -44,13 +48,13 @@ export function isUnderageWeightLoss422Error(
     }
   }
 
-  // Underage user selecting weight loss (client check or pre-network / network error)
-  if (isUnderage) {
+  // User recognized as underage weight loss via structured backend code
+  if (hasUnderageCode) {
     return true;
   }
 
-  // User with unknown age on client but recognized as underage by backend code
-  if (status === 422 && hasUnderageCode) {
+  // Underage user selecting weight loss (client check or pre-network / network error)
+  if (isUnderage) {
     return true;
   }
 
