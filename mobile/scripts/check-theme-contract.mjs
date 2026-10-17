@@ -67,7 +67,10 @@ if (!themeSource.includes("PlatformColor(`@color/${resource}`, fallback)")) {
 if (!themeSource.includes("!hasBundledThemeResources")) {
   throw new Error("Legacy development builds must use the exact JS palette instead of stale native colors.");
 }
-if ((appConfig.expo?.android?.versionCode ?? 0) < 2 || !/^\s*versionCode\s+2\s*$/m.test(androidGradle)) {
+const gradleMatch = androidGradle.match(/^\s*versionCode\s+(\d+)\s*$/m);
+const gradleCode = gradleMatch ? parseInt(gradleMatch[1], 10) : 0;
+const appConfigCode = appConfig.expo?.android?.versionCode ?? 0;
+if (appConfigCode < 2 || gradleCode < 2 || appConfigCode !== gradleCode) {
   throw new Error("Android versionCode must stay synchronized at 2+ for bundled theme resources.");
 }
 if (missingFallbacks.length > 0) {

@@ -6,17 +6,34 @@ const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const mobileRoot = path.resolve(scriptDirectory, "..");
 const easJsonPath = path.join(mobileRoot, "eas.json");
 
-export function validateEasEnv() {
-  if (!fs.existsSync(easJsonPath)) {
-    throw new Error(`eas.json not found at: ${easJsonPath}`);
+export function validateEasConfig(rawJsonOrConfig) {
+  let easConfig;
+  let rawText;
+
+  if (typeof rawJsonOrConfig === "string") {
+    rawText = rawJsonOrConfig;
+    try {
+      easConfig = JSON.parse(rawText);
+    } catch (err) {
+      throw new Error(`Failed to parse eas.json: ${err.message}`);
+    }
+  } else if (rawJsonOrConfig && typeof rawJsonOrConfig === "object") {
+    easConfig = rawJsonOrConfig;
+    rawText = JSON.stringify(rawJsonOrConfig);
+  } else {
+    throw new Error("Invalid eas configuration input.");
   }
 
-  const raw = fs.readFileSync(easJsonPath, "utf8");
-  let easConfig;
-  try {
-    easConfig = JSON.parse(raw);
-  } catch (err) {
-    throw new Error(`Failed to parse eas.json: ${err.message}`);
+  // 1. Secret leak checks across all profiles in eas.json
+  const forbiddenPatterns = [
+    { pattern: /service_role/i, name: "service_role key" },
+    { pattern: /client_secret/i, name: "client_secret" },
+    { pattern: /BEGIN (?:RSA )?PRIVATE KEY/i, name: "private key" },
+  ];
+  for (const { pattern, name } of forbiddenPatterns) {
+    if (pattern.test(rawText)) {
+      throw new Error(`eas.json contains forbidden secret marker: ${name}`);
+    }
   }
 
   const build = easConfig.build;
@@ -82,7 +99,20 @@ export function validateEasEnv() {
     }
   }
 
-  // 2. Profile-specific checks: preview
+  // 2. Ensure all non-ad variables present in preview.env exist in production.env
+  const ALLOWED_PREVIEW_ONLY = new Set([
+    "EXPO_PUBLIC_ADMOB_BANNER_ID",
+    "EXPO_PUBLIC_ADMOB_INTERSTITIAL_ID",
+  ]);
+  for (const key of Object.keys(preview.env)) {
+    if (!ALLOWED_PREVIEW_ONLY.has(key) && !(key in production.env)) {
+      throw new Error(
+        `Profile 'production' is missing env var '${key}' present in 'preview'. Production must contain all non-test variables.`
+      );
+    }
+  }
+
+  // 3. Profile-specific checks: preview
   if (preview.env.EXPO_PUBLIC_ADS_ENABLED !== "true") {
     throw new Error(`Profile 'preview': EXPO_PUBLIC_ADS_ENABLED must be 'true' for preview builds.`);
   }
@@ -93,7 +123,7 @@ export function validateEasEnv() {
     throw new Error(`Profile 'preview': EXPO_PUBLIC_ADMOB_INTERSTITIAL_ID is required.`);
   }
 
-  // 3. Profile-specific checks: production
+  // 4. Profile-specific checks: production
   if (production.env.EXPO_PUBLIC_ADS_ENABLED === "true") {
     throw new Error(`Profile 'production': EXPO_PUBLIC_ADS_ENABLED must NOT be 'true'. Ads must remain off until production ad approval.`);
   }
@@ -110,19 +140,17 @@ export function validateEasEnv() {
     }
   }
 
-  // 4. Secret leak checks across all profiles in eas.json
-  const forbiddenPatterns = [
-    { pattern: /service_role/i, name: "service_role key" },
-    { pattern: /client_secret/i, name: "client_secret" },
-    { pattern: /BEGIN (?:RSA )?PRIVATE KEY/i, name: "private key" },
-  ];
-  for (const { pattern, name } of forbiddenPatterns) {
-    if (pattern.test(raw)) {
-      throw new Error(`eas.json contains forbidden secret marker: ${name}`);
-    }
+  return true;
+}
+
+export function validateEasEnv(customPath) {
+  const targetPath = customPath || easJsonPath;
+  if (!fs.existsSync(targetPath)) {
+    throw new Error(`eas.json not found at: ${targetPath}`);
   }
 
-  return true;
+  const raw = fs.readFileSync(targetPath, "utf8");
+  return validateEasConfig(raw);
 }
 
 // Execute if run directly

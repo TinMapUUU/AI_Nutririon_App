@@ -4,7 +4,8 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { validateEasEnv } from "../scripts/check-eas-env.mjs";
+import { validateEasConfig, validateEasEnv } from "../scripts/check-eas-env.mjs";
+import { validateEasEnv as validateEasEnvUnderscore } from "../scripts/check_eas_env.mjs";
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const mobileRoot = path.resolve(scriptDirectory, "..");
@@ -12,6 +13,7 @@ const easJsonPath = path.join(mobileRoot, "eas.json");
 
 test("eas.json exists and passes all production and preview environment contract checks", () => {
   assert.equal(validateEasEnv(), true);
+  assert.equal(validateEasEnvUnderscore(), true);
 });
 
 test("eas.json preview profile contains all required preview env vars", () => {
@@ -57,4 +59,55 @@ test("eas.json does not leak server-side secrets or private keys", () => {
   assert.doesNotMatch(raw, /service_role/i);
   assert.doesNotMatch(raw, /client_secret/i);
   assert.doesNotMatch(raw, /BEGIN (?:RSA )?PRIVATE KEY/i);
+});
+
+test("validateEasConfig rejects production with EXPO_PUBLIC_ADS_ENABLED = 'true'", () => {
+  const validConfig = JSON.parse(fs.readFileSync(easJsonPath, "utf8"));
+  const invalidConfig = structuredClone(validConfig);
+  invalidConfig.build.production.env.EXPO_PUBLIC_ADS_ENABLED = "true";
+
+  assert.throws(
+    () => validateEasConfig(invalidConfig),
+    /EXPO_PUBLIC_ADS_ENABLED must NOT be 'true'/
+  );
+});
+
+test("validateEasConfig rejects production containing Google test AdMob IDs", () => {
+  const validConfig = JSON.parse(fs.readFileSync(easJsonPath, "utf8"));
+  const invalidConfig = structuredClone(validConfig);
+  invalidConfig.build.production.env.EXPO_PUBLIC_ADMOB_BANNER_ID = "ca-app-pub-3940256099942544/9214589741";
+
+  assert.throws(
+    () => validateEasConfig(invalidConfig),
+    /contains Google test AdMob identifier/
+  );
+});
+
+test("validateEasConfig rejects production if missing a non-ad env var present in preview", () => {
+  const validConfig = JSON.parse(fs.readFileSync(easJsonPath, "utf8"));
+  const invalidConfig = structuredClone(validConfig);
+  delete invalidConfig.build.production.env.EXPO_PUBLIC_ENABLE_IN_APP_UPDATE_CHECK;
+
+  assert.throws(
+    () => validateEasConfig(invalidConfig),
+    /Profile 'production' is missing (mandatory )?env var/
+  );
+});
+
+test("validateEasConfig rejects configuration containing leaked secrets", () => {
+  const validConfig = JSON.parse(fs.readFileSync(easJsonPath, "utf8"));
+  
+  const leakedServiceRole = structuredClone(validConfig);
+  leakedServiceRole.build.preview.env.EXPO_PUBLIC_TEST_KEY = "service_role_secret_xyz";
+  assert.throws(
+    () => validateEasConfig(leakedServiceRole),
+    /contains forbidden secret marker: service_role key/
+  );
+
+  const leakedClientSecret = structuredClone(validConfig);
+  leakedClientSecret.build.production.env.EXPO_PUBLIC_TEST_KEY = "client_secret_xyz";
+  assert.throws(
+    () => validateEasConfig(leakedClientSecret),
+    /contains forbidden secret marker: client_secret/
+  );
 });
