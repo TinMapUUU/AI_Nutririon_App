@@ -105,7 +105,7 @@ Confirm Scan tạo reservation theo đúng N ảnh hợp lệ trước khi gọi
 
 ## Validation và consistency
 
-- Ordered migration chain is linear: `001 → 002 → 003 → 004 → 005 → 006 → 007 → 008 → 009 → 010 → 011 → 012 → 013 → 014 → 015 → 016 → 017`.
+- Ordered migration chain is linear: `001 → 002 → 003 → 004 → 005 → 006 → 007 → 008 → 009 → 010 → 011 → 012 → 013 → 014 → 015 → 016 → 017 → 018 → 019`.
 - Migration `003` converts persisted timestamps across core tables to timezone-aware UTC. Diary daily reads translate the requested UTC+7 day to UTC; month aggregation uses `Asia/Ho_Chi_Minh`.
 - `user_profiles.user_id` and `subscriptions.user_id` are unique. User-owned core rows generally cascade on user delete; `foods.created_by` and `food_logs.recipe_id` use `SET NULL`.
 - `food_logs.ck_food_logs_source_xor` allows a food source, a recipe source, or the migration-defined fallback with both IDs null and `servings_logged` present.
@@ -155,8 +155,10 @@ Confirm Scan tạo reservation theo đúng N ảnh hợp lệ trước khi gọi
 | `015_recipe_localized_content` | `014` | Adds locale-keyed Recipe body cache | Persisted VI/EN Recipe content |
 | `016_personalization_recommendations` | `015` | Adds profile health conditions and food preferences JSONB | Recommendation personalization inputs |
 | `017_account_deletion_requests` | `016` | Adds unique normalized-email deletion request queue | Public request storage; does not authorize deletion |
+| `018_add_password_prompt_profile_columns` | `017` | Adds `has_password`, `password_prompt_count`, `password_prompt_last_at` to `user_profiles` | Password prompt frequency limiting and tracking; conditional auth.users backfill |
+| `019_add_ad_free_scans_used_column` | `018` | Adds `ad_free_scans_used` to `user_profiles` | Tracks rewarded ad free scan usage count |
 
-Repository schema intent and local PostgreSQL are at Alembic head `017`. Migration `017` upgrade/downgrade/re-upgrade was runtime verified locally; production schema remains `UNKNOWN`.
+Repository schema intent and local PostgreSQL are at Alembic head `019`. Migrations `018` and `019` upgrade/downgrade/re-upgrade were runtime verified locally; production schema remains `UNKNOWN`.
 
 ## Nguồn legacy được bảo toàn
 

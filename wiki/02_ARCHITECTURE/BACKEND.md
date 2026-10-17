@@ -185,7 +185,7 @@ Verification: Docker Compose PostgreSQL + isolated real Redis đạt `136 passed
 
 ## Mapping đến data, integration và test
 
-- Data: current models map the ordered Alembic chain `001`–`017`; effective tables/constraints and per-revision effects are owned by [DATA_FLOW](DATA_FLOW.md).
+- Data: current models map the ordered Alembic chain `001`–`019`; effective tables/constraints and per-revision effects are owned by [DATA_FLOW](DATA_FLOW.md).
 - Integrations: Supabase Auth (`security.py`), RevenueCat REST/webhook (`payment_service.py`, `payments.py`), OpenAI/local PTH trong scan/recipes.
 - Backend evidence: AUTH-02 focused auth suite `12 passed`; Docker Compose full backend suite với real Redis `53 passed, 1 skipped`; xem [TEST_MATRIX](../04_QUALITY/TEST_MATRIX.md). Đây là automated container evidence, chưa phải Supabase production evidence.
 - SEC-01 bounded evidence: auth/AI errors được sanitize tại API boundary; recipe logs dùng 8-character user suffix và bỏ content labels. Focused security/auth `16 passed`; Docker backend `57 passed, 1 skipped`. Payment/Stripe, entitlement schema và production logging config ngoài scope.

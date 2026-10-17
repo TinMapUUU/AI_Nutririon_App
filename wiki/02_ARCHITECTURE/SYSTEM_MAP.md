@@ -77,7 +77,7 @@ flowchart LR
 | Mobile API transport | `mobile/lib/api-url.ts`, `mobile/lib/api.ts` | Prefer public HTTPS across networks; otherwise derive current Expo LAN host or use the Android emulator bridge |
 | API application | `backend/app/main.py` | Lifespan local-model load, CORS, `/health`, mount `/api/v1` |
 | API router | `backend/app/api/router.py` | Mount auth/profile/food/scan/recipe/subscription/payment/usage/language groups |
-| Database evolution | `backend/alembic/versions/001_*.py` … `017_*.py` | Ordered PostgreSQL schema intent |
+| Database evolution | `backend/alembic/versions/001_*.py` … `019_*.py` | Ordered PostgreSQL schema intent |
 | Local infrastructure | `docker-compose.yml` | PostgreSQL, Redis and backend containers |
 
 ## External dependencies
