@@ -3,7 +3,9 @@ from datetime import date, datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.locale import normalize_auth_locale
 from app.models.ai_scan import AIScan
+from app.models.weight_goal import WeightGoal
 from app.schemas.coach import (
     CoachIntent,
     ConversationState,
@@ -13,6 +15,7 @@ from app.schemas.coach import (
     TodayNutritionSummary,
 )
 from app.schemas.personalization import FoodPreference, HealthCondition
+from app.services.calorie_calculator import calculate_bmr, calculate_tdee, calculate_weight_goal
 from app.services.nutrition_service import day_bounds, get_logs_between, sum_macros
 from app.services.personalization_service import build_personalization_context, normalize_text
 from app.services.weight_goal_service import get_user_age
@@ -79,7 +82,13 @@ def select_model_context(core: CoreUserNutritionContext, intent: CoachIntent) ->
         fields = ["goal", "today_nutrition"]
     else:
         fields = ["goal", "allergies", "dietary_rules", "today_nutrition", "scan_confidence"]
-    dumped = core.model_dump(mode="json", include=set(fields) | {"locale"})
+    extra_fields = {"locale"}
+    if "goal" in fields:
+        extra_fields.update({
+            "tdee", "bmr", "target_date", "target_weight_kg",
+            "current_weight_kg", "remaining_calories", "age", "gender", "is_provisional",
+        })
+    dumped = core.model_dump(mode="json", include=set(fields) | extra_fields)
     return dumped, fields
 
 
@@ -113,8 +122,9 @@ async def build_core_user_context(
     user,
     selected_date: date,
     conversation: ConversationState,
+    locale: str | None = None,
 ) -> CoreUserNutritionContext:
-    profile = user.profile
+    profile = getattr(user, "profile", None)
     personalization = build_personalization_context(profile) if profile else None
     start, end = day_bounds(selected_date)
     logs = await get_logs_between(db, user.id, start, end)
@@ -148,17 +158,82 @@ async def build_core_user_context(
         if normalize_text(_original_text(item)) not in {"unrestricted", "khong han che"}
     ]
     diets = _core_constraints(filtered_diets, normalized_diets, unresolved, "diet")
-    goal_name = getattr(getattr(profile, "goal", None), "value", getattr(profile, "goal", None))
+
+    # 1. Active weight goal snapshot lookup
+    active_goal_stmt = (
+        select(WeightGoal)
+        .where(WeightGoal.user_id == user.id, WeightGoal.is_active.is_(True))
+        .order_by(WeightGoal.calculated_at.desc())
+        .limit(1)
+    )
+    active_goal = (await db.execute(active_goal_stmt)).scalar_one_or_none()
+
+    age = get_user_age(user)
+    gender_val = getattr(getattr(user, "gender", None), "value", getattr(user, "gender", None))
+
+    if active_goal:
+        tdee = float(active_goal.tdee)
+        bmr = float(active_goal.bmr)
+        target_date = active_goal.target_date
+        target_weight_kg = float(active_goal.target_weight_kg) if active_goal.target_weight_kg is not None else None
+        current_weight_kg = float(active_goal.current_weight_kg) if active_goal.current_weight_kg is not None else None
+        daily_calories = float(active_goal.daily_calorie_goal)
+        protein_g = float(active_goal.protein_g) if active_goal.protein_g is not None else None
+        carbs_g = float(active_goal.carb_g) if active_goal.carb_g is not None else None
+        fat_g = float(active_goal.fat_g) if active_goal.fat_g is not None else None
+        goal_name = active_goal.goal.value if hasattr(active_goal.goal, "value") else str(active_goal.goal)
+        is_provisional = False
+    elif profile and getattr(profile, "daily_calorie_goal", None):
+        daily_calories = float(profile.daily_calorie_goal)
+        protein_g = float(profile.daily_protein_goal_g) if getattr(profile, "daily_protein_goal_g", None) is not None else None
+        carbs_g = float(profile.daily_carbs_goal_g) if getattr(profile, "daily_carbs_goal_g", None) is not None else None
+        fat_g = float(profile.daily_fat_goal_g) if getattr(profile, "daily_fat_goal_g", None) is not None else None
+        goal_name = getattr(getattr(profile, "goal", None), "value", getattr(profile, "goal", None))
+        target_date = getattr(profile, "target_date", None)
+        target_weight_kg = float(profile.target_weight_kg) if getattr(profile, "target_weight_kg", None) is not None else None
+        current_weight_kg = float(profile.weight_kg) if getattr(profile, "weight_kg", None) is not None else None
+        bmr = calculate_bmr(gender=gender_val, weight_kg=profile.weight_kg, height_cm=profile.height_cm, age=age) if (getattr(profile, "weight_kg", None) and getattr(profile, "height_cm", None)) else None
+        tdee = calculate_tdee(bmr, profile.weight_kg, activity_level=profile.activity_level) if (bmr and getattr(profile, "weight_kg", None)) else None
+        is_provisional = False
+    else:
+        # Incomplete profile fallback: mark provisional estimate
+        weight_kg = getattr(profile, "weight_kg", None) if profile else None
+        height_cm = getattr(profile, "height_cm", None) if profile else None
+        goal_name = getattr(getattr(profile, "goal", None), "value", getattr(profile, "goal", "maintain")) if profile else "maintain"
+        calc = calculate_weight_goal(gender=gender_val, weight_kg=weight_kg, height_cm=height_cm, age=age, goal=goal_name)
+        daily_calories = float(calc.daily_calorie_goal)
+        protein_g = float(calc.protein_g)
+        carbs_g = float(calc.carb_g)
+        fat_g = float(calc.fat_g)
+        bmr = calc.bmr
+        tdee = calc.tdee
+        target_date = getattr(profile, "target_date", None) if profile else None
+        target_weight_kg = float(profile.target_weight_kg) if (profile and getattr(profile, "target_weight_kg", None) is not None) else None
+        current_weight_kg = float(weight_kg) if weight_kg is not None else None
+        is_provisional = True
+
+    remaining_calories = round(daily_calories - totals["calories"], 1) if daily_calories is not None else None
+
     goal = NutritionGoalSummary(
         goal=goal_name,
-        calories=getattr(profile, "daily_calorie_goal", None),
-        protein_g=getattr(profile, "daily_protein_goal_g", None),
-        carbs_g=getattr(profile, "daily_carbs_goal_g", None),
-        fat_g=getattr(profile, "daily_fat_goal_g", None),
-    ) if profile else None
+        calories=daily_calories,
+        protein_g=protein_g,
+        carbs_g=carbs_g,
+        fat_g=fat_g,
+        tdee=tdee,
+        bmr=bmr,
+        target_date=target_date,
+        target_weight_kg=target_weight_kg,
+        current_weight_kg=current_weight_kg,
+        remaining_calories=remaining_calories,
+        is_provisional=is_provisional,
+    )
+
+    core_locale = locale or normalize_auth_locale(getattr(user, "locale", "en"))
+
     return CoreUserNutritionContext(
         user_id=user.id,
-        locale=user.locale,
+        locale=core_locale,
         goal=goal,
         allergies=allergies,
         dietary_rules=diets,
@@ -176,8 +251,15 @@ async def build_core_user_context(
         ),
         scan_confidence=latest_scan.confidence if latest_scan else None,
         conversation_state=conversation,
-        age=get_user_age(user),
-        gender=getattr(getattr(user, "gender", None), "value", getattr(user, "gender", None)),
+        age=age,
+        gender=gender_val,
+        tdee=tdee,
+        bmr=bmr,
+        target_date=target_date,
+        target_weight_kg=target_weight_kg,
+        current_weight_kg=current_weight_kg,
+        remaining_calories=remaining_calories,
+        is_provisional=is_provisional,
     )
 
 

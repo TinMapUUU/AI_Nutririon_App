@@ -8,6 +8,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.dependencies import get_premium_user
 from app.core.rate_limit import get_rate_limiter
+from app.core.locale import normalize_auth_locale, parse_accept_language
 from app.models.food import Food
 from app.models.recipe import Recipe
 from app.models.user import User
@@ -36,9 +37,10 @@ coach_rate_limit = get_rate_limiter(
 
 
 def _panel_disclaimer(user: User) -> str:
+    user_locale = getattr(user, "locale", "en") or "en"
     return (
         "Chỉ hiển thị dữ liệu có nguồn đã xác minh; không dùng để chẩn đoán thiếu chất."
-        if user.locale.startswith("vi")
+        if user_locale.startswith("vi")
         else "Only verified-source data is shown; this does not diagnose deficiency."
     )
 
@@ -63,9 +65,17 @@ async def chat_with_coach(
     current_user: User = Depends(get_premium_user),
     db: AsyncSession = Depends(get_db),
 ):
+    raw_accept = request.headers.get("accept-language")
+    if raw_accept and raw_accept.strip():
+        effective_locale = parse_accept_language(raw_accept, fallback="en")
+    elif getattr(current_user, "locale", None) and str(current_user.locale).strip():
+        effective_locale = normalize_auth_locale(current_user.locale)
+    else:
+        effective_locale = "en"
+
     variant = coach_feature_variant(str(current_user.id), settings)
     if variant == "legacy":
-        return await build_legacy_coach_response(db, current_user, body)
+        return await build_legacy_coach_response(db, current_user, body, locale=effective_locale)
     state_store = CoachStateStore(
         getattr(request.app.state, "redis", None),
         conversation_ttl_seconds=settings.AI_COACH_CONVERSATION_TTL_SECONDS,
@@ -82,13 +92,14 @@ async def chat_with_coach(
             settings=settings,
             variant=variant,
             persist=variant == "v2",
+            locale=effective_locale,
         )
         if variant == "shadow":
-            return await build_legacy_coach_response(db, current_user, body)
+            return await build_legacy_coach_response(db, current_user, body, locale=effective_locale)
         return response
     except CoachStateUnavailable as exc:
         if variant == "shadow":
-            return await build_legacy_coach_response(db, current_user, body)
+            return await build_legacy_coach_response(db, current_user, body, locale=effective_locale)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail={"code": "coach_state_unavailable", "message": "AI Coach is temporarily unavailable."},

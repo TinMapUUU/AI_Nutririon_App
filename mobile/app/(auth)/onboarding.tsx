@@ -185,7 +185,34 @@ export default function OnboardingScreen() {
       });
       setResult(nextResult);
       setStep(3);
-    } catch {
+    } catch (err: unknown) {
+      const errObj = err as { response?: { status?: number; data?: { detail?: string } }; status?: number; message?: string };
+      const isWeightLoss = goal === "lose_weight";
+      const isUnderageWeightLoss = isWeightLoss && age < 18;
+      const detail = typeof errObj?.response?.data?.detail === "string" ? errObj.response.data.detail : "";
+      const is422Underage =
+        (errObj?.response?.status === 422 || errObj?.status === 422) &&
+        isWeightLoss &&
+        (age < 18 ||
+          detail.includes("18") ||
+          detail.includes("thâm hụt") ||
+          detail.includes("deficit"));
+      if (isUnderageWeightLoss || is422Underage) {
+        Alert.alert(
+          t("auth:onboarding.alerts.under18WeightLossTitle"),
+          t("auth:onboarding.alerts.under18WeightLossMessage"),
+          [
+            {
+              text: t("auth:onboarding.alerts.switchToMaintain"),
+              onPress: () => {
+                setGoal("maintain");
+                setStep(1);
+              },
+            },
+          ]
+        );
+        return;
+      }
       Alert.alert(t("auth:onboarding.alerts.failedTitle"), t("auth:onboarding.alerts.failedMessage"));
     }
   }

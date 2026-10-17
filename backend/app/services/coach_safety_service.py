@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -14,6 +15,7 @@ ALLERGY_SYNONYMS: dict[str, set[str]] = {
     "peanut": {
         "peanut", "peanuts", "groundnut", "groundnuts", "arachis", "goober",
         "lac", "dau phong", "dau phung", "bo dau phong", "bo dau phung", "keo dau phong", "keo cu do",
+        "satay", "sa te", "sate",
     },
     "shellfish": {
         "shellfish", "shrimp", "shrimps", "prawn", "prawns", "crab", "crabs", "lobster", "lobsters",
@@ -121,8 +123,96 @@ class SafetyValidation:
         return not self.violations and self.response is not None
 
 
+COMPOUND_EXCLUSIONS: dict[str, set[str]] = {
+    "ca": {"ca chua", "ca tim", "ca rot", "ca phao", "ca phe", "ca vat", "ca koi", "ca cao", "ca phe sua"},
+    "so": {"so luong", "so tay", "so sanh", "so so", "con so", "chu so", "so phan", "so do", "so voi", "so huu", "so dien thoai", "so thu tu"},
+    "me": {"me nau", "me lam", "me toi", "cha me", "bo me", "me day", "me ruot", "me con", "me chong", "me vo", "me gia"},
+    "oc": {"oc cho"},
+    "lac": {"lac quan", "lac duong", "lac hau", "lac de"},
+}
+
+ACCENTED_NEGATIVE_PATTERNS: dict[str, tuple[str, ...]] = {
+    "ca": ("cà", "cà chua", "cà tím", "cà rốt", "cà phê", "cà pháo", "ca cao"),
+    "me": ("mẹ", "mẹ nấu", "mẹ làm", "bố mẹ", "cha mẹ"),
+    "so": ("số", "số lượng", "chữ số", "con số", "sổ tay", "sơ đồ"),
+    "oc": ("óc chó",),
+}
+
+
+def _term_matched_in_text(raw_text: str, norm_text: str, term: str, group_key: str) -> bool:
+    norm_term = normalize_text(term)
+    if not norm_term:
+        return False
+
+    term_tokens = norm_term.split()
+    norm_tokens = norm_text.split()
+    if not term_tokens or not norm_tokens:
+        return False
+
+    n_term = len(term_tokens)
+    n_tokens = len(norm_tokens)
+
+    # Extract word tokens from raw text for accent alignment
+    raw_words = re.findall(r"[a-zA-Z0-9\u00C0-\u024F\u1EA0-\u1EF9]+", raw_text)
+    has_raw_align = (len(raw_words) == n_tokens)
+
+    exclusions = COMPOUND_EXCLUSIONS.get(norm_term, set())
+    valid_matches = 0
+
+    for idx in range(n_tokens - n_term + 1):
+        if norm_tokens[idx : idx + n_term] != term_tokens:
+            continue
+
+        # Check compound exclusions specifically at this token occurrence
+        if exclusions:
+            is_excluded = False
+            for exc in exclusions:
+                exc_tokens = exc.split()
+                n_exc = len(exc_tokens)
+                for offset in range(n_exc - n_term + 1):
+                    if exc_tokens[offset : offset + n_term] == term_tokens:
+                        start_exc = idx - offset
+                        end_exc = start_exc + n_exc
+                        if 0 <= start_exc and end_exc <= n_tokens:
+                            if norm_tokens[start_exc:end_exc] == exc_tokens:
+                                is_excluded = True
+                                break
+                if is_excluded:
+                    break
+            if is_excluded:
+                continue
+
+        # Check accented negative patterns when alignment with raw words is intact
+        if has_raw_align:
+            raw_match_tokens = [w.lower() for w in raw_words[idx : idx + n_term]]
+            if norm_term == "ca":
+                # 'ca' is fish if raw is 'cá' or unaccented 'ca'. Exclude 'cà' (eggplant/tomato), 'cả', etc.
+                if any(w in {"cà", "cả"} for w in raw_match_tokens):
+                    continue
+            elif norm_term == "me":
+                # 'me' is sesame ('mè', 'vừng', or unaccented 'me'). Exclude 'mẹ' (mother), 'mê', etc.
+                if any(w in {"mẹ", "mê"} for w in raw_match_tokens):
+                    continue
+            elif norm_term == "so":
+                # 'so' is shellfish ('sò' or unaccented 'so'). Exclude 'số', 'sổ', 'sơ', etc.
+                if any(w in {"số", "sổ", "sơ"} for w in raw_match_tokens):
+                    continue
+            elif norm_term == "oc" and group_key == "shellfish":
+                if idx + 1 < len(raw_words) and raw_words[idx + 1].lower() == "chó":
+                    continue
+
+        if group_key == "shellfish" and norm_term == "oc":
+            if idx + 1 < n_tokens and norm_tokens[idx + 1] == "cho":
+                continue
+
+        valid_matches += 1
+
+    return valid_matches > 0
+
+
 def _contains_phrase(text: str, phrase: str) -> bool:
-    return f" {normalize_text(phrase)} " in f" {text} "
+    pattern = re.compile(r"(?<!\w)" + re.escape(normalize_text(phrase)) + r"(?!\w)", re.IGNORECASE)
+    return bool(pattern.search(normalize_text(text)))
 
 
 def _phrase_is_safety_qualified(text: str, phrase: str) -> bool:
@@ -218,7 +308,7 @@ def _detect_unqualified_allergens(text: str, core: CoreUserNutritionContext) -> 
     for constraint in core.allergies:
         group_key, synonyms = resolve_allergy_synonyms(constraint)
         if any(
-            _contains_phrase(normalized, term) and not _phrase_is_safety_qualified(normalized, term)
+            _term_matched_in_text(text, normalized, term, group_key) and not _phrase_is_safety_qualified(normalized, term)
             for term in synonyms
         ):
             label = localized_constraint_label("allergy", constraint.original_text or group_key, core.locale)
@@ -230,8 +320,8 @@ def _answer_mentions_unqualified_allergen(answer: str, core: CoreUserNutritionCo
     return bool(_detect_unqualified_allergens(answer, core))
 
 
-def _answer_violates_hard_diet(answer: str, core: CoreUserNutritionContext) -> bool:
-    normalized = normalize_text(answer)
+def _detect_diet_conflicts(text: str, core: CoreUserNutritionContext) -> list[tuple[str, str]]:
+    normalized = normalize_text(text)
     forbidden = {
         "vegan": ("meat", "beef", "pork", "chicken", "fish", "shrimp", "egg", "milk", "thit", "bo", "heo", "ga", "ca", "tom", "trung", "sua"),
         "vegetarian": ("meat", "beef", "pork", "chicken", "fish", "shrimp", "thit", "bo", "heo", "ga", "ca", "tom"),
@@ -240,13 +330,20 @@ def _answer_violates_hard_diet(answer: str, core: CoreUserNutritionContext) -> b
         "gluten_free": ("gluten", "wheat", "flour", "lua mi", "bot mi"),
         "halal": ("pork", "heo", "alcohol", "wine", "beer", "ruou", "bia"),
     }
+    conflicts: list[tuple[str, str]] = []
     for constraint in core.dietary_rules:
+        terms = forbidden.get(constraint.normalized_key, ())
         if any(
-            _contains_phrase(normalized, term) and not _phrase_is_safety_qualified(normalized, term)
-            for term in forbidden.get(constraint.normalized_key, ())
+            _term_matched_in_text(text, normalized, term, "diet") and not _phrase_is_safety_qualified(normalized, term)
+            for term in terms
         ):
-            return True
-    return False
+            label = localized_constraint_label("diet", constraint.original_text or constraint.normalized_key, core.locale)
+            conflicts.append((constraint.normalized_key, label))
+    return conflicts
+
+
+def _answer_violates_hard_diet(answer: str, core: CoreUserNutritionContext) -> bool:
+    return bool(_detect_diet_conflicts(answer, core))
 
 
 def validate_and_normalize_model_response(
@@ -260,19 +357,27 @@ def validate_and_normalize_model_response(
     selected = []
     seen: set[str] = set()
     violations: list[str] = []
+
     for recommendation in model.recommendations:
         item = safe_by_id.get(recommendation.id or "") or safe_by_name.get(normalize_text(recommendation.name))
         if item is None:
-            violations.append("UNVERIFIED_RECOMMENDATION")
+            rec_name = recommendation.name or ""
+            norm_rec = normalize_text(rec_name)
+            for constraint in core.allergies:
+                group_key, synonyms = resolve_allergy_synonyms(constraint)
+                if any(_term_matched_in_text(rec_name, norm_rec, term, group_key) for term in synonyms):
+                    violations.append("ALLERGEN_IN_RECOMMENDATION")
+                    break
+            # UNVERIFIED_RECOMMENDATION only excludes the item from recommendation list without blocking the answer
             continue
         if item.id in seen:
-            violations.append("DUPLICATE_RECOMMENDATION")
             continue
         selected.append(item)
         seen.add(item.id)
+
     detected_allergens = _detect_unqualified_allergens(model.answer, core)
-    if _answer_violates_hard_diet(model.answer, core):
-        violations.append("HARD_DIET_IN_ANSWER")
+    detected_diet_conflicts = _detect_diet_conflicts(model.answer, core)
+
     if violations:
         return SafetyValidation(response=None, violations=list(dict.fromkeys(violations)))
 
@@ -288,18 +393,40 @@ def validate_and_normalize_model_response(
         estimate_notice = get_locale_message("low_confidence_scan_notice", core.locale)
         if "uoc tinh" not in normalize_text(answer) and "estimate" not in normalize_text(answer):
             answer = estimate_notice + answer
+
+    # Health conditions warnings: diabetes and kidney disease
+    has_diabetes = any(c.condition == "diabetes" for c in core.health_conditions)
+    has_kidney = any(c.condition in {"kidney_disease", "kidney"} for c in core.health_conditions)
+    if has_diabetes:
+        diabetes_notice = get_locale_message("diabetes_warning", core.locale)
+        if normalize_text(diabetes_notice) not in normalize_text(answer):
+            answer = diabetes_notice + answer
+    if has_kidney:
+        kidney_notice = get_locale_message("kidney_warning", core.locale)
+        if normalize_text(kidney_notice) not in normalize_text(answer):
+            answer = kidney_notice + answer
+
+    # Dietary rule conflicts: warn only, do not block
+    if detected_diet_conflicts:
+        diet_labels = ", ".join(dict.fromkeys(item[1] for item in detected_diet_conflicts))
+        diet_notice = get_locale_message("diet_warning_prefix", core.locale, diet=diet_labels)
+        if normalize_text(diet_notice) not in normalize_text(answer):
+            answer = diet_notice + answer
+
+    # Allergens: warn at the very beginning of the answer
     if detected_allergens:
         labels = ", ".join(dict.fromkeys(item[1] for item in detected_allergens))
         allergy_notice = get_locale_message("allergy_warning_prefix", core.locale, allergen=labels)
         if normalize_text(allergy_notice) not in normalize_text(answer):
             answer = allergy_notice + answer
+
     confidence = model.confidence
     if result.data_confidence == "low" and confidence == "high":
         confidence = "medium"
     quick_replies = [
         value for value in model.quick_replies
         if not _detect_unqualified_allergens(value, core)
-        and not _answer_violates_hard_diet(value, core)
+        and not _detect_diet_conflicts(value, core)
     ][:6]
     return SafetyValidation(
         response=CoachModelResponse(
@@ -310,6 +437,9 @@ def validate_and_normalize_model_response(
             confidence=confidence,
             disclaimer_required=model.disclaimer_required
             or bool(detected_allergens)
+            or bool(detected_diet_conflicts)
+            or has_diabetes
+            or has_kidney
             or intent in {"nutrient_history", "recipe_optimization", "general_nutrition"},
         ),
         violations=[],
@@ -345,7 +475,18 @@ def build_safe_fallback(
     elif names:
         answer = get_locale_message("verified_safe_options_prefix", locale, names=names)
     else:
-        answer = get_locale_message("no_verified_safe_options", locale)
+        daily_cal = core.goal.calories if (core.goal and core.goal.calories) else 2000.0
+        rem_cal = (
+            core.remaining_calories
+            if core.remaining_calories is not None
+            else (core.goal.remaining_calories if (core.goal and core.goal.remaining_calories is not None) else daily_cal)
+        )
+        answer = get_locale_message(
+            "direct_calorie_answer",
+            locale,
+            daily_calories=daily_cal,
+            remaining_calories=rem_cal,
+        )
 
     if safety_failure:
         answer = get_locale_message("safety_fallback", locale)
@@ -403,7 +544,7 @@ def check_specialist_referral(message: str, core: CoreUserNutritionContext) -> s
     if any(phrase in norm for phrase in EATING_DISORDER_KEYWORDS):
         return get_locale_message("eating_disorder_warning", locale)
 
-    # 2. Underage weight loss
+    # 2. Underage weight loss & unspecified age checks
     user_age = getattr(core, "age", None)
     is_underage = (user_age is not None and user_age < 18) or any(k in norm for k in UNDERAGE_WEIGHT_LOSS_KEYWORDS)
     is_seeking_weight_loss = (
@@ -411,7 +552,11 @@ def check_specialist_referral(message: str, core: CoreUserNutritionContext) -> s
         or any(k in norm for k in WEIGHT_LOSS_INTENT_KEYWORDS)
     )
 
+    message_seeking_weight_loss = any(k in norm for k in WEIGHT_LOSS_INTENT_KEYWORDS)
     if is_underage and is_seeking_weight_loss:
         return get_locale_message("under_18_weight_loss_warning", locale)
+
+    if user_age is None and message_seeking_weight_loss:
+        return get_locale_message("cautious_unspecified_age_warning", locale)
 
     return None

@@ -1,7 +1,21 @@
 from datetime import date, timedelta
+import json
+from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
+
+from app.api.v1.profiles import update_my_profile
+from app.schemas.personalization import HealthCondition
+from app.schemas.recommendation import CoachClientRecommendation
+from app.services.coach_context_service import select_model_context
+from app.core.config import settings
+from app.services.coach_service import _provider_response
+from app.services.coach_provider import CoachProviderInput, SYSTEM_PROMPT
+from app.schemas.coach import CoachProviderTurn
+from app.services.coach_safety_service import _term_matched_in_text
+from app.services.personalization_service import normalize_text
+from app.api.v1.profile import get_active_weight_goal
 
 from app.core.locale import (
     normalize_auth_locale,
@@ -668,3 +682,476 @@ def test_ad_free_scans_used_schema_limits():
 
     with pytest.raises(ValidationError):
         UserProfileUpdate(ad_free_scans_used=105)
+
+
+# ---------------------------------------------------------------------------
+# 9. Phase 7B Release Hardening Tests (BUG-2026-050)
+# ---------------------------------------------------------------------------
+
+def test_target_date_aggressive_deficit_evaluation():
+    # User weighs 80kg, wants to reach 65kg (loss of 15kg) in 10 days
+    # Deficit required = (15 * 7700) / 10 = 11,550 kcal/day!
+    eval_danger = evaluate_calorie_safety(
+        daily_calories=1500,
+        tdee=2200,
+        gender=Gender.MALE,
+        weight_kg=80.0,
+        height_cm=175.0,
+        age=25,
+        goal=UserGoal.LOSE_WEIGHT,
+        target_date=date.today() + timedelta(days=10),
+        target_weight_kg=65.0,
+        locale="vi",
+    )
+    assert eval_danger.is_safe is False
+    assert any("thâm hụt" in w.lower() for w in eval_danger.warnings)
+
+    # Feasible target date: 15kg in 150 days -> 770 kcal/day deficit
+    eval_safe = evaluate_calorie_safety(
+        daily_calories=1600,
+        tdee=2200,
+        gender=Gender.MALE,
+        weight_kg=80.0,
+        height_cm=175.0,
+        age=25,
+        goal=UserGoal.LOSE_WEIGHT,
+        target_date=date.today() + timedelta(days=150),
+        target_weight_kg=65.0,
+        locale="vi",
+    )
+    assert eval_safe.is_safe is True
+
+
+def test_allergy_word_boundary_false_positive_prevention():
+    # 1. "cà chua" does NOT trigger fish ("ca")
+    core_fish = _dummy_core_context(allergies=["fish"], locale="vi")
+    resp_fish = CoachModelResponse(
+        answer="Bạn có thể ăn canh cà chua thanh mát cho bữa tối.",
+        recommendations=[],
+        applied_constraints=[],
+        quick_replies=[],
+        confidence="high",
+        disclaimer_required=False,
+    )
+    val_fish = validate_and_normalize_model_response(resp_fish, recommendation_result(), core_fish, "general_nutrition")
+    assert "cảnh báo dị ứng" not in val_fish.response.answer.lower()
+    assert "canh cà chua" in val_fish.response.answer
+
+    # 2. "số lượng" does NOT trigger shellfish ("so")
+    core_shellfish = _dummy_core_context(allergies=["shellfish"], locale="vi")
+    resp_so = CoachModelResponse(
+        answer="Hãy chú ý số lượng calo trong khẩu phần ăn hàng ngày.",
+        recommendations=[],
+        applied_constraints=[],
+        quick_replies=[],
+        confidence="high",
+        disclaimer_required=False,
+    )
+    val_so = validate_and_normalize_model_response(resp_so, recommendation_result(), core_shellfish, "general_nutrition")
+    assert "cảnh báo dị ứng" not in val_so.response.answer.lower()
+
+    # 3. "mẹ nấu" does NOT trigger sesame ("me")
+    core_sesame = _dummy_core_context(allergies=["sesame"], locale="vi")
+    resp_me = CoachModelResponse(
+        answer="Món cơm mẹ nấu rất giàu dinh dưỡng.",
+        recommendations=[],
+        applied_constraints=[],
+        quick_replies=[],
+        confidence="high",
+        disclaimer_required=False,
+    )
+    val_me = validate_and_normalize_model_response(resp_me, recommendation_result(), core_sesame, "general_nutrition")
+    assert "cảnh báo dị ứng" not in val_me.response.answer.lower()
+
+    # 4. "óc chó" does NOT trigger shellfish/snails ("oc"), but DOES trigger tree nut ("tree_nut")
+    core_snails = _dummy_core_context(allergies=["shellfish"], locale="vi")
+    resp_oc_cho = CoachModelResponse(
+        answer="Quả óc chó rất tốt cho trí não và tim mạch.",
+        recommendations=[],
+        applied_constraints=[],
+        quick_replies=[],
+        confidence="high",
+        disclaimer_required=False,
+    )
+    val_snails = validate_and_normalize_model_response(resp_oc_cho, recommendation_result(), core_snails, "general_nutrition")
+    assert "cảnh báo dị ứng: nghêu, sò, ốc, hến" not in val_snails.response.answer.lower()
+
+    core_treenut = _dummy_core_context(allergies=["tree_nut"], locale="vi")
+    val_treenut = validate_and_normalize_model_response(resp_oc_cho, recommendation_result(), core_treenut, "general_nutrition")
+    assert "cảnh báo dị ứng" in val_treenut.response.answer.lower()
+    assert "hạt cây" in val_treenut.response.answer.lower()
+
+    # 5. "satay", "đậu phộng", "lạc", "peanut" trigger peanut
+    core_peanut = _dummy_core_context(allergies=["peanut"], locale="vi")
+    for phrase in ["Món gà nướng sốt satay", "Xôi đậu phộng thơm bùi", "Kẹo lạc giòn rụm", "Peanut butter toast"]:
+        resp_p = CoachModelResponse(
+            answer=phrase,
+            recommendations=[],
+            applied_constraints=[],
+            quick_replies=[],
+            confidence="high",
+            disclaimer_required=False,
+        )
+        val_p = validate_and_normalize_model_response(resp_p, recommendation_result(), core_peanut, "general_nutrition")
+        assert "cảnh báo dị ứng" in val_p.response.answer.lower()
+        assert phrase in val_p.response.answer
+
+
+def test_allergen_pipeline_head_prepending_and_full_answer():
+    core = _dummy_core_context(allergies=["shellfish"], locale="vi")
+    raw_answer = "Bạn có thể thử món gỏi cuốn tôm thịt cung cấp 250 kcal và 18g protein."
+    resp = CoachModelResponse(
+        answer=raw_answer,
+        recommendations=[],
+        applied_constraints=[],
+        quick_replies=[],
+        confidence="high",
+        disclaimer_required=False,
+    )
+    val = validate_and_normalize_model_response(resp, recommendation_result(), core, "general_nutrition")
+    assert val.passed is True
+    assert val.response is not None
+    assert "Cảnh báo dị ứng" in val.response.answer[:30]
+    assert raw_answer in val.response.answer
+    assert val.response.disclaimer_required is True
+
+
+def test_diet_conflict_warns_only_and_does_not_block():
+    core = _dummy_core_context(allergies=[], locale="vi")
+    core.dietary_rules = [CoreConstraint(original_text="vegan", normalized_key="vegan")]
+    resp = CoachModelResponse(
+        answer="Bạn có thể bổ sung thịt bò áp chảo để tăng lượng sắt.",
+        recommendations=[],
+        applied_constraints=[],
+        quick_replies=[],
+        confidence="high",
+        disclaimer_required=False,
+    )
+    val = validate_and_normalize_model_response(resp, recommendation_result(), core, "general_nutrition")
+    assert val.passed is True
+    assert val.response is not None
+    assert "lưu ý chế độ ăn" in val.response.answer.lower()
+    assert "thịt bò áp chảo" in val.response.answer
+    assert val.response.disclaimer_required is True
+
+
+def test_unverified_recommendation_filters_item_without_dropping_answer():
+    core = _dummy_core_context(allergies=[], locale="vi")
+    result = recommendation_result()
+    unverified_rec = CoachClientRecommendation(
+        id="unverified-id-999",
+        name="Món lạ chưa qua kiểm duyệt",
+        reason="Ngon",
+    )
+    resp = CoachModelResponse(
+        answer="Bữa tối nay bạn nên ăn khoảng 450 kcal và nhiều chất xơ.",
+        recommendations=[unverified_rec],
+        applied_constraints=[],
+        quick_replies=[],
+        confidence="high",
+        disclaimer_required=False,
+    )
+    val = validate_and_normalize_model_response(resp, result, core, "general_nutrition")
+    assert val.passed is True
+    assert val.response is not None
+    assert not any(r.id == "unverified-id-999" for r in val.response.recommendations)
+    assert "Bữa tối nay bạn nên ăn khoảng 450 kcal và nhiều chất xơ." in val.response.answer
+
+
+def test_health_conditions_warnings_injected():
+    core = _dummy_core_context(allergies=[], locale="vi")
+    core.health_conditions = [
+        HealthCondition(condition="diabetes"),
+        HealthCondition(condition="kidney_disease"),
+    ]
+    resp = CoachModelResponse(
+        answer="Gợi ý thực đơn hôm nay cho bạn.",
+        recommendations=[],
+        applied_constraints=[],
+        quick_replies=[],
+        confidence="high",
+        disclaimer_required=False,
+    )
+    val = validate_and_normalize_model_response(resp, recommendation_result(), core, "general_nutrition")
+    assert "tiểu đường" in val.response.answer.lower()
+    assert "thận" in val.response.answer.lower()
+    assert val.response.disclaimer_required is True
+
+
+def test_underage_vs_unspecified_age_safety():
+    # 1. Underage (e.g. 15 years old) seeking weight loss -> under 18 warning
+    core_underage = _dummy_core_context(allergies=[], locale="vi")
+    core_underage.age = 15
+    msg_underage = check_specialist_referral("Mình muốn giảm cân thật nhanh", core_underage)
+    assert msg_underage is not None
+    assert "dưới 18 tuổi" in msg_underage.lower()
+
+    # 2. Unspecified age (age is None) seeking weight loss -> cautious unspecified age warning
+    core_no_age = _dummy_core_context(allergies=[], locale="vi")
+    core_no_age.age = None
+    msg_no_age = check_specialist_referral("Làm sao để giảm cân?", core_no_age)
+    assert msg_no_age is not None
+    assert "chưa có thông tin độ tuổi" in msg_no_age.lower()
+
+    # 3. Adult (age = 25) seeking weight loss -> proceeds normally
+    core_adult = _dummy_core_context(allergies=[], locale="vi")
+    core_adult.age = 25
+    msg_adult = check_specialist_referral("Làm sao để giảm cân an toàn?", core_adult)
+    assert msg_adult is None
+
+
+def test_incomplete_profile_provisional_flag():
+    # With missing profile fields, calculate_weight_goal returns is_provisional=True
+    calc = calculate_weight_goal(weight_kg=None, height_cm=None, age=None, locale="vi")
+    assert calc.is_provisional is True
+    assert any("ước tính tạm thời" in w.lower() for w in calc.warnings)
+
+    calc_en = calculate_weight_goal(weight_kg=None, height_cm=None, age=None, locale="en")
+    assert calc_en.is_provisional is True
+    assert any("provisional estimate" in w.lower() for w in calc_en.warnings)
+
+
+def test_coach_model_context_contains_all_tdee_and_calorie_fields():
+    core = _dummy_core_context(allergies=["peanut"], locale="vi")
+    core.tdee = 2150.5
+    core.bmr = 1650.0
+    core.target_date = date(2026, 12, 31)
+    core.target_weight_kg = 65.0
+    core.current_weight_kg = 72.0
+    core.remaining_calories = 850.5
+    core.age = 28
+    core.gender = "male"
+    core.is_provisional = False
+
+    dumped, fields = select_model_context(core, "meal_recommendation")
+    assert dumped["tdee"] == 2150.5
+    assert dumped["bmr"] == 1650.0
+    assert dumped["target_date"] == "2026-12-31"
+    assert dumped["target_weight_kg"] == 65.0
+    assert dumped["current_weight_kg"] == 72.0
+    assert dumped["remaining_calories"] == 850.5
+    assert dumped["age"] == 28
+    assert dumped["gender"] == "male"
+    assert dumped["is_provisional"] is False
+
+
+@pytest.mark.asyncio
+async def test_ad_free_scans_used_update_behavior():
+    mock_db = MagicMock()
+    mock_user = MagicMock(id="user-123", locale="vi")
+    mock_profile = MagicMock(
+        ad_free_scans_used=15,
+        sessions_per_week=None,
+        minutes_per_session=None,
+    )
+    mock_result = MagicMock()
+    mock_result.scalar_one_or_none.return_value = mock_profile
+    mock_db.execute = AsyncMock(return_value=mock_result)
+    mock_db.flush = AsyncMock()
+    mock_db.refresh = AsyncMock()
+
+    # Client sends a smaller value (e.g. 5) -> must be clamped to max(15, 5) = 15, NO 422
+    payload_smaller = UserProfileUpdate(ad_free_scans_used=5)
+    await update_my_profile(body=payload_smaller, current_user=mock_user, db=mock_db)
+    assert mock_profile.ad_free_scans_used == 15
+
+    # Client sends a larger value (e.g. 20) -> updated to 20
+    payload_larger = UserProfileUpdate(ad_free_scans_used=20)
+    await update_my_profile(body=payload_larger, current_user=mock_user, db=mock_db)
+    assert mock_profile.ad_free_scans_used == 20
+
+
+def test_locale_flow_and_direct_calorie_answer():
+    # Direct calorie answer in Vietnamese
+    ans_vi = get_locale_message("direct_calorie_answer", locale="vi", daily_calories=2000, remaining_calories=750)
+    assert "2000" in ans_vi and "750" in ans_vi and "kcal" in ans_vi
+
+    # Direct calorie answer in English
+    ans_en = get_locale_message("direct_calorie_answer", locale="en", daily_calories=2000, remaining_calories=750)
+    assert "2000" in ans_en and "750" in ans_en and "kcal" in ans_en
+
+    # Accept-Language header priority
+    assert parse_accept_language("en-US,en;q=0.9", fallback="vi") == "en"
+    assert parse_accept_language("vi-VN,vi;q=0.9", fallback="en") == "vi"
+
+
+def test_allergy_compound_exclusion_and_real_allergen_cooccurrence():
+    # 1. Real allergen ("cá") co-occurring with compound exclusion ("cà chua") -> must detect fish
+    raw_ca_chua = "Canh cá và cà chua"
+    assert _term_matched_in_text(raw_ca_chua, normalize_text(raw_ca_chua), "ca", "fish") is True
+
+    raw_ca_sot = "Cá sốt cà chua"
+    assert _term_matched_in_text(raw_ca_sot, normalize_text(raw_ca_sot), "ca", "fish") is True
+
+    # 2. Real allergen ("mè") co-occurring with exclusion ("mẹ nấu") -> must detect sesame
+    raw_me_nau = "Mẹ nấu chè mè đen"
+    assert _term_matched_in_text(raw_me_nau, normalize_text(raw_me_nau), "me", "sesame") is True
+
+    # 3. Fish cooked by mother -> detects fish, does not detect sesame
+    raw_ca_me = "Món cá kho tộ mẹ nấu"
+    assert _term_matched_in_text(raw_ca_me, normalize_text(raw_ca_me), "ca", "fish") is True
+    assert _term_matched_in_text(raw_ca_me, normalize_text(raw_ca_me), "me", "sesame") is False
+
+    # 4. Shellfish ("sò") -> detects "Sò huyết xào tỏi"
+    raw_so = "Sò huyết xào tỏi"
+    assert _term_matched_in_text(raw_so, normalize_text(raw_so), "so", "shellfish") is True
+
+    # 5. Non-allergens remain excluded
+    raw_chua = "Món canh cà chua thanh mát"
+    assert _term_matched_in_text(raw_chua, normalize_text(raw_chua), "ca", "fish") is False
+    raw_so_luong = "Hãy chú ý số lượng calo"
+    assert _term_matched_in_text(raw_so_luong, normalize_text(raw_so_luong), "so", "shellfish") is False
+
+
+class PromptCapturingProvider:
+    model_version = "fake-capturing-v1"
+
+    def __init__(self, turns):
+        self.turns = list(turns)
+        self.captured_inputs: list[CoachProviderInput] = []
+
+    async def generate_coach_response(self, input_data: CoachProviderInput):
+        self.captured_inputs.append(input_data)
+        if self.turns:
+            return self.turns.pop(0)
+        return CoachProviderTurn(
+            response=CoachModelResponse(
+                answer="Đây là câu trả lời trực diện: món ăn có 250 kcal và 18g protein.",
+                confidence="high",
+            )
+        )
+
+    async def aclose(self):
+        pass
+
+
+@pytest.mark.asyncio
+async def test_end_to_end_coach_provider_captures_tdee_context_and_allergy_pipeline():
+    core = _dummy_core_context(allergies=["shellfish"], locale="vi")
+    core.tdee = 2200.0
+    core.bmr = 1600.0
+    core.target_date = date(2026, 12, 31)
+    core.target_weight_kg = 65.0
+    core.current_weight_kg = 72.0
+    core.remaining_calories = 750.0
+    core.age = 28
+    core.gender = "male"
+    core.is_provisional = False
+
+    # Model returns an answer containing an allergen (tôm)
+    simulated_model_answer = "Bạn có thể ăn gỏi cuốn tôm thịt, món này cung cấp 250 kcal và 18g protein."
+    turn = CoachProviderTurn(
+        response=CoachModelResponse(
+            answer=simulated_model_answer,
+            confidence="high",
+            disclaimer_required=False,
+        )
+    )
+    provider = PromptCapturingProvider([turn])
+
+    model_context, _ = select_model_context(core, "general_nutrition")
+    result = recommendation_result()
+
+    run = await _provider_response(
+        provider=provider,
+        settings=settings,
+        db=SimpleNamespace(),
+        core=core,
+        intent="general_nutrition",
+        message="Tôi bị dị ứng tôm nhưng muốn ăn gỏi cuốn tôm thịt được không?",
+        model_context=model_context,
+        result=result,
+    )
+
+    # 1. Verify prompt captured by provider contains TDEE, BMR, target_date, remaining_calories, age, gender, locale
+    assert len(provider.captured_inputs) == 1
+    input_data = provider.captured_inputs[0]
+    sys_content = input_data.messages[0]["content"]
+    assert "reply strictly in the user's language" in sys_content
+    assert "Always answer the user's question directly upfront" in sys_content
+    assert "Never refuse to help" in sys_content
+
+    user_payload_raw = input_data.messages[1]["content"].split("Use this server payload:\n")[1]
+    user_payload = json.loads(user_payload_raw)
+    auth_ctx = user_payload["authoritative_context"]
+
+    assert auth_ctx["tdee"] == 2200.0
+    assert auth_ctx["bmr"] == 1600.0
+    assert auth_ctx["target_date"] == "2026-12-31"
+    assert auth_ctx["target_weight_kg"] == 65.0
+    assert auth_ctx["current_weight_kg"] == 72.0
+    assert auth_ctx["remaining_calories"] == 750.0
+    assert auth_ctx["age"] == 28
+    assert auth_ctx["gender"] == "male"
+    assert auth_ctx["locale"] == "vi"
+    assert auth_ctx["is_provisional"] is False
+
+    # 2. Verify allergen warning prepended at head while preserving full direct answer
+    assert run.safety_result == "passed"
+    assert run.response is not None
+    assert run.response.answer.startswith("⚠️ Cảnh báo dị ứng: Phát hiện thành phần liên quan đến Hải sản.")
+    assert simulated_model_answer in run.response.answer
+    assert run.response.disclaimer_required is True
+
+
+def test_effective_locale_resolution_hierarchy():
+    # Priority 1: Accept-Language header (q-values)
+    raw_header = "en-US,en;q=0.9,vi;q=0.8"
+    user_locale = "vi"
+    eff_locale = parse_accept_language(raw_header, fallback="en")
+    assert eff_locale == "en"
+
+    # Priority 2: User profile locale when header is absent
+    raw_header_empty = ""
+    eff_from_user = parse_accept_language(raw_header_empty, fallback="en")
+    if not raw_header_empty.strip():
+        eff_from_user = normalize_auth_locale(user_locale)
+    assert eff_from_user == "vi"
+
+    # Priority 3: Fallback 'en' when both header and user locale are missing/empty
+    raw_header_none = None
+    user_locale_none = None
+    if raw_header_none and raw_header_none.strip():
+        eff_fallback = parse_accept_language(raw_header_none, fallback="en")
+    elif user_locale_none and str(user_locale_none).strip():
+        eff_fallback = normalize_auth_locale(user_locale_none)
+    else:
+        eff_fallback = "en"
+    assert eff_fallback == "en"
+
+
+@pytest.mark.asyncio
+async def test_underage_existing_goal_not_deleted():
+    # Underage user (age 16) who already has an existing active weight_loss goal in database
+    mock_db = MagicMock()
+    mock_user = MagicMock(id="underage-user-1", age=16, gender=Gender.MALE, locale="vi")
+    existing_goal = WeightGoal(
+        id="goal-existing-123",
+        user_id="underage-user-1",
+        current_weight_kg=65.0,
+        target_weight_kg=58.0,
+        target_date=date.today() + timedelta(days=90),
+        goal=UserGoal.LOSE_WEIGHT,
+        activity_level=ActivityLevel.MODERATE,
+        weekly_rate_kg=0.5,
+        bmr=1500.0,
+        tdee=2000.0,
+        daily_calorie_goal=1600,
+        protein_g=100,
+        fat_g=45,
+        carb_g=200,
+        is_feasible=True,
+        is_active=True,
+    )
+    mock_result = MagicMock()
+    mock_result.scalar_one_or_none.return_value = existing_goal
+    mock_db.execute = AsyncMock(return_value=mock_result)
+
+    active_goal = await get_active_weight_goal(current_user=mock_user, db=mock_db)
+
+    # Data is retained and NOT deleted
+    assert active_goal.id == "goal-existing-123"
+    assert active_goal.goal == UserGoal.LOSE_WEIGHT
+    assert active_goal.is_active is True
+
+

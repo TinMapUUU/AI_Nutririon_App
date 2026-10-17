@@ -539,14 +539,17 @@ def test_context_selector_minimizes_authoritative_state_by_intent():
     assert set(selected) == {"locale", "allergies"}
 
 
-def test_safety_validator_allows_avoidance_explanation_but_rejects_hard_diet_advice():
+def test_safety_validator_warns_on_diet_conflict_without_blocking():
     context = core(allergy="peanut")
     context.dietary_rules = [CoreConstraint(original_text="Không ăn thịt heo", normalized_key="exclude:pork")]
     safe = CoachModelResponse(answer="Hãy tránh peanut và thịt heo.", confidence="medium")
     unsafe = CoachModelResponse(answer="Bạn có thể ăn thịt heo.", confidence="medium")
     assert validate_and_normalize_model_response(safe, recommendation_result(), context, "general_nutrition").passed
-    rejected = validate_and_normalize_model_response(unsafe, recommendation_result(), context, "general_nutrition")
-    assert rejected.violations == ["HARD_DIET_IN_ANSWER"]
+    validated = validate_and_normalize_model_response(unsafe, recommendation_result(), context, "general_nutrition")
+    assert validated.passed is True
+    assert validated.response is not None
+    assert "lưu ý chế độ ăn" in validated.response.answer.lower()
+    assert "thịt heo" in validated.response.answer
 
 
 def test_25_past_meal_question_uses_history_intent_and_meal_context():

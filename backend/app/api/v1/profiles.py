@@ -45,11 +45,7 @@ async def update_my_profile(
     if "ad_free_scans_used" in payload:
         current_scans = profile.ad_free_scans_used or 0
         new_scans = payload["ad_free_scans_used"]
-        if new_scans < current_scans:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="ad_free_scans_used can only increase and cannot be decreased",
-            )
+        payload["ad_free_scans_used"] = max(current_scans, new_scans)
     if "food_preferences" in payload:
         payload["food_preferences"] = normalize_food_preference_items(payload["food_preferences"])
 

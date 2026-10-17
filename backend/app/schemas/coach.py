@@ -41,6 +41,13 @@ class NutritionGoalSummary(BaseModel):
     protein_g: float | None = Field(default=None, ge=0)
     carbs_g: float | None = Field(default=None, ge=0)
     fat_g: float | None = Field(default=None, ge=0)
+    tdee: float | None = Field(default=None, ge=0)
+    bmr: float | None = Field(default=None, ge=0)
+    target_date: date | None = None
+    target_weight_kg: float | None = Field(default=None, ge=0)
+    current_weight_kg: float | None = Field(default=None, ge=0)
+    remaining_calories: float | None = None
+    is_provisional: bool = False
 
 
 class ConversationState(BaseModel):
@@ -65,6 +72,13 @@ class CoreUserNutritionContext(BaseModel):
     conversation_state: ConversationState
     age: int | None = None
     gender: str | None = None
+    tdee: float | None = Field(default=None, ge=0)
+    bmr: float | None = Field(default=None, ge=0)
+    target_date: date | None = None
+    target_weight_kg: float | None = Field(default=None, ge=0)
+    current_weight_kg: float | None = Field(default=None, ge=0)
+    remaining_calories: float | None = None
+    is_provisional: bool = False
 
 
 class CoachModelResponse(BaseModel):

@@ -78,11 +78,12 @@ async def create_weight_goal_snapshot(
         raise ValueError("activity_level is required to calculate calorie goals")
 
     goal_val = goal.value if hasattr(goal, "value") else str(goal)
+    eff_locale = getattr(user, "locale", "en") or "en"
     if age < 18 and goal_val == UserGoal.LOSE_WEIGHT.value:
         raise ValueError(
             get_locale_message(
                 "under_18_weight_loss_warning",
-                locale=getattr(user, "locale", "vi"),
+                locale=eff_locale,
             )
         )
 
@@ -100,6 +101,7 @@ async def create_weight_goal_snapshot(
         target_weight_kg=payload.target_weight_kg,
         target_date=payload.target_date,
         weekly_rate_kg=payload.weekly_goal_kg,
+        locale=eff_locale,
     )
 
     await deactivate_active_weight_goals(db, user.id)

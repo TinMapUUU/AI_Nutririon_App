@@ -54,7 +54,7 @@ class CoachStateStore:
     def _conversation_key(self, user_id: str) -> str:
         return f"coach:v2:conversation:{self._identity_hash(user_id)}"
 
-    def _idempotency_key(self, user_id: str, request_id: str, locale: str = "vi") -> str:
+    def _idempotency_key(self, user_id: str, request_id: str, locale: str = "en") -> str:
         norm_locale = normalize_auth_locale(locale)
         digest = hashlib.sha256(request_id.encode("utf-8")).hexdigest()[:32]
         return f"coach:v2:idempotency:{self._identity_hash(user_id)}:{norm_locale}:{digest}"
@@ -92,7 +92,7 @@ class CoachStateStore:
         except Exception as exc:
             raise CoachStateUnavailable("Coach state storage is unavailable") from exc
 
-    async def claim_request(self, user_id: str, request_id: str, locale: str = "vi") -> IdempotencyClaim:
+    async def claim_request(self, user_id: str, request_id: str, locale: str = "en") -> IdempotencyClaim:
         redis = self._require_redis()
         key = self._idempotency_key(user_id, request_id, locale)
         marker = json.dumps({"status": "processing"})

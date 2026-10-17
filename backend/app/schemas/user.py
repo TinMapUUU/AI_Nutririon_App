@@ -217,6 +217,7 @@ class WeightGoalRecommendationResponse(BaseModel):
     warning_message: Optional[str] = None
     warnings: list[str] = Field(default_factory=list)
     recommended_floor: int = 1200
+    is_provisional: bool = False
 
     class Config:
         from_attributes = True

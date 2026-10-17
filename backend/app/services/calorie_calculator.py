@@ -61,6 +61,7 @@ class CalorieSafetyEvaluation:
     is_underage_weight_loss: bool = False
     is_eating_disorder: bool = False
     specialist_referral_suggested: bool = False
+    is_provisional: bool = False
 
 
 @dataclass(frozen=True)
@@ -77,6 +78,7 @@ class WeightGoalCalculation:
     warning_message: str | None = None
     warnings: list[str] = field(default_factory=list)
     recommended_floor: int = 1200
+    is_provisional: bool = False
 
 
 @dataclass(frozen=True)
@@ -510,7 +512,9 @@ def evaluate_calorie_safety(
     height_cm: float | None = None,
     age: int | None = None,
     goal: str | UserGoal | None = None,
-    locale: str = "vi",
+    target_date: date | None = None,
+    target_weight_kg: float | None = None,
+    locale: str = "en",
 ) -> CalorieSafetyEvaluation:
     floor = get_recommended_calorie_floor(gender, weight_kg, height_cm, age)
     warnings: list[str] = []
@@ -522,18 +526,36 @@ def evaluate_calorie_safety(
         is_safe = False
         is_underage_weight_loss = True
         warnings.append(get_locale_message("under_18_weight_loss_warning", locale=locale))
+    elif age is None and goal and _enum_value(goal) == UserGoal.LOSE_WEIGHT.value:
+        warnings.append(get_locale_message("cautious_unspecified_age_warning", locale=locale))
 
     deficit = tdee - daily_calories
     if deficit > 1000:
         is_safe = False
-        warnings.append(
-            get_locale_message(
-                "deficit_too_large_warning",
-                locale=locale,
-                deficit=round(deficit),
-                floor=floor,
-            )
+        deficit_msg = get_locale_message(
+            "deficit_too_large_warning",
+            locale=locale,
+            deficit=round(deficit),
+            floor=floor,
         )
+        if deficit_msg not in warnings:
+            warnings.append(deficit_msg)
+
+    # Evaluate deficit forced by target_date deadline
+    if target_date and target_weight_kg is not None and weight_kg is not None and weight_kg > target_weight_kg:
+        days_to_target = (target_date - date.today()).days
+        if days_to_target > 0:
+            deadline_deficit = ((weight_kg - target_weight_kg) * KCAL_PER_KG_FAT) / days_to_target
+            if deadline_deficit > 1000:
+                is_safe = False
+                deadline_deficit_msg = get_locale_message(
+                    "deficit_too_large_warning",
+                    locale=locale,
+                    deficit=round(deadline_deficit),
+                    floor=floor,
+                )
+                if deadline_deficit_msg not in warnings:
+                    warnings.append(deadline_deficit_msg)
 
     if daily_calories < 1200 or daily_calories < floor:
         is_safe = False
@@ -574,8 +596,17 @@ def calculate_weight_goal(
     activity_types: list[str] | None = None,
     intensity: str | None = None,
     sub_activity: str | None = None,
-    locale: str = "vi",
+    locale: str = "en",
 ) -> WeightGoalCalculation:
+    is_provisional = (
+        weight_kg is None
+        or height_cm is None
+        or age is None
+        or gender is None
+        or float(weight_kg or 0) <= 0
+        or float(height_cm or 0) <= 0
+    )
+
     safe_weight = float(weight_kg) if (weight_kg is not None and float(weight_kg) > 0) else 65.0
     safe_height = float(height_cm) if (height_cm is not None and float(height_cm) > 0) else 165.0
     safe_age = int(age) if (age is not None and int(age) > 0) else 30
@@ -614,9 +645,18 @@ def calculate_weight_goal(
         height_cm=safe_height,
         age=safe_age,
         goal=safe_goal,
+        target_date=target_date,
+        target_weight_kg=target_weight_kg,
         locale=locale,
     )
-    warning_message = " ".join(safety.warnings) if safety.warnings else None
+
+    warnings = list(safety.warnings)
+    if is_provisional:
+        provisional_msg = get_locale_message("provisional_goal_notice", locale=locale)
+        if provisional_msg not in warnings:
+            warnings.append(provisional_msg)
+
+    warning_message = " ".join(warnings) if warnings else None
 
     return WeightGoalCalculation(
         bmr=round(bmr, 1),
@@ -629,6 +669,7 @@ def calculate_weight_goal(
         is_feasible=rate.is_feasible,
         suggested_target_date=rate.suggested_target_date,
         warning_message=warning_message,
-        warnings=safety.warnings,
+        warnings=warnings,
         recommended_floor=safety.recommended_floor,
+        is_provisional=is_provisional,
     )

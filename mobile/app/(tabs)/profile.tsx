@@ -84,7 +84,7 @@ const MAX_WEEKLY_GAIN = 0.5;
 
 export default function ProfileScreen() {
   const router = useRouter();
-  const { i18n, t } = useTranslation("profile");
+  const { i18n, t } = useTranslation(["profile", "auth", "common"]);
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const {
@@ -418,7 +418,46 @@ export default function ProfileScreen() {
           );
         },
       );
-    } catch {
+    } catch (err: unknown) {
+      const errObj = err as { response?: { status?: number; data?: { detail?: string } }; status?: number; message?: string };
+      const userAge = backendUser?.age ?? null;
+      const isWeightLoss = goal === "lose_weight";
+      const isUnderageWeightLoss = isWeightLoss && userAge !== null && userAge < 18;
+      const detail = typeof errObj?.response?.data?.detail === "string" ? errObj.response.data.detail : "";
+      const is422Underage =
+        (errObj?.response?.status === 422 || errObj?.status === 422) &&
+        isWeightLoss &&
+        ((userAge !== null && userAge < 18) ||
+          detail.includes("18") ||
+          detail.includes("thâm hụt") ||
+          detail.includes("deficit"));
+
+      if (isUnderageWeightLoss || is422Underage) {
+        Alert.alert(
+          t("auth:onboarding.alerts.under18WeightLossTitle"),
+          t("auth:onboarding.alerts.under18WeightLossMessage"),
+          [
+            {
+              text: t("auth:onboarding.alerts.switchToMaintain"),
+              onPress: () => {
+                setGoal("maintain");
+                setTargetWeight("");
+                setTargetDate("");
+                setWeeklyGoal("");
+              },
+            },
+            {
+              text: t("dashboard.cancel"),
+              style: "cancel",
+              onPress: () => {
+                resetProfileDrafts();
+                setEditSection(null);
+              },
+            },
+          ],
+        );
+        return;
+      }
       Alert.alert(t("alerts.updateFailedTitle"), t("alerts.updateFailedMessage"));
     }
   }

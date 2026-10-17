@@ -231,7 +231,7 @@ async def recommend_next_meal(
             select(FoodDatabaseVN.pth_class_name).where(FoodDatabaseVN.id.in_(recent_vn_ids))
         )).scalars().all())
     ranked = rank_candidates(await _hydrate_candidates(db), target, context, active_session, meal_context, recent_food_classes)
-    vi = normalize_auth_locale(getattr(user, "locale", "vi")) == "vi"
+    vi = normalize_auth_locale(getattr(user, "locale", "en")) == "vi"
     notices = []
     if context.unresolved_hard_constraints:
         notices.append("Không thể xác minh an toàn cho ràng buộc tùy chỉnh; vui lòng chuẩn hóa trong Hồ sơ." if vi else "A custom hard constraint could not be verified; normalize it in Profile.")

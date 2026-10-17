@@ -46,7 +46,7 @@ async def preview_weight_goal_recommendation(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=get_locale_message(
                 "under_18_weight_loss_warning",
-                locale=getattr(current_user, "locale", "vi"),
+                locale=getattr(current_user, "locale", "en"),
             ),
         )
 
@@ -64,7 +64,7 @@ async def preview_weight_goal_recommendation(
         target_weight_kg=body.target_weight_kg,
         target_date=body.target_date,
         weekly_rate_kg=body.weekly_goal_kg,
-        locale=getattr(current_user, "locale", "vi"),
+        locale=getattr(current_user, "locale", "en"),
     )
 
 

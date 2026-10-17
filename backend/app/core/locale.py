@@ -55,10 +55,8 @@ BACKEND_MESSAGES: dict[str, dict[str, str]] = {
         "stale_data_notice": "Dữ liệu hôm nay vẫn đang cập nhật. ",
         "low_confidence_scan_notice": "Dựa trên ước tính scan có độ tin cậy thấp; hãy kiểm tra lại món và khẩu phần. ",
         "tool_data_unavailable": "Một phần dữ liệu chi tiết tạm thời chưa khả dụng; mình chỉ dùng dữ liệu đã xác minh còn lại. ",
-        "no_verified_safe_options": "Chưa có lựa chọn đã xác minh phù hợp mọi ràng buộc của bạn.",
         "verified_safe_options_prefix": "Các lựa chọn đã qua bộ lọc an toàn: {names}.",
-        "suitable_meals_prefix": "Các món phù hợp: {names}",
-        "no_verified_match": "Chưa có món phù hợp đã xác minh.",
+        "suitable_meals_prefix": "Các món phù hợp: {names}.",
         "safety_fallback": (
             "Tôi chưa thể đưa ra gợi ý đủ chắc chắn với các ràng buộc hiện tại. "
             "Bạn có thể thử yêu cầu lựa chọn khác hoặc cho tôi biết thêm bạn muốn ăn gì."
@@ -90,6 +88,32 @@ BACKEND_MESSAGES: dict[str, dict[str, str]] = {
             "Cảnh báo: Mục tiêu calo ({calories:g} kcal/ngày) thấp hơn ngưỡng an toàn khuyến nghị (< 1200 kcal/ngày). "
             "Dựa trên thể trạng của bạn, mức nạp calo tối thiểu an toàn là {floor} kcal/ngày."
         ),
+        "direct_calorie_answer": (
+            "Dựa trên mục tiêu dinh dưỡng của bạn (mục tiêu: {daily_calories:g} kcal/ngày, "
+            "còn lại hôm nay: {remaining_calories:g} kcal), bạn có thể lựa chọn các món ăn giàu dinh dưỡng, "
+            "cân bằng protein và rau củ phù hợp với thể trạng."
+        ),
+        "diet_warning_prefix": (
+            "⚠️ Lưu ý chế độ ăn: Phát hiện thành phần có thể không phù hợp với chế độ ăn ({diet}) của bạn. "
+            "Vui lòng cân nhắc điều chỉnh khi chuẩn bị món ăn.\n\n"
+        ),
+        "diabetes_warning": (
+            "⚠️ Lưu ý sức khỏe: Với người có tình trạng tiểu đường, nên ưu tiên thực phẩm có chỉ số đường huyết (GI) thấp, "
+            "kiểm soát lượng carbohydrate nạp vào trong mỗi bữa ăn.\n\n"
+        ),
+        "kidney_warning": (
+            "⚠️ Lưu ý sức khỏe: Với người có bệnh lý về thận, cần chú ý kiểm soát lượng protein, natri, "
+            "kali và phốt pho theo chỉ định của bác sĩ chuyên khoa.\n\n"
+        ),
+        "cautious_unspecified_age_warning": (
+            "Lưu ý an toàn: Hồ sơ của bạn chưa có thông tin độ tuổi. Nếu bạn dưới 18 tuổi, Mupy khuyến nghị không nên áp dụng "
+            "chế độ cắt giảm calo hoặc giảm cân mà không có sự theo dõi của chuyên gia y tế. Vui lòng cập nhật độ tuổi trong "
+            "hồ sơ để nhận tư vấn phù hợp nhất."
+        ),
+        "provisional_goal_notice": (
+            "Đây là ước tính tạm thời do hồ sơ chưa đầy đủ. Hãy thiết lập hồ sơ chi tiết (chiều cao, cân nặng, độ tuổi) "
+            "để nhận mục tiêu chính xác."
+        ),
         "quick_reply_different": "Đổi món",
         "quick_reply_lower_cal": "Ít calo hơn",
         "quick_reply_higher_prot": "Nhiều protein hơn",
@@ -98,10 +122,8 @@ BACKEND_MESSAGES: dict[str, dict[str, str]] = {
         "stale_data_notice": "Today's nutrition data is still updating. ",
         "low_confidence_scan_notice": "This uses a low-confidence scan estimate; verify the food and portion. ",
         "tool_data_unavailable": "Some detailed data is temporarily unavailable; I used only the remaining verified context. ",
-        "no_verified_safe_options": "No verified option currently matches all of your constraints.",
         "verified_safe_options_prefix": "Server-verified safe options: {names}.",
-        "suitable_meals_prefix": "Suitable meals: {names}",
-        "no_verified_match": "No verified match is available.",
+        "suitable_meals_prefix": "Suitable meals: {names}.",
         "safety_fallback": (
             "I cannot provide a sufficiently verified suggestion under the current constraints. "
             "Try asking for another option or tell me more about what you want to eat."
@@ -133,6 +155,32 @@ BACKEND_MESSAGES: dict[str, dict[str, str]] = {
             "Warning: Calorie goal ({calories:g} kcal/day) is below the recommended safe threshold (< 1200 kcal/day). "
             "Based on your profile, the recommended safe minimum intake is {floor} kcal/day."
         ),
+        "direct_calorie_answer": (
+            "Based on your nutritional goals (daily target: {daily_calories:g} kcal/day, "
+            "remaining today: {remaining_calories:g} kcal), prioritize nutrient-dense meals "
+            "balancing protein and vegetables to support your daily energy needs."
+        ),
+        "diet_warning_prefix": (
+            "⚠️ Dietary Notice: Mention of ingredients that may conflict with your ({diet}) diet detected. "
+            "Please verify ingredients or adjust preparation.\n\n"
+        ),
+        "diabetes_warning": (
+            "⚠️ Health Notice: For diabetes management, prioritize low-glycemic index foods "
+            "and monitor carbohydrate portions per meal.\n\n"
+        ),
+        "kidney_warning": (
+            "⚠️ Health Notice: For kidney conditions, monitor and regulate protein, sodium, "
+            "potassium, and phosphorus intake as guided by your physician.\n\n"
+        ),
+        "cautious_unspecified_age_warning": (
+            "Safety Notice: Your profile does not specify an age. If you are under 18, Mupy recommends "
+            "not following calorie-deficit or weight-loss regimens without medical supervision. "
+            "Please update your age in your profile for age-appropriate guidance."
+        ),
+        "provisional_goal_notice": (
+            "This is a provisional estimate due to incomplete profile. Please set up your detailed "
+            "profile (height, weight, age) for an accurate goal."
+        ),
         "quick_reply_different": "Different options",
         "quick_reply_lower_cal": "Lower calorie",
         "quick_reply_higher_prot": "More protein",
@@ -140,12 +188,12 @@ BACKEND_MESSAGES: dict[str, dict[str, str]] = {
 }
 
 
-def get_locale_message(key: str, locale: str = "vi", **kwargs: Any) -> str:
+def get_locale_message(key: str, locale: str = "en", **kwargs: Any) -> str:
     lang = normalize_auth_locale(locale)
     locale_dict = BACKEND_MESSAGES.get(lang, BACKEND_MESSAGES["en"])
     template = locale_dict.get(key)
     if template is None:
-        template = BACKEND_MESSAGES["vi"].get(key, key)
+        template = BACKEND_MESSAGES["en"].get(key, BACKEND_MESSAGES["vi"].get(key, key))
     if kwargs:
         return template.format(**kwargs)
     return template

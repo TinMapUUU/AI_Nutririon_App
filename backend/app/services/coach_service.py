@@ -10,8 +10,9 @@ from uuid import uuid4
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from app.core.locale import get_locale_message
+from app.core.locale import get_locale_message, normalize_auth_locale
 from app.schemas.coach import CoachIntent, CoachModelResponse, CoachTrace, ConversationState, ToolTrace
+from app.services.calorie_calculator import evaluate_calorie_safety
 from app.schemas.recommendation import (
     CoachAppliedConstraint,
     CoachChatRequest,
@@ -91,8 +92,16 @@ async def build_legacy_coach_response(
     db: AsyncSession,
     user,
     body: CoachChatRequest,
+    locale: str | None = None,
 ) -> CoachChatResponse:
-    core = await build_core_user_context(db, user, body.date or date.today(), new_conversation_state())
+    eff_locale = locale or normalize_auth_locale(getattr(user, "locale", "en"))
+    core = await build_core_user_context(
+        db,
+        user,
+        body.date or date.today(),
+        ConversationState(updated_at=datetime.now(timezone.utc)),
+        locale=eff_locale,
+    )
     specialist_msg = check_specialist_referral(body.message, core)
     session, offer_profile_save = update_session_from_message(body.message, body.session)
     result = await recommend_next_meal(
@@ -119,11 +128,16 @@ async def build_legacy_coach_response(
     recommendations = _client_recommendations(result)
     names = "; ".join(item.name for item in recommendations)
     answer = (
-        get_locale_message("suitable_meals_prefix", user.locale, names=names)
+        get_locale_message("suitable_meals_prefix", core.locale, names=names)
         if names
         else result.safety_notices[0]
         if result.safety_notices
-        else get_locale_message("no_verified_match", user.locale)
+        else get_locale_message(
+            "direct_calorie_answer",
+            core.locale,
+            daily_calories=core.goal.calories if (core.goal and core.goal.calories) else 2000.0,
+            remaining_calories=core.remaining_calories if core.remaining_calories is not None else 2000.0,
+        )
     )
     constraints = [
         CoachAppliedConstraint(type="allergy", label=value)
@@ -133,9 +147,9 @@ async def build_legacy_coach_response(
         for value in result.applied_personalization.diet_rules
     ]
     quick_replies = [
-        get_locale_message("quick_reply_different", user.locale),
-        get_locale_message("quick_reply_lower_cal", user.locale),
-        get_locale_message("quick_reply_higher_prot", user.locale),
+        get_locale_message("quick_reply_different", core.locale),
+        get_locale_message("quick_reply_lower_cal", core.locale),
+        get_locale_message("quick_reply_higher_prot", core.locale),
     ]
     return CoachChatResponse(
         answer=answer,
@@ -375,12 +389,14 @@ async def run_coach_v2(
     settings: Settings,
     variant: str = "v2",
     persist: bool = True,
+    locale: str | None = None,
 ) -> CoachChatResponse:
     started = perf_counter()
     trace_id = str(uuid4())
+    eff_locale = locale or normalize_auth_locale(getattr(user, "locale", "en"))
     claim: IdempotencyClaim | None = None
     if persist and body.request_id:
-        claim = await state_store.claim_request(str(user.id), body.request_id, locale=user.locale)
+        claim = await state_store.claim_request(str(user.id), body.request_id, locale=eff_locale)
         if claim.replay is not None:
             return claim.replay
     try:
@@ -388,7 +404,7 @@ async def run_coach_v2(
         conversation, offer_profile_save = update_conversation_state(body.message, conversation)
         intent = detect_coach_intent(body.message)
         context_started = perf_counter()
-        core = await build_core_user_context(db, user, body.date or date.today(), conversation)
+        core = await build_core_user_context(db, user, body.date or date.today(), conversation, locale=eff_locale)
         model_context, context_used = select_model_context(core, intent)
         context_latency_ms = round((perf_counter() - context_started) * 1000)
         session = _state_session(conversation)
@@ -401,6 +417,22 @@ async def run_coach_v2(
         )
 
         specialist_msg = check_specialist_referral(body.message, core)
+        if not specialist_msg and core.goal and core.goal.calories and core.tdee:
+            calorie_eval = evaluate_calorie_safety(
+                daily_calories=int(round(core.goal.calories)),
+                tdee=core.tdee,
+                gender=core.gender,
+                weight_kg=core.current_weight_kg,
+                height_cm=getattr(getattr(user, "profile", None), "height_cm", None),
+                age=core.age,
+                goal=core.goal.goal,
+                target_date=core.target_date,
+                target_weight_kg=core.target_weight_kg,
+                locale=core.locale,
+            )
+            if not calorie_eval.is_safe and calorie_eval.warnings:
+                specialist_msg = " ".join(calorie_eval.warnings)
+
         if specialist_msg:
             referral_response = CoachModelResponse(
                 answer=specialist_msg,
