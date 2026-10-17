@@ -29,6 +29,8 @@ VI_CHARS = re.compile(
 
 def main() -> None:
     default = Path(__file__).resolve().parent.parent / "assets" / "email-templates"
+    if not default.exists():
+        default = Path(__file__).resolve().parent.parent / "docs" / "email-templates"
     root = Path(sys.argv[1]) if len(sys.argv) > 1 else default
     errors = []
     subjects = json.loads((root / "subjects.json").read_text(encoding="utf-8"))
