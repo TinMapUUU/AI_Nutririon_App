@@ -1,5 +1,16 @@
 # Release status
 
+## EAS Project Migration & Android Keystore Audit · 2026-10-19
+
+> 2026-10-19 · Status: VERIFIED · Scope: Chuyển đổi tài khoản EAS sang tổ chức mới `tinmapumaps-team` (Project ID: `0af378c9-e5b2-4116-b77a-5cfc6a61659c`), xác thực cấu hình `mobile/app.json`, đánh giá tác động Keystore / SHA-1 fingerprint tới Google Native Sign-In và remote secrets RevenueCat · Source: EAS CLI verification (`npx eas whoami`, `npx eas project:info`, `npx eas config`), quality gates, contract checks
+
+| Hạng mục | Trạng thái kỹ thuật | Hướng dẫn thực thi & Tác động |
+| --- | --- | --- |
+| 1. EAS Account & Project | Khớp 100% tài khoản `tinmapumap` (`mapndm2.2.0.4@gmail.com`), tổ chức `tinmapumaps-team` | `mobile/app.json` đã cập nhật đúng `projectId: "0af378c9-e5b2-4116-b77a-5cfc6a61659c"` và `"owner": "tinmapumaps-team"`. Lệnh `npx eas project:info` và `npx eas config -p android --profile preview` xác thực thành công. |
+| 2. Android Keystore & SHA-1 | Keystore EAS mới độc lập với Keystore cũ và `debug.keystore` cục bộ | Khi build preview lần đầu trên tài khoản mới, EAS sẽ sinh Keystore mới với SHA-1 mới. Bắt buộc tra cứu SHA-1 bằng `npx eas credentials -p android` (hoặc Expo Dashboard) và thêm vào OAuth 2.0 Android Client ID trong Google Cloud Console (`com.ainutrition.app`) để tránh lỗi `DEVELOPER_ERROR` (code 10). |
+| 3. Biến môi trường EAS | Remote env trống; biến client cốt lõi đã nhúng trong `mobile/eas.json` | Cấu hình `preview` trong `eas.json` đã chứa đủ API URL, Supabase, Google Client ID, AdMob. Riêng `EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY` cần được nạp qua `npx eas env:create` nếu cần test thanh toán IAP. |
+| 4. Quy trình Build Preview | Profile `preview` sinh APK độc lập | Chạy lệnh `npx eas build -p android --profile preview` tại thư mục `mobile/`. |
+
 ## Backend Deploy Preparation & Preview Build Verification (Phase 10) · 2026-10-18
 
 > 2026-10-18 · Status: READY_FOR_DEPLOY · Scope: Chuẩn bị triển khai Backend, kiểm tra an toàn Git, script post-migration 018-019 và kịch bản smoke test 15 phút · Source: Phase 10 hardening (BUG-2026-055)

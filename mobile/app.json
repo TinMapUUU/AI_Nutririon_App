@@ -53,9 +53,10 @@
         "origin": false
       },
       "eas": {
-        "projectId": "b9be0965-ff15-4ca1-9ab0-7b807bbed3b8"
+        "projectId": "0af378c9-e5b2-4116-b77a-5cfc6a61659c"
       }
-    }
+    },
+    "owner": "tinmapumaps-team"
   },
   "react-native-google-mobile-ads": {
     "android_app_id": "ca-app-pub-3940256099942544~3347511713"
