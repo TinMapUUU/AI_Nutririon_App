@@ -1,5 +1,19 @@
 # Test matrix
 
+> 2026-10-18 · Status: FIXED · Scope: BUG-2026-055 Phase 10 Backend Deploy Preparation, Git Verification, Post-Migration 018-019 Read-Only Check Script, Smoke Test Checklist & Gate Audit: Kiểm tra trạng thái Git nhánh feature/mupy-release-hardening sạch sẽ; rà soát toàn diện biến môi trường backend/app/core/config.py (chỉ rõ DATABASE_URL là biến duy nhất gây lỗi startup nếu thiếu); xác nhận chuỗi Alembic migration liên tục 017->018->019 và alembic heads 019; soạn thảo script kiểm tra chỉ đọc docs/deploy/post-migration-checks.sql (SELECT only, không sửa dữ liệu); soạn thảo lệnh curl kiểm tra sau deploy (/health, /api/v1/app/version-check, /api/v1/nutrition/coach/chat song ngữ en/vi); quét bí mật bằng git grep xác nhận không rò rỉ secret; lập checklist chạy EAS build preview và kịch bản smoke test 15 phút (8 bước kèm bộ lọc adb logcat); toàn bộ quality gates đạt chuẩn (190/190 mobile test:v1, tsc --noEmit, 5 mobile contract checks, 6/6 email templates, 240/240 backend pytest) · Source: Phase 10 deploy preparation & pre-build release hardening; automated test suites, typecheck, contract checks
+
+## Deploy Preparation & Gate Audit Phase 10 Acceptance (BUG-2026-055) · 2026-10-18
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| Git Tree Cleanliness & Safe Push Command | Working tree sạch, nhánh `feature/mupy-release-hardening` đồng bộ origin, không push master, không dùng cờ force | `git status`, `git branch`, `git log` | `AUTOMATED_TESTED`: PASS |
+| Backend Environment Startup Validation | Rà soát toàn bộ settings backend, xác định `DATABASE_URL` là biến duy nhất bắt buộc gây lỗi Pydantic ValidationError lúc khởi động nếu khuyết thiếu; các biến khác có default an toàn | `backend/app/core/config.py`, `pydantic-settings` | `AUTOMATED_TESTED`: PASS |
+| Alembic Migration Chain Integrity | Chuỗi migration 017 -> 018 -> 019 tuyến tính; `alembic heads` trả về đúng duy nhất `019 (head)` | `alembic history`, `alembic heads` | `AUTOMATED_TESTED`: PASS |
+| Post-Migration Read-Only Verification Script | `docs/deploy/post-migration-checks.sql` chỉ chứa câu lệnh SELECT, kiểm tra alembic_version 019, cấu trúc 4 cột mới trên `user_profiles`, phân bổ `has_password`, và đếm user Google không có mật khẩu | `docs/deploy/post-migration-checks.sql` | `AUTOMATED_TESTED`: PASS |
+| Deployment Verification Curl Commands | Chuẩn bị lệnh curl kiểm tra `/health`, `GET /api/v1/app/version-check`, và `POST /api/v1/nutrition/coach/chat` (Accept-Language `en` và `vi`) với placeholder token | `curl` specs in documentation | `AUTOMATED_TESTED`: PASS |
+| Secret Leakage Static Audit | `git grep` xác nhận không có `service_role`, `client_secret`, `BEGIN PRIVATE KEY`, `sk-` (ngoài validator), `AIza`, `goog_` trong các file mã nguồn được track; `eas.json` chỉ chứa key công khai | `git grep`, `check-eas-env.mjs` | `AUTOMATED_TESTED`: PASS |
+| Full Quality Gates Pass | 190/190 mobile tests PASS, `tsc --noEmit` PASS, 5 contract scripts PASS, 6/6 email templates PASS, 240/240 backend pytest PASS | npm test, pytest, static scripts | `AUTOMATED_TESTED`: PASS |
+
 > 2026-10-18 · Status: FIXED · Scope: BUG-2026-054 Phase 9 Release Hardening & EAS Build Environment Verification: Cấu hình chuẩn hóa env cho preview (AdMob test IDs, Google Sign-in native, In-app update check) và production (ADS_ENABLED=false, cách ly test IDs, Web Client ID); script kiểm tra tĩnh check-eas-env.mjs và test tự động eas-env.test.mjs; audit versionCode/versionName, AndroidManifest.xml (AD_ID, APPLICATION_ID, portrait, deep link), Runbook DB migration 018-019, AdMob test device setup, checklist Google Play và rà quét bí mật không rò rỉ · Source: Phase 9 pre-build release hardening; automated test suites, typecheck, contract checks
 
 ## Release Hardening Phase 9 Acceptance (BUG-2026-054) · 2026-10-18

@@ -1,5 +1,19 @@
 # Release status
 
+## Backend Deploy Preparation & Preview Build Verification (Phase 10) · 2026-10-18
+
+> 2026-10-18 · Status: READY_FOR_DEPLOY · Scope: Chuẩn bị triển khai Backend, kiểm tra an toàn Git, script post-migration 018-019 và kịch bản smoke test 15 phút · Source: Phase 10 hardening (BUG-2026-055)
+
+| Hạng mục | Trạng thái kỹ thuật | Hướng dẫn thực thi |
+| --- | --- | --- |
+| 1. Git Push | Nhánh `feature/mupy-release-hardening` sạch sẽ | Chạy lệnh `git push -u origin feature/mupy-release-hardening`. Không push master, không dùng force. |
+| 2. Backend Env (Render) | `DATABASE_URL` bắt buộc khởi động | Cấu hình `DATABASE_URL`, `REDIS_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_JWT_SECRET`, `OPENAI_API_KEY`, cùng các cờ: `AI_COACH_V2_ENABLED=True`, `AI_COACH_PROMPT_VERSION=coach-v2.1`, `APP_MIN_VERSION=1.0.0`, `APP_LATEST_VERSION=1.0.0`, `APP_UPDATE_URL_ANDROID=market://details?id=com.ainutrition.app`, `APP_UPDATE_CHECK_ENABLED=True`. |
+| 3. DB Migration (018-019) | Alembic revision chain 017 -> 018 -> 019 | Chạy `alembic upgrade head` trên database production / staging. |
+| 4. Post-Migration Check | File `docs/deploy/post-migration-checks.sql` | Chạy 7 câu lệnh SELECT trong Supabase Dashboard SQL Editor để xác nhận head '019' và cấu trúc cột mới. |
+| 5. Post-Deploy Probe | Endpoints `/health`, `/version-check`, `/coach/chat` | Chạy lệnh curl kiểm tra HTTP 200, semver và phản hồi coach song ngữ vi/en. |
+| 6. Preview Build (EAS) | Profile `preview` sinh APK độc lập | Chạy `npx eas build -p android --profile preview` trong thư mục `mobile/`. |
+| 7. Smoke Test (15 phút) | 8 bước kiểm thử thiết bị Android | Thực hiện lần lượt 8 bước smoke test kèm kiểm tra logcat theo checklist. |
+
 ## AdMob Production Activation Checklist (Phase 6/6B) · 2026-10-16
 
 > 2026-10-16 · Status: PENDING_DEPLOY · Scope: Quy trình bắt buộc khi chuyển từ ID Test sang ID AdMob thật · Source: Phase 6B hardening review
