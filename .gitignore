@@ -13,3 +13,4 @@ build/
 coverage/
 backups/
 *.dump
+*.jks
