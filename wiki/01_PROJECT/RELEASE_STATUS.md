@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 1. EAS Account & Project | Khớp 100% tài khoản `tinmapumap` (`mapndm2.2.0.4@gmail.com`), tổ chức `tinmapumaps-team` | `mobile/app.json` đã cập nhật đúng `projectId: "0af378c9-e5b2-4116-b77a-5cfc6a61659c"` và `"owner": "tinmapumaps-team"`. Lệnh `npx eas project:info` và `npx eas config -p android --profile preview` xác thực thành công. |
 | 2. Android Keystore & SHA-1 | Keystore EAS mới độc lập với Keystore cũ và `debug.keystore` cục bộ | Khi build preview lần đầu trên tài khoản mới, EAS sẽ sinh Keystore mới với SHA-1 mới. Bắt buộc tra cứu SHA-1 bằng `npx eas credentials -p android` (hoặc Expo Dashboard) và thêm vào OAuth 2.0 Android Client ID trong Google Cloud Console (`com.ainutrition.app`) để tránh lỗi `DEVELOPER_ERROR` (code 10). |
-| 3. Biến môi trường EAS | Remote env trống; biến client cốt lõi đã nhúng trong `mobile/eas.json` | Cấu hình `preview` trong `eas.json` đã chứa đủ API URL, Supabase, Google Client ID, AdMob. Riêng `EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY` cần được nạp qua `npx eas env:create` nếu cần test thanh toán IAP. |
+| 3. Biến môi trường EAS | Đã nạp biến RevenueCat trên preview; biến client cốt lõi đã nhúng trong `mobile/eas.json` | Cấu hình `preview` trong `eas.json` đã chứa đủ API URL, Supabase, Google Client ID, AdMob. Biến `EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY` đã được nạp thành công trên environment `preview` qua `eas env:create`. |
 | 4. Quy trình Build Preview | Profile `preview` sinh APK độc lập | Chạy lệnh `npx eas build -p android --profile preview` tại thư mục `mobile/`. |
 
 ## Backend Deploy Preparation & Preview Build Verification (Phase 10) · 2026-10-18
