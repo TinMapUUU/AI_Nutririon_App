@@ -22,6 +22,7 @@ import {
   Sparkles,
 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { RecipeCard } from "@/components/recipe/RecipeCard";
 import { RecipeCollectionCard } from "@/components/recipe/RecipeCollectionCard";
@@ -71,6 +72,8 @@ export function RecipeLibrary({
   onCreateRecipe,
 }: RecipeLibraryProps) {
   const { t } = useTranslation("recipes");
+  const insets = useSafeAreaInsets();
+  const listPaddingBottom = 112 + insets.bottom;
   const { width } = useWindowDimensions();
   const searchInputRef = useRef<TextInput>(null);
   const allListRef = useRef<FlatList<Recipe>>(null);
@@ -196,7 +199,7 @@ export function RecipeLibrary({
         </View>
         <FlatList
           columnWrapperStyle={styles.column}
-          contentContainerStyle={[styles.listContent, !selectedCollectionRecipes.length ? styles.grow : null]}
+          contentContainerStyle={[styles.listContent, { paddingBottom: listPaddingBottom }, !selectedCollectionRecipes.length ? styles.grow : null]}
           data={selectedCollectionRecipes}
           key="collection-detail-grid"
           keyExtractor={(item) => item.id}
@@ -301,7 +304,7 @@ export function RecipeLibrary({
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <FlatList
             columnWrapperStyle={view === "grid" ? styles.column : undefined}
-            contentContainerStyle={[styles.listContent, !filteredRecipes.length ? styles.grow : null]}
+            contentContainerStyle={[styles.listContent, { paddingBottom: listPaddingBottom }, !filteredRecipes.length ? styles.grow : null]}
             data={filteredRecipes}
             key={`recipe-${view}`}
             keyExtractor={(item) => item.id}
@@ -344,7 +347,7 @@ export function RecipeLibrary({
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <FlatList
             columnWrapperStyle={styles.column}
-            contentContainerStyle={[styles.listContent, !libraryState.collections.length ? styles.grow : null]}
+            contentContainerStyle={[styles.listContent, { paddingBottom: listPaddingBottom }, !libraryState.collections.length ? styles.grow : null]}
             data={[...libraryState.collections, "create" as const]}
             key="collection-grid"
             keyExtractor={(item) => typeof item === "string" ? item : item.id}

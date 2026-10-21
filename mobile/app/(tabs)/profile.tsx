@@ -676,7 +676,7 @@ export default function ProfileScreen() {
 
   return (
     <ScrollView
-      contentContainerStyle={[styles.page, { paddingBottom: Math.max(insets.bottom, spacing.md) + 74 }]}
+      contentContainerStyle={[styles.page, { paddingBottom: 112 + insets.bottom }]}
       refreshControl={<RefreshControl refreshing={subscriptionLoading} onRefresh={handleRefresh} />}
     >
       <View style={styles.content}>

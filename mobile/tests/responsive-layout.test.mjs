@@ -53,3 +53,41 @@ test("paywall actions and legal copy stay inside the vertical scroll content", (
   assert.match(paywall, /fontSize: typography\.legal/);
   assert.match(paywall, /productCardCompact/);
 });
+
+test("tabs footer navigation dynamically clears Android navigation bar and system insets", () => {
+  const rootLayout = read("app/_layout.tsx");
+  const tabsLayout = read("app/(tabs)/_layout.tsx");
+  const homeScreen = read("app/(tabs)/index.tsx");
+  const diaryScreen = read("app/(tabs)/diary.tsx");
+  const recipeLibrary = read("components/recipe/RecipeLibrary.tsx");
+
+  // Root layout hydrates initialWindowMetrics for zero-flash edge-to-edge
+  assert.match(rootLayout, /initialMetrics=\{initialWindowMetrics\}/);
+
+  // Tabs layout calculates dynamic height and bottom padding from safe insets
+  assert.match(tabsLayout, /useSafeAreaInsets\(\)/);
+  assert.match(tabsLayout, /const bottomInset = Math\.max\(insets\.bottom, 0\)/);
+  assert.match(tabsLayout, /const tabPaddingBottom = bottomInset > 0 \? bottomInset \+ 6 : 8/);
+  assert.match(tabsLayout, /const tabHeight = 68 \+ tabPaddingBottom/);
+  assert.match(tabsLayout, /height: tabHeight/);
+  assert.match(tabsLayout, /minHeight: tabHeight/);
+  assert.match(tabsLayout, /paddingBottom: tabPaddingBottom/);
+
+  // Home dashboard FAB and scroll content clear the dynamic footer
+  assert.match(homeScreen, /paddingBottom: 116 \+ insets\.bottom/);
+  assert.match(homeScreen, /bottom: 92 \+ insets\.bottom/);
+
+  // Diary, Recipes, and Profile list content clear dynamic footer
+  const recipesScreen = read("app/(tabs)/recipes.tsx");
+  const profileScreen = read("app/(tabs)/profile.tsx");
+  const scanScreen = read("app/(tabs)/scan.tsx");
+
+  assert.match(diaryScreen, /paddingBottom: 112 \+ insets\.bottom/);
+  assert.match(recipeLibrary, /112 \+ insets\.bottom/);
+  assert.match(recipesScreen, /paddingBottom: 128 \+ insets\.bottom/);
+  assert.match(profileScreen, /paddingBottom: 112 \+ insets\.bottom/);
+
+  // Scan tab does not double-pad insets.bottom above the tab bar
+  assert.match(scanScreen, /styles\.stickyAction, \{ paddingBottom: spacing\.md \}/);
+});
+

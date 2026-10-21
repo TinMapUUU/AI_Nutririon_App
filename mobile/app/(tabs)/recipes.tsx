@@ -559,6 +559,7 @@ function toDraftFromRecipe(recipe: Recipe, locale: string): RecipeDraft {
 
 export default function RecipesScreen() {
   const { i18n, t } = useTranslation(["common", "recipes"]);
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const userId = useAuthStore((state) => state.backendUser?.id);
   const { recipes: storeRecipes, fetchRecipes, isLoading, error: storeError } = useFoodStore();
@@ -850,7 +851,7 @@ export default function RecipesScreen() {
     <>
       {isCreateOpen ? (
         <ScrollView
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, { paddingBottom: 128 + insets.bottom }]}
           keyboardShouldPersistTaps="handled"
         >
           <>

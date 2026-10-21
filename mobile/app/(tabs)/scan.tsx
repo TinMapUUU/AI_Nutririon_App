@@ -447,7 +447,7 @@ export default function ScanScreen() {
   if (results.length) {
     if (!visibleResults.length) {
       return (
-        <View style={[styles.emptyResult, { paddingBottom: Math.max(insets.bottom, spacing.xl) }]}>
+        <View style={styles.emptyResult}>
           <Utensils color={colors.primaryCTA} size={56} />
           <Text style={styles.emptyTitle}>{textFor(language, "Không còn kết quả", "No results left")}</Text>
           <Text style={styles.mutedText}>{textFor(language, "Các lượt quét đã dùng không được hoàn lại.", "Used scan quota is not refunded.")}</Text>
@@ -498,7 +498,7 @@ export default function ScanScreen() {
           {visibleResults.map((item, index) => <View key={item.key} style={[styles.dot, index === activeIndex ? styles.dotActive : null]} />)}
         </View>
         {screenError ? <Text style={styles.screenError}>{screenError}</Text> : null}
-        <View style={[styles.stickyAction, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
+        <View style={[styles.stickyAction, { paddingBottom: spacing.md }]}>
           <Button
             disabled={!pendingSave.length}
             loading={saveBusy}

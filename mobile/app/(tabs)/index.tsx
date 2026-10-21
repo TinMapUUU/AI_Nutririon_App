@@ -20,6 +20,7 @@ import {
   Utensils,
 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
 
 import { Button } from "@/components/ui/Button";
@@ -37,6 +38,7 @@ import type { CoachInsight, FoodLogResponse, UserProfile } from "@/types/api";
 
 export default function DashboardScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { fontScale, width } = useWindowDimensions();
   const { i18n, t } = useTranslation(["common", "diary"]);
   const { backendUser } = useAuthStore();
@@ -154,7 +156,7 @@ export default function DashboardScreen() {
 
   return (
     <ScrollView
-      contentContainerStyle={styles.page}
+      contentContainerStyle={[styles.page, { paddingBottom: 116 + insets.bottom }]}
       refreshControl={(
         <RefreshControl
           refreshing={isLoading || isRefreshing || isProfileLoading}
@@ -295,7 +297,7 @@ export default function DashboardScreen() {
         </View>
       </View>
 
-      <Pressable accessibilityRole="button" onPress={openManualDiary} style={styles.fab}>
+      <Pressable accessibilityRole="button" onPress={openManualDiary} style={[styles.fab, { bottom: 92 + insets.bottom }]}>
         <Plus color={colors.ctaText} size={28} />
       </Pressable>
     </ScrollView>

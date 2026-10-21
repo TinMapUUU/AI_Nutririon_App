@@ -545,7 +545,7 @@ export default function DiaryScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: Math.max(insets.bottom, spacing.xl) }
+          { paddingBottom: 112 + insets.bottom }
         ]}
         refreshControl={
           <RefreshControl

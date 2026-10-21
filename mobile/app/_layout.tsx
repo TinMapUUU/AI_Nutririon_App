@@ -3,7 +3,7 @@ import { ActivityIndicator, StyleSheet, View } from "react-native";
 import * as Linking from "expo-linking";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { SafeAreaProvider } from "react-native-safe-area-context";
+import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 
 import {
@@ -206,7 +206,7 @@ export default function RootLayout() {
 
   if (!initialized || !i18nReady || !themeInitialized) {
     return (
-      <SafeAreaProvider>
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <View style={styles.loading}>
           <ActivityIndicator color={colors.primary} size="large" />
         </View>
@@ -215,7 +215,7 @@ export default function RootLayout() {
   }
 
   return (
-    <SafeAreaProvider>
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <KeyboardProvider navigationBarTranslucent statusBarTranslucent>
         <StatusBar style={themeMode === "dark" ? "light" : "dark"} />
 

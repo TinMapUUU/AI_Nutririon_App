@@ -3,7 +3,7 @@ import { Redirect, Tabs } from "expo-router";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { BookOpen, CalendarDays, Camera, Home, UserRound } from "lucide-react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/ui/Button";
 import { AppUpdateModal } from "@/components/system/AppUpdateModal";
@@ -14,6 +14,10 @@ export default function TabsLayout() {
   const { t } = useTranslation(["common", "errors"]);
   const { backendUser, initialized, isOnboarded, session, syncBackend } = useAuthStore();
   const [syncing, setSyncing] = useState(false);
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom, 0);
+  const tabPaddingBottom = bottomInset > 0 ? bottomInset + 6 : 8;
+  const tabHeight = 68 + tabPaddingBottom;
 
   if (!initialized) {
     return (
@@ -76,8 +80,9 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
-          minHeight: 76,
-          paddingBottom: 8,
+          height: tabHeight,
+          minHeight: tabHeight,
+          paddingBottom: tabPaddingBottom,
           paddingHorizontal: 4,
           paddingTop: 4,
         },
