@@ -1176,7 +1176,7 @@ function IngredientSuggestionModal({
             </Pressable>
           </View>
 
-          <View style={[styles.modalContent, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
+          <View style={[styles.modalContent, { paddingBottom: Math.max(insets.bottom, spacing.lg) + spacing.md }]}>
             <View style={styles.confirmBox}>
               <Text style={styles.confirmPrompt}>{data.detail}</Text>
               <Text style={styles.confirmDishName}>{data.suggestion}</Text>
@@ -1482,7 +1482,7 @@ function RecipeReviewModal({
             <ScrollView
               contentContainerStyle={[
                 styles.detailContent,
-                { paddingBottom: Math.max(insets.bottom, spacing.xl) }
+                { paddingBottom: Math.max(insets.bottom, spacing.xl) + spacing.lg }
               ]}
             >
               <View style={styles.detailHero}>
@@ -1605,7 +1605,7 @@ function RecipeReviewModal({
           <ScrollView
             contentContainerStyle={[
               styles.modalContent,
-              { paddingBottom: Math.max(insets.bottom, spacing.lg) }
+              { paddingBottom: Math.max(insets.bottom, spacing.lg) + spacing.md }
             ]}
             keyboardShouldPersistTaps="handled"
           >

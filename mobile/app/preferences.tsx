@@ -82,7 +82,7 @@ export default function PreferencesScreen() {
   const customFoods = foods.filter((item) => !FOOD_PRESETS.includes(item as typeof FOOD_PRESETS[number]));
 
   return (
-    <ScrollView contentContainerStyle={[styles.page, { paddingTop: Math.max(insets.top, spacing.lg), paddingBottom: Math.max(insets.bottom, spacing.xl) }]} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={[styles.page, { paddingTop: Math.max(insets.top, spacing.lg), paddingBottom: Math.max(insets.bottom, spacing.xl) + spacing.xl }]} keyboardShouldPersistTaps="handled">
       <View style={styles.content}>
         <Button icon={<ArrowLeft color={colors.text} size={18} />} onPress={() => router.back()} title={t("common:actions.back")} variant="ghost" style={styles.back} />
         <View style={styles.heading}><Text style={styles.title}>{t("settings:preferences.title")}</Text><Text style={styles.subtitle}>{t("settings:preferences.priorityNote")}</Text></View>

@@ -234,7 +234,7 @@ export function NutritionHeatmap({ isPremium, userId }: NutritionHeatmapProps) {
                 <X color={colors.text} size={20} />
               </Pressable>
             </View>
-            <ScrollView contentContainerStyle={[styles.modalContent, { paddingBottom: Math.max(insets.bottom, spacing.xl) }]}>
+            <ScrollView contentContainerStyle={[styles.modalContent, { paddingBottom: Math.max(insets.bottom, spacing.xl) + spacing.lg }]}>
               {selectedCell && selectedSummary ? (
                 <HeatmapDetail
                   locale={locale}

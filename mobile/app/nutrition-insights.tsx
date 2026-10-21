@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useRouter } from "expo-router";
 import { ArrowLeft, Lock, MessageCircle, RefreshCw, Send, Sparkles } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
@@ -95,7 +96,17 @@ export default function NutritionInsightsScreen() {
   const prompts = exchanges.at(-1)?.quickReplies.length ? exchanges.at(-1)!.quickReplies : defaultPrompts;
 
   return (
-    <ScrollView contentContainerStyle={[styles.page, { paddingTop: Math.max(insets.top, spacing.lg), paddingBottom: Math.max(insets.bottom, spacing.xl) }]} keyboardShouldPersistTaps="handled">
+    <KeyboardAwareScrollView
+      bottomOffset={spacing.xl + insets.bottom}
+      contentContainerStyle={[
+        styles.page,
+        {
+          paddingTop: Math.max(insets.top, spacing.lg),
+          paddingBottom: Math.max(insets.bottom, spacing.xl) + spacing.xl,
+        },
+      ]}
+      keyboardShouldPersistTaps="handled"
+    >
       <View style={styles.content}>
         <Button icon={<ArrowLeft color={colors.text} size={18} />} onPress={() => router.back()} title={t("common:actions.back")} variant="ghost" style={styles.back} />
         <View style={styles.heading}><Text style={styles.title}>{t("settings:insights.coach")}</Text><Text style={styles.subtitle}>{t("settings:insights.subtitle")}</Text></View>
@@ -131,7 +142,7 @@ export default function NutritionInsightsScreen() {
           </>
         )}
       </View>
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

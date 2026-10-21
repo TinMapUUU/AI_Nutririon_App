@@ -372,7 +372,7 @@ export function RecipeLibrary({
       )}
 
       {isLoading && !recipes.length ? <ActivityIndicator color={colors.primary} style={styles.loading} /> : null}
-      <Pressable accessibilityLabel={t("actions.create")} accessibilityRole="button" onPress={onCreateRecipe} style={styles.fab}>
+      <Pressable accessibilityLabel={t("actions.create")} accessibilityRole="button" onPress={onCreateRecipe} style={[styles.fab, { bottom: 92 + insets.bottom }]}>
         <Plus color={colors.ctaText} size={28} />
       </Pressable>
       <RecipeCollectionSheet

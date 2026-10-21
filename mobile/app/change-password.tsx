@@ -147,7 +147,7 @@ export default function ChangePasswordScreen() {
         contentContainerStyle={[
           styles.content,
           {
-            paddingBottom: Math.max(insets.bottom, spacing.xl),
+            paddingBottom: Math.max(insets.bottom, spacing.xl) + spacing.xl,
             paddingTop: Math.max(insets.top, spacing.lg),
           },
         ]}
