@@ -1090,7 +1090,7 @@ function DishNameConfirmModal({
           <ScrollView
             contentContainerStyle={[
               styles.modalContent,
-              { paddingBottom: Math.max(insets.bottom, spacing.lg) }
+              { paddingBottom: Math.max(insets.bottom, spacing.lg) + spacing.md }
             ]}
             keyboardShouldPersistTaps="handled"
           >

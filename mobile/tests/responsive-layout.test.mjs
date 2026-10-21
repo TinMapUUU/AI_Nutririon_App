@@ -115,9 +115,13 @@ test("all app screens and modals clear Android system insets and avoid bottom ba
   assert.match(preferences, /paddingBottom:\s*Math\.max\(insets\.bottom,\s*spacing\.xl\)\s*\+\s*spacing\.xl/);
   assert.match(settings, /paddingBottom:\s*Math\.max\(insets\.bottom,\s*spacing\.xl\)\s*\+\s*spacing\.xl/);
 
-  // Modal sheets clear insets.bottom
+  // Modal sheets clear insets.bottom with breathing room
   assert.match(collectionSheet, /paddingBottom:\s*Math\.max\(insets\.bottom,\s*spacing\.lg\)\s*\+\s*spacing\.md/);
-  assert.match(recipesScreen, /paddingBottom:\s*Math\.max\(insets\.bottom,\s*spacing\.lg\)\s*\+\s*spacing\.md/);
+  const recipeModalMatches = [...recipesScreen.matchAll(/paddingBottom:\s*Math\.max\(insets\.bottom,\s*spacing\.\w+\)(\s*\+\s*spacing\.\w+)?/g)];
+  assert.equal(recipeModalMatches.length, 4, "recipes.tsx must have 4 modal insets paddingBottom rules");
+  for (const match of recipeModalMatches) {
+    assert.ok(match[1], `Every modal in recipes.tsx must add extra spacing clearance: ${match[0]}`);
+  }
   assert.match(heatmap, /paddingBottom:\s*Math\.max\(insets\.bottom,\s*spacing\.xl\)\s*\+\s*spacing\.lg/);
 });
 
