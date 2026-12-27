@@ -1,6 +1,21 @@
 # Test matrix
 
-> 2026-12-27 · Status: AUTOMATED_TESTED · Scope: Phase 3A `mobile_flutter/` Foundation (`Flutter 3.50.4` / `Dart 3.14.4`, `com.ainutrition.app`, `ainutrition://`, Greenhouse WCAG 2.1 AA, GoRouter `refreshListenable` 8-step redirect, Dio single-flight interceptors/retry/error mapper, Drift 6-table SQLite, Sentry PII/URL scrubber, CLI env/quota checks & Android debug APK build) · Source: Local Windows Flutter `3.50.4` toolchain (`PUB_CACHE=D:\.pub-cache`, Android NDK `28.2.13676358`), `64/64` Dart/Flutter tests PASS + `flutter build apk --debug` PASS
+> 2026-12-27 · Status: AUTOMATED_TESTED · Scope: Phase 3B `mobile_flutter/` Auth & Native Session (`supabase_flutter 2.18.6`, `google_sign_in 7.2.0`, `sign_in_with_apple 8.2.0`, `app_links 7.2.2`, `flutter_timezone 5.1.1`, `AuthController`, 7 màn Auth Greenhouse, `vi`/`en` ARB & Android `app-debug.apk`) · Source: Local Windows Flutter `3.50.4` (`PUB_CACHE=D:\.pub-cache`), `102/102` tests PASS, `flutter analyze` 0 issues, `flutter build apk --debug` PASS (`350.3s`, `aapt2` verified)
+
+## Flutter Auth & Native Session (`mobile_flutter/` Phase 3B) · 2026-12-27
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| Deep-Link Parser & 4 Single-Consume Buffers | `#fragment` ghi đè `?query`, giải mã `+`, khớp đúng 4 route `ainutrition://`, từ chối scheme khác/thiếu credential, metadata không lộ secret, consume đúng 1 lần | `test/features/authentication/auth_callback_parser_test.dart` | `AUTOMATED_TESTED`: PASS |
+| Google OAuth Completion & PKCE Dedup | Dedupe callback trùng; retry `/auth/sync` sau lỗi mạng không đổi lại single-use PKCE `code`; hỗ trợ token pair fragment; fallback session cũ | `test/features/authentication/google_oauth_completion_test.dart` | `AUTOMATED_TESTED`: PASS |
+| Native Google v7 & Apple Sign-In Nonce | Google v7 singleton truyền `serverClientId`, fallback web khi thiếu `webClientId`, phân loại Cancel/PlayServices/DeveloperError; Apple sinh CSPRNG 32 ký tự + SHA-256 hex | `test/features/authentication/native_social_auth_test.dart` | `AUTOMATED_TESTED`: PASS |
+| Password, Phone & Auth Methods Parity | Mật khẩu tối thiểu 8 ký tự & khớp xác nhận; regex SĐT VN khớp backend; `mupy_password_set`, `isGoogleOnlyUser`, `current_password_required`, `reauthentication_needed` | `test/features/authentication/password_validation_and_methods_test.dart` | `AUTOMATED_TESTED`: PASS |
+| Email Verification Resend Classifier | Hằng số cooldown 60s; phân loại chính xác đủ 7 loại lỗi resend Supabase | `test/features/authentication/email_verification_test.dart` | `AUTOMATED_TESTED`: PASS |
+| `AuthController` Lifecycle & Data Isolation | Boot restore + sync; 401 refresh 1 lần rồi xóa phiên/key user/Drift nhưng giữ `deviceId`, `language`, `theme`, `appUpdateSnoozedUntil`; `PASSWORD_RECOVERY` bỏ qua sync; `409 device_transfer_required` điều hướng `/transfer-device?email=...` | `test/features/authentication/auth_controller_test.dart` | `AUTOMATED_TESTED`: PASS |
+| 7 Auth Screens, Default Unauthenticated & Responsive Wrap | App khởi động mặc định về `LoginScreen`; validation đầy đủ ở `Login`/`Register`/`ForgotPassword`; không tràn `Row` ở cả VI/EN Light/Dark; `VerifyEmail`/`ResetPassword`/`TransferDevice` render đúng trạng thái | `test/features/authentication/auth_screens_widget_test.dart`, `test/app_shell_widget_test.dart` (`102/102 passed`) | `AUTOMATED_TESTED`: PASS |
+| Static Gates, Deep Contract Sync & Android Debug APK | `dart format` (81 files, 0 changed), `flutter analyze` (0 issues), `check_env_config.dart` PASS, `check_quota_sync.dart` PASS; `flutter build apk --debug` PASS (`350.3s`), `aapt2` xác nhận `com.ainutrition.app`, `Mupy`, `targetSdk=36`, `ainutrition`, `flutter_deeplinking_enabled=false` | Local CLI run + `aapt2 dump badging/xmltree` | `AUTOMATED_TESTED`: PASS (CHƯA BUILD iOS XCODE / CHƯA TEST RUNTIME MÁY THẬT) |
+
+> 2026-12-27 · Status: AUTOMATED_TESTED (committed `15dd759`) · Scope: Phase 3A `mobile_flutter/` Foundation (`Flutter 3.50.4` / `Dart 3.14.4`, `com.ainutrition.app`, `ainutrition://`, Greenhouse WCAG 2.1 AA, GoRouter `refreshListenable` 8-step redirect, Dio single-flight interceptors/retry/error mapper, Drift 6-table SQLite, Sentry PII/URL scrubber, CLI env/quota checks & Android debug APK build) · Source: Local Windows Flutter `3.50.4` toolchain (`PUB_CACHE=D:\.pub-cache`, Android NDK `28.2.13676358`), `64/64` Dart/Flutter tests PASS + `flutter build apk --debug` PASS
 
 ## Flutter Foundation (`mobile_flutter/` Phase 3A) · 2026-12-27
 

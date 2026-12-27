@@ -43,6 +43,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get actionSignIn => 'Đăng nhập';
 
   @override
+  String get actionSignOut => 'Đăng xuất';
+
+  @override
   String get actionSwitchTheme => 'Đổi giao diện';
 
   @override
@@ -53,7 +56,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get homeSubtitle =>
-      'Hệ thống dinh dưỡng thông minh Greenhouse (Phase 3A Foundation)';
+      'Hệ thống dinh dưỡng thông minh Greenhouse (Phase 3 Foundation)';
 
   @override
   String get homeCaloriesLabel => 'Calories hôm nay';
@@ -85,7 +88,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get scanSubtitle =>
-      'Quét live camera, chụp nhiều ảnh (1–5) hoặc tra mã vạch sẽ được nối ở Phase 3C.';
+      'Quét live camera, chụp nhiều ảnh (1–5) hoặc tra mã vạch sẽ được nối ở Phase 4.';
 
   @override
   String get gardenTitle => 'Khu vườn ảo';
@@ -106,7 +109,281 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get loginSubtitle =>
-      'Kết nối tài khoản để đồng bộ nhật ký dinh dưỡng trên thiết bị của bạn.';
+      'Đăng nhập để scan món ăn và quản lý macro mỗi ngày.';
+
+  @override
+  String get authEmailLabel => 'Email';
+
+  @override
+  String get authEmailPlaceholder => 'you@example.com';
+
+  @override
+  String get authEmailInvalid => 'Vui lòng nhập email hợp lệ.';
+
+  @override
+  String get authPasswordLabel => 'Mật khẩu';
+
+  @override
+  String get authPasswordPlaceholder => 'Tối thiểu 8 ký tự';
+
+  @override
+  String get authPasswordTooShort => 'Mật khẩu phải có ít nhất 8 ký tự.';
+
+  @override
+  String get authPasswordShow => 'Hiện mật khẩu';
+
+  @override
+  String get authPasswordHide => 'Ẩn mật khẩu';
+
+  @override
+  String get authOrDivider => 'hoặc';
+
+  @override
+  String get authGoogleContinue => 'Tiếp tục với Google';
+
+  @override
+  String get authAppleContinue => 'Tiếp tục với Apple';
+
+  @override
+  String get authForgotPasswordLink => 'Quên mật khẩu?';
+
+  @override
+  String get authNoAccount => 'Chưa có tài khoản?';
+
+  @override
+  String get authRegisterLink => 'Đăng ký';
+
+  @override
+  String get authHasAccount => 'Đã có tài khoản?';
+
+  @override
+  String get authBackToLogin => 'Quay lại đăng nhập';
+
+  @override
+  String get authLoginFailed =>
+      'Đăng nhập thất bại. Vui lòng kiểm tra email và mật khẩu.';
+
+  @override
+  String get authBackendUnavailable =>
+      'Đăng nhập thành công nhưng Mupy chưa kết nối được dịch vụ. Vui lòng thử lại.';
+
+  @override
+  String get authGoogleFailed =>
+      'Không thể đăng nhập bằng Google. Vui lòng thử lại.';
+
+  @override
+  String get authGoogleCancelled => 'Đã hủy đăng nhập Google.';
+
+  @override
+  String get authGooglePlayServices =>
+      'Thiết bị chưa cập nhật Google Play Services. Vui lòng cập nhật và thử lại.';
+
+  @override
+  String get authGoogleDeveloperError =>
+      'Cấu hình Google Sign-In chưa khớp (SHA-1/Client ID).';
+
+  @override
+  String get authAppleFailed =>
+      'Không thể đăng nhập bằng Apple. Vui lòng thử lại.';
+
+  @override
+  String get authAppleCancelled => 'Đã hủy đăng nhập Apple.';
+
+  @override
+  String get authSupabaseUnconfigured =>
+      'Chưa cấu hình SUPABASE_URL / SUPABASE_ANON_KEY. Hãy chạy kèm --dart-define-from-file.';
+
+  @override
+  String get registerTitle => 'Tạo tài khoản';
+
+  @override
+  String get registerSubtitle =>
+      'Bắt đầu với mục tiêu calo và scan bữa ăn bằng AI.';
+
+  @override
+  String get registerNameLabel => 'Họ tên';
+
+  @override
+  String get registerNamePlaceholder => 'Nguyễn Văn A';
+
+  @override
+  String get registerNameRequired => 'Vui lòng nhập họ tên của bạn.';
+
+  @override
+  String get registerPhoneOptionalLabel => 'Số điện thoại (tùy chọn)';
+
+  @override
+  String get registerPhonePlaceholder => '0xxxxxxxxx hoặc +84xxxxxxxxx';
+
+  @override
+  String get registerPhoneInvalid => 'Số điện thoại không hợp lệ.';
+
+  @override
+  String get registerSubmit => 'Đăng ký';
+
+  @override
+  String get registerFailed =>
+      'Đăng ký thất bại. Vui lòng kiểm tra thông tin và thử lại.';
+
+  @override
+  String get registerCheckEmail =>
+      'Mupy đã gửi email xác nhận. Hãy mở email và xác nhận tài khoản trước khi đăng nhập.';
+
+  @override
+  String get verifyEmailTitle => 'Kiểm tra email của bạn';
+
+  @override
+  String get verifyEmailSubtitle =>
+      'Mở liên kết xác nhận trong hộp thư để kích hoạt tài khoản Mupy.';
+
+  @override
+  String get verifyEmailResend => 'Gửi lại email xác nhận';
+
+  @override
+  String verifyEmailResendCountdown(int seconds) {
+    return 'Gửi lại sau ${seconds}s';
+  }
+
+  @override
+  String get verifyEmailResendSuccess =>
+      'Email xác nhận đã được gửi lại. Vui lòng kiểm tra hộp thư.';
+
+  @override
+  String get verifyEmailResendRateLimitUser =>
+      'Vui lòng đợi 60 giây trước khi yêu cầu gửi lại email xác nhận.';
+
+  @override
+  String get verifyEmailResendRateLimitProject =>
+      'Bạn đã gửi yêu cầu quá nhanh. Vui lòng thử lại sau ít phút.';
+
+  @override
+  String get verifyEmailAlreadyConfirmed =>
+      'Email này đã được xác nhận. Vui lòng quay lại đăng nhập.';
+
+  @override
+  String get verifyEmailNotConfirmedYet =>
+      'Email chưa được xác nhận. Vui lòng kiểm tra hộp thư hoặc gửi lại.';
+
+  @override
+  String get verifyEmailSmtpError =>
+      'Lỗi máy chủ gửi email. Vui lòng thử lại sau.';
+
+  @override
+  String get verifyEmailResendFailed =>
+      'Không thể gửi lại email xác nhận. Vui lòng thử lại sau.';
+
+  @override
+  String get verifyEmailSuccess =>
+      'Email đã được xác minh. Mupy đang chuẩn bị tài khoản của bạn.';
+
+  @override
+  String get verifyEmailInvalidLink =>
+      'Liên kết xác nhận không hợp lệ hoặc đã hết hạn.';
+
+  @override
+  String get verifyEmailBackendPending =>
+      'Email đã được xác minh nhưng Mupy chưa tải xong tài khoản.';
+
+  @override
+  String get verifyEmailRetryBackend => 'Thử tải lại tài khoản';
+
+  @override
+  String get forgotPasswordTitle => 'Quên mật khẩu';
+
+  @override
+  String get forgotPasswordSubtitle =>
+      'Nhập email tài khoản để nhận liên kết đặt lại mật khẩu.';
+
+  @override
+  String get forgotPasswordSubmit => 'Gửi liên kết đặt lại mật khẩu';
+
+  @override
+  String get forgotPasswordSuccess => 'Kiểm tra email để đặt lại mật khẩu.';
+
+  @override
+  String get forgotPasswordFailed =>
+      'Không thể gửi email đặt lại mật khẩu. Vui lòng thử lại sau.';
+
+  @override
+  String get resetPasswordTitle => 'Đặt mật khẩu mới';
+
+  @override
+  String get resetPasswordSubtitle =>
+      'Mở liên kết từ email và nhập mật khẩu mới cho tài khoản.';
+
+  @override
+  String get resetPasswordNewLabel => 'Mật khẩu mới';
+
+  @override
+  String get resetPasswordConfirmLabel => 'Xác nhận mật khẩu mới';
+
+  @override
+  String get resetPasswordMismatch => 'Mật khẩu xác nhận không khớp.';
+
+  @override
+  String get resetPasswordWaiting =>
+      'Đang chờ xác thực liên kết đặt lại mật khẩu từ email...';
+
+  @override
+  String get resetPasswordInvalidLink =>
+      'Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.';
+
+  @override
+  String get resetPasswordSubmit => 'Cập nhật mật khẩu';
+
+  @override
+  String get resetPasswordSuccess =>
+      'Mật khẩu đã được thay đổi. Vui lòng đăng nhập lại.';
+
+  @override
+  String get resetPasswordFailed =>
+      'Không thể cập nhật mật khẩu. Vui lòng yêu cầu liên kết mới.';
+
+  @override
+  String get resetPasswordRequestNewLink => 'Yêu cầu liên kết mới';
+
+  @override
+  String get transferDeviceTitle => 'Xác minh thiết bị mới';
+
+  @override
+  String get transferDeviceSubtitle =>
+      'Tài khoản đang hoạt động trên một thiết bị khác. Xác minh email để chuyển phiên sang thiết bị này.';
+
+  @override
+  String get transferDeviceSend => 'Gửi email xác minh';
+
+  @override
+  String get transferDeviceSent =>
+      'Đã gửi email xác minh chuyển thiết bị. Hãy mở liên kết trong email.';
+
+  @override
+  String get transferDeviceFailed =>
+      'Không thể xác minh chuyển thiết bị. Vui lòng thử lại.';
+
+  @override
+  String get authCallbackTitle => 'Đang hoàn tất đăng nhập';
+
+  @override
+  String get authCallbackSuccess =>
+      'Đăng nhập thành công. Mupy đang chuẩn bị tài khoản của bạn.';
+
+  @override
+  String get authCallbackInvalidLink =>
+      'Liên kết đăng nhập không hợp lệ hoặc đã hết hạn.';
+
+  @override
+  String get authCallbackBackendPending =>
+      'Đăng nhập thành công nhưng Mupy chưa tải xong tài khoản.';
+
+  @override
+  String get authCallbackRetryBackend => 'Thử tải lại tài khoản';
+
+  @override
+  String get onboardingPlaceholderTitle => 'Hoàn tất hồ sơ sức khỏe';
+
+  @override
+  String get onboardingPlaceholderSubtitle =>
+      'Luồng Onboarding chi tiết sẽ được nối ở Phase 4. Bạn có thể đăng xuất để kiểm thử tài khoản khác.';
 
   @override
   String get errorNetwork =>

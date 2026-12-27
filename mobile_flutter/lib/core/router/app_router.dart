@@ -2,6 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/authentication/presentation/screens/auth_callback_screen.dart';
+import '../../features/authentication/presentation/screens/forgot_password_screen.dart';
+import '../../features/authentication/presentation/screens/login_screen.dart';
+import '../../features/authentication/presentation/screens/onboarding_placeholder_screen.dart';
+import '../../features/authentication/presentation/screens/register_screen.dart';
+import '../../features/authentication/presentation/screens/reset_password_screen.dart';
+import '../../features/authentication/presentation/screens/transfer_device_screen.dart';
+import '../../features/authentication/presentation/screens/verify_email_screen.dart';
 import '../../features/dashboard/presentation/screens/home_shell_screen.dart';
 import '../../features/shell/feature_shell_screens.dart';
 import '../../shared/widgets/greenhouse_bottom_bar.dart';
@@ -38,19 +46,39 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     routes: <RouteBase>[
       GoRoute(
         path: RoutePaths.login,
-        builder: (context, state) => const LoginShellScreen(),
+        builder: (context, state) => const LoginScreen(),
       ),
       GoRoute(
-        path: RoutePaths.onboarding,
-        builder: (context, state) => const LoginShellScreen(),
+        path: RoutePaths.register,
+        builder: (context, state) => const RegisterScreen(),
       ),
       GoRoute(
-        path: RoutePaths.transferDevice,
-        builder: (context, state) => const LoginShellScreen(),
+        path: RoutePaths.verifyEmail,
+        builder: (context, state) => VerifyEmailScreen(
+          initialEmail: state.uri.queryParameters['email'] ?? '',
+        ),
+      ),
+      GoRoute(
+        path: RoutePaths.forgotPassword,
+        builder: (context, state) => const ForgotPasswordScreen(),
       ),
       GoRoute(
         path: RoutePaths.resetPassword,
-        builder: (context, state) => const LoginShellScreen(),
+        builder: (context, state) => const ResetPasswordScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.transferDevice,
+        builder: (context, state) => TransferDeviceScreen(
+          initialEmail: state.uri.queryParameters['email'] ?? '',
+        ),
+      ),
+      GoRoute(
+        path: RoutePaths.authCallback,
+        builder: (context, state) => const AuthCallbackScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.onboarding,
+        builder: (context, state) => const OnboardingPlaceholderScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {

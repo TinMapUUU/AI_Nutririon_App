@@ -161,6 +161,12 @@ abstract class AppLocalizations {
   /// **'Đăng nhập'**
   String get actionSignIn;
 
+  /// No description provided for @actionSignOut.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đăng xuất'**
+  String get actionSignOut;
+
   /// No description provided for @actionSwitchTheme.
   ///
   /// In vi, this message translates to:
@@ -182,7 +188,7 @@ abstract class AppLocalizations {
   /// No description provided for @homeSubtitle.
   ///
   /// In vi, this message translates to:
-  /// **'Hệ thống dinh dưỡng thông minh Greenhouse (Phase 3A Foundation)'**
+  /// **'Hệ thống dinh dưỡng thông minh Greenhouse (Phase 3 Foundation)'**
   String get homeSubtitle;
 
   /// No description provided for @homeCaloriesLabel.
@@ -242,7 +248,7 @@ abstract class AppLocalizations {
   /// No description provided for @scanSubtitle.
   ///
   /// In vi, this message translates to:
-  /// **'Quét live camera, chụp nhiều ảnh (1–5) hoặc tra mã vạch sẽ được nối ở Phase 3C.'**
+  /// **'Quét live camera, chụp nhiều ảnh (1–5) hoặc tra mã vạch sẽ được nối ở Phase 4.'**
   String get scanSubtitle;
 
   /// No description provided for @gardenTitle.
@@ -278,8 +284,482 @@ abstract class AppLocalizations {
   /// No description provided for @loginSubtitle.
   ///
   /// In vi, this message translates to:
-  /// **'Kết nối tài khoản để đồng bộ nhật ký dinh dưỡng trên thiết bị của bạn.'**
+  /// **'Đăng nhập để scan món ăn và quản lý macro mỗi ngày.'**
   String get loginSubtitle;
+
+  /// No description provided for @authEmailLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Email'**
+  String get authEmailLabel;
+
+  /// No description provided for @authEmailPlaceholder.
+  ///
+  /// In vi, this message translates to:
+  /// **'you@example.com'**
+  String get authEmailPlaceholder;
+
+  /// No description provided for @authEmailInvalid.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng nhập email hợp lệ.'**
+  String get authEmailInvalid;
+
+  /// No description provided for @authPasswordLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mật khẩu'**
+  String get authPasswordLabel;
+
+  /// No description provided for @authPasswordPlaceholder.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tối thiểu 8 ký tự'**
+  String get authPasswordPlaceholder;
+
+  /// No description provided for @authPasswordTooShort.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mật khẩu phải có ít nhất 8 ký tự.'**
+  String get authPasswordTooShort;
+
+  /// No description provided for @authPasswordShow.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hiện mật khẩu'**
+  String get authPasswordShow;
+
+  /// No description provided for @authPasswordHide.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ẩn mật khẩu'**
+  String get authPasswordHide;
+
+  /// No description provided for @authOrDivider.
+  ///
+  /// In vi, this message translates to:
+  /// **'hoặc'**
+  String get authOrDivider;
+
+  /// No description provided for @authGoogleContinue.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tiếp tục với Google'**
+  String get authGoogleContinue;
+
+  /// No description provided for @authAppleContinue.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tiếp tục với Apple'**
+  String get authAppleContinue;
+
+  /// No description provided for @authForgotPasswordLink.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quên mật khẩu?'**
+  String get authForgotPasswordLink;
+
+  /// No description provided for @authNoAccount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có tài khoản?'**
+  String get authNoAccount;
+
+  /// No description provided for @authRegisterLink.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đăng ký'**
+  String get authRegisterLink;
+
+  /// No description provided for @authHasAccount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã có tài khoản?'**
+  String get authHasAccount;
+
+  /// No description provided for @authBackToLogin.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quay lại đăng nhập'**
+  String get authBackToLogin;
+
+  /// No description provided for @authLoginFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đăng nhập thất bại. Vui lòng kiểm tra email và mật khẩu.'**
+  String get authLoginFailed;
+
+  /// No description provided for @authBackendUnavailable.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đăng nhập thành công nhưng Mupy chưa kết nối được dịch vụ. Vui lòng thử lại.'**
+  String get authBackendUnavailable;
+
+  /// No description provided for @authGoogleFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể đăng nhập bằng Google. Vui lòng thử lại.'**
+  String get authGoogleFailed;
+
+  /// No description provided for @authGoogleCancelled.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã hủy đăng nhập Google.'**
+  String get authGoogleCancelled;
+
+  /// No description provided for @authGooglePlayServices.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thiết bị chưa cập nhật Google Play Services. Vui lòng cập nhật và thử lại.'**
+  String get authGooglePlayServices;
+
+  /// No description provided for @authGoogleDeveloperError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cấu hình Google Sign-In chưa khớp (SHA-1/Client ID).'**
+  String get authGoogleDeveloperError;
+
+  /// No description provided for @authAppleFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể đăng nhập bằng Apple. Vui lòng thử lại.'**
+  String get authAppleFailed;
+
+  /// No description provided for @authAppleCancelled.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã hủy đăng nhập Apple.'**
+  String get authAppleCancelled;
+
+  /// No description provided for @authSupabaseUnconfigured.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa cấu hình SUPABASE_URL / SUPABASE_ANON_KEY. Hãy chạy kèm --dart-define-from-file.'**
+  String get authSupabaseUnconfigured;
+
+  /// No description provided for @registerTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tạo tài khoản'**
+  String get registerTitle;
+
+  /// No description provided for @registerSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bắt đầu với mục tiêu calo và scan bữa ăn bằng AI.'**
+  String get registerSubtitle;
+
+  /// No description provided for @registerNameLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Họ tên'**
+  String get registerNameLabel;
+
+  /// No description provided for @registerNamePlaceholder.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nguyễn Văn A'**
+  String get registerNamePlaceholder;
+
+  /// No description provided for @registerNameRequired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng nhập họ tên của bạn.'**
+  String get registerNameRequired;
+
+  /// No description provided for @registerPhoneOptionalLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số điện thoại (tùy chọn)'**
+  String get registerPhoneOptionalLabel;
+
+  /// No description provided for @registerPhonePlaceholder.
+  ///
+  /// In vi, this message translates to:
+  /// **'0xxxxxxxxx hoặc +84xxxxxxxxx'**
+  String get registerPhonePlaceholder;
+
+  /// No description provided for @registerPhoneInvalid.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số điện thoại không hợp lệ.'**
+  String get registerPhoneInvalid;
+
+  /// No description provided for @registerSubmit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đăng ký'**
+  String get registerSubmit;
+
+  /// No description provided for @registerFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đăng ký thất bại. Vui lòng kiểm tra thông tin và thử lại.'**
+  String get registerFailed;
+
+  /// No description provided for @registerCheckEmail.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mupy đã gửi email xác nhận. Hãy mở email và xác nhận tài khoản trước khi đăng nhập.'**
+  String get registerCheckEmail;
+
+  /// No description provided for @verifyEmailTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kiểm tra email của bạn'**
+  String get verifyEmailTitle;
+
+  /// No description provided for @verifyEmailSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở liên kết xác nhận trong hộp thư để kích hoạt tài khoản Mupy.'**
+  String get verifyEmailSubtitle;
+
+  /// No description provided for @verifyEmailResend.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi lại email xác nhận'**
+  String get verifyEmailResend;
+
+  /// No description provided for @verifyEmailResendCountdown.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi lại sau {seconds}s'**
+  String verifyEmailResendCountdown(int seconds);
+
+  /// No description provided for @verifyEmailResendSuccess.
+  ///
+  /// In vi, this message translates to:
+  /// **'Email xác nhận đã được gửi lại. Vui lòng kiểm tra hộp thư.'**
+  String get verifyEmailResendSuccess;
+
+  /// No description provided for @verifyEmailResendRateLimitUser.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng đợi 60 giây trước khi yêu cầu gửi lại email xác nhận.'**
+  String get verifyEmailResendRateLimitUser;
+
+  /// No description provided for @verifyEmailResendRateLimitProject.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn đã gửi yêu cầu quá nhanh. Vui lòng thử lại sau ít phút.'**
+  String get verifyEmailResendRateLimitProject;
+
+  /// No description provided for @verifyEmailAlreadyConfirmed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Email này đã được xác nhận. Vui lòng quay lại đăng nhập.'**
+  String get verifyEmailAlreadyConfirmed;
+
+  /// No description provided for @verifyEmailNotConfirmedYet.
+  ///
+  /// In vi, this message translates to:
+  /// **'Email chưa được xác nhận. Vui lòng kiểm tra hộp thư hoặc gửi lại.'**
+  String get verifyEmailNotConfirmedYet;
+
+  /// No description provided for @verifyEmailSmtpError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lỗi máy chủ gửi email. Vui lòng thử lại sau.'**
+  String get verifyEmailSmtpError;
+
+  /// No description provided for @verifyEmailResendFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể gửi lại email xác nhận. Vui lòng thử lại sau.'**
+  String get verifyEmailResendFailed;
+
+  /// No description provided for @verifyEmailSuccess.
+  ///
+  /// In vi, this message translates to:
+  /// **'Email đã được xác minh. Mupy đang chuẩn bị tài khoản của bạn.'**
+  String get verifyEmailSuccess;
+
+  /// No description provided for @verifyEmailInvalidLink.
+  ///
+  /// In vi, this message translates to:
+  /// **'Liên kết xác nhận không hợp lệ hoặc đã hết hạn.'**
+  String get verifyEmailInvalidLink;
+
+  /// No description provided for @verifyEmailBackendPending.
+  ///
+  /// In vi, this message translates to:
+  /// **'Email đã được xác minh nhưng Mupy chưa tải xong tài khoản.'**
+  String get verifyEmailBackendPending;
+
+  /// No description provided for @verifyEmailRetryBackend.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thử tải lại tài khoản'**
+  String get verifyEmailRetryBackend;
+
+  /// No description provided for @forgotPasswordTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quên mật khẩu'**
+  String get forgotPasswordTitle;
+
+  /// No description provided for @forgotPasswordSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhập email tài khoản để nhận liên kết đặt lại mật khẩu.'**
+  String get forgotPasswordSubtitle;
+
+  /// No description provided for @forgotPasswordSubmit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi liên kết đặt lại mật khẩu'**
+  String get forgotPasswordSubmit;
+
+  /// No description provided for @forgotPasswordSuccess.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kiểm tra email để đặt lại mật khẩu.'**
+  String get forgotPasswordSuccess;
+
+  /// No description provided for @forgotPasswordFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể gửi email đặt lại mật khẩu. Vui lòng thử lại sau.'**
+  String get forgotPasswordFailed;
+
+  /// No description provided for @resetPasswordTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đặt mật khẩu mới'**
+  String get resetPasswordTitle;
+
+  /// No description provided for @resetPasswordSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở liên kết từ email và nhập mật khẩu mới cho tài khoản.'**
+  String get resetPasswordSubtitle;
+
+  /// No description provided for @resetPasswordNewLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mật khẩu mới'**
+  String get resetPasswordNewLabel;
+
+  /// No description provided for @resetPasswordConfirmLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xác nhận mật khẩu mới'**
+  String get resetPasswordConfirmLabel;
+
+  /// No description provided for @resetPasswordMismatch.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mật khẩu xác nhận không khớp.'**
+  String get resetPasswordMismatch;
+
+  /// No description provided for @resetPasswordWaiting.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang chờ xác thực liên kết đặt lại mật khẩu từ email...'**
+  String get resetPasswordWaiting;
+
+  /// No description provided for @resetPasswordInvalidLink.
+  ///
+  /// In vi, this message translates to:
+  /// **'Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.'**
+  String get resetPasswordInvalidLink;
+
+  /// No description provided for @resetPasswordSubmit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cập nhật mật khẩu'**
+  String get resetPasswordSubmit;
+
+  /// No description provided for @resetPasswordSuccess.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mật khẩu đã được thay đổi. Vui lòng đăng nhập lại.'**
+  String get resetPasswordSuccess;
+
+  /// No description provided for @resetPasswordFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể cập nhật mật khẩu. Vui lòng yêu cầu liên kết mới.'**
+  String get resetPasswordFailed;
+
+  /// No description provided for @resetPasswordRequestNewLink.
+  ///
+  /// In vi, this message translates to:
+  /// **'Yêu cầu liên kết mới'**
+  String get resetPasswordRequestNewLink;
+
+  /// No description provided for @transferDeviceTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xác minh thiết bị mới'**
+  String get transferDeviceTitle;
+
+  /// No description provided for @transferDeviceSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tài khoản đang hoạt động trên một thiết bị khác. Xác minh email để chuyển phiên sang thiết bị này.'**
+  String get transferDeviceSubtitle;
+
+  /// No description provided for @transferDeviceSend.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi email xác minh'**
+  String get transferDeviceSend;
+
+  /// No description provided for @transferDeviceSent.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã gửi email xác minh chuyển thiết bị. Hãy mở liên kết trong email.'**
+  String get transferDeviceSent;
+
+  /// No description provided for @transferDeviceFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể xác minh chuyển thiết bị. Vui lòng thử lại.'**
+  String get transferDeviceFailed;
+
+  /// No description provided for @authCallbackTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang hoàn tất đăng nhập'**
+  String get authCallbackTitle;
+
+  /// No description provided for @authCallbackSuccess.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đăng nhập thành công. Mupy đang chuẩn bị tài khoản của bạn.'**
+  String get authCallbackSuccess;
+
+  /// No description provided for @authCallbackInvalidLink.
+  ///
+  /// In vi, this message translates to:
+  /// **'Liên kết đăng nhập không hợp lệ hoặc đã hết hạn.'**
+  String get authCallbackInvalidLink;
+
+  /// No description provided for @authCallbackBackendPending.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đăng nhập thành công nhưng Mupy chưa tải xong tài khoản.'**
+  String get authCallbackBackendPending;
+
+  /// No description provided for @authCallbackRetryBackend.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thử tải lại tài khoản'**
+  String get authCallbackRetryBackend;
+
+  /// No description provided for @onboardingPlaceholderTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hoàn tất hồ sơ sức khỏe'**
+  String get onboardingPlaceholderTitle;
+
+  /// No description provided for @onboardingPlaceholderSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luồng Onboarding chi tiết sẽ được nối ở Phase 4. Bạn có thể đăng xuất để kiểm thử tài khoản khác.'**
+  String get onboardingPlaceholderSubtitle;
 
   /// No description provided for @errorNetwork.
   ///

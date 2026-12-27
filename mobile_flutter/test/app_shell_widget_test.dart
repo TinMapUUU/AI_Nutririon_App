@@ -4,26 +4,71 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mupy/app.dart';
 import 'package:mupy/core/providers/app_providers.dart';
 import 'package:mupy/core/router/app_router.dart';
-import 'package:mupy/core/router/auth_redirect.dart';
+import 'package:mupy/core/storage/secure_storage_keys.dart';
 import 'package:mupy/core/theme/app_theme.dart';
 import 'package:mupy/core/theme/greenhouse_colors.dart';
+import 'package:mupy/features/authentication/domain/auth_models.dart';
 import 'package:mupy/shared/widgets/greenhouse_bottom_bar.dart';
 import 'package:mupy/shared/widgets/safe_screen.dart';
 import 'package:mupy/shared/widgets/skeleton.dart';
 
+const AuthState _kAuthenticatedTestState = AuthState(
+  initialized: true,
+  session: AuthSessionSnapshot(
+    accessToken: 'test-jwt',
+    userId: 'user-1',
+    email: 'user@mupy.app',
+  ),
+  backendUser: BackendUser(
+    id: 'user-1',
+    email: 'user@mupy.app',
+    name: 'Mupy Tester',
+    onboardingCompleted: true,
+    profile: BackendUserProfile(
+      heightCm: 170,
+      weightKg: 65,
+      goal: 'maintain',
+      activityLevel: 'moderate',
+      dailyCalorieGoal: 2000,
+    ),
+  ),
+);
+
+class _FakeAuthController extends AuthController {
+  _FakeAuthController(this._initial);
+
+  final AuthState _initial;
+
+  @override
+  AuthState build() => _initial;
+
+  @override
+  Future<void> initialize() async {}
+
+  void setTestState(AuthState next) => state = next;
+}
+
 void main() {
-  group('MupyApp Phase 3A Greenhouse shell', () {
+  group('MupyApp Phase 3 Greenhouse shell', () {
     testWidgets(
       'renders 5-tab shell in Vietnamese by default and navigates all tabs',
       (tester) async {
-        await tester.pumpWidget(const ProviderScope(child: MupyApp()));
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              secureStoreProvider.overrideWithValue(InMemorySecureStore()),
+              authControllerProvider.overrideWith(
+                () => _FakeAuthController(_kAuthenticatedTestState),
+              ),
+            ],
+            child: const MupyApp(),
+          ),
+        );
         await tester.pumpAndSettle();
 
-        // Default locale is Vietnamese (`vi`).
         expect(find.text('Chào mừng đến Mupy'), findsOneWidget);
         expect(find.byType(GreenhouseBottomBar), findsOneWidget);
 
-        // Navigate Diary -> Scan -> Garden -> Profile -> Home.
         await tester.tap(find.byKey(const ValueKey<String>('nav_tab_1')));
         await tester.pumpAndSettle();
         expect(find.text('Nhật ký bữa ăn'), findsWidgets);
@@ -46,20 +91,48 @@ void main() {
       },
     );
 
+    testWidgets('defaults unauthenticated and lands on LoginScreen', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            secureStoreProvider.overrideWithValue(InMemorySecureStore()),
+          ],
+          child: const MupyApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Đăng nhập Mupy'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('login_submit_button')),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('toggles Light/Dark Greenhouse theme and vi/en locale live', (
       tester,
     ) async {
-      await tester.pumpWidget(const ProviderScope(child: MupyApp()));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            secureStoreProvider.overrideWithValue(InMemorySecureStore()),
+            authControllerProvider.overrideWith(
+              () => _FakeAuthController(_kAuthenticatedTestState),
+            ),
+          ],
+          child: const MupyApp(),
+        ),
+      );
       await tester.pumpAndSettle();
 
-      // Switch locale vi -> en.
       await tester.tap(
         find.byKey(const ValueKey<String>('toggle_locale_button')),
       );
       await tester.pumpAndSettle();
       expect(find.text('Welcome to Mupy'), findsOneWidget);
 
-      // Switch theme Light -> Dark.
       await tester.tap(
         find.byKey(const ValueKey<String>('toggle_theme_button')),
       );
@@ -75,12 +148,20 @@ void main() {
         const simulatedAndroidNavInset = 48.0;
 
         await tester.pumpWidget(
-          const MediaQuery(
-            data: MediaQueryData(
+          MediaQuery(
+            data: const MediaQueryData(
               size: Size(390, 844),
               viewPadding: EdgeInsets.only(bottom: simulatedAndroidNavInset),
             ),
-            child: ProviderScope(child: MupyApp()),
+            child: ProviderScope(
+              overrides: [
+                secureStoreProvider.overrideWithValue(InMemorySecureStore()),
+                authControllerProvider.overrideWith(
+                  () => _FakeAuthController(_kAuthenticatedTestState),
+                ),
+              ],
+              child: const MupyApp(),
+            ),
           ),
         );
         await tester.pumpAndSettle();
@@ -114,7 +195,13 @@ void main() {
     testWidgets(
       'appRouterProvider refreshes redirects without recreating GoRouter instance',
       (tester) async {
-        final container = ProviderContainer();
+        final fakeController = _FakeAuthController(_kAuthenticatedTestState);
+        final container = ProviderContainer(
+          overrides: [
+            secureStoreProvider.overrideWithValue(InMemorySecureStore()),
+            authControllerProvider.overrideWith(() => fakeController),
+          ],
+        );
         addTearDown(container.dispose);
 
         await tester.pumpWidget(
@@ -128,18 +215,7 @@ void main() {
         final initialRouter = container.read(appRouterProvider);
         expect(find.text('Chào mừng đến Mupy'), findsOneWidget);
 
-        // Sign out -> router must redirect to /login while keeping same GoRouter instance.
-        container
-            .read(authRedirectStateProvider.notifier)
-            .update(
-              const AuthRedirectState(
-                initialized: true,
-                i18nReady: true,
-                themeReady: true,
-                authLoading: false,
-                hasSession: false,
-              ),
-            );
+        fakeController.setTestState(const AuthState(initialized: true));
         await tester.pumpAndSettle();
 
         expect(
@@ -148,26 +224,7 @@ void main() {
         );
         expect(find.text('Đăng nhập Mupy'), findsWidgets);
 
-        // Sign back in -> redirects back to /home on same router instance.
-        container
-            .read(authRedirectStateProvider.notifier)
-            .update(
-              const AuthRedirectState(
-                initialized: true,
-                i18nReady: true,
-                themeReady: true,
-                authLoading: false,
-                hasSession: true,
-                hasBackendUser: true,
-                onboardingProfile: OnboardingProfileSnapshot(
-                  heightCm: 170,
-                  weightKg: 65,
-                  goal: 'maintain',
-                  activityLevel: 'moderate',
-                  dailyCalorieGoal: 2000,
-                ),
-              ),
-            );
+        fakeController.setTestState(_kAuthenticatedTestState);
         await tester.pumpAndSettle();
 
         expect(

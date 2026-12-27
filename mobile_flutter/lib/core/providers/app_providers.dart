@@ -1,16 +1,27 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/authentication/data/auth_api_repository.dart';
+import '../../features/authentication/data/auth_gateway.dart';
+import '../../features/authentication/data/native_social_auth.dart';
+import '../../features/authentication/domain/auth_callback_parser.dart';
+import '../../features/authentication/presentation/auth_controller.dart';
 import '../config/api_url_resolver.dart';
 import '../config/app_env.dart';
 import '../l10n/locale_helper.dart';
+import '../network/api_interceptors.dart';
 import '../network/device_identity.dart';
 import '../network/dio_client.dart';
 import '../router/auth_redirect.dart';
 import '../storage/app_database.dart';
 import '../storage/secure_storage_keys.dart';
+
+export '../../features/authentication/presentation/auth_controller.dart'
+    show AuthController, authControllerProvider;
 
 final appEnvProvider = Provider<AppEnvConfig>(
   (ref) => AppEnvConfig.fromEnvironment(),
@@ -30,16 +41,32 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
   return db;
 });
 
+/// Boot-resolved IANA timezone (via `flutter_timezone`); falls back cleanly to
+/// `Asia/Ho_Chi_Minh`.
+final deviceTimezoneProvider = Provider<String>((ref) => 'Asia/Ho_Chi_Minh');
+
+final initialThemeModeProvider = Provider<ThemeMode>((ref) => ThemeMode.light);
+
+final initialLocaleProvider = Provider<Locale>((ref) => const Locale('vi'));
+
+final themeReadyProvider = Provider<bool>((ref) => true);
+
+final i18nReadyProvider = Provider<bool>((ref) => true);
+
 class ThemeModeNotifier extends Notifier<ThemeMode> {
   @override
-  ThemeMode build() => ThemeMode.light;
+  ThemeMode build() => ref.watch(initialThemeModeProvider);
 
   void toggle() {
-    state = state == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+    setThemeMode(state == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark);
   }
 
   void setThemeMode(ThemeMode mode) {
     state = mode;
+    final serialized = mode == ThemeMode.dark ? 'dark' : 'light';
+    unawaited(
+      ref.read(secureStoreProvider).write(SecureStorageKeys.theme, serialized),
+    );
   }
 }
 
@@ -49,16 +76,20 @@ final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(
 
 class LocaleNotifier extends Notifier<Locale> {
   @override
-  Locale build() => const Locale('vi');
+  Locale build() => ref.watch(initialLocaleProvider);
 
   void toggle() {
-    state = state.languageCode == 'vi'
-        ? const Locale('en')
-        : const Locale('vi');
+    setLocaleCode(state.languageCode == 'vi' ? 'en' : 'vi');
   }
 
   void setLocaleCode(String code) {
-    state = Locale(normalizeAuthLocale(code));
+    final normalized = normalizeAuthLocale(code);
+    state = Locale(normalized);
+    unawaited(
+      ref
+          .read(secureStoreProvider)
+          .write(SecureStorageKeys.language, normalized),
+    );
   }
 }
 
@@ -66,38 +97,24 @@ final localeProvider = NotifierProvider<LocaleNotifier, Locale>(
   LocaleNotifier.new,
 );
 
-/// Phase 3A foundation auth redirect state — defaults to a preview-ready
-/// authenticated shell in dev so the 5-tab Greenhouse shell is immediately
-/// inspectable; Phase 3B wires live Supabase Auth + `/auth/sync` here.
-class AuthRedirectStateNotifier extends Notifier<AuthRedirectState> {
-  @override
-  AuthRedirectState build() {
-    return const AuthRedirectState(
-      initialized: true,
-      i18nReady: true,
-      themeReady: true,
-      authLoading: false,
-      hasSession: true,
-      hasBackendUser: true,
-      onboardingProfile: OnboardingProfileSnapshot(
-        heightCm: 170,
-        weightKg: 65,
-        goal: 'maintain',
-        activityLevel: 'moderate',
-        dailyCalorieGoal: 2000,
-      ),
-    );
-  }
+final pendingAuthCallbackBufferProvider = Provider<PendingAuthCallbackBuffer>(
+  (ref) => PendingAuthCallbackBuffer(),
+);
 
-  void update(AuthRedirectState next) {
-    state = next;
-  }
-}
+final authGatewayProvider = Provider<AuthGateway>(
+  (ref) => const UnconfiguredAuthGateway(),
+);
 
-final authRedirectStateProvider =
-    NotifierProvider<AuthRedirectStateNotifier, AuthRedirectState>(
-      AuthRedirectStateNotifier.new,
-    );
+final nativeGoogleAuthAdapterProvider = Provider<NativeGoogleAuthAdapter>((
+  ref,
+) {
+  final env = ref.watch(appEnvProvider);
+  return NativeGoogleAuthAdapter(webClientId: env.googleWebClientId);
+});
+
+final nativeAppleAuthAdapterProvider = Provider<NativeAppleAuthAdapter>(
+  (ref) => NativeAppleAuthAdapter(),
+);
 
 final apiBaseUrlProvider = Provider<String>((ref) {
   final env = ref.watch(appEnvProvider);
@@ -117,10 +134,56 @@ final apiBaseUrlProvider = Provider<String>((ref) {
 final dioClientProvider = Provider<Dio>((ref) {
   final baseUrl = ref.watch(apiBaseUrlProvider);
   final identityProvider = ref.watch(deviceIdentityProvider);
+  final gateway = ref.watch(authGatewayProvider);
+
   return createMupyDio(
     baseUrl: baseUrl,
     deviceIdentityProvider: identityProvider,
     readLocale: () => ref.read(localeProvider).languageCode,
-    readTimezone: () => 'Asia/Ho_Chi_Minh',
+    readTimezone: () => ref.read(deviceTimezoneProvider),
+    readAccessToken: () async {
+      final session = gateway.currentSession;
+      if (session == null || session.accessToken.isEmpty) return null;
+      return AccessTokenSnapshot(
+        accessToken: session.accessToken,
+        expiresAtEpochSeconds: session.expiresAtEpochSeconds,
+      );
+    },
+    refreshAccessToken: () async {
+      final refreshed = await gateway.refreshSession();
+      if (refreshed == null || refreshed.accessToken.isEmpty) return null;
+      return AccessTokenSnapshot(
+        accessToken: refreshed.accessToken,
+        expiresAtEpochSeconds: refreshed.expiresAtEpochSeconds,
+      );
+    },
+  );
+});
+
+final authApiRepositoryProvider = Provider<AuthApiRepository>(
+  (ref) => AuthApiRepository(ref.watch(dioClientProvider)),
+);
+
+/// Derives the 8-step `GoRouter` redirect state directly from live
+/// [authControllerProvider], [themeReadyProvider], and [i18nReadyProvider].
+///
+/// Defaults unauthenticated until Supabase restores or establishes a session.
+final authRedirectStateProvider = Provider<AuthRedirectState>((ref) {
+  final auth = ref.watch(authControllerProvider);
+  final i18nReady = ref.watch(i18nReadyProvider);
+  final themeReady = ref.watch(themeReadyProvider);
+
+  return AuthRedirectState(
+    initialized: auth.initialized,
+    i18nReady: i18nReady,
+    themeReady: themeReady,
+    authLoading: auth.isLoading,
+    hasSession: auth.hasSession,
+    sessionEmail: auth.session?.email,
+    hasBackendUser: auth.hasBackendUser,
+    syncErrorCode: auth.syncErrorCode,
+    onboardingProfile: auth.backendUser?.toOnboardingSnapshot(
+      holdingOnboardingSummary: auth.holdingOnboardingSummary,
+    ),
   );
 });
