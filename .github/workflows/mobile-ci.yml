@@ -113,3 +113,13 @@ jobs:
         if: steps.check.outputs.exists == 'true'
         working-directory: mobile_flutter
         run: flutter test
+
+      - name: Check Flutter env config contract
+        if: steps.check.outputs.exists == 'true'
+        working-directory: mobile_flutter
+        run: dart run tool/check_env_config.dart
+
+      - name: Check Flutter quota sync with backend
+        if: steps.check.outputs.exists == 'true'
+        working-directory: mobile_flutter
+        run: dart run tool/check_quota_sync.dart

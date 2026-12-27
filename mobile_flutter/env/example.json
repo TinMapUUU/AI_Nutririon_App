@@ -1,0 +1,23 @@
+{
+  "APP_ENV": "dev",
+  "API_URL_PUBLIC": "https://api.nutritionhealth.id.vn/api/v1",
+  "API_URL_NATIVE": "http://10.0.2.2:8000/api/v1",
+  "SUPABASE_URL": "https://your-project-ref.supabase.co",
+  "SUPABASE_ANON_KEY": "replace-with-publishable-anon-key",
+  "GOOGLE_WEB_CLIENT_ID": "replace-with-client-id.apps.googleusercontent.com",
+  "REVENUECAT_ANDROID_API_KEY": "",
+  "REVENUECAT_IOS_API_KEY": "",
+  "REVENUECAT_TEST_API_KEY": "",
+  "REVENUECAT_ENTITLEMENT_ID": "premium",
+  "REVENUECAT_MONTHLY_ALIASES": "mupy_premium:monthly",
+  "REVENUECAT_ANNUAL_ALIASES": "mupy_premium:annual",
+  "REVENUECAT_LIFETIME_ALIASES": "mupy_premium_lifetime",
+  "ADS_ENABLED": "false",
+  "ADMOB_BANNER_ID": "",
+  "ADMOB_INTERSTITIAL_ID": "",
+  "ENABLE_IN_APP_UPDATE_CHECK": "false",
+  "ENABLE_3D_VIEWER": "false",
+  "SENTRY_DSN": "",
+  "TERMS_OF_USE_URL": "https://tinmapuuu.github.io/ai-nutrition-legal/terms-of-use.html",
+  "PRIVACY_POLICY_URL": "https://tinmapuuu.github.io/ai-nutrition-legal/privacy-policy.html"
+}

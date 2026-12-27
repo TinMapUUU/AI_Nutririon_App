@@ -1,0 +1,162 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../features/dashboard/presentation/screens/home_shell_screen.dart';
+import '../../features/shell/feature_shell_screens.dart';
+import '../../shared/widgets/greenhouse_bottom_bar.dart';
+import '../l10n/generated/app_localizations.dart';
+import '../providers/app_providers.dart';
+import 'auth_redirect.dart';
+import 'route_paths.dart';
+
+final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>(
+  debugLabel: 'mupy_root_nav',
+);
+
+class _RouterRefreshNotifier extends ChangeNotifier {
+  void refresh() => notifyListeners();
+}
+
+final appRouterProvider = Provider<GoRouter>((ref) {
+  final refreshNotifier = _RouterRefreshNotifier();
+  ref.listen<AuthRedirectState>(authRedirectStateProvider, (previous, next) {
+    refreshNotifier.refresh();
+  });
+
+  final router = GoRouter(
+    navigatorKey: rootNavigatorKey,
+    initialLocation: RoutePaths.home,
+    refreshListenable: refreshNotifier,
+    redirect: (context, state) {
+      final authState = ref.read(authRedirectStateProvider);
+      return evaluateAuthRedirect(
+        state: authState,
+        currentPath: state.uri.path,
+      );
+    },
+    routes: <RouteBase>[
+      GoRoute(
+        path: RoutePaths.login,
+        builder: (context, state) => const LoginShellScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.onboarding,
+        builder: (context, state) => const LoginShellScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.transferDevice,
+        builder: (context, state) => const LoginShellScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.resetPassword,
+        builder: (context, state) => const LoginShellScreen(),
+      ),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) {
+          return _MainTabScaffold(navigationShell: navigationShell);
+        },
+        branches: <StatefulShellBranch>[
+          StatefulShellBranch(
+            routes: <RouteBase>[
+              GoRoute(
+                path: RoutePaths.home,
+                builder: (context, state) => const HomeShellScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: <RouteBase>[
+              GoRoute(
+                path: RoutePaths.diary,
+                builder: (context, state) => const DiaryShellScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: <RouteBase>[
+              GoRoute(
+                path: RoutePaths.scan,
+                builder: (context, state) => const ScanShellScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: <RouteBase>[
+              GoRoute(
+                path: RoutePaths.garden,
+                builder: (context, state) => const GardenShellScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: <RouteBase>[
+              GoRoute(
+                path: RoutePaths.profile,
+                builder: (context, state) => const ProfileShellScreen(),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
+
+  ref.onDispose(() {
+    router.dispose();
+    refreshNotifier.dispose();
+  });
+  return router;
+});
+
+class _MainTabScaffold extends StatelessWidget {
+  const _MainTabScaffold({required this.navigationShell});
+
+  final StatefulNavigationShell navigationShell;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+
+    return Scaffold(
+      body: navigationShell,
+      bottomNavigationBar: GreenhouseBottomBar(
+        currentIndex: navigationShell.currentIndex,
+        onTap: (index) {
+          navigationShell.goBranch(
+            index,
+            initialLocation: index == navigationShell.currentIndex,
+          );
+        },
+        items: <GreenhouseNavItem>[
+          GreenhouseNavItem(
+            label: l10n.tabHome,
+            icon: Icons.home_outlined,
+            activeIcon: Icons.home_rounded,
+          ),
+          GreenhouseNavItem(
+            label: l10n.tabDiary,
+            icon: Icons.book_outlined,
+            activeIcon: Icons.book_rounded,
+          ),
+          GreenhouseNavItem(
+            label: l10n.tabScan,
+            icon: Icons.center_focus_weak_rounded,
+            activeIcon: Icons.camera_alt_rounded,
+            isPrimaryAction: true,
+          ),
+          GreenhouseNavItem(
+            label: l10n.tabGarden,
+            icon: Icons.eco_outlined,
+            activeIcon: Icons.eco_rounded,
+          ),
+          GreenhouseNavItem(
+            label: l10n.tabProfile,
+            icon: Icons.person_outline_rounded,
+            activeIcon: Icons.person_rounded,
+          ),
+        ],
+      ),
+    );
+  }
+}
