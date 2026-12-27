@@ -77,7 +77,7 @@ No compatibility fallback to repeated single-image requests was added because th
 | Local gates | `tsc`, `test:v1` 63/63, i18n/theme/UI and diff checks pass | `VERIFIED` locally |
 | Device/native boundary | Real email-link Android UAT, provider metadata confirmation and new-password login remain pending; scheme unchanged | `PENDING_USER_TEST` |
 
-This TS/TSX/tests/i18n-only change requires no native rebuild and does not alter backend, Supabase/Google dashboards, secrets, deployment or EAS Build state. See [password/profile recovery report](../06_REPORTS/2026-08-29-password-profile-recovery-ux.md).
+This TS/TSX/tests/i18n-only change requires no native rebuild and does not alter backend, Supabase/Google dashboards, secrets, deployment or EAS Build state. See [password/profile recovery report](../06_REPORTS/v1_history/2026-08-29-password-profile-recovery-ux.md).
 
 ## Android Google OAuth callback lifecycle fix - 2026-08-28
 
@@ -91,7 +91,7 @@ This TS/TSX/tests/i18n-only change requires no native rebuild and does not alter
 | Local gates | Mobile `tsc`, `test:v1` 54/54, i18n/theme/UI checks; backend unchanged in this UX patch | `VERIFIED` locally |
 | Native/provider boundary | `ainutrition` scheme already exists; Google dashboard and real Android dev-client callback not exercised | `PENDING_USER_TEST` |
 
-This bounded TS/TSX/router patch does not require a native rebuild and does not change Supabase Auth, password/recovery flows, backend API contracts or deployment state. See [callback lifecycle report](../06_REPORTS/2026-08-28-google-oauth-callback-lifecycle-fix.md).
+This bounded TS/TSX/router patch does not require a native rebuild and does not change Supabase Auth, password/recovery flows, backend API contracts or deployment state. See [callback lifecycle report](../06_REPORTS/v1_history/2026-08-28-google-oauth-callback-lifecycle-fix.md).
 
 ## Google OAuth UX finalization - 2026-08-28
 
@@ -105,7 +105,7 @@ This bounded TS/TSX/router patch does not require a native rebuild and does not 
 | Local gates | `tsc`, `test:v1` 54/54, i18n/theme/UI and diff checks pass | `VERIFIED` locally |
 | Device/native boundary | `ainutrition` scheme unchanged; no signed Android/provider UAT in this run | `PENDING_USER_TEST` |
 
-This TS/TSX-only UX patch does not require a native rebuild and does not change Supabase Auth, backend contracts, recovery, verification, change-password, deletion or deployment state. See [Google OAuth UX report](../06_REPORTS/2026-08-28-google-oauth-ux-finalization.md).
+This TS/TSX-only UX patch does not require a native rebuild and does not change Supabase Auth, backend contracts, recovery, verification, change-password, deletion or deployment state. See [Google OAuth UX report](../06_REPORTS/v1_history/2026-08-28-google-oauth-ux-finalization.md).
 
 ## Supabase client-key and Google configuration audit - 2026-08-28
 
@@ -123,7 +123,7 @@ Current audit verdict: `SECURITY_BLOCKER` until the legacy service credential is
 
 ## Google Play Closed Testing audit · 2026-08-26
 
-> 2026-08-26 · Status: BLOCKED · Scope: signed Android release, core E2E, production API, auth, AI, Premium and deletion · Source: [full audit](../06_REPORTS/2026-08-26-google-play-closed-testing-audit.md), automated/local runtime checks and public HTTPS probes
+> 2026-08-26 · Status: BLOCKED · Scope: signed Android release, core E2E, production API, auth, AI, Premium and deletion · Source: [full audit](../06_REPORTS/v1_history/2026-08-26-google-play-closed-testing-audit.md), automated/local runtime checks and public HTTPS probes
 
 | Area | Evidence | Status |
 | --- | --- | --- |
@@ -229,7 +229,7 @@ Hai patch trên đã merge và verified trong phạm vi nêu rõ. Toàn bộ ứ
 | Local gates | `typecheck`, `i18n:check`, `subscription:check`, `ui:check` PASS | `VERIFIED` |
 | Runtime boundary | Development Build chưa test guard, manage/cancel, expiration unlock, first purchase và restore | `BLOCKED` |
 
-Mitigation này không triển khai switch-plan và không đóng PAY-01. Xem [feasibility review](../06_REPORTS/2026-08-05-subscription-lifecycle-feasibility-review.md).
+Mitigation này không triển khai switch-plan và không đóng PAY-01. Xem [feasibility review](../06_REPORTS/v1_history/2026-08-05-subscription-lifecycle-feasibility-review.md).
 
 ## Auth email verification/recovery boundary
 
@@ -279,7 +279,7 @@ Backend JWT verification and `/auth/sync` were not changed by this feature. The 
 
 V1 code and local migration are implemented, but the application release remains blocked on device/UAT. No V2 capability is counted as delivered.
 
-The current Git history contains no reset/revert after the subscription mitigation commit. The later commit only changed active-subscription copy. Direct cancel-renewal CTA, app-resume cancellation refresh, expiration notification and a new subscription-management UI have no current source evidence and are not counted as implemented. See the [pre-UI rescan](../06_REPORTS/2026-08-09-pre-ui-repository-bug-rescan.md).
+The current Git history contains no reset/revert after the subscription mitigation commit. The later commit only changed active-subscription copy. Direct cancel-renewal CTA, app-resume cancellation refresh, expiration notification and a new subscription-management UI have no current source evidence and are not counted as implemented. See the [pre-UI rescan](../06_REPORTS/v1_history/2026-08-09-pre-ui-repository-bug-rescan.md).
 
 ## Production stabilization follow-up · 2026-08-27
 
@@ -291,7 +291,7 @@ The current Git history contains no reset/revert after the subscription mitigati
 | Production availability | Direct Render health timed out 3/3; custom health timed out 3/3; deletion HTML returned 200 but deployed privacy link is stale | `BLOCKED` |
 | Release gate | No deploy, production migration, EAS AAB or Play E2E in this task | `NOT_READY` |
 
-See [stabilization follow-up](../06_REPORTS/2026-08-26-google-play-closed-testing-audit.md#i-production-stabilization-follow-up--2026-08-27). No production mutation was performed.
+See [stabilization follow-up](../06_REPORTS/v1_history/2026-08-26-google-play-closed-testing-audit.md#i-production-stabilization-follow-up--2026-08-27). No production mutation was performed.
 
 ## Device-transfer auth release candidate · 2026-10-01
 

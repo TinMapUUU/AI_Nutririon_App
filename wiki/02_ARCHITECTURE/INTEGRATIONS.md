@@ -35,7 +35,7 @@ App xử lý PKCE code, token hash và implicit token pair trên đúng app-owne
 - Android callback completion is lifecycle-safe: the `/auth/callback` route consumes initial and live Linking URLs, while browser results call the same idempotent completer. A repeated callback is not exchanged/synced twice; a backend outage preserves the established Supabase session for retry.
 - Google Web OAuth client credentials belong in Supabase Provider settings. They must not be copied into `mobile/.env`, `EXPO_PUBLIC_*`, `app.json`, `eas.json` or React Native source. No dashboard mutation was performed.
 - The app scheme/package are already present in `app.json`; this bounded TypeScript patch requires no native rebuild. Google provider/client setup and real Android dev-client execution are still required before release readiness.
-- Current mobile `.env` and EAS preview/production Supabase client values use the `sb_publishable_` prefix. A legacy `service_role` JWT remains in Git history at the old `mobile/eas.json` values and requires owner-controlled revocation/rotation before release; no secret value is recorded here. See the [client-key audit](../06_REPORTS/2026-08-28-supabase-key-google-config-audit.md).
+- Current mobile `.env` and EAS preview/production Supabase client values use the `sb_publishable_` prefix. A legacy `service_role` JWT remains in Git history at the old `mobile/eas.json` values and requires owner-controlled revocation/rotation before release; no secret value is recorded here. See the [client-key audit](../06_REPORTS/v1_history/2026-08-28-supabase-key-google-config-audit.md).
 
 ## Google OAuth UX finalization - 2026-08-28
 

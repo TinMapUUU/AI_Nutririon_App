@@ -110,5 +110,5 @@ Session requests such as spicy, no rice, dislike fish, snack or different meal m
 
 ## Nguồn legacy được bảo toàn
 
-- [Legacy module reference](../_archive/legacy-2026-07-29/05-modules.md) giữ mapping module cũ để truy vết.
-- [D1 redo recipes historical spec](../_archive/legacy-2026-07-29/08-d1-redo-recipes-spec.md) giữ target/checklist theo thời điểm; không phải accepted Decision, Success hoặc UAT. Workflow hiện hành do trang này và [API Flow](../02_ARCHITECTURE/API_FLOW.md) sở hữu.
+- `legacy-2026-07-29/05-modules.md` (Legacy module reference, Git history) giữ mapping module cũ để truy vết.
+- `legacy-2026-07-29/08-d1-redo-recipes-spec.md` (D1 redo recipes historical spec, Git history) giữ target/checklist theo thời điểm; không phải accepted Decision, Success hoặc UAT. Workflow hiện hành do trang này và [API Flow](../02_ARCHITECTURE/API_FLOW.md) sở hữu.

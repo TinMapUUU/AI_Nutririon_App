@@ -271,7 +271,7 @@ All AI route HTTP/error exits refund a live reservation. `RecipeGeneratedRespons
 - Request vượt limit trả HTTP 429 với `Retry-After` và structured detail hiện hành; integration test xác nhận 429 xảy ra trước quota consumption.
 - Patch đã `MERGED` tại `a4f7f9f`, verification `VERIFIED`, hosted GitHub Actions lint/test `PASSED`.
 - Scope này không đóng toàn bộ rate limiting, raw identity key risk, account/device abuse, IP rotation hoặc AI cost exposure khi Redis outage.
-- [RL-01/RL-03 closeout report](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md)
+- [RL-01/RL-03 closeout report](../06_REPORTS/v1_history/2026-08-03-rate-limit-rl01-rl03-closeout.md)
 
 ## Auth sync/network stabilization · 2026-08-27
 
@@ -281,4 +281,4 @@ All AI route HTTP/error exits refund a live reservation. `RecipeGeneratedRespons
 
 ## Nguồn legacy được bảo toàn
 
-- [Legacy API reference](../_archive/legacy-2026-07-29/03-api.md) được giữ để truy vết contract cũ. Route, schema và error contract hiện hành do trang này sở hữu.
+- `legacy-2026-07-29/03-api.md` (Legacy API reference, Git history) được giữ để truy vết contract cũ. Route, schema và error contract hiện hành do trang này sở hữu.

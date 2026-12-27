@@ -4,16 +4,7 @@
   "final_output_min_words": 100,
   "final_output_max_words": 200,
   "metadata_exempt": [
-    "_archive/legacy-2026-07-29/README.md",
-    "_archive/legacy-2026-07-29/00-overview.md",
-    "_archive/legacy-2026-07-29/01-architecture.md",
-    "_archive/legacy-2026-07-29/02-database.md",
-    "_archive/legacy-2026-07-29/03-api.md",
-    "_archive/legacy-2026-07-29/04-flows.md",
-    "_archive/legacy-2026-07-29/05-modules.md",
-    "_archive/legacy-2026-07-29/06-conventions.md",
-    "_archive/legacy-2026-07-29/07-changelog.md",
-    "_archive/legacy-2026-07-29/08-d1-redo-recipes-spec.md"
+    "_archive/07-changelog-v1.md"
   ],
   "stale_days": {
     "DETECTED": 14,
@@ -39,33 +30,92 @@
   "path_mappings": [
     {
       "name": "frontend",
-      "patterns": ["frontend/**", "web/**", "src/**", "app/**", "mobile/**"],
-      "wiki": ["02_ARCHITECTURE/FRONTEND.md", "03_WORKFLOWS/USER_FLOWS.md", "03_WORKFLOWS/MODULE_WORKFLOWS.md", "04_QUALITY/TEST_MATRIX.md"]
+      "patterns": [
+        "frontend/**",
+        "web/**",
+        "src/**",
+        "app/**",
+        "mobile/**",
+        "mobile_flutter/**"
+      ],
+      "wiki": [
+        "02_ARCHITECTURE/FRONTEND.md",
+        "03_WORKFLOWS/USER_FLOWS.md",
+        "03_WORKFLOWS/MODULE_WORKFLOWS.md",
+        "04_QUALITY/TEST_MATRIX.md"
+      ]
     },
     {
       "name": "backend",
-      "patterns": ["backend/**", "server/**", "api/**", "services/**"],
-      "wiki": ["02_ARCHITECTURE/BACKEND.md", "02_ARCHITECTURE/API_FLOW.md", "03_WORKFLOWS/MODULE_WORKFLOWS.md", "04_QUALITY/TEST_MATRIX.md"]
+      "patterns": [
+        "backend/**",
+        "server/**",
+        "api/**",
+        "services/**"
+      ],
+      "wiki": [
+        "02_ARCHITECTURE/BACKEND.md",
+        "02_ARCHITECTURE/API_FLOW.md",
+        "03_WORKFLOWS/MODULE_WORKFLOWS.md",
+        "04_QUALITY/TEST_MATRIX.md"
+      ]
     },
     {
       "name": "database",
-      "patterns": ["migrations/**", "database/**", "db/**", "schema/**", "backend/alembic/**"],
-      "wiki": ["02_ARCHITECTURE/DATA_FLOW.md", "02_ARCHITECTURE/BACKEND.md", "04_QUALITY/TEST_MATRIX.md"]
+      "patterns": [
+        "migrations/**",
+        "database/**",
+        "db/**",
+        "schema/**",
+        "backend/alembic/**"
+      ],
+      "wiki": [
+        "02_ARCHITECTURE/DATA_FLOW.md",
+        "02_ARCHITECTURE/BACKEND.md",
+        "04_QUALITY/TEST_MATRIX.md"
+      ]
     },
     {
       "name": "tests",
-      "patterns": ["tests/**", "backend/tests/**", "mobile/**/__tests__/**", "**/*.test.*", "**/*.spec.*"],
-      "wiki": ["03_WORKFLOWS/TEST_WORKFLOW.md", "04_QUALITY/TEST_MATRIX.md"]
+      "patterns": [
+        "tests/**",
+        "backend/tests/**",
+        "mobile/**/__tests__/**",
+        "**/*.test.*",
+        "**/*.spec.*",
+        "mobile_flutter/test/**",
+        "mobile_flutter/integration_test/**"
+      ],
+      "wiki": [
+        "03_WORKFLOWS/TEST_WORKFLOW.md",
+        "04_QUALITY/TEST_MATRIX.md"
+      ]
     },
     {
       "name": "configuration",
-      "patterns": ["*.json", "*.toml", "*.yaml", "*.yml", ".env.example", "docker-compose.yml"],
-      "wiki": ["01_PROJECT/OVERVIEW.md", "02_ARCHITECTURE/SYSTEM_MAP.md", "02_ARCHITECTURE/BACKEND.md", "02_ARCHITECTURE/FRONTEND.md"]
+      "patterns": [
+        "*.json",
+        "*.toml",
+        "*.yaml",
+        "*.yml",
+        ".env.example",
+        "docker-compose.yml"
+      ],
+      "wiki": [
+        "01_PROJECT/OVERVIEW.md",
+        "02_ARCHITECTURE/SYSTEM_MAP.md",
+        "02_ARCHITECTURE/BACKEND.md",
+        "02_ARCHITECTURE/FRONTEND.md"
+      ]
     },
     {
       "name": "repository-governance",
-      "patterns": ["AGENTS.md"],
-      "wiki": ["03_WORKFLOWS/AGENTIC_WORKFLOW.md"]
+      "patterns": [
+        "AGENTS.md"
+      ],
+      "wiki": [
+        "03_WORKFLOWS/AGENTIC_WORKFLOW.md"
+      ]
     }
   ]
 }

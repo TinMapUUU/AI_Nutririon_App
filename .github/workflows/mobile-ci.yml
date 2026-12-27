@@ -1,0 +1,115 @@
+name: Mobile CI
+
+on:
+  push:
+    branches: [master, develop-v2]
+    paths:
+      - mobile/**
+      - mobile_flutter/**
+      - backend/scripts/export_quota_manifest.py
+      - backend/app/policies/**
+      - .github/workflows/mobile-ci.yml
+  pull_request:
+    branches: [master, develop-v2]
+    paths:
+      - mobile/**
+      - mobile_flutter/**
+      - backend/scripts/export_quota_manifest.py
+      - backend/app/policies/**
+      - .github/workflows/mobile-ci.yml
+
+jobs:
+  legacy-mobile-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        working-directory: mobile
+        run: npm ci
+
+      - name: Typecheck
+        working-directory: mobile
+        run: npm run typecheck
+
+      - name: Unit & contract tests
+        working-directory: mobile
+        run: npm run test:v1
+
+      - name: i18n check
+        working-directory: mobile
+        run: npm run i18n:check
+
+      - name: Theme contract check
+        working-directory: mobile
+        run: npm run theme:check
+
+      - name: UI quota check
+        working-directory: mobile
+        run: npm run ui:check
+
+      - name: Subscription contract check
+        working-directory: mobile
+        run: npm run subscription:check
+
+      - name: Quota manifest sync check
+        working-directory: mobile
+        run: npm run quota:check
+
+      - name: EAS env & config check
+        working-directory: mobile
+        run: npm run eas:check
+
+  flutter-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Flutter workspace exists
+        id: check
+        shell: bash
+        run: |
+          if [ -f mobile_flutter/pubspec.yaml ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Flutter
+        if: steps.check.outputs.exists == 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install Flutter dependencies
+        if: steps.check.outputs.exists == 'true'
+        working-directory: mobile_flutter
+        run: flutter pub get
+
+      - name: Verify Dart formatting
+        if: steps.check.outputs.exists == 'true'
+        working-directory: mobile_flutter
+        run: dart format --output=none --set-exit-if-changed .
+
+      - name: Analyze Flutter code
+        if: steps.check.outputs.exists == 'true'
+        working-directory: mobile_flutter
+        run: flutter analyze
+
+      - name: Run Flutter tests
+        if: steps.check.outputs.exists == 'true'
+        working-directory: mobile_flutter
+        run: flutter test

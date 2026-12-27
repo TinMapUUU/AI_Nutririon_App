@@ -542,7 +542,7 @@
 | Backend auth contract | Local Python | `AUTOMATED_TESTED` | `tests/test_auth.py`: 14 passed | Supabase provider mocked; no Google account |
 | Google Android UAT | Android dev-client + configured provider | `PENDING_USER_TEST` | 0/14 | Provider credentials, tester allow-list and live device callback not available in this run |
 
-Detailed handoff, lifecycle root cause and blockers: [Google OAuth callback lifecycle fix](../06_REPORTS/2026-08-28-google-oauth-callback-lifecycle-fix.md). Provider/configuration handoff: [Google Sign-In closeout](../06_REPORTS/2026-08-28-google-sign-in-closeout.md).
+Detailed handoff, lifecycle root cause and blockers: [Google OAuth callback lifecycle fix](../06_REPORTS/v1_history/2026-08-28-google-oauth-callback-lifecycle-fix.md). Provider/configuration handoff: [Google Sign-In closeout](../06_REPORTS/v1_history/2026-08-28-google-sign-in-closeout.md).
 
 ## Google OAuth UX finalization evidence - 2026-08-28
 
@@ -572,7 +572,7 @@ Detailed handoff, lifecycle root cause and blockers: [Google OAuth callback life
 | Legal pages | Privacy and Terms `200 text/html` | Deployed deletion-page relative privacy link remains stale |
 | Essential E2E | `0/10` completed on signed production artifact | All remain `PENDING_USER_TEST` |
 
-Chi tiết, feature matrix và exact commands boundary: [Closed Testing audit](../06_REPORTS/2026-08-26-google-play-closed-testing-audit.md).
+Chi tiết, feature matrix và exact commands boundary: [Closed Testing audit](../06_REPORTS/v1_history/2026-08-26-google-play-closed-testing-audit.md).
 
 ## Account deletion evidence · 2026-08-25
 

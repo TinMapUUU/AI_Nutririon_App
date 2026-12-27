@@ -1,6 +1,6 @@
 # AI Nutrition App — Wiki Index
 
-> 2026-08-26 · Status: BLOCKED · Scope: Google Play Closed Testing audit · Source: [release audit](06_REPORTS/2026-08-26-google-play-closed-testing-audit.md) and synchronized owner pages
+> 2026-08-26 · Status: BLOCKED · Scope: Google Play Closed Testing audit · Source: [release audit](06_REPORTS/v1_history/2026-08-26-google-play-closed-testing-audit.md) and synchronized owner pages
 
 > 2026-08-24 · Status: PENDING_USER_TEST · Scope: Recommendation Engine/AI Coach owner synchronization · Source: current owner pages, implementation report and automated evidence
 
@@ -64,26 +64,26 @@ flowchart TD
 - [Change requests](05_DECISIONS/CHANGE_REQUESTS.md)
 - [Deprecated](05_DECISIONS/DEPRECATED.md)
 - [Reports](06_REPORTS/README.md)
-- [Recommendation Engine + AI Coach implementation](06_REPORTS/2026-08-24-recommendation-engine-ai-coach.md)
+- [Recommendation Engine + AI Coach implementation](06_REPORTS/v1_history/2026-08-24-recommendation-engine-ai-coach.md)
 - [Changelog](07-changelog.md)
-- [RL-01/RL-03 rate limiting closeout](06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md)
-- [Recovery review, mapping và P0–P2 execution record](06_REPORTS/2026-07-29-legacy-recovery-migration-mapping.md)
+- [RL-01/RL-03 rate limiting closeout](06_REPORTS/v1_history/2026-08-03-rate-limit-rl01-rl03-closeout.md)
+- [Recovery review, mapping và P0–P2 execution record](06_REPORTS/v1_history/2026-07-29-legacy-recovery-migration-mapping.md)
 - [Archive](_archive/README.md)
 
-### Nguồn legacy đã lưu trữ
+### Mupy v2 (Codename: Greenhouse) — Phase 1 Audit & Architecture
 
-Các trang dưới đây được giữ nguyên trong controlled archive ngày 2026-07-29. Chúng là nguồn historical, không phải owner hiện hành hoặc bằng chứng Decision, Success hay UAT:
+- [Project audit](02_ARCHITECTURE/v2_greenhouse/PROJECT_AUDIT.md)
+- [Technology comparison](02_ARCHITECTURE/v2_greenhouse/TECHNOLOGY_COMPARISON.md)
+- [Architecture proposal](02_ARCHITECTURE/v2_greenhouse/ARCHITECTURE_PROPOSAL.md)
+- [Migration roadmap](02_ARCHITECTURE/v2_greenhouse/MIGRATION_ROADMAP.md)
+- [Risk assessment](02_ARCHITECTURE/v2_greenhouse/RISK_ASSESSMENT.md)
+- [Phase 0 checklist](02_ARCHITECTURE/v2_greenhouse/PHASE0_CHECKLIST.md)
+- [Phase 2 Flutter architecture](02_ARCHITECTURE/v2_greenhouse/PHASE2_FLUTTER_ARCHITECTURE.md)
+- [Phase 2 API & Backend v2 spec](02_ARCHITECTURE/v2_greenhouse/PHASE2_API_AND_BACKEND_SPEC.md)
 
-- [Legacy wiki README](_archive/legacy-2026-07-29/README.md)
-- [Legacy overview](_archive/legacy-2026-07-29/00-overview.md)
-- [Legacy architecture](_archive/legacy-2026-07-29/01-architecture.md)
-- [Legacy database](_archive/legacy-2026-07-29/02-database.md)
-- [Legacy API](_archive/legacy-2026-07-29/03-api.md)
-- [Legacy flows](_archive/legacy-2026-07-29/04-flows.md)
-- [Legacy modules](_archive/legacy-2026-07-29/05-modules.md)
-- [Legacy conventions](_archive/legacy-2026-07-29/06-conventions.md)
-- [Legacy changelog](_archive/legacy-2026-07-29/07-changelog.md)
-- [D1 redo recipes historical spec](_archive/legacy-2026-07-29/08-d1-redo-recipes-spec.md)
+### Lưu trữ lịch sử
+
+- [Archive index](_archive/README.md) · [Changelog lịch sử Mupy v1 (2026-07 – 2026-10)](_archive/07-changelog-v1.md) · [26 báo cáo v1](06_REPORTS/README.md)
 
 ## Mapping chức năng
 

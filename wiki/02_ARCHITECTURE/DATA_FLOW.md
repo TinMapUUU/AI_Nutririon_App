@@ -162,4 +162,4 @@ Repository schema intent and local PostgreSQL are at Alembic head `019`. Migrati
 
 ## Nguồn legacy được bảo toàn
 
-- [Legacy database reference](../_archive/legacy-2026-07-29/02-database.md) là historical schema source. Chuỗi migration `001`–`012` và data ownership hiện hành do trang này sở hữu.
+- `legacy-2026-07-29/02-database.md` (Legacy database reference, Git history) là historical schema source. Chuỗi migration `001`–`012` và data ownership hiện hành do trang này sở hữu.

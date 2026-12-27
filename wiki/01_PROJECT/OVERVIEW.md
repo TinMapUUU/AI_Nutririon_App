@@ -4,7 +4,7 @@
 
 ## Closed Testing stabilization · 2026-08-26
 
-Mupy hiện có mobile Expo/React Native, FastAPI, PostgreSQL, Redis, Supabase Auth, RevenueCat, AI Scan/Coach và account deletion. Audit local đã harden auth/session/cache, password recovery/change, profile/AI validation, production URL và Android permissions. Automated evidence PASS nhưng release vẫn `BLOCKED` bởi direct production API timeout, migration/provider/EAS state chưa xác minh và signed-artifact E2E `0/10`. Xem [full audit](../06_REPORTS/2026-08-26-google-play-closed-testing-audit.md).
+Mupy hiện có mobile Expo/React Native, FastAPI, PostgreSQL, Redis, Supabase Auth, RevenueCat, AI Scan/Coach và account deletion. Audit local đã harden auth/session/cache, password recovery/change, profile/AI validation, production URL và Android permissions. Automated evidence PASS nhưng release vẫn `BLOCKED` bởi direct production API timeout, migration/provider/EAS state chưa xác minh và signed-artifact E2E `0/10`. Xem [full audit](../06_REPORTS/v1_history/2026-08-26-google-play-closed-testing-audit.md).
 
 ## Account deletion capability · 2026-08-25
 
@@ -100,5 +100,5 @@ Chỉ ghi tên biến; không ghi hoặc xác nhận giá trị secret.
 
 ## Nguồn legacy được bảo toàn
 
-- [Legacy wiki README](../_archive/legacy-2026-07-29/README.md) và [legacy overview](../_archive/legacy-2026-07-29/00-overview.md) giữ bối cảnh/runbook cũ; facts hiện hành do trang này sở hữu.
-- [Legacy changelog](../_archive/legacy-2026-07-29/07-changelog.md) chỉ dùng để truy vết lịch sử. Các claim pass/verified trong đó không được nâng thành Success hoặc UAT.
+- `legacy-2026-07-29/README.md` (Legacy wiki README, Git history) và `legacy-2026-07-29/00-overview.md` (legacy overview, Git history) giữ bối cảnh/runbook cũ; facts hiện hành do trang này sở hữu.
+- `legacy-2026-07-29/07-changelog.md` (Legacy changelog, Git history) chỉ dùng để truy vết lịch sử. Các claim pass/verified trong đó không được nâng thành Success hoặc UAT.

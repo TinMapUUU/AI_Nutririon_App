@@ -146,7 +146,7 @@ Verification: Docker Compose PostgreSQL + isolated real Redis đạt `136 passed
 - Limiter dùng shared Redis client do app lifespan tạo và đóng qua `app.state.redis`; không tạo client riêng theo request.
 - Redis failure vẫn fail-open theo policy hiện hành và đã được xác minh. Đây là bounded state-integrity/regression remediation, không phải xác nhận toàn bộ rate limiting hoặc anti-automation.
 - Implementation đã `MERGED` tại `a4f7f9f`; verification `VERIFIED`; hosted GitHub Actions lint và backend tests `PASSED`.
-- Evidence chi tiết nằm trong [RL-01/RL-03 closeout](../06_REPORTS/2026-08-03-rate-limit-rl01-rl03-closeout.md) và [Test Matrix](../04_QUALITY/TEST_MATRIX.md).
+- Evidence chi tiết nằm trong [RL-01/RL-03 closeout](../06_REPORTS/v1_history/2026-08-03-rate-limit-rl01-rl03-closeout.md) và [Test Matrix](../04_QUALITY/TEST_MATRIX.md).
 
 ## Business rules
 

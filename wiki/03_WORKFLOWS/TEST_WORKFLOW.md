@@ -232,7 +232,7 @@ Run backend account/auth/rate tests, full Docker suite with real Redis, mobile t
 
 ## Nguồn legacy được bảo toàn
 
-- [Legacy conventions](../_archive/legacy-2026-07-29/06-conventions.md) là historical workflow/runbook source. Wiki Gate và test evidence hiện hành phải theo owner pages, không theo mapping flat-wiki cũ.
+- `legacy-2026-07-29/06-conventions.md` (Legacy conventions, Git history) là historical workflow/runbook source. Wiki Gate và test evidence hiện hành phải theo owner pages, không theo mapping flat-wiki cũ.
 
 ## Production stabilization runbook · 2026-08-27
 

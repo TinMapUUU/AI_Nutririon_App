@@ -165,7 +165,7 @@ For the real email flow, capture Metro markers `RECOVERY_NATIVE_HANDOFF` (root/s
 
 ## Nguồn legacy được bảo toàn
 
-- [Legacy business flows](../_archive/legacy-2026-07-29/04-flows.md) giữ mô tả và evidence theo thời điểm. Luồng hiện hành do trang này sở hữu; kết quả historical không được coi là UAT mới.
+- `legacy-2026-07-29/04-flows.md` (Legacy business flows, Git history) giữ mô tả và evidence theo thời điểm. Luồng hiện hành do trang này sở hữu; kết quả historical không được coi là UAT mới.
 
 ## Auth callback/network stabilization · 2026-08-27
 
