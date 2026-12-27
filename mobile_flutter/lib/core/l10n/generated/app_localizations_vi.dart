@@ -386,6 +386,203 @@ class AppLocalizationsVi extends AppLocalizations {
       'Luồng Onboarding chi tiết sẽ được nối ở Phase 4. Bạn có thể đăng xuất để kiểm thử tài khoản khác.';
 
   @override
+  String onboardingStepOf(int current, int total) {
+    return 'Bước $current / $total';
+  }
+
+  @override
+  String get onboardingStep1Title => 'Thông tin cơ bản';
+
+  @override
+  String get onboardingStep1Subtitle =>
+      'Mupy sử dụng thông tin này để tính nhu cầu năng lượng cá nhân hóa.';
+
+  @override
+  String get onboardingStep2Title => 'Chỉ số & vận động';
+
+  @override
+  String get onboardingStep2Subtitle =>
+      'Nhập chiều cao, cân nặng hiện tại và mức độ vận động hằng tuần.';
+
+  @override
+  String get onboardingStep3Title => 'Mục tiêu sức khỏe';
+
+  @override
+  String get onboardingStep3Subtitle =>
+      'Chọn mục tiêu phù hợp nhất với hành trình của bạn.';
+
+  @override
+  String get onboardingAgeLabel => 'Tuổi';
+
+  @override
+  String get onboardingAgeHint => '10 – 100';
+
+  @override
+  String get onboardingAgeInvalid => 'Vui lòng nhập tuổi hợp lệ (10–100).';
+
+  @override
+  String get onboardingGenderLabel => 'Giới tính';
+
+  @override
+  String get onboardingGenderMale => 'Nam';
+
+  @override
+  String get onboardingGenderFemale => 'Nữ';
+
+  @override
+  String get onboardingGenderOther => 'Khác';
+
+  @override
+  String get onboardingHeightLabel => 'Chiều cao (cm)';
+
+  @override
+  String get onboardingHeightInvalid => 'Vui lòng nhập chiều cao hợp lệ (> 0).';
+
+  @override
+  String get onboardingWeightLabel => 'Cân nặng (kg)';
+
+  @override
+  String get onboardingWeightInvalid => 'Vui lòng nhập cân nặng hợp lệ (> 0).';
+
+  @override
+  String get onboardingTargetWeightLabel => 'Cân nặng mục tiêu (kg, tùy chọn)';
+
+  @override
+  String get onboardingActivityLabel => 'Mức độ vận động';
+
+  @override
+  String get onboardingActivitySedentary => 'Ít vận động';
+
+  @override
+  String get onboardingActivityLight => 'Nhẹ nhàng (1–3 ngày/tuần)';
+
+  @override
+  String get onboardingActivityModerate => 'Vừa phải (3–5 ngày/tuần)';
+
+  @override
+  String get onboardingActivityActive => 'Năng động (6–7 ngày/tuần)';
+
+  @override
+  String get onboardingActivityVeryActive => 'Rất năng động';
+
+  @override
+  String get onboardingGoalLose => 'Giảm cân';
+
+  @override
+  String get onboardingGoalMaintain => 'Duy trì cân nặng';
+
+  @override
+  String get onboardingGoalGain => 'Tăng cơ';
+
+  @override
+  String get onboardingUnderageTitle => 'Lưu ý sức khỏe vị thành niên';
+
+  @override
+  String get onboardingUnderageMessage =>
+      'Người dưới 18 tuổi đang trong giai đoạn phát triển, không nên áp dụng chế độ ăn thâm hụt calo giảm cân. Hãy chuyển sang mục tiêu Duy trì để phát triển khỏe mạnh.';
+
+  @override
+  String get onboardingSwitchToMaintain => 'Chuyển sang Duy trì';
+
+  @override
+  String get onboardingBack => 'Quay lại';
+
+  @override
+  String get onboardingCalculateGoal => 'Tính mục tiêu';
+
+  @override
+  String get onboardingSubmitFailed =>
+      'Không thể lưu hồ sơ onboarding. Vui lòng kiểm tra thông tin và thử lại.';
+
+  @override
+  String get onboardingSummaryTitle => 'Mục tiêu cá nhân của bạn';
+
+  @override
+  String get onboardingSummarySubtitle =>
+      'Mupy đã tính sẵn mục tiêu dinh dưỡng mỗi ngày dựa trên hồ sơ của bạn.';
+
+  @override
+  String get onboardingEnterApp => 'Vào ứng dụng';
+
+  @override
+  String get onboardingDailyCaloriesUnit => 'kcal / ngày';
+
+  @override
+  String get onboardingDailyWaterUnit => 'ml / ngày';
+
+  @override
+  String get homeGreetingMorning => 'Chào buổi sáng';
+
+  @override
+  String get homeGreetingAfternoon => 'Chào buổi chiều';
+
+  @override
+  String get homeGreetingEvening => 'Chào buổi tối';
+
+  @override
+  String get homeRemainingCalories => 'Còn lại';
+
+  @override
+  String get homeOverCalories => 'Vượt mục tiêu';
+
+  @override
+  String homeTargetLabel(int kcal) {
+    return 'Mục tiêu $kcal kcal';
+  }
+
+  @override
+  String get homeMacrosTitle => 'Chất dinh dưỡng đa lượng';
+
+  @override
+  String get homeWaterTitle => 'Theo dõi nước uống';
+
+  @override
+  String homeWaterPendingBadge(int count) {
+    return '$count chờ đồng bộ';
+  }
+
+  @override
+  String get homeWaterAdd250 => '+250 ml';
+
+  @override
+  String get homeWaterAdd500 => '+500 ml';
+
+  @override
+  String get homeCacheNotice => 'Đang hiển thị dữ liệu lưu cục bộ';
+
+  @override
+  String get homeMealsTitle => 'Tóm tắt bữa ăn';
+
+  @override
+  String get mealBreakfast => 'Bữa sáng';
+
+  @override
+  String get mealLunch => 'Bữa trưa';
+
+  @override
+  String get mealDinner => 'Bữa tối';
+
+  @override
+  String get mealSnack => 'Bữa phụ';
+
+  @override
+  String get homeMealEmpty => 'Chưa ghi nhận';
+
+  @override
+  String get homeQuickActionsTitle => 'Thao tác nhanh';
+
+  @override
+  String get homeQuickScan => 'Quét món ăn';
+
+  @override
+  String get homeQuickDiary => 'Xem nhật ký';
+
+  @override
+  String homeMealCount(int count) {
+    return '$count món';
+  }
+
+  @override
   String get errorNetwork =>
       'Không thể kết nối máy chủ. Vui lòng kiểm tra mạng và thử lại.';
 

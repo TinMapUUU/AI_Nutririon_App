@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,9 +9,49 @@ import 'package:mupy/core/storage/secure_storage_keys.dart';
 import 'package:mupy/core/theme/app_theme.dart';
 import 'package:mupy/core/theme/greenhouse_colors.dart';
 import 'package:mupy/features/authentication/domain/auth_models.dart';
+import 'package:mupy/features/dashboard/data/dashboard_repository.dart';
+import 'package:mupy/features/dashboard/domain/dashboard_models.dart';
 import 'package:mupy/shared/widgets/greenhouse_bottom_bar.dart';
 import 'package:mupy/shared/widgets/safe_screen.dart';
 import 'package:mupy/shared/widgets/skeleton.dart';
+
+class _ShellDashboardRepo implements DashboardRepository {
+  @override
+  Future<DashboardSummaryResult> loadDailySummary({
+    required String userId,
+    required String dateIso,
+    CancelToken? cancelToken,
+    bool forceRefresh = false,
+  }) async => DashboardSummaryResult(
+    summary: DailySummaryModel.empty(dateIso, calorieGoal: 2000),
+    isFromCache: false,
+  );
+
+  @override
+  Future<DailyWaterSummaryModel> loadDailyWater({
+    required String userId,
+    required String dateIso,
+    int fallbackGoalMl = 2000,
+    CancelToken? cancelToken,
+  }) async => DailyWaterSummaryModel.empty(dateIso, goalMl: fallbackGoalMl);
+
+  @override
+  Future<WaterLogWriteResult> logWater({
+    required String userId,
+    required int amountMl,
+    required DateTime loggedAt,
+    String? clientRequestId,
+  }) async => WaterLogWriteResult(
+    clientRequestId: clientRequestId ?? 'w',
+    synced: true,
+  );
+
+  @override
+  Future<int> getPendingWaterCount(String userId) async => 0;
+
+  @override
+  Future<int> flushPendingWaterLogs(String userId) async => 0;
+}
 
 const AuthState _kAuthenticatedTestState = AuthState(
   initialized: true,
@@ -57,6 +98,9 @@ void main() {
           ProviderScope(
             overrides: [
               secureStoreProvider.overrideWithValue(InMemorySecureStore()),
+              dashboardRepositoryProvider.overrideWithValue(
+                _ShellDashboardRepo(),
+              ),
               authControllerProvider.overrideWith(
                 () => _FakeAuthController(_kAuthenticatedTestState),
               ),
@@ -118,6 +162,9 @@ void main() {
         ProviderScope(
           overrides: [
             secureStoreProvider.overrideWithValue(InMemorySecureStore()),
+            dashboardRepositoryProvider.overrideWithValue(
+              _ShellDashboardRepo(),
+            ),
             authControllerProvider.overrideWith(
               () => _FakeAuthController(_kAuthenticatedTestState),
             ),
@@ -156,6 +203,9 @@ void main() {
             child: ProviderScope(
               overrides: [
                 secureStoreProvider.overrideWithValue(InMemorySecureStore()),
+                dashboardRepositoryProvider.overrideWithValue(
+                  _ShellDashboardRepo(),
+                ),
                 authControllerProvider.overrideWith(
                   () => _FakeAuthController(_kAuthenticatedTestState),
                 ),
@@ -199,6 +249,9 @@ void main() {
         final container = ProviderContainer(
           overrides: [
             secureStoreProvider.overrideWithValue(InMemorySecureStore()),
+            dashboardRepositoryProvider.overrideWithValue(
+              _ShellDashboardRepo(),
+            ),
             authControllerProvider.overrideWith(() => fakeController),
           ],
         );

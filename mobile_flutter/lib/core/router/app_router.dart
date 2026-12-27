@@ -5,12 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../features/authentication/presentation/screens/auth_callback_screen.dart';
 import '../../features/authentication/presentation/screens/forgot_password_screen.dart';
 import '../../features/authentication/presentation/screens/login_screen.dart';
-import '../../features/authentication/presentation/screens/onboarding_placeholder_screen.dart';
 import '../../features/authentication/presentation/screens/register_screen.dart';
 import '../../features/authentication/presentation/screens/reset_password_screen.dart';
 import '../../features/authentication/presentation/screens/transfer_device_screen.dart';
 import '../../features/authentication/presentation/screens/verify_email_screen.dart';
-import '../../features/dashboard/presentation/screens/home_shell_screen.dart';
+import '../../features/dashboard/presentation/screens/home_screen.dart';
+import '../../features/onboarding/presentation/screens/onboarding_screen.dart';
 import '../../features/shell/feature_shell_screens.dart';
 import '../../shared/widgets/greenhouse_bottom_bar.dart';
 import '../l10n/generated/app_localizations.dart';
@@ -78,7 +78,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: RoutePaths.onboarding,
-        builder: (context, state) => const OnboardingPlaceholderScreen(),
+        builder: (context, state) => const OnboardingScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -89,7 +89,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: <RouteBase>[
               GoRoute(
                 path: RoutePaths.home,
-                builder: (context, state) => const HomeShellScreen(),
+                builder: (context, state) => const HomeScreen(),
               ),
             ],
           ),

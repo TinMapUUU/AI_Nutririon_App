@@ -10,6 +10,8 @@ import '../../features/authentication/data/auth_gateway.dart';
 import '../../features/authentication/data/native_social_auth.dart';
 import '../../features/authentication/domain/auth_callback_parser.dart';
 import '../../features/authentication/presentation/auth_controller.dart';
+import '../../features/dashboard/data/dashboard_repository.dart';
+import '../../features/onboarding/data/onboarding_repository.dart';
 import '../config/api_url_resolver.dart';
 import '../config/app_env.dart';
 import '../l10n/locale_helper.dart';
@@ -22,6 +24,8 @@ import '../storage/secure_storage_keys.dart';
 
 export '../../features/authentication/presentation/auth_controller.dart'
     show AuthController, authControllerProvider;
+export '../../features/dashboard/presentation/dashboard_controller.dart'
+    show DashboardController, dashboardControllerProvider;
 
 final appEnvProvider = Provider<AppEnvConfig>(
   (ref) => AppEnvConfig.fromEnvironment(),
@@ -162,6 +166,17 @@ final dioClientProvider = Provider<Dio>((ref) {
 
 final authApiRepositoryProvider = Provider<AuthApiRepository>(
   (ref) => AuthApiRepository(ref.watch(dioClientProvider)),
+);
+
+final onboardingRepositoryProvider = Provider<OnboardingRepository>(
+  (ref) => OnboardingRepository(ref.watch(dioClientProvider)),
+);
+
+final dashboardRepositoryProvider = Provider<DashboardRepository>(
+  (ref) => ApiDashboardRepository(
+    dio: ref.watch(dioClientProvider),
+    database: ref.watch(appDatabaseProvider),
+  ),
 );
 
 /// Derives the 8-step `GoRouter` redirect state directly from live

@@ -1,6 +1,19 @@
 # Test matrix
 
-> 2026-12-27 · Status: AUTOMATED_TESTED · Scope: Phase 3B `mobile_flutter/` Auth & Native Session (`supabase_flutter 2.18.6`, `google_sign_in 7.2.0`, `sign_in_with_apple 8.2.0`, `app_links 7.2.2`, `flutter_timezone 5.1.1`, `AuthController`, 7 màn Auth Greenhouse, `vi`/`en` ARB & Android `app-debug.apk`) · Source: Local Windows Flutter `3.50.4` (`PUB_CACHE=D:\.pub-cache`), `102/102` tests PASS, `flutter analyze` 0 issues, `flutter build apk --debug` PASS (`350.3s`, `aapt2` verified)
+> 2026-12-27 · Status: AUTOMATED_TESTED · Scope: Phase 4A `mobile_flutter/` Onboarding & Greenhouse Dashboard (3-step Onboarding + `UNDER_18_WEIGHT_LOSS` 2 lớp + summary hold, `CalorieProgressRing`, `MacroProgressCard`, `WaterTrackerCard` offline queue strict 3-field `POST /water-logs`, Drift `60s` cache, race guard, ARB `vi`/`en` & Android `app-debug.apk`) · Source: Local Windows Flutter `3.50.4` (`PUB_CACHE=D:\.pub-cache`), `115/115` tests PASS, `flutter analyze` 0 issues, `flutter build apk --debug` PASS (`71.5s`)
+
+## Flutter Onboarding & Dashboard (`mobile_flutter/` Phase 4A) · 2026-12-27
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| Underage Weight-Loss Guard (2 lớp) | Bắt mã cấu trúc `UNDER_18_WEIGHT_LOSS` (string/map/list) và fallback HTTP `422` khi `age < 18 && goal == "lose_weight"`; bỏ qua người lớn/non-422/mục tiêu khác | `test/features/onboarding/underage_goal_test.dart` | `AUTOMATED_TESTED`: PASS |
+| Onboarding 3 Bước & Summary Hold | Hoàn tất 3 bước, chặn giảm cân dưới 18 tuổi kèm nút 1 chạm chuyển sang `Duy trì`, giữ `holdingOnboardingSummary == true` tới khi bấm *Vào ứng dụng* | `test/features/onboarding/onboarding_screen_test.dart` | `AUTOMATED_TESTED`: PASS |
+| Home Metrics Parity | `getDaypart` (rừng `0/4/5/11/12/17/18/23`), `getCalorieState` clamp `0..1`, xử lý `NaN`/âm/vượt mục tiêu, `canReuseDailySummary` | `test/features/dashboard/home_metrics_test.dart` | `AUTOMATED_TESTED`: PASS |
+| Drift `60s` Cache, Offline Water Queue & Race Guard | Đọc cache còn hạn không gọi mạng; lỗi mạng fallback cache cũ; enqueue water offline và flush idempotent đúng 3 trường `amount_ml`, `logged_at`, `client_request_id`; hủy/bỏ response cũ khi đổi ngày nhanh | `test/features/dashboard/dashboard_controller_and_water_queue_test.dart` | `AUTOMATED_TESTED`: PASS |
+| `HomeScreen` Widget, `390x844` No Overflow & Dark/Reduced Motion | Hiển thị ring, 3 thanh macro, thẻ nước `+250 ml` offline cập nhật tổng + badge chờ đồng bộ không tràn trên `390x844`; Dark English + Reduced Motion sạch | `test/features/dashboard/home_screen_widget_test.dart`, `test/app_shell_widget_test.dart` (`115/115 passed`) | `AUTOMATED_TESTED`: PASS |
+| Static Gates & Android Debug APK | `dart format` (99 files, 0 changed), `flutter analyze` (0 issues), `check_env_config.dart` PASS, `check_quota_sync.dart` PASS, `flutter build apk --debug` PASS (`71.5s`) | Local CLI run + `aapt2 dump badging` | `AUTOMATED_TESTED`: PASS (CHƯA BUILD iOS XCODE / CHƯA TEST RUNTIME MÁY THẬT) |
+
+> 2026-12-27 · Status: AUTOMATED_TESTED (committed `865015d`) · Scope: Phase 3B `mobile_flutter/` Auth & Native Session (`supabase_flutter 2.18.6`, `google_sign_in 7.2.0`, `sign_in_with_apple 8.2.0`, `app_links 7.2.2`, `flutter_timezone 5.1.1`, `AuthController`, 7 màn Auth Greenhouse, `vi`/`en` ARB & Android `app-debug.apk`) · Source: Local Windows Flutter `3.50.4` (`PUB_CACHE=D:\.pub-cache`), `102/102` tests PASS, `flutter analyze` 0 issues, `flutter build apk --debug` PASS (`350.3s`, `aapt2` verified)
 
 ## Flutter Auth & Native Session (`mobile_flutter/` Phase 3B) · 2026-12-27
 

@@ -383,6 +383,203 @@ class AppLocalizationsEn extends AppLocalizations {
       'The full Onboarding flow arrives in Phase 4. You can sign out to test another account.';
 
   @override
+  String onboardingStepOf(int current, int total) {
+    return 'Step $current / $total';
+  }
+
+  @override
+  String get onboardingStep1Title => 'Basic details';
+
+  @override
+  String get onboardingStep1Subtitle =>
+      'Mupy uses these details to calculate your personalized energy target.';
+
+  @override
+  String get onboardingStep2Title => 'Measurements & activity';
+
+  @override
+  String get onboardingStep2Subtitle =>
+      'Enter your height, current weight, and weekly activity level.';
+
+  @override
+  String get onboardingStep3Title => 'Health goal';
+
+  @override
+  String get onboardingStep3Subtitle =>
+      'Choose the goal that best fits your wellness journey.';
+
+  @override
+  String get onboardingAgeLabel => 'Age';
+
+  @override
+  String get onboardingAgeHint => '10 – 100';
+
+  @override
+  String get onboardingAgeInvalid => 'Please enter a valid age (10–100).';
+
+  @override
+  String get onboardingGenderLabel => 'Gender';
+
+  @override
+  String get onboardingGenderMale => 'Male';
+
+  @override
+  String get onboardingGenderFemale => 'Female';
+
+  @override
+  String get onboardingGenderOther => 'Other';
+
+  @override
+  String get onboardingHeightLabel => 'Height (cm)';
+
+  @override
+  String get onboardingHeightInvalid => 'Please enter a valid height (> 0).';
+
+  @override
+  String get onboardingWeightLabel => 'Weight (kg)';
+
+  @override
+  String get onboardingWeightInvalid => 'Please enter a valid weight (> 0).';
+
+  @override
+  String get onboardingTargetWeightLabel => 'Target weight (kg, optional)';
+
+  @override
+  String get onboardingActivityLabel => 'Activity level';
+
+  @override
+  String get onboardingActivitySedentary => 'Sedentary';
+
+  @override
+  String get onboardingActivityLight => 'Light (1–3 days/week)';
+
+  @override
+  String get onboardingActivityModerate => 'Moderate (3–5 days/week)';
+
+  @override
+  String get onboardingActivityActive => 'Active (6–7 days/week)';
+
+  @override
+  String get onboardingActivityVeryActive => 'Very active';
+
+  @override
+  String get onboardingGoalLose => 'Lose weight';
+
+  @override
+  String get onboardingGoalMaintain => 'Maintain weight';
+
+  @override
+  String get onboardingGoalGain => 'Gain muscle';
+
+  @override
+  String get onboardingUnderageTitle => 'Teen health note';
+
+  @override
+  String get onboardingUnderageMessage =>
+      'People under 18 are still growing and should not use a calorie-deficit weight-loss plan. Switch to Maintain for healthy growth.';
+
+  @override
+  String get onboardingSwitchToMaintain => 'Switch to Maintain';
+
+  @override
+  String get onboardingBack => 'Back';
+
+  @override
+  String get onboardingCalculateGoal => 'Calculate goal';
+
+  @override
+  String get onboardingSubmitFailed =>
+      'Could not save onboarding profile. Please check your details and try again.';
+
+  @override
+  String get onboardingSummaryTitle => 'Your personalized plan';
+
+  @override
+  String get onboardingSummarySubtitle =>
+      'Mupy calculated your daily nutrition targets from your profile.';
+
+  @override
+  String get onboardingEnterApp => 'Enter app';
+
+  @override
+  String get onboardingDailyCaloriesUnit => 'kcal / day';
+
+  @override
+  String get onboardingDailyWaterUnit => 'ml / day';
+
+  @override
+  String get homeGreetingMorning => 'Good morning';
+
+  @override
+  String get homeGreetingAfternoon => 'Good afternoon';
+
+  @override
+  String get homeGreetingEvening => 'Good evening';
+
+  @override
+  String get homeRemainingCalories => 'Remaining';
+
+  @override
+  String get homeOverCalories => 'Over target';
+
+  @override
+  String homeTargetLabel(int kcal) {
+    return 'Target $kcal kcal';
+  }
+
+  @override
+  String get homeMacrosTitle => 'Macronutrients';
+
+  @override
+  String get homeWaterTitle => 'Water intake';
+
+  @override
+  String homeWaterPendingBadge(int count) {
+    return '$count pending sync';
+  }
+
+  @override
+  String get homeWaterAdd250 => '+250 ml';
+
+  @override
+  String get homeWaterAdd500 => '+500 ml';
+
+  @override
+  String get homeCacheNotice => 'Showing locally cached data';
+
+  @override
+  String get homeMealsTitle => 'Meal summary';
+
+  @override
+  String get mealBreakfast => 'Breakfast';
+
+  @override
+  String get mealLunch => 'Lunch';
+
+  @override
+  String get mealDinner => 'Dinner';
+
+  @override
+  String get mealSnack => 'Snack';
+
+  @override
+  String get homeMealEmpty => 'Nothing logged';
+
+  @override
+  String get homeQuickActionsTitle => 'Quick actions';
+
+  @override
+  String get homeQuickScan => 'Scan meal';
+
+  @override
+  String get homeQuickDiary => 'Open diary';
+
+  @override
+  String homeMealCount(int count) {
+    return '$count items';
+  }
+
+  @override
   String get errorNetwork =>
       'Could not reach the server. Please check your connection and try again.';
 

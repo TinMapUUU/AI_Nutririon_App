@@ -118,6 +118,88 @@
   "authCallbackRetryBackend": "Thử tải lại tài khoản",
   "onboardingPlaceholderTitle": "Hoàn tất hồ sơ sức khỏe",
   "onboardingPlaceholderSubtitle": "Luồng Onboarding chi tiết sẽ được nối ở Phase 4. Bạn có thể đăng xuất để kiểm thử tài khoản khác.",
+  "onboardingStepOf": "Bước {current} / {total}",
+  "@onboardingStepOf": {
+    "placeholders": {
+      "current": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "onboardingStep1Title": "Thông tin cơ bản",
+  "onboardingStep1Subtitle": "Mupy sử dụng thông tin này để tính nhu cầu năng lượng cá nhân hóa.",
+  "onboardingStep2Title": "Chỉ số & vận động",
+  "onboardingStep2Subtitle": "Nhập chiều cao, cân nặng hiện tại và mức độ vận động hằng tuần.",
+  "onboardingStep3Title": "Mục tiêu sức khỏe",
+  "onboardingStep3Subtitle": "Chọn mục tiêu phù hợp nhất với hành trình của bạn.",
+  "onboardingAgeLabel": "Tuổi",
+  "onboardingAgeHint": "10 – 100",
+  "onboardingAgeInvalid": "Vui lòng nhập tuổi hợp lệ (10–100).",
+  "onboardingGenderLabel": "Giới tính",
+  "onboardingGenderMale": "Nam",
+  "onboardingGenderFemale": "Nữ",
+  "onboardingGenderOther": "Khác",
+  "onboardingHeightLabel": "Chiều cao (cm)",
+  "onboardingHeightInvalid": "Vui lòng nhập chiều cao hợp lệ (> 0).",
+  "onboardingWeightLabel": "Cân nặng (kg)",
+  "onboardingWeightInvalid": "Vui lòng nhập cân nặng hợp lệ (> 0).",
+  "onboardingTargetWeightLabel": "Cân nặng mục tiêu (kg, tùy chọn)",
+  "onboardingActivityLabel": "Mức độ vận động",
+  "onboardingActivitySedentary": "Ít vận động",
+  "onboardingActivityLight": "Nhẹ nhàng (1–3 ngày/tuần)",
+  "onboardingActivityModerate": "Vừa phải (3–5 ngày/tuần)",
+  "onboardingActivityActive": "Năng động (6–7 ngày/tuần)",
+  "onboardingActivityVeryActive": "Rất năng động",
+  "onboardingGoalLose": "Giảm cân",
+  "onboardingGoalMaintain": "Duy trì cân nặng",
+  "onboardingGoalGain": "Tăng cơ",
+  "onboardingUnderageTitle": "Lưu ý sức khỏe vị thành niên",
+  "onboardingUnderageMessage": "Người dưới 18 tuổi đang trong giai đoạn phát triển, không nên áp dụng chế độ ăn thâm hụt calo giảm cân. Hãy chuyển sang mục tiêu Duy trì để phát triển khỏe mạnh.",
+  "onboardingSwitchToMaintain": "Chuyển sang Duy trì",
+  "onboardingBack": "Quay lại",
+  "onboardingCalculateGoal": "Tính mục tiêu",
+  "onboardingSubmitFailed": "Không thể lưu hồ sơ onboarding. Vui lòng kiểm tra thông tin và thử lại.",
+  "onboardingSummaryTitle": "Mục tiêu cá nhân của bạn",
+  "onboardingSummarySubtitle": "Mupy đã tính sẵn mục tiêu dinh dưỡng mỗi ngày dựa trên hồ sơ của bạn.",
+  "onboardingEnterApp": "Vào ứng dụng",
+  "onboardingDailyCaloriesUnit": "kcal / ngày",
+  "onboardingDailyWaterUnit": "ml / ngày",
+  "homeGreetingMorning": "Chào buổi sáng",
+  "homeGreetingAfternoon": "Chào buổi chiều",
+  "homeGreetingEvening": "Chào buổi tối",
+  "homeRemainingCalories": "Còn lại",
+  "homeOverCalories": "Vượt mục tiêu",
+  "homeTargetLabel": "Mục tiêu {kcal} kcal",
+  "@homeTargetLabel": {
+    "placeholders": {
+      "kcal": { "type": "int" }
+    }
+  },
+  "homeMacrosTitle": "Chất dinh dưỡng đa lượng",
+  "homeWaterTitle": "Theo dõi nước uống",
+  "homeWaterPendingBadge": "{count} chờ đồng bộ",
+  "@homeWaterPendingBadge": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "homeWaterAdd250": "+250 ml",
+  "homeWaterAdd500": "+500 ml",
+  "homeCacheNotice": "Đang hiển thị dữ liệu lưu cục bộ",
+  "homeMealsTitle": "Tóm tắt bữa ăn",
+  "mealBreakfast": "Bữa sáng",
+  "mealLunch": "Bữa trưa",
+  "mealDinner": "Bữa tối",
+  "mealSnack": "Bữa phụ",
+  "homeMealEmpty": "Chưa ghi nhận",
+  "homeQuickActionsTitle": "Thao tác nhanh",
+  "homeQuickScan": "Quét món ăn",
+  "homeQuickDiary": "Xem nhật ký",
+  "homeMealCount": "{count} món",
+  "@homeMealCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "errorNetwork": "Không thể kết nối máy chủ. Vui lòng kiểm tra mạng và thử lại.",
   "errorTimeout": "Kết nối quá thời gian chờ. Vui lòng thử lại.",
   "errorUnauthorized": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",

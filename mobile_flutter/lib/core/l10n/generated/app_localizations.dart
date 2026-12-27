@@ -761,6 +761,372 @@ abstract class AppLocalizations {
   /// **'Luồng Onboarding chi tiết sẽ được nối ở Phase 4. Bạn có thể đăng xuất để kiểm thử tài khoản khác.'**
   String get onboardingPlaceholderSubtitle;
 
+  /// No description provided for @onboardingStepOf.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bước {current} / {total}'**
+  String onboardingStepOf(int current, int total);
+
+  /// No description provided for @onboardingStep1Title.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thông tin cơ bản'**
+  String get onboardingStep1Title;
+
+  /// No description provided for @onboardingStep1Subtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mupy sử dụng thông tin này để tính nhu cầu năng lượng cá nhân hóa.'**
+  String get onboardingStep1Subtitle;
+
+  /// No description provided for @onboardingStep2Title.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chỉ số & vận động'**
+  String get onboardingStep2Title;
+
+  /// No description provided for @onboardingStep2Subtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhập chiều cao, cân nặng hiện tại và mức độ vận động hằng tuần.'**
+  String get onboardingStep2Subtitle;
+
+  /// No description provided for @onboardingStep3Title.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mục tiêu sức khỏe'**
+  String get onboardingStep3Title;
+
+  /// No description provided for @onboardingStep3Subtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn mục tiêu phù hợp nhất với hành trình của bạn.'**
+  String get onboardingStep3Subtitle;
+
+  /// No description provided for @onboardingAgeLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tuổi'**
+  String get onboardingAgeLabel;
+
+  /// No description provided for @onboardingAgeHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'10 – 100'**
+  String get onboardingAgeHint;
+
+  /// No description provided for @onboardingAgeInvalid.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng nhập tuổi hợp lệ (10–100).'**
+  String get onboardingAgeInvalid;
+
+  /// No description provided for @onboardingGenderLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giới tính'**
+  String get onboardingGenderLabel;
+
+  /// No description provided for @onboardingGenderMale.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nam'**
+  String get onboardingGenderMale;
+
+  /// No description provided for @onboardingGenderFemale.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nữ'**
+  String get onboardingGenderFemale;
+
+  /// No description provided for @onboardingGenderOther.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khác'**
+  String get onboardingGenderOther;
+
+  /// No description provided for @onboardingHeightLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chiều cao (cm)'**
+  String get onboardingHeightLabel;
+
+  /// No description provided for @onboardingHeightInvalid.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng nhập chiều cao hợp lệ (> 0).'**
+  String get onboardingHeightInvalid;
+
+  /// No description provided for @onboardingWeightLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cân nặng (kg)'**
+  String get onboardingWeightLabel;
+
+  /// No description provided for @onboardingWeightInvalid.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng nhập cân nặng hợp lệ (> 0).'**
+  String get onboardingWeightInvalid;
+
+  /// No description provided for @onboardingTargetWeightLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cân nặng mục tiêu (kg, tùy chọn)'**
+  String get onboardingTargetWeightLabel;
+
+  /// No description provided for @onboardingActivityLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mức độ vận động'**
+  String get onboardingActivityLabel;
+
+  /// No description provided for @onboardingActivitySedentary.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ít vận động'**
+  String get onboardingActivitySedentary;
+
+  /// No description provided for @onboardingActivityLight.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhẹ nhàng (1–3 ngày/tuần)'**
+  String get onboardingActivityLight;
+
+  /// No description provided for @onboardingActivityModerate.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vừa phải (3–5 ngày/tuần)'**
+  String get onboardingActivityModerate;
+
+  /// No description provided for @onboardingActivityActive.
+  ///
+  /// In vi, this message translates to:
+  /// **'Năng động (6–7 ngày/tuần)'**
+  String get onboardingActivityActive;
+
+  /// No description provided for @onboardingActivityVeryActive.
+  ///
+  /// In vi, this message translates to:
+  /// **'Rất năng động'**
+  String get onboardingActivityVeryActive;
+
+  /// No description provided for @onboardingGoalLose.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giảm cân'**
+  String get onboardingGoalLose;
+
+  /// No description provided for @onboardingGoalMaintain.
+  ///
+  /// In vi, this message translates to:
+  /// **'Duy trì cân nặng'**
+  String get onboardingGoalMaintain;
+
+  /// No description provided for @onboardingGoalGain.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tăng cơ'**
+  String get onboardingGoalGain;
+
+  /// No description provided for @onboardingUnderageTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu ý sức khỏe vị thành niên'**
+  String get onboardingUnderageTitle;
+
+  /// No description provided for @onboardingUnderageMessage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Người dưới 18 tuổi đang trong giai đoạn phát triển, không nên áp dụng chế độ ăn thâm hụt calo giảm cân. Hãy chuyển sang mục tiêu Duy trì để phát triển khỏe mạnh.'**
+  String get onboardingUnderageMessage;
+
+  /// No description provided for @onboardingSwitchToMaintain.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chuyển sang Duy trì'**
+  String get onboardingSwitchToMaintain;
+
+  /// No description provided for @onboardingBack.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quay lại'**
+  String get onboardingBack;
+
+  /// No description provided for @onboardingCalculateGoal.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tính mục tiêu'**
+  String get onboardingCalculateGoal;
+
+  /// No description provided for @onboardingSubmitFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể lưu hồ sơ onboarding. Vui lòng kiểm tra thông tin và thử lại.'**
+  String get onboardingSubmitFailed;
+
+  /// No description provided for @onboardingSummaryTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mục tiêu cá nhân của bạn'**
+  String get onboardingSummaryTitle;
+
+  /// No description provided for @onboardingSummarySubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mupy đã tính sẵn mục tiêu dinh dưỡng mỗi ngày dựa trên hồ sơ của bạn.'**
+  String get onboardingSummarySubtitle;
+
+  /// No description provided for @onboardingEnterApp.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vào ứng dụng'**
+  String get onboardingEnterApp;
+
+  /// No description provided for @onboardingDailyCaloriesUnit.
+  ///
+  /// In vi, this message translates to:
+  /// **'kcal / ngày'**
+  String get onboardingDailyCaloriesUnit;
+
+  /// No description provided for @onboardingDailyWaterUnit.
+  ///
+  /// In vi, this message translates to:
+  /// **'ml / ngày'**
+  String get onboardingDailyWaterUnit;
+
+  /// No description provided for @homeGreetingMorning.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chào buổi sáng'**
+  String get homeGreetingMorning;
+
+  /// No description provided for @homeGreetingAfternoon.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chào buổi chiều'**
+  String get homeGreetingAfternoon;
+
+  /// No description provided for @homeGreetingEvening.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chào buổi tối'**
+  String get homeGreetingEvening;
+
+  /// No description provided for @homeRemainingCalories.
+  ///
+  /// In vi, this message translates to:
+  /// **'Còn lại'**
+  String get homeRemainingCalories;
+
+  /// No description provided for @homeOverCalories.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vượt mục tiêu'**
+  String get homeOverCalories;
+
+  /// No description provided for @homeTargetLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mục tiêu {kcal} kcal'**
+  String homeTargetLabel(int kcal);
+
+  /// No description provided for @homeMacrosTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chất dinh dưỡng đa lượng'**
+  String get homeMacrosTitle;
+
+  /// No description provided for @homeWaterTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Theo dõi nước uống'**
+  String get homeWaterTitle;
+
+  /// No description provided for @homeWaterPendingBadge.
+  ///
+  /// In vi, this message translates to:
+  /// **'{count} chờ đồng bộ'**
+  String homeWaterPendingBadge(int count);
+
+  /// No description provided for @homeWaterAdd250.
+  ///
+  /// In vi, this message translates to:
+  /// **'+250 ml'**
+  String get homeWaterAdd250;
+
+  /// No description provided for @homeWaterAdd500.
+  ///
+  /// In vi, this message translates to:
+  /// **'+500 ml'**
+  String get homeWaterAdd500;
+
+  /// No description provided for @homeCacheNotice.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang hiển thị dữ liệu lưu cục bộ'**
+  String get homeCacheNotice;
+
+  /// No description provided for @homeMealsTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tóm tắt bữa ăn'**
+  String get homeMealsTitle;
+
+  /// No description provided for @mealBreakfast.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bữa sáng'**
+  String get mealBreakfast;
+
+  /// No description provided for @mealLunch.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bữa trưa'**
+  String get mealLunch;
+
+  /// No description provided for @mealDinner.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bữa tối'**
+  String get mealDinner;
+
+  /// No description provided for @mealSnack.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bữa phụ'**
+  String get mealSnack;
+
+  /// No description provided for @homeMealEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa ghi nhận'**
+  String get homeMealEmpty;
+
+  /// No description provided for @homeQuickActionsTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thao tác nhanh'**
+  String get homeQuickActionsTitle;
+
+  /// No description provided for @homeQuickScan.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quét món ăn'**
+  String get homeQuickScan;
+
+  /// No description provided for @homeQuickDiary.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem nhật ký'**
+  String get homeQuickDiary;
+
+  /// No description provided for @homeMealCount.
+  ///
+  /// In vi, this message translates to:
+  /// **'{count} món'**
+  String homeMealCount(int count);
+
   /// No description provided for @errorNetwork.
   ///
   /// In vi, this message translates to:

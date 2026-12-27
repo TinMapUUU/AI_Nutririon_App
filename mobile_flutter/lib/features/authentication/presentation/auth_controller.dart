@@ -13,6 +13,7 @@ import '../data/native_social_auth.dart';
 import '../domain/auth_methods.dart';
 import '../domain/auth_models.dart';
 import '../domain/google_oauth_completion.dart';
+import '../../onboarding/domain/onboarding_models.dart';
 
 /// Holds the active Supabase/Backend authentication lifecycle for Mupy v2.
 class AuthController extends Notifier<AuthState> {
@@ -477,6 +478,31 @@ class AuthController extends Notifier<AuthState> {
     } finally {
       state = state.copyWith(isLoading: false);
     }
+  }
+
+  Future<BackendUser> completeOnboarding(OnboardingPayload payload) async {
+    state = state.copyWith(isLoading: true, errorMessage: null);
+    try {
+      final user = await ref
+          .read(onboardingRepositoryProvider)
+          .submitOnboarding(payload);
+      state = state.copyWith(
+        backendUser: user,
+        holdingOnboardingSummary: true,
+        errorMessage: null,
+        syncErrorCode: null,
+      );
+      return user;
+    } catch (error) {
+      state = state.copyWith(errorMessage: _extractErrorMessage(error));
+      rethrow;
+    } finally {
+      state = state.copyWith(isLoading: false);
+    }
+  }
+
+  void finishOnboarding() {
+    state = state.copyWith(holdingOnboardingSummary: false);
   }
 
   void clearError() {
