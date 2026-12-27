@@ -1737,6 +1737,14 @@ def apply_recipe_body(recipe: Recipe, body: RecipeCreate | RecipeUpdate) -> None
     recipe.cook_time_minutes = body.cook_time_minutes
     recipe.servings = body.servings
     recipe.kcal = body.kcal
+    if body.protein_g is not None:
+        recipe.protein_g = body.protein_g
+    if body.carbs_g is not None:
+        recipe.carbs_g = body.carbs_g
+    if body.fat_g is not None:
+        recipe.fat_g = body.fat_g
+    if body.fiber_g is not None:
+        recipe.fiber_g = body.fiber_g
     recipe.recipe_text = body.recipe_text.strip()
     if body.localized_recipe_texts:
         recipe.localized_recipe_texts = dict(body.localized_recipe_texts)

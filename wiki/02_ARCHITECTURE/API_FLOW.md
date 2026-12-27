@@ -279,6 +279,18 @@ All AI route HTTP/error exits refund a live reservation. `RecipeGeneratedRespons
 - Backend `/auth/sync` vẫn lấy identity/verification từ verified JWT, không nhận user ID quyết định từ client. Diagnostic markers chỉ chứa event, attempt, status/kind; không ghi JWT, email hay secret.
 - Email verification, password recovery và Google callback dùng explicit redirect; parser xử lý PKCE query, implicit fragment và token-hash. Supabase allow-list/template vẫn cần dashboard UAT.
 
+## Mupy v2 (Greenhouse) Additive Endpoints · 2026-12-27
+
+> 2026-12-27 · Status: AUTOMATED_TESTED · Scope: 6 mở rộng Backend v2 tương thích ngược trên nhánh `develop-v2` · Source: `backend/app/api/v1/{food_logs,nutrition,water_logs,garden}.py`, `backend/app/core/timezone.py`, Alembic `020`–`021`, Docker pytest (`249 passed, 3 skipped`)
+
+- **`PATCH /api/v1/food-logs/{log_id}`** (`user`+`device`): chỉnh `quantity_g` (food-backed), `servings_logged` (recipe-backed), `meal_type`, `note`, `logged_at`; bảo vệ `ck_food_logs_source_xor` (`422` nếu gửi sai loại nguồn).
+- **`POST /api/v1/food-logs/from-recipe`**: sửa bug macro = 0; tính `protein/carbs/fat/fiber_total_g` từ cột macro mới trên `recipes` (fallback `nutrients_per_serving`, rồi `0.0` / `None` cho công thức cũ).
+- **`GET /api/v1/nutrition/trends?from=&to=`** (`user`+`device`, `X-Timezone`): Free tier `≤ 7` ngày (`403 premium_required` nếu `> 7`), Premium `≤ 90` ngày; 1 truy vấn SQL gom nhóm theo ngày trả calories, macros, water và `goal_hit`.
+- **`/api/v1/water-logs`** (`GET ?date=`, `POST` idempotent theo `client_request_id` trả `201`/`200`, `DELETE /{log_id}` `204`) — Free tier.
+- **`/api/v1/garden/state`** & **`POST /api/v1/garden/claim-milestone`** (`user`+`device`, Free tier): tính streak, `hydration_bonus_days`, mở khóa thành tựu (`first_log`, `streak_3`, `streak_7`, `hydration_hero`), claim XP idempotent.
+- **`GET /api/v1/nutrition/coach/history?limit=50`** (`premium`+`device`): đọc lịch sử hội thoại bền vững từ `coach_messages` (lưu song song ở `POST /nutrition/coach/chat` khi variant `v2`).
+- **Header `X-Timezone` (IANA)**: kiểm tra qua `zoneinfo.available_timezones()`, fallback an toàn `Asia/Ho_Chi_Minh` khi thiếu hoặc không hợp lệ.
+
 ## Nguồn legacy được bảo toàn
 
 - `legacy-2026-07-29/03-api.md` (Legacy API reference, Git history) được giữ để truy vết contract cũ. Route, schema và error contract hiện hành do trang này sở hữu.

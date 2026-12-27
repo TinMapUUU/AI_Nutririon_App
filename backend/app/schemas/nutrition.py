@@ -1,7 +1,7 @@
-from datetime import date
-from typing import Literal
+from datetime import date, datetime
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 NutrientUnit = Literal["g", "mg", "ug"]
@@ -78,3 +78,39 @@ class PersonalizedMealSuggestions(BaseModel):
     target_calories: float = Field(ge=0)
     suggestions: list[PersonalizedMealSuggestion]
     disclaimer: str
+
+
+class TrendDayPoint(BaseModel):
+    date: date
+    calories: float = Field(ge=0)
+    calorie_goal: int | None = None
+    protein_g: float = Field(ge=0)
+    carbs_g: float = Field(ge=0)
+    fat_g: float = Field(ge=0)
+    water_ml: int = Field(ge=0)
+    water_goal_ml: int = Field(ge=0)
+    goal_hit: bool
+
+
+class NutritionTrendsResponse(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    from_date: date = Field(alias="from")
+    to_date: date = Field(alias="to")
+    timezone: str
+    days: list[TrendDayPoint]
+
+
+class CoachMessageResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    request_id: str | None = None
+    role: str
+    content: str
+    metadata_json: dict[str, Any] | None = None
+    created_at: datetime
+
+
+class CoachHistoryResponse(BaseModel):
+    messages: list[CoachMessageResponse]

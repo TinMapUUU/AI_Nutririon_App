@@ -52,6 +52,7 @@ class UserProfileCreate(BaseModel):
     password_prompt_count: Optional[int] = Field(default=0, ge=0, le=10)
     password_prompt_last_at: Optional[datetime] = None
     ad_free_scans_used: Optional[int] = Field(default=0, ge=0, le=100)
+    daily_water_goal_ml: Optional[int] = Field(default=None, ge=250, le=10000)
 
     @field_validator("password_prompt_last_at")
     @classmethod

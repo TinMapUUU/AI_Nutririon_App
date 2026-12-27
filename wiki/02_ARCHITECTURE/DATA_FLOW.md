@@ -162,4 +162,16 @@ Repository schema intent and local PostgreSQL are at Alembic head `019`. Migrati
 
 ## Nguồn legacy được bảo toàn
 
+## Schema mở rộng Mupy v2 (`020` – `021`) · 2026-12-27
+
+> 2026-12-27 · Status: AUTOMATED_TESTED · Scope: Alembic `020` & `021` (roundtrip `019 → 020 → 021 → 019 → 021 (head)` trên PostgreSQL 16 Docker) · Source: `backend/alembic/versions/020_*.py`, `021_*.py`, `backend/app/models/{recipe,user,water_log,garden}.py`
+
+- **Migration `020`**:
+  - `recipes`: bổ sung 4 cột nullable `protein_g`, `carbs_g`, `fat_g`, `fiber_g` (`Float`).
+  - `user_profiles`: bổ sung `daily_water_goal_ml` (`Integer`, NOT NULL, default `2000`).
+  - Bảng mới `water_logs`: PK UUID, `user_id` FK `users.id ON DELETE CASCADE`, `amount_ml` (`1..5000`), `logged_at` (`timestamptz`), `client_request_id` (partial unique index chống gửi trùng offline).
+- **Migration `021`**:
+  - Bảng mới (tất cả PK UUID, `user_id` FK `users.id ON DELETE CASCADE`, `timestamptz`): `user_streaks`, `garden_state`, `user_achievements` (unique `(user_id, achievement_code)`), và `coach_messages` (index `(user_id, created_at)`).
+- Đã kiểm chứng `ON DELETE CASCADE`: xóa `User` xóa sạch toàn bộ dữ liệu liên quan ở cả 5 bảng mới.
+
 - `legacy-2026-07-29/02-database.md` (Legacy database reference, Git history) là historical schema source. Chuỗi migration `001`–`012` và data ownership hiện hành do trang này sở hữu.

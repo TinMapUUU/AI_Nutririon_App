@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.food_log import MealType
 from app.schemas.food import FoodResponse
@@ -80,3 +80,13 @@ class LogFromRecipeRequest(BaseModel):
     meal_type: MealType
     logged_at: Optional[datetime] = None
     note: Optional[str] = Field(default=None, max_length=500)
+
+
+class FoodLogUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    quantity_g: Optional[float] = Field(default=None, gt=0)
+    servings_logged: Optional[float] = Field(default=None, gt=0)
+    meal_type: Optional[MealType] = None
+    note: Optional[str] = Field(default=None, max_length=500)
+    logged_at: Optional[datetime] = None

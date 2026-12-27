@@ -1,20 +1,22 @@
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.timezone import DEFAULT_TIMEZONE
 from app.models.food import FoodSource
 from app.models.food_log import FoodLog
 
 
-APP_TIMEZONE = timezone(timedelta(hours=7))
+APP_TIMEZONE = DEFAULT_TIMEZONE
 TRUSTED_FOOD_SOURCES = {FoodSource.USDA, FoodSource.VN_DATABASE}
 
 
-def day_bounds(target_date: date) -> tuple[datetime, datetime]:
-    start_local = datetime.combine(target_date, time.min, tzinfo=APP_TIMEZONE)
+def day_bounds(target_date: date, tz: timezone | ZoneInfo = APP_TIMEZONE) -> tuple[datetime, datetime]:
+    start_local = datetime.combine(target_date, time.min, tzinfo=tz)
     return start_local.astimezone(timezone.utc), (start_local + timedelta(days=1)).astimezone(timezone.utc)
 
 

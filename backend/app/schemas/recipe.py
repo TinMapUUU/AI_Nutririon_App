@@ -74,6 +74,10 @@ class RecipeGeneratedResponse(BaseModel):
     cook_time_minutes: Optional[int] = None
     servings: int
     kcal: float
+    protein_g: Optional[float] = Field(default=None, ge=0)
+    carbs_g: Optional[float] = Field(default=None, ge=0)
+    fat_g: Optional[float] = Field(default=None, ge=0)
+    fiber_g: Optional[float] = Field(default=None, ge=0)
     ingredients: list[RecipeGeneratedIngredient] = Field(default_factory=list)
     recipe_text: str
     source_reliability: SourceReliability
@@ -118,6 +122,10 @@ class RecipeCreate(BaseModel):
     cook_time_minutes: Optional[int] = Field(default=None, ge=0)
     servings: int = Field(default=1, gt=0)
     kcal: float = Field(ge=0)
+    protein_g: Optional[float] = Field(default=None, ge=0)
+    carbs_g: Optional[float] = Field(default=None, ge=0)
+    fat_g: Optional[float] = Field(default=None, ge=0)
+    fiber_g: Optional[float] = Field(default=None, ge=0)
     recipe_text: str = Field(min_length=1)
     note: Optional[str] = None
     source: RecipeSource = "url"
@@ -190,6 +198,10 @@ class RecipeResponse(BaseModel):
     cook_time_minutes: Optional[int] = None
     servings: int
     kcal: float
+    protein_g: Optional[float] = None
+    carbs_g: Optional[float] = None
+    fat_g: Optional[float] = None
+    fiber_g: Optional[float] = None
     recipe_text: str
     note: Optional[str] = None
     created_at: datetime

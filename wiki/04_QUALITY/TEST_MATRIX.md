@@ -1,5 +1,19 @@
 # Test matrix
 
+> 2026-12-27 · Status: AUTOMATED_TESTED · Scope: Phase 2B Backend v2 additive (Alembic `020`–`021` roundtrip, macro recipe fix, `PATCH /food-logs/{log_id}`, `GET /nutrition/trends`, `water_logs`, `garden`, `coach_messages`, `X-Timezone`, `ON DELETE CASCADE`) · Source: Docker Compose `ai_nutrition_test` (PostgreSQL 16 + Redis 7, Python `3.12.14`)
+
+## Backend v2 Additive (Phase 2B) · 2026-12-27
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| Alembic roundtrip `019 → 020 → 021 → 019 → 021` | Nâng/hạ/nâng sạch không lỗi DDL; `current = 021 (head)` | Docker `alembic` run trên `ai_nutrition_test` | `AUTOMATED_TESTED`: PASS |
+| `POST /food-logs/from-recipe` + `PATCH /food-logs/{log_id}` | Tính đúng macro từ cột `recipes` / JSONB fallback / legacy `0.0`; scale đúng `quantity_g`/`servings_logged`; chặn sai nguồn XOR `422`; non-owner `404` | `backend/tests/test_foods.py` | `AUTOMATED_TESTED`: PASS |
+| `water_logs` idempotency + `X-Timezone` | Trùng `client_request_id` trả `200` cùng ID; `02:00 UTC` map sang `2026-12-27` (`Asia/Ho_Chi_Minh`) và `2026-12-26` (`America/New_York`); timezone lỗi fallback `Asia/Ho_Chi_Minh` | `backend/tests/test_v2_additive.py` | `AUTOMATED_TESTED`: PASS |
+| `GET /nutrition/trends` Free vs Premium | Free `7` ngày `200`; Free `8` ngày `403 premium_required`; Premium `30` ngày `200`; `> 90` ngày `422` | `backend/tests/test_v2_additive.py` | `AUTOMATED_TESTED`: PASS |
+| `garden` `/state` & `/claim-milestone` + `coach/history` | Tự mở khóa `first_log`; claim XP idempotent (`50` lần đầu, `0` lần sau); trả lịch sử `coach_messages` | `backend/tests/test_v2_additive.py` | `AUTOMATED_TESTED`: PASS |
+| `ON DELETE CASCADE` trên 5 bảng mới | Xóa `User` xóa sạch `water_logs`, `user_streaks`, `garden_state`, `user_achievements`, `coach_messages` | `backend/tests/test_v2_additive.py` | `AUTOMATED_TESTED`: PASS |
+| Full backend suite + `compileall` | Không hồi quy trên 246 test cũ + 3 test mới | Docker `pytest tests/ -q --tb=short` & `compileall app/ -q` | `AUTOMATED_TESTED`: `249 passed, 3 skipped` (`8.83s`) |
+
 > 2026-10-21 · Status: FIXED · Scope: BUG-2026-059 Rà soát toàn diện insets/đáy màn hình toàn app (Phase 11): Khắc phục nút nổi FAB tạo công thức tại RecipeLibrary.tsx bị thanh tab bar che khuất bằng cách gắn style=[styles.fab, { bottom: 92 + insets.bottom }] tương tự Home FAB; chuyển đổi ô nhập chat Coach tại mobile/app/nutrition-insights.tsx sang KeyboardAwareScrollView từ react-native-keyboard-controller kèm bottomOffset={spacing.xl + insets.bottom} và paddingBottom={Math.max(insets.bottom, spacing.xl) + spacing.xl} giúp bàn phím mở không che ô nhập và cuộn mượt mà trên Edge-to-Edge; bổ sung khoảng đệm an toàn paddingBottom: Math.max(insets.bottom, spacing.xl) + spacing.xl cho các màn hình Stack phụ (change-password.tsx, preferences.tsx) và chuẩn hóa paddingBottom cho các modal bottom sheet (RecipeCollectionSheet.tsx, recipes.tsx, NutritionHeatmap.tsx); xác nhận paywall.tsx được bọc an toàn trong SafeAreaView với footer trong ScrollView, settings.tsx có đủ clearance, (auth) stack được bảo vệ bởi SafeAreaView top/bottom, AdBanner nằm tự nhiên trong scroll view không đè tab bar, AppUpdateModal và PaywallModal là popup dialog căn giữa; bổ sung unit test contract trong responsive-layout.test.mjs (ghi nhận "CHƯA XÁC MINH TRÊN MÁY THẬT"); vượt qua 100% quality gates (192/192 mobile test:v1, tsc --noEmit, 6 mobile contract checks, 240/240 backend pytest) · Source: Comprehensive insets audit Phase 11; responsive layout test contract; automated quality gates
 
 ## Full-App Insets & Bottom Clearance Audit (BUG-2026-059) · 2026-10-21

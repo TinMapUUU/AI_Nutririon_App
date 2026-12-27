@@ -2,6 +2,14 @@
 
 > Lịch sử thay đổi giai đoạn **Mupy v1 (`2026-07` – `2026-10`)** đã được lưu trữ tại [`_archive/07-changelog-v1.md`](_archive/07-changelog-v1.md).
 
+> 2026-12-27 · Status: AUTOMATED_TESTED (Phase 2B Backend v2) · Scope: Commit baseline `577a921` và triển khai trọn vẹn 6 mở rộng Backend v2 additive (Alembic `020`–`021`, sửa macro `from-recipe`, `PATCH /food-logs/{log_id}`, `GET /nutrition/trends`, `water_logs`, `garden` + `coach_messages`, `X-Timezone`); verified live trong Docker Postgres 16 + Redis 7 · Source: `backend/tests/test_foods.py`, `backend/tests/test_v2_additive.py`, full suite `249 passed, 3 skipped`
+- 2026-12-27 — Phase 2B Backend v2 Additive Implementation:
+  1. Commit baseline dọn repo/wiki/CI/specs tại `577a921` trên `develop-v2` (0 secret staged).
+  2. Thêm `backend/app/core/timezone.py` (`X-Timezone` validate bằng `zoneinfo.available_timezones()`, fallback `Asia/Ho_Chi_Minh`) và áp dụng cho `food_logs.py`, `nutrition_service.py`, `nutrition.py`, `water_logs.py`, `garden.py`.
+  3. Thêm Alembic `020` (`recipes.{protein,carbs,fat,fiber}_g`, `user_profiles.daily_water_goal_ml`, `water_logs`) và `021` (`user_streaks`, `garden_state`, `user_achievements`, `coach_messages`), tất cả `ON DELETE CASCADE`.
+  4. Triển khai `PATCH /api/v1/food-logs/{log_id}`, sửa `POST /api/v1/food-logs/from-recipe`, `GET /api/v1/nutrition/trends` (Free ≤ 7 ngày / Premium ≤ 90 ngày), `/api/v1/water-logs`, `/api/v1/garden/*`, và `GET /api/v1/nutrition/coach/history` (ghi song song trong `coach/chat` V2).
+  5. Điền `backend/tests/test_foods.py` và thêm `backend/tests/test_v2_additive.py`. Kiểm chứng live trong Docker: Alembic roundtrip `019 → 020 → 021 → 019 → 021 (head)` PASS, `compileall app/ -q` PASS, full `pytest`: **`249 passed, 3 skipped, 46 warnings` (8.83s)** *(lưu ý `ruff` chưa có sẵn trong Docker image)*.
+
 > 2026-12-27 · Status: COMPLETED (Repo & Wiki Reorganization) · Scope: Dọn sạch thư mục gốc, gom tài liệu pháp lý vào `docs/legal/`, hợp nhất `wiki/02_ARCHITECTURE/v2_greenhouse/` vào `wiki/02_ARCHITECTURE/v2_greenhouse/`, gom 26 report v1 vào `wiki/06_REPORTS/v1_history/`, xóa `legacy-2026-07-29/` và tách lịch sử changelog v1 sang `wiki/_archive/07-changelog-v1.md` · Source: User-approved reorganization plan on `develop-v2`
 - 2026-12-27 — Tái cấu trúc thư mục dự án & chuẩn hóa Wiki:
   1. Xóa `schema_db/` (6 file nháp cũ 07/2026), `assets/` lẻ ở root, 2 report thực tập VKU cũ và `wiki/_archive/legacy-2026-07-29/`.

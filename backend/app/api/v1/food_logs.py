@@ -3,8 +3,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import and_, select, func
 from sqlalchemy.orm import selectinload
 from datetime import date as date_type, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
+from app.core.timezone import DEFAULT_TIMEZONE, get_request_timezone, local_today
 from app.models.user import User, UserProfile
 from app.models.food import Food
 from app.models.food_log import FoodLog
@@ -16,12 +18,13 @@ from app.schemas.food_log import (
     DatesWithLogsResponse,
     FoodLogCreate,
     FoodLogResponse,
+    FoodLogUpdate,
     LogFromRecipeRequest,
 )
 import uuid
 
 router = APIRouter()
-APP_TIMEZONE = timezone(timedelta(hours=7))
+APP_TIMEZONE = DEFAULT_TIMEZONE
 REFERENCE_MICRONUTRIENT_GOALS = {
     "vitamin_c_mg": 90.0,
     "iron_mg": 18.0,
@@ -61,15 +64,41 @@ def _sum_micronutrient_groups(groups: list[dict[str, float] | None]) -> dict[str
     return {key: round(value, 4) for key, value in totals.items()} or None
 
 
+def _resolve_recipe_macro(
+    recipe: Recipe,
+    column_name: str,
+    fallback_keys: tuple[str, ...],
+) -> float | None:
+    col_value = getattr(recipe, column_name, None)
+    if isinstance(col_value, (int, float)) and not isinstance(col_value, bool) and col_value >= 0:
+        return float(col_value)
+    nutrients = recipe.nutrients_per_serving or {}
+    if isinstance(nutrients, dict):
+        for key in fallback_keys:
+            entry = nutrients.get(key)
+            if isinstance(entry, dict):
+                raw_amount = entry.get("amount")
+                if (
+                    isinstance(raw_amount, (int, float))
+                    and not isinstance(raw_amount, bool)
+                    and raw_amount >= 0
+                    and entry.get("unit", "g") == "g"
+                ):
+                    return float(raw_amount)
+    return None
+
+
 @router.get("/daily", response_model=DailySummary)
 async def get_daily_summary(
     summary_date: date_type | None = Query(default=None, alias="date"),
     log_date: date_type | None = Query(default=None, include_in_schema=False),
+    tz_info: tuple[str, ZoneInfo] = Depends(get_request_timezone),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    target_date = summary_date or log_date or date_type.today()
-    start_local = datetime.combine(target_date, time.min, tzinfo=APP_TIMEZONE)
+    _, tz = tz_info
+    target_date = summary_date or log_date or local_today(tz)
+    start_local = datetime.combine(target_date, time.min, tzinfo=tz)
     end_local = start_local + timedelta(days=1)
     start = start_local.astimezone(timezone.utc)
     end = end_local.astimezone(timezone.utc)
@@ -171,6 +200,7 @@ async def get_daily_summary(
 @router.get("/dates-with-logs", response_model=DatesWithLogsResponse)
 async def get_dates_with_logs(
     month: str = Query(..., pattern=r"^\d{4}-\d{2}$"),
+    tz_info: tuple[str, ZoneInfo] = Depends(get_request_timezone),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -182,7 +212,8 @@ async def get_dates_with_logs(
             detail="month must be in YYYY-MM format",
         ) from exc
 
-    local_logged_at = func.timezone("Asia/Ho_Chi_Minh", FoodLog.logged_at)
+    tz_name, _ = tz_info
+    local_logged_at = func.timezone(tz_name, FoodLog.logged_at)
     local_log_date = func.date(local_logged_at).label("log_date")
 
     calorie_goal_result = await db.execute(
@@ -267,6 +298,11 @@ async def create_food_log_from_recipe(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Recipe not found")
 
     multiplier = body.servings_logged
+    protein_per = _resolve_recipe_macro(recipe, "protein_g", ("protein", "protein_g"))
+    carbs_per = _resolve_recipe_macro(recipe, "carbs_g", ("carbs", "carbohydrates", "carbs_g"))
+    fat_per = _resolve_recipe_macro(recipe, "fat_g", ("fat", "fat_g"))
+    fiber_per = _resolve_recipe_macro(recipe, "fiber_g", ("fiber", "dietary_fiber", "fiber_g"))
+
     log = FoodLog(
         id=str(uuid.uuid4()),
         user_id=current_user.id,
@@ -275,17 +311,17 @@ async def create_food_log_from_recipe(
         quantity_g=0.0,
         servings_logged=body.servings_logged,
         meal_type=body.meal_type,
-        calories_total=recipe.kcal * multiplier,
-        protein_total_g=0.0,
-        carbs_total_g=0.0,
-        fat_total_g=0.0,
-        fiber_total_g=None,
+        calories_total=round(float(recipe.kcal) * multiplier, 2),
+        protein_total_g=round((protein_per or 0.0) * multiplier, 2),
+        carbs_total_g=round((carbs_per or 0.0) * multiplier, 2),
+        fat_total_g=round((fat_per or 0.0) * multiplier, 2),
+        fiber_total_g=round(fiber_per * multiplier, 2) if fiber_per is not None else None,
         nutrients_snapshot={
             key: {**value, "amount": round(float(value.get("amount", 0)) * multiplier, 4)}
             for key, value in (recipe.nutrients_per_serving or {}).items()
             if isinstance(value, dict) and value.get("unit") in {"g", "mg", "ug"}
         } or None,
-        logged_at=body.logged_at or datetime.utcnow(),
+        logged_at=body.logged_at or datetime.now(timezone.utc),
         note=body.note,
     )
     db.add(log)
@@ -297,6 +333,101 @@ async def create_food_log_from_recipe(
         .where(FoodLog.id == log.id)
     )
     return result.scalar_one()
+
+
+@router.patch("/{log_id}", response_model=FoodLogResponse)
+async def update_food_log(
+    log_id: str,
+    body: FoodLogUpdate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(FoodLog)
+        .options(selectinload(FoodLog.food), selectinload(FoodLog.recipe))
+        .where(FoodLog.id == log_id, FoodLog.user_id == current_user.id)
+    )
+    log = result.scalar_one_or_none()
+    if not log:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Log not found")
+
+    fields_set = body.model_fields_set
+    is_food_backed = log.food_id is not None
+
+    if is_food_backed and "servings_logged" in fields_set and body.servings_logged is not None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="servings_logged cannot be set on a food-backed log",
+        )
+    if not is_food_backed and "quantity_g" in fields_set and body.quantity_g is not None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="quantity_g cannot be set on a recipe-backed log",
+        )
+
+    if is_food_backed and "quantity_g" in fields_set and body.quantity_g is not None:
+        new_qty = float(body.quantity_g)
+        old_qty = float(log.quantity_g or 0.0)
+        log.quantity_g = new_qty
+        if log.food is not None:
+            multiplier = new_qty / 100.0
+            log.calories_total = round(float(log.food.calories_per_100g) * multiplier, 2)
+            log.protein_total_g = round(float(log.food.protein_g) * multiplier, 2)
+            log.carbs_total_g = round(float(log.food.carbs_g) * multiplier, 2)
+            log.fat_total_g = round(float(log.food.fat_g) * multiplier, 2)
+            log.fiber_total_g = round(float(log.food.fiber_g) * multiplier, 2)
+            log.nutrients_snapshot = build_food_nutrient_snapshot(log.food, new_qty) or None
+        elif old_qty > 0:
+            ratio = new_qty / old_qty
+            log.calories_total = round(float(log.calories_total) * ratio, 2)
+            log.protein_total_g = round(float(log.protein_total_g) * ratio, 2)
+            log.carbs_total_g = round(float(log.carbs_total_g) * ratio, 2)
+            log.fat_total_g = round(float(log.fat_total_g) * ratio, 2)
+            if log.fiber_total_g is not None:
+                log.fiber_total_g = round(float(log.fiber_total_g) * ratio, 2)
+
+    if not is_food_backed and "servings_logged" in fields_set and body.servings_logged is not None:
+        new_servings = float(body.servings_logged)
+        old_servings = float(log.servings_logged or 0.0)
+        log.servings_logged = new_servings
+        if log.recipe is not None:
+            protein_per = _resolve_recipe_macro(log.recipe, "protein_g", ("protein", "protein_g"))
+            carbs_per = _resolve_recipe_macro(log.recipe, "carbs_g", ("carbs", "carbohydrates", "carbs_g"))
+            fat_per = _resolve_recipe_macro(log.recipe, "fat_g", ("fat", "fat_g"))
+            fiber_per = _resolve_recipe_macro(log.recipe, "fiber_g", ("fiber", "dietary_fiber", "fiber_g"))
+            log.calories_total = round(float(log.recipe.kcal) * new_servings, 2)
+            log.protein_total_g = round((protein_per or 0.0) * new_servings, 2)
+            log.carbs_total_g = round((carbs_per or 0.0) * new_servings, 2)
+            log.fat_total_g = round((fat_per or 0.0) * new_servings, 2)
+            log.fiber_total_g = round(fiber_per * new_servings, 2) if fiber_per is not None else None
+            log.nutrients_snapshot = {
+                key: {**value, "amount": round(float(value.get("amount", 0)) * new_servings, 4)}
+                for key, value in (log.recipe.nutrients_per_serving or {}).items()
+                if isinstance(value, dict) and value.get("unit") in {"g", "mg", "ug"}
+            } or None
+        elif old_servings > 0:
+            ratio = new_servings / old_servings
+            log.calories_total = round(float(log.calories_total) * ratio, 2)
+            log.protein_total_g = round(float(log.protein_total_g) * ratio, 2)
+            log.carbs_total_g = round(float(log.carbs_total_g) * ratio, 2)
+            log.fat_total_g = round(float(log.fat_total_g) * ratio, 2)
+            if log.fiber_total_g is not None:
+                log.fiber_total_g = round(float(log.fiber_total_g) * ratio, 2)
+
+    if "meal_type" in fields_set and body.meal_type is not None:
+        log.meal_type = body.meal_type
+    if "note" in fields_set:
+        log.note = body.note
+    if "logged_at" in fields_set and body.logged_at is not None:
+        log.logged_at = body.logged_at
+
+    await db.flush()
+    refreshed = await db.execute(
+        select(FoodLog)
+        .options(selectinload(FoodLog.food), selectinload(FoodLog.recipe))
+        .where(FoodLog.id == log.id)
+    )
+    return refreshed.scalar_one()
 
 
 @router.delete("/{log_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -160,6 +160,7 @@ class UserProfile(Base):
     password_prompt_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     password_prompt_last_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     ad_free_scans_used: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    daily_water_goal_ml: Mapped[int] = mapped_column(Integer, default=2000, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=datetime.utcnow,

@@ -1,31 +1,45 @@
-from datetime import date, timedelta
+import logging
+import uuid
+from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.dependencies import get_premium_user
-from app.core.rate_limit import get_rate_limiter
+from app.core.dependencies import get_current_user, get_premium_user
 from app.core.locale import normalize_auth_locale, parse_accept_language
+from app.core.rate_limit import get_rate_limiter
+from app.core.timezone import get_request_timezone, local_today
 from app.models.food import Food
+from app.models.food_log import FoodLog
+from app.models.garden import CoachMessage
 from app.models.recipe import Recipe
-from app.models.user import User
+from app.models.subscription import Subscription
+from app.models.user import User, UserProfile
+from app.models.water_log import WaterLog
 from app.schemas.nutrition import (
+    CoachHistoryResponse,
     CoachInsight,
+    CoachMessageResponse,
     DailyMicronutrients,
     MicronutrientPanel,
+    NutritionTrendsResponse,
     PersonalizedMealSuggestions,
+    TrendDayPoint,
     WeeklyNutritionReport,
 )
 from app.schemas.recommendation import CoachChatRequest, CoachChatResponse, RecommendationResult
 from app.services.coach_service import build_legacy_coach_response, coach_feature_variant, run_coach_v2
 from app.services.coach_state_service import CoachStateStore, CoachStateUnavailable, DuplicateRequestInProgress
-from app.services.nutrition_service import APP_TIMEZONE, aggregate_micronutrients, day_bounds, get_logs_between, sum_macros
+from app.services.nutrition_service import aggregate_micronutrients, day_bounds, get_logs_between, sum_macros
+from app.services.payment_service import is_entitled
 from app.services.recommendation_engine import recommend_next_meal
 
 
+logger = logging.getLogger("uvicorn.error")
 router = APIRouter()
 coach_rate_limit = get_rate_limiter(
     "nutrition_coach",
@@ -45,13 +59,189 @@ def _panel_disclaimer(user: User) -> str:
     )
 
 
-@router.get("/recommendations/next-meal", response_model=RecommendationResult)
-async def get_next_meal_recommendations(
-    target_date: date | None = Query(default=None, alias="date"),
+async def _persist_coach_exchange(
+    db: AsyncSession,
+    user_id: str,
+    request_id: str | None,
+    user_message: str,
+    response: CoachChatResponse,
+) -> None:
+    try:
+        if request_id:
+            existing = await db.execute(
+                select(CoachMessage.id)
+                .where(CoachMessage.user_id == user_id, CoachMessage.request_id == request_id)
+                .limit(1)
+            )
+            if existing.scalar_one_or_none() is not None:
+                return
+        now = datetime.now(timezone.utc)
+        db.add(
+            CoachMessage(
+                id=str(uuid.uuid4()),
+                user_id=user_id,
+                request_id=request_id,
+                role="user",
+                content=user_message,
+                metadata_json=None,
+                created_at=now,
+            )
+        )
+        db.add(
+            CoachMessage(
+                id=str(uuid.uuid4()),
+                user_id=user_id,
+                request_id=request_id,
+                role="assistant",
+                content=response.answer,
+                metadata_json={
+                    "quick_replies": list(response.quick_replies or []),
+                    "confidence": response.confidence,
+                    "disclaimer_required": response.disclaimer_required,
+                },
+                created_at=now + timedelta(microseconds=1),
+            )
+        )
+        await db.flush()
+    except Exception:
+        logger.warning("coach_message_persistence_skipped", exc_info=True)
+
+
+@router.get("/trends", response_model=NutritionTrendsResponse)
+async def get_nutrition_trends(
+    from_date: date = Query(..., alias="from"),
+    to_date: date = Query(..., alias="to"),
+    tz_info: tuple[str, ZoneInfo] = Depends(get_request_timezone),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if from_date > to_date:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="'from' must be less than or equal to 'to'",
+        )
+    days_span = (to_date - from_date).days + 1
+    if days_span > 90:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Date range cannot exceed 90 days",
+        )
+    if days_span > 7:
+        sub_result = await db.execute(
+            select(Subscription).where(Subscription.user_id == current_user.id)
+        )
+        if not is_entitled(sub_result.scalar_one_or_none()):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={"error": "premium_required", "message": "Tinh nang nay can goi Premium"},
+            )
+
+    tz_name, tz = tz_info
+    start_local = datetime.combine(from_date, time.min, tzinfo=tz)
+    end_local = datetime.combine(to_date + timedelta(days=1), time.min, tzinfo=tz)
+    start_utc = start_local.astimezone(timezone.utc)
+    end_utc = end_local.astimezone(timezone.utc)
+
+    profile_result = await db.execute(
+        select(UserProfile).where(UserProfile.user_id == current_user.id)
+    )
+    profile = profile_result.scalar_one_or_none()
+    calorie_goal = profile.daily_calorie_goal if profile else None
+    water_goal_ml = (
+        int(profile.daily_water_goal_ml)
+        if profile and getattr(profile, "daily_water_goal_ml", None)
+        else 2000
+    )
+
+    food_day = func.date(func.timezone(tz_name, FoodLog.logged_at)).label("day")
+    food_rows = await db.execute(
+        select(
+            food_day,
+            func.coalesce(func.sum(FoodLog.calories_total), 0.0),
+            func.coalesce(func.sum(FoodLog.protein_total_g), 0.0),
+            func.coalesce(func.sum(FoodLog.carbs_total_g), 0.0),
+            func.coalesce(func.sum(FoodLog.fat_total_g), 0.0),
+        )
+        .where(
+            FoodLog.user_id == current_user.id,
+            FoodLog.logged_at >= start_utc,
+            FoodLog.logged_at < end_utc,
+        )
+        .group_by(food_day)
+    )
+    food_by_day = {row[0]: row[1:] for row in food_rows.all()}
+
+    water_day = func.date(func.timezone(tz_name, WaterLog.logged_at)).label("day")
+    water_rows = await db.execute(
+        select(water_day, func.coalesce(func.sum(WaterLog.amount_ml), 0))
+        .where(
+            WaterLog.user_id == current_user.id,
+            WaterLog.logged_at >= start_utc,
+            WaterLog.logged_at < end_utc,
+        )
+        .group_by(water_day)
+    )
+    water_by_day = {row[0]: int(row[1]) for row in water_rows.all()}
+
+    days: list[TrendDayPoint] = []
+    for offset in range(days_span):
+        day = from_date + timedelta(days=offset)
+        cals, prot, carbs, fat = food_by_day.get(day, (0.0, 0.0, 0.0, 0.0))
+        cals_rounded = round(float(cals), 1)
+        water_ml = water_by_day.get(day, 0)
+        goal_hit = bool(
+            calorie_goal and calorie_goal > 0 and calorie_goal * 0.9 <= cals_rounded <= calorie_goal * 1.1
+        )
+        days.append(
+            TrendDayPoint(
+                date=day,
+                calories=cals_rounded,
+                calorie_goal=calorie_goal,
+                protein_g=round(float(prot), 1),
+                carbs_g=round(float(carbs), 1),
+                fat_g=round(float(fat), 1),
+                water_ml=water_ml,
+                water_goal_ml=water_goal_ml,
+                goal_hit=goal_hit,
+            )
+        )
+
+    return NutritionTrendsResponse(
+        from_date=from_date,
+        to_date=to_date,
+        timezone=tz_name,
+        days=days,
+    )
+
+
+@router.get("/coach/history", response_model=CoachHistoryResponse)
+async def get_coach_history(
+    limit: int = Query(default=50, ge=1, le=100),
     current_user: User = Depends(get_premium_user),
     db: AsyncSession = Depends(get_db),
 ):
-    return await recommend_next_meal(db, current_user, target_date or date.today())
+    result = await db.execute(
+        select(CoachMessage)
+        .where(CoachMessage.user_id == current_user.id)
+        .order_by(CoachMessage.created_at.desc())
+        .limit(limit)
+    )
+    rows = list(result.scalars().all())
+    rows.reverse()
+    return CoachHistoryResponse(
+        messages=[CoachMessageResponse.model_validate(row) for row in rows]
+    )
+
+
+@router.get("/recommendations/next-meal", response_model=RecommendationResult)
+async def get_next_meal_recommendations(
+    target_date: date | None = Query(default=None, alias="date"),
+    tz_info: tuple[str, ZoneInfo] = Depends(get_request_timezone),
+    current_user: User = Depends(get_premium_user),
+    db: AsyncSession = Depends(get_db),
+):
+    _, tz = tz_info
+    return await recommend_next_meal(db, current_user, target_date or local_today(tz))
 
 
 @router.post(
@@ -96,6 +286,14 @@ async def chat_with_coach(
         )
         if variant == "shadow":
             return await build_legacy_coach_response(db, current_user, body, locale=effective_locale)
+        if variant == "v2":
+            await _persist_coach_exchange(
+                db=db,
+                user_id=current_user.id,
+                request_id=body.request_id,
+                user_message=body.message,
+                response=response,
+            )
         return response
     except CoachStateUnavailable as exc:
         if variant == "shadow":
@@ -153,11 +351,13 @@ async def get_recipe_micronutrients(
 @router.get("/daily/micronutrients", response_model=DailyMicronutrients)
 async def get_daily_micronutrients(
     target_date: date | None = Query(default=None, alias="date"),
+    tz_info: tuple[str, ZoneInfo] = Depends(get_request_timezone),
     current_user: User = Depends(get_premium_user),
     db: AsyncSession = Depends(get_db),
 ):
-    selected_date = target_date or date.today()
-    start, end = day_bounds(selected_date)
+    _, tz = tz_info
+    selected_date = target_date or local_today(tz)
+    start, end = day_bounds(selected_date, tz)
     logs = await get_logs_between(db, current_user.id, start, end)
     nutrients, coverage, covered = aggregate_micronutrients(logs)
     disclaimer = (
@@ -171,10 +371,12 @@ async def get_daily_micronutrients(
 @router.get("/coach", response_model=CoachInsight)
 async def get_coach_insight(
     target_date: date | None = Query(default=None, alias="date"),
+    tz_info: tuple[str, ZoneInfo] = Depends(get_request_timezone),
     current_user: User = Depends(get_premium_user),
     db: AsyncSession = Depends(get_db),
 ):
-    selected_date = target_date or date.today()
+    _, tz = tz_info
+    selected_date = target_date or local_today(tz)
     result = await recommend_next_meal(db, current_user, selected_date)
     vi = current_user.locale.startswith("vi")
     if not result.recommendations:
@@ -186,16 +388,19 @@ async def get_coach_insight(
 @router.get("/weekly-report", response_model=WeeklyNutritionReport)
 async def get_weekly_report(
     week_start: date | None = Query(default=None),
+    tz_info: tuple[str, ZoneInfo] = Depends(get_request_timezone),
     current_user: User = Depends(get_premium_user),
     db: AsyncSession = Depends(get_db),
 ):
-    selected_start = week_start or (date.today() - timedelta(days=date.today().weekday()))
-    start, _ = day_bounds(selected_start)
-    _, end = day_bounds(selected_start + timedelta(days=6))
+    _, tz = tz_info
+    today_local = local_today(tz)
+    selected_start = week_start or (today_local - timedelta(days=today_local.weekday()))
+    start, _ = day_bounds(selected_start, tz)
+    _, end = day_bounds(selected_start + timedelta(days=6), tz)
     logs = await get_logs_between(db, current_user.id, start, end)
     by_day: dict[date, list] = {}
     for log in logs:
-        by_day.setdefault(log.logged_at.astimezone(APP_TIMEZONE).date(), []).append(log)
+        by_day.setdefault(log.logged_at.astimezone(tz).date(), []).append(log)
     daily = [sum_macros(day_logs) for day_logs in by_day.values()]
     divisor = len(daily) or 1
     goal = current_user.profile.daily_calorie_goal if current_user.profile else None
@@ -216,10 +421,12 @@ async def get_weekly_report(
 @router.get("/meal-suggestions", response_model=PersonalizedMealSuggestions)
 async def get_personalized_meal_suggestions(
     target_date: date | None = Query(default=None, alias="date"),
+    tz_info: tuple[str, ZoneInfo] = Depends(get_request_timezone),
     current_user: User = Depends(get_premium_user),
     db: AsyncSession = Depends(get_db),
 ):
-    selected_date = target_date or date.today()
+    _, tz = tz_info
+    selected_date = target_date or local_today(tz)
     result = await recommend_next_meal(db, current_user, selected_date)
     return PersonalizedMealSuggestions(
         date=selected_date,
