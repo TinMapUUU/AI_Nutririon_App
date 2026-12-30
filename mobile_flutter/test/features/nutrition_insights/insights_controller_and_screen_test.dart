@@ -95,6 +95,10 @@ class _TestSub extends SubscriptionController {
   );
   @override
   Future<void> refresh() async {}
+
+  void setPremium(bool value) {
+    state = state.copyWith(isPremium: value);
+  }
 }
 
 Widget _wrapInsights({required bool isPremium}) {
@@ -192,6 +196,34 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(reportCard, findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Reactive Free -> PRO flip reloads locked 30-day Insights in-place',
+    (tester) async {
+      await tester.pumpWidget(_wrapInsights(isPremium: false));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey<String>('insights_range_30')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('insights_premium_lock_card')),
+        findsOneWidget,
+      );
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(NutritionInsightsScreen)),
+      );
+      (container.read(subscriptionControllerProvider.notifier) as _TestSub)
+          .setPremium(true);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey<String>('insights_premium_lock_card')),
+        findsNothing,
+      );
+      expect(find.byType(CaloriesTrendChart), findsOneWidget);
     },
   );
 }

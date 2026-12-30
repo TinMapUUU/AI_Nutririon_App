@@ -37,6 +37,8 @@ import 'features/onboarding/data/onboarding_repository.dart';
 import 'features/onboarding/domain/onboarding_models.dart';
 import 'features/onboarding/domain/tdee_calculator.dart';
 import 'features/onboarding/domain/underage_goal.dart';
+import 'features/profile/data/profile_repository.dart';
+import 'features/profile/domain/profile_models.dart';
 import 'features/recipes/data/recipe_repository.dart';
 import 'features/recipes/domain/recipe_models.dart';
 import 'features/subscription/data/revenuecat_adapter.dart';
@@ -50,6 +52,7 @@ const AuthSessionSnapshot _kDemoSession = AuthSessionSnapshot(
   userId: 'demo-user-1',
   email: 'minh.anh@mupy.demo',
   userMetadata: <String, Object?>{'full_name': 'Minh Anh'},
+  providerList: <String>['email'],
 );
 
 const BackendUserProfile _kDemoProfile = BackendUserProfile(
@@ -389,6 +392,7 @@ class _DemoAuthController extends AuthController {
       initialized: true,
       session: _kDemoSession,
       backendUser: _kDemoUser,
+      passwordAuthEnabled: true,
     );
     ref.read(appRouterProvider).go(route);
   }
@@ -400,7 +404,9 @@ class _DemoAuthController extends AuthController {
   void showInsights() => _ensureSignedIn(RoutePaths.nutritionInsights);
   void showCoach() => _ensureSignedIn(RoutePaths.aiCoach);
   void showGarden() => _ensureSignedIn(RoutePaths.garden);
+  void showFood3d() => _ensureSignedIn(RoutePaths.food3dViewer);
   void showProfile() => _ensureSignedIn(RoutePaths.profile);
+  void showSettings() => _ensureSignedIn(RoutePaths.settings);
   void showPaywall() => _ensureSignedIn(RoutePaths.paywall);
 
   void showOnboarding() {
@@ -434,6 +440,22 @@ class _DemoAuthController extends AuthController {
 
   @override
   Future<void> signOut() async => showLogin();
+
+  @override
+  Future<void> changeOrCreatePassword({
+    String? currentPassword,
+    required String newPassword,
+  }) async {
+    state = state.copyWith(isLoading: true);
+    await Future<void>.delayed(const Duration(milliseconds: 180));
+    state = state.copyWith(isLoading: false, passwordAuthEnabled: true);
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    await ref.read(profileRepositoryProvider).deleteAccount();
+    showLogin();
+  }
 }
 
 class _DemoSubscriptionController extends SubscriptionController {
@@ -1483,6 +1505,45 @@ class _DemoCoachRepository implements CoachRepository {
   }
 }
 
+class _DemoProfileRepository implements ProfileRepository {
+  UserPersonalizationModel _data = const UserPersonalizationModel(
+    allergies: <String>['shellfish'],
+    dietaryPreferences: <String>['eat_clean', 'high_protein'],
+    cuisinePreferences: <String>['vietnamese', 'japanese'],
+    healthConditions: <HealthConditionItem>[],
+  );
+
+  @override
+  Future<UserPersonalizationModel> fetchPersonalization({
+    CancelToken? cancelToken,
+  }) async => _data;
+
+  @override
+  Future<UserPersonalizationModel> updatePersonalization(
+    UserPersonalizationModel model,
+  ) async {
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    _data = model;
+    return _data;
+  }
+
+  @override
+  Future<String> deleteAccount() async {
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    return 'Tài khoản demo đã được xóa.';
+  }
+
+  @override
+  Future<AppVersionCheckModel> checkAppVersion({
+    CancelToken? cancelToken,
+  }) async => const AppVersionCheckModel(
+    minVersion: '1.0.0',
+    latestVersion: '2.0.0',
+    updateUrlAndroid: 'https://play.google.com/store',
+    enabled: true,
+  );
+}
+
 class _DemoShell extends ConsumerWidget {
   const _DemoShell();
 
@@ -1579,6 +1640,12 @@ class _DemoShell extends ConsumerWidget {
                       onTap: authController.showGarden,
                     ),
                     _DemoSwitchButton(
+                      key: const ValueKey<String>('demo_btn_3d'),
+                      label: '3D View',
+                      active: false,
+                      onTap: authController.showFood3d,
+                    ),
+                    _DemoSwitchButton(
                       key: const ValueKey<String>('demo_btn_paywall'),
                       label: 'Paywall',
                       active: false,
@@ -1589,6 +1656,12 @@ class _DemoShell extends ConsumerWidget {
                       label: 'Profile',
                       active: false,
                       onTap: authController.showProfile,
+                    ),
+                    _DemoSwitchButton(
+                      key: const ValueKey<String>('demo_btn_settings'),
+                      label: 'Settings',
+                      active: false,
+                      onTap: authController.showSettings,
                     ),
                     _DemoSwitchButton(
                       key: const ValueKey<String>('demo_btn_onboarding'),
@@ -1718,6 +1791,7 @@ void main() {
         _DemoSubscriptionRepository(),
       ),
       gardenRepositoryProvider.overrideWithValue(_DemoGardenRepository()),
+      profileRepositoryProvider.overrideWithValue(_DemoProfileRepository()),
       authControllerProvider.overrideWith(_DemoAuthController.new),
       subscriptionControllerProvider.overrideWith(
         _DemoSubscriptionController.new,

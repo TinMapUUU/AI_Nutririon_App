@@ -9,6 +9,7 @@ import '../../../../core/l10n/generated/app_localizations.dart';
 import '../../../../core/providers/app_providers.dart';
 import '../../../../core/router/route_paths.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/motion/greenhouse_haptics.dart';
 import '../../../../shared/widgets/greenhouse_button.dart';
 import '../../../../shared/widgets/greenhouse_card.dart';
 import '../../../../shared/widgets/safe_screen.dart';
@@ -81,16 +82,22 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
     if (!mounted) return;
     if (outcome.savedCount == 0 && outcome.failedCount == 0) return;
     if (outcome.failedCount > 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            l10n.scanPartialSaveError(outcome.savedCount, outcome.failedCount),
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              l10n.scanPartialSaveError(
+                outcome.savedCount,
+                outcome.failedCount,
+              ),
+            ),
           ),
-        ),
-      );
+        );
       return;
     }
 
+    unawaited(GreenhouseHaptics.light(context));
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(

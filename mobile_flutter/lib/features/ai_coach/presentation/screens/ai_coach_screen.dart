@@ -59,6 +59,14 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<bool>(
+      subscriptionControllerProvider.select((s) => s.isPremium),
+      (previous, next) {
+        if (previous != null && previous != next) {
+          unawaited(ref.read(coachControllerProvider.notifier).loadHistory());
+        }
+      },
+    );
     final l10n = AppLocalizations.of(context);
     final colors = context.ghColors;
     final spacing = context.ghSpacing;

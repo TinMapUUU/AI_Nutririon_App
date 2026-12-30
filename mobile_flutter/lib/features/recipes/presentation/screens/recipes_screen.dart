@@ -9,6 +9,7 @@ import '../../../../core/l10n/generated/app_localizations.dart';
 import '../../../../core/providers/app_providers.dart';
 import '../../../../core/router/route_paths.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/motion/greenhouse_haptics.dart';
 import '../../../../shared/widgets/greenhouse_button.dart';
 import '../../../../shared/widgets/greenhouse_card.dart';
 import '../../../../shared/widgets/safe_screen.dart';
@@ -63,36 +64,21 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
       ),
     );
     if (!mounted || created == null) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(AppLocalizations.of(context).recipesSavedSuccess)),
-    );
+    unawaited(GreenhouseHaptics.light(context));
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context).recipesSavedSuccess),
+        ),
+      );
   }
 
   Future<void> _openCreateCollectionDialog() async {
-    final l10n = AppLocalizations.of(context);
-    final ctrl = TextEditingController();
     final name = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.recipesNewCollectionTitle),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          decoration: InputDecoration(hintText: l10n.recipesCollectionHint),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(l10n.actionCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(ctrl.text.trim()),
-            child: Text(l10n.recipesCreateCollectionCta),
-          ),
-        ],
-      ),
+      builder: (_) => const _CreateCollectionDialog(),
     );
-    ctrl.dispose();
     if (name == null || name.isEmpty || !mounted) return;
     await ref.read(recipesControllerProvider.notifier).createCollection(name);
   }
@@ -121,11 +107,16 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
         .read(recipesControllerProvider.notifier)
         .logToDiary(recipe: recipe, servings: 1.0, mealType: MealType.lunch);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(ok ? l10n.recipesLoggedSuccess : l10n.diarySaveFailed),
-      ),
-    );
+    if (ok) {
+      unawaited(GreenhouseHaptics.selection(context));
+    }
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(ok ? l10n.recipesLoggedSuccess : l10n.diarySaveFailed),
+        ),
+      );
   }
 
   @override
@@ -388,6 +379,48 @@ class _RecipeCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _CreateCollectionDialog extends StatefulWidget {
+  const _CreateCollectionDialog();
+
+  @override
+  State<_CreateCollectionDialog> createState() =>
+      _CreateCollectionDialogState();
+}
+
+class _CreateCollectionDialogState extends State<_CreateCollectionDialog> {
+  final TextEditingController _ctrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(l10n.recipesNewCollectionTitle),
+      content: TextField(
+        controller: _ctrl,
+        autofocus: true,
+        decoration: InputDecoration(hintText: l10n.recipesCollectionHint),
+        onSubmitted: (raw) => Navigator.of(context).pop(raw.trim()),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.actionCancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_ctrl.text.trim()),
+          child: Text(l10n.recipesCreateCollectionCta),
+        ),
+      ],
     );
   }
 }

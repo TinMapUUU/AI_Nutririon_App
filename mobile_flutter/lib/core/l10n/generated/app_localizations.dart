@@ -2876,6 +2876,402 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Lưu ý an toàn: Nội dung liên quan sức khỏe/bệnh lý chỉ mang tính tham khảo. Hãy trao đổi trực tiếp với bác sĩ khi cần.'**
   String get coachMedicalDisclaimer;
+
+  /// No description provided for @profilePreferencesSectionTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cá nhân hóa & Cài đặt'**
+  String get profilePreferencesSectionTitle;
+
+  /// No description provided for @profilePersonalizationTile.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cá nhân hóa & Dị ứng'**
+  String get profilePersonalizationTile;
+
+  /// No description provided for @profilePersonalizationSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dị ứng, chế độ ăn, ẩm thực & tình trạng sức khỏe'**
+  String get profilePersonalizationSubtitle;
+
+  /// No description provided for @profileSettingsTile.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cài đặt & Bảo mật'**
+  String get profileSettingsTile;
+
+  /// No description provided for @profileSettingsSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mật khẩu, quyền riêng tư, phiên bản & xóa tài khoản'**
+  String get profileSettingsSubtitle;
+
+  /// No description provided for @profileExplore3dTile.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khám phá món ăn 3D'**
+  String get profileExplore3dTile;
+
+  /// No description provided for @profileExplore3dSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xoay mô hình dinh dưỡng trực quan 360°'**
+  String get profileExplore3dSubtitle;
+
+  /// No description provided for @prefsTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cá nhân hóa & Dị ứng'**
+  String get prefsTitle;
+
+  /// No description provided for @prefsSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mupy dùng thông tin này để cá nhân hóa gợi ý công thức và AI Coach.'**
+  String get prefsSubtitle;
+
+  /// No description provided for @prefsAllergiesTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dị ứng thực phẩm'**
+  String get prefsAllergiesTitle;
+
+  /// No description provided for @prefsDietaryTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chế độ ăn ưu tiên'**
+  String get prefsDietaryTitle;
+
+  /// No description provided for @prefsCuisinesTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ẩm thực yêu thích'**
+  String get prefsCuisinesTitle;
+
+  /// No description provided for @prefsHealthTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tình trạng sức khỏe (tùy chọn)'**
+  String get prefsHealthTitle;
+
+  /// No description provided for @prefsAddCustom.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thêm'**
+  String get prefsAddCustom;
+
+  /// No description provided for @prefsCustomHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhập mục tùy chỉnh...'**
+  String get prefsCustomHint;
+
+  /// No description provided for @prefsSavedSuccess.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã lưu thiết lập cá nhân hóa.'**
+  String get prefsSavedSuccess;
+
+  /// No description provided for @prefsSaveCta.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu cá nhân hóa'**
+  String get prefsSaveCta;
+
+  /// No description provided for @prefsHealthDisclaimer.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chỉ dùng để AI tham khảo dinh dưỡng, không thay thế tư vấn bác sĩ.'**
+  String get prefsHealthDisclaimer;
+
+  /// No description provided for @changePwTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đổi mật khẩu'**
+  String get changePwTitle;
+
+  /// No description provided for @createPwTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tạo mật khẩu'**
+  String get createPwTitle;
+
+  /// No description provided for @changePwSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xác minh mật khẩu hiện tại trước khi cập nhật mật khẩu mới.'**
+  String get changePwSubtitle;
+
+  /// No description provided for @createPwSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tài khoản đang đăng nhập qua Google. Tạo mật khẩu để có thể đăng nhập bằng email.'**
+  String get createPwSubtitle;
+
+  /// No description provided for @changePwCurrentLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mật khẩu hiện tại'**
+  String get changePwCurrentLabel;
+
+  /// No description provided for @changePwCurrentRequired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng nhập mật khẩu hiện tại.'**
+  String get changePwCurrentRequired;
+
+  /// No description provided for @changePwSubmit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cập nhật mật khẩu'**
+  String get changePwSubmit;
+
+  /// No description provided for @createPwSubmit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tạo mật khẩu'**
+  String get createPwSubmit;
+
+  /// No description provided for @changePwSuccess.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã cập nhật mật khẩu thành công.'**
+  String get changePwSuccess;
+
+  /// No description provided for @changePwWrongCurrent.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mật khẩu hiện tại không đúng. Vui lòng thử lại.'**
+  String get changePwWrongCurrent;
+
+  /// No description provided for @changePwFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể cập nhật mật khẩu. Vui lòng thử lại.'**
+  String get changePwFailed;
+
+  /// No description provided for @settingsTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cài đặt & Bảo mật'**
+  String get settingsTitle;
+
+  /// No description provided for @settingsAccountSection.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tài khoản & Phương thức đăng nhập'**
+  String get settingsAccountSection;
+
+  /// No description provided for @settingsPhoneLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số điện thoại'**
+  String get settingsPhoneLabel;
+
+  /// No description provided for @settingsPhoneMissing.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa thêm'**
+  String get settingsPhoneMissing;
+
+  /// No description provided for @settingsPasswordTile.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đổi mật khẩu'**
+  String get settingsPasswordTile;
+
+  /// No description provided for @settingsCreatePasswordTile.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tạo mật khẩu đăng nhập'**
+  String get settingsCreatePasswordTile;
+
+  /// No description provided for @settingsAppSection.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ứng dụng'**
+  String get settingsAppSection;
+
+  /// No description provided for @settingsLegalSection.
+  ///
+  /// In vi, this message translates to:
+  /// **'Pháp lý & Quyền riêng tư'**
+  String get settingsLegalSection;
+
+  /// No description provided for @settingsTermsTile.
+  ///
+  /// In vi, this message translates to:
+  /// **'Điều khoản sử dụng'**
+  String get settingsTermsTile;
+
+  /// No description provided for @settingsPrivacyTile.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chính sách quyền riêng tư'**
+  String get settingsPrivacyTile;
+
+  /// No description provided for @settingsUrlCopied.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã sao chép liên kết.'**
+  String get settingsUrlCopied;
+
+  /// No description provided for @settingsCopyUrl.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sao chép URL'**
+  String get settingsCopyUrl;
+
+  /// No description provided for @settingsVersionLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phiên bản ứng dụng'**
+  String get settingsVersionLabel;
+
+  /// No description provided for @settingsDangerSection.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vùng nguy hiểm'**
+  String get settingsDangerSection;
+
+  /// No description provided for @settingsDeleteAccountCta.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xóa tài khoản'**
+  String get settingsDeleteAccountCta;
+
+  /// No description provided for @settingsDeleteStep1Title.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xóa vĩnh viễn tài khoản Mupy?'**
+  String get settingsDeleteStep1Title;
+
+  /// No description provided for @settingsDeleteStep1Body.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hồ sơ, nhật ký bữa ăn, công thức và tiến trình Khu vườn sẽ bị xóa vĩnh viễn và không thể khôi phục.\n\nNếu bạn đang có gói Premium, hãy hủy gia hạn trực tiếp trên Google Play hoặc App Store riêng.'**
+  String get settingsDeleteStep1Body;
+
+  /// No description provided for @settingsDeleteContinue.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tiếp tục xóa'**
+  String get settingsDeleteContinue;
+
+  /// No description provided for @settingsDeleteStep2Title.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xác nhận lần cuối'**
+  String get settingsDeleteStep2Title;
+
+  /// No description provided for @settingsDeleteStep2Body.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn chắc chắn muốn xóa toàn bộ dữ liệu tài khoản Mupy ngay bây giờ?'**
+  String get settingsDeleteStep2Body;
+
+  /// No description provided for @settingsDeleteConfirm.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xác nhận xóa'**
+  String get settingsDeleteConfirm;
+
+  /// No description provided for @settingsDeleteFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể xóa tài khoản lúc này. Tài khoản của bạn vẫn được giữ nguyên.'**
+  String get settingsDeleteFailed;
+
+  /// No description provided for @settingsDeleteSuccess.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tài khoản Mupy đã được xóa.'**
+  String get settingsDeleteSuccess;
+
+  /// No description provided for @settingsUpdateCheckTile.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kiểm tra cập nhật'**
+  String get settingsUpdateCheckTile;
+
+  /// No description provided for @settingsUpToDate.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn đang dùng phiên bản mới nhất.'**
+  String get settingsUpToDate;
+
+  /// No description provided for @settingsOptionalUpdate.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã có phiên bản mới ({version}).'**
+  String settingsOptionalUpdate(String version);
+
+  /// No description provided for @settingsForceUpdate.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng cập nhật lên tối thiểu {version}.'**
+  String settingsForceUpdate(String version);
+
+  /// No description provided for @gardenOpen3dCta.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khám phá mô hình 3D'**
+  String get gardenOpen3dCta;
+
+  /// No description provided for @food3dTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khám phá món ăn 3D'**
+  String get food3dTitle;
+
+  /// No description provided for @food3dSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kéo để xoay 360°, chạm điểm nổi bật để xem cấu trúc dinh dưỡng từng lớp.'**
+  String get food3dSubtitle;
+
+  /// No description provided for @food3dDisclaimer.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mô hình 3D minh họa cấu trúc dinh dưỡng tham khảo, không phải phép quét thể tích từ ảnh 2D.'**
+  String get food3dDisclaimer;
+
+  /// No description provided for @food3dResetBtn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đặt lại góc'**
+  String get food3dResetBtn;
+
+  /// No description provided for @food3dAutoRotateOn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tự xoay'**
+  String get food3dAutoRotateOn;
+
+  /// No description provided for @food3dAutoRotateOff.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dừng xoay'**
+  String get food3dAutoRotateOff;
+
+  /// No description provided for @food3dHotspotHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chạm các điểm tròn trên mô hình để khám phá dinh dưỡng từng thành phần.'**
+  String get food3dHotspotHint;
+
+  /// No description provided for @food3dReducedMotionNote.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã tạm dừng tự xoay theo cài đặt Giảm chuyển động của thiết bị.'**
+  String get food3dReducedMotionNote;
+
+  /// No description provided for @food3dOpenScannerCta.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quét món thật bằng AI'**
+  String get food3dOpenScannerCta;
 }
 
 class _AppLocalizationsDelegate

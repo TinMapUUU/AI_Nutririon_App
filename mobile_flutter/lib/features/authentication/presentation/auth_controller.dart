@@ -13,6 +13,7 @@ import '../data/native_social_auth.dart';
 import '../domain/auth_methods.dart';
 import '../domain/auth_models.dart';
 import '../domain/google_oauth_completion.dart';
+import '../domain/password_validation.dart';
 import '../../onboarding/domain/onboarding_models.dart';
 
 /// Holds the active Supabase/Backend authentication lifecycle for Mupy v2.
@@ -354,6 +355,93 @@ class AuthController extends Notifier<AuthState> {
         isLoading: false,
         passwordRecoveryInProgress: false,
       );
+    }
+  }
+
+  /// Changes an existing password (verifying [currentPassword] first) or creates
+  /// an initial password for a Google-only user without signing them out.
+  Future<void> changeOrCreatePassword({
+    String? currentPassword,
+    required String newPassword,
+  }) async {
+    final issue = validateNewPassword(newPassword);
+    if (issue != null) {
+      throw const AuthGatewayException(
+        message: 'Password must be at least 8 characters.',
+        code: 'weak_password',
+      );
+    }
+
+    final needsCurrent =
+        state.passwordAuthEnabled || hasPasswordAuthMethod(state.session);
+    if (needsCurrent && (currentPassword == null || currentPassword.isEmpty)) {
+      throw const AuthGatewayException(
+        message: 'Current password is required.',
+        code: 'current_password_required',
+      );
+    }
+
+    state = state.copyWith(isLoading: true, errorMessage: null);
+    try {
+      var activeSession = state.session;
+      if (needsCurrent) {
+        final email = activeSession?.email ?? state.backendUser?.email ?? '';
+        if (email.isEmpty) {
+          throw const AuthGatewayException(
+            message: 'Missing account email for re-authentication.',
+            code: 'missing_email',
+          );
+        }
+        activeSession = await _gateway.signInWithPassword(
+          email: email,
+          password: currentPassword!,
+        );
+      }
+
+      await _gateway.updatePassword(
+        newPassword: newPassword,
+        currentSession: activeSession,
+      );
+
+      final updatedSession = activeSession == null
+          ? null
+          : AuthSessionSnapshot(
+              accessToken: activeSession.accessToken,
+              refreshToken: activeSession.refreshToken,
+              expiresAtEpochSeconds: activeSession.expiresAtEpochSeconds,
+              userId: activeSession.userId,
+              email: activeSession.email,
+              userMetadata: getUserMetadataWithPasswordMarker(activeSession),
+              appMetadata: activeSession.appMetadata,
+              providerList: activeSession.providerList,
+            );
+      state = state.copyWith(
+        session: updatedSession,
+        passwordAuthEnabled: true,
+        errorMessage: null,
+      );
+    } catch (error) {
+      state = state.copyWith(errorMessage: _extractErrorMessage(error));
+      rethrow;
+    } finally {
+      state = state.copyWith(isLoading: false);
+    }
+  }
+
+  /// Calls `DELETE /api/v1/account` and clears local session/data ONLY after
+  /// backend confirmation succeeds. Keeps the user signed in on any error.
+  Future<void> deleteAccount() async {
+    final userId = state.session?.userId ?? state.backendUser?.id;
+    state = state.copyWith(isLoading: true, errorMessage: null);
+    try {
+      await ref.read(profileRepositoryProvider).deleteAccount();
+      await _googleAdapter.signOutQuietly();
+      await _clearSessionAndLocalState(userId);
+    } catch (error) {
+      state = state.copyWith(errorMessage: _extractErrorMessage(error));
+      rethrow;
+    } finally {
+      state = state.copyWith(isLoading: false);
     }
   }
 

@@ -1587,4 +1587,221 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get coachMedicalDisclaimer =>
       'Lưu ý an toàn: Nội dung liên quan sức khỏe/bệnh lý chỉ mang tính tham khảo. Hãy trao đổi trực tiếp với bác sĩ khi cần.';
+
+  @override
+  String get profilePreferencesSectionTitle => 'Cá nhân hóa & Cài đặt';
+
+  @override
+  String get profilePersonalizationTile => 'Cá nhân hóa & Dị ứng';
+
+  @override
+  String get profilePersonalizationSubtitle =>
+      'Dị ứng, chế độ ăn, ẩm thực & tình trạng sức khỏe';
+
+  @override
+  String get profileSettingsTile => 'Cài đặt & Bảo mật';
+
+  @override
+  String get profileSettingsSubtitle =>
+      'Mật khẩu, quyền riêng tư, phiên bản & xóa tài khoản';
+
+  @override
+  String get profileExplore3dTile => 'Khám phá món ăn 3D';
+
+  @override
+  String get profileExplore3dSubtitle =>
+      'Xoay mô hình dinh dưỡng trực quan 360°';
+
+  @override
+  String get prefsTitle => 'Cá nhân hóa & Dị ứng';
+
+  @override
+  String get prefsSubtitle =>
+      'Mupy dùng thông tin này để cá nhân hóa gợi ý công thức và AI Coach.';
+
+  @override
+  String get prefsAllergiesTitle => 'Dị ứng thực phẩm';
+
+  @override
+  String get prefsDietaryTitle => 'Chế độ ăn ưu tiên';
+
+  @override
+  String get prefsCuisinesTitle => 'Ẩm thực yêu thích';
+
+  @override
+  String get prefsHealthTitle => 'Tình trạng sức khỏe (tùy chọn)';
+
+  @override
+  String get prefsAddCustom => 'Thêm';
+
+  @override
+  String get prefsCustomHint => 'Nhập mục tùy chỉnh...';
+
+  @override
+  String get prefsSavedSuccess => 'Đã lưu thiết lập cá nhân hóa.';
+
+  @override
+  String get prefsSaveCta => 'Lưu cá nhân hóa';
+
+  @override
+  String get prefsHealthDisclaimer =>
+      'Chỉ dùng để AI tham khảo dinh dưỡng, không thay thế tư vấn bác sĩ.';
+
+  @override
+  String get changePwTitle => 'Đổi mật khẩu';
+
+  @override
+  String get createPwTitle => 'Tạo mật khẩu';
+
+  @override
+  String get changePwSubtitle =>
+      'Xác minh mật khẩu hiện tại trước khi cập nhật mật khẩu mới.';
+
+  @override
+  String get createPwSubtitle =>
+      'Tài khoản đang đăng nhập qua Google. Tạo mật khẩu để có thể đăng nhập bằng email.';
+
+  @override
+  String get changePwCurrentLabel => 'Mật khẩu hiện tại';
+
+  @override
+  String get changePwCurrentRequired => 'Vui lòng nhập mật khẩu hiện tại.';
+
+  @override
+  String get changePwSubmit => 'Cập nhật mật khẩu';
+
+  @override
+  String get createPwSubmit => 'Tạo mật khẩu';
+
+  @override
+  String get changePwSuccess => 'Đã cập nhật mật khẩu thành công.';
+
+  @override
+  String get changePwWrongCurrent =>
+      'Mật khẩu hiện tại không đúng. Vui lòng thử lại.';
+
+  @override
+  String get changePwFailed => 'Không thể cập nhật mật khẩu. Vui lòng thử lại.';
+
+  @override
+  String get settingsTitle => 'Cài đặt & Bảo mật';
+
+  @override
+  String get settingsAccountSection => 'Tài khoản & Phương thức đăng nhập';
+
+  @override
+  String get settingsPhoneLabel => 'Số điện thoại';
+
+  @override
+  String get settingsPhoneMissing => 'Chưa thêm';
+
+  @override
+  String get settingsPasswordTile => 'Đổi mật khẩu';
+
+  @override
+  String get settingsCreatePasswordTile => 'Tạo mật khẩu đăng nhập';
+
+  @override
+  String get settingsAppSection => 'Ứng dụng';
+
+  @override
+  String get settingsLegalSection => 'Pháp lý & Quyền riêng tư';
+
+  @override
+  String get settingsTermsTile => 'Điều khoản sử dụng';
+
+  @override
+  String get settingsPrivacyTile => 'Chính sách quyền riêng tư';
+
+  @override
+  String get settingsUrlCopied => 'Đã sao chép liên kết.';
+
+  @override
+  String get settingsCopyUrl => 'Sao chép URL';
+
+  @override
+  String get settingsVersionLabel => 'Phiên bản ứng dụng';
+
+  @override
+  String get settingsDangerSection => 'Vùng nguy hiểm';
+
+  @override
+  String get settingsDeleteAccountCta => 'Xóa tài khoản';
+
+  @override
+  String get settingsDeleteStep1Title => 'Xóa vĩnh viễn tài khoản Mupy?';
+
+  @override
+  String get settingsDeleteStep1Body =>
+      'Hồ sơ, nhật ký bữa ăn, công thức và tiến trình Khu vườn sẽ bị xóa vĩnh viễn và không thể khôi phục.\n\nNếu bạn đang có gói Premium, hãy hủy gia hạn trực tiếp trên Google Play hoặc App Store riêng.';
+
+  @override
+  String get settingsDeleteContinue => 'Tiếp tục xóa';
+
+  @override
+  String get settingsDeleteStep2Title => 'Xác nhận lần cuối';
+
+  @override
+  String get settingsDeleteStep2Body =>
+      'Bạn chắc chắn muốn xóa toàn bộ dữ liệu tài khoản Mupy ngay bây giờ?';
+
+  @override
+  String get settingsDeleteConfirm => 'Xác nhận xóa';
+
+  @override
+  String get settingsDeleteFailed =>
+      'Không thể xóa tài khoản lúc này. Tài khoản của bạn vẫn được giữ nguyên.';
+
+  @override
+  String get settingsDeleteSuccess => 'Tài khoản Mupy đã được xóa.';
+
+  @override
+  String get settingsUpdateCheckTile => 'Kiểm tra cập nhật';
+
+  @override
+  String get settingsUpToDate => 'Bạn đang dùng phiên bản mới nhất.';
+
+  @override
+  String settingsOptionalUpdate(String version) {
+    return 'Đã có phiên bản mới ($version).';
+  }
+
+  @override
+  String settingsForceUpdate(String version) {
+    return 'Vui lòng cập nhật lên tối thiểu $version.';
+  }
+
+  @override
+  String get gardenOpen3dCta => 'Khám phá mô hình 3D';
+
+  @override
+  String get food3dTitle => 'Khám phá món ăn 3D';
+
+  @override
+  String get food3dSubtitle =>
+      'Kéo để xoay 360°, chạm điểm nổi bật để xem cấu trúc dinh dưỡng từng lớp.';
+
+  @override
+  String get food3dDisclaimer =>
+      'Mô hình 3D minh họa cấu trúc dinh dưỡng tham khảo, không phải phép quét thể tích từ ảnh 2D.';
+
+  @override
+  String get food3dResetBtn => 'Đặt lại góc';
+
+  @override
+  String get food3dAutoRotateOn => 'Tự xoay';
+
+  @override
+  String get food3dAutoRotateOff => 'Dừng xoay';
+
+  @override
+  String get food3dHotspotHint =>
+      'Chạm các điểm tròn trên mô hình để khám phá dinh dưỡng từng thành phần.';
+
+  @override
+  String get food3dReducedMotionNote =>
+      'Đã tạm dừng tự xoay theo cài đặt Giảm chuyển động của thiết bị.';
+
+  @override
+  String get food3dOpenScannerCta => 'Quét món thật bằng AI';
 }

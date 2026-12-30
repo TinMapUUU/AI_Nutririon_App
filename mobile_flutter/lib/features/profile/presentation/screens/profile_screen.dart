@@ -216,6 +216,67 @@ class ProfileScreen extends ConsumerWidget {
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => context.push(RoutePaths.aiCoach),
                   ),
+                  ListTile(
+                    key: const ValueKey<String>('profile_open_3d'),
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      Icons.view_in_ar_rounded,
+                      color: colors.brandPrimary,
+                    ),
+                    title: Text(l10n.profileExplore3dTile),
+                    subtitle: Text(
+                      l10n.profileExplore3dSubtitle,
+                      style: typography.caption,
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(RoutePaths.food3dViewer),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          SizedBox(height: spacing.lg),
+          GreenhouseCard(
+            child: Material(
+              type: MaterialType.transparency,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Text(
+                    l10n.profilePreferencesSectionTitle,
+                    style: typography.title,
+                  ),
+                  SizedBox(height: spacing.xs),
+                  ListTile(
+                    key: const ValueKey<String>('profile_open_preferences'),
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      Icons.tune_rounded,
+                      color: colors.brandPrimary,
+                    ),
+                    title: Text(l10n.profilePersonalizationTile),
+                    subtitle: Text(
+                      l10n.profilePersonalizationSubtitle,
+                      style: typography.caption,
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(RoutePaths.preferences),
+                  ),
+                  ListTile(
+                    key: const ValueKey<String>('profile_open_settings'),
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      Icons.shield_outlined,
+                      color: colors.brandPrimary,
+                    ),
+                    title: Text(l10n.profileSettingsTile),
+                    subtitle: Text(
+                      l10n.profileSettingsSubtitle,
+                      style: typography.caption,
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(RoutePaths.settings),
+                  ),
                 ],
               ),
             ),

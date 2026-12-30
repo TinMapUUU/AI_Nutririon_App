@@ -1583,4 +1583,221 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get coachMedicalDisclaimer =>
       'Safety note: Health-related guidance is informational only. Please consult a doctor when needed.';
+
+  @override
+  String get profilePreferencesSectionTitle => 'Personalization & Settings';
+
+  @override
+  String get profilePersonalizationTile => 'Personalization & Allergies';
+
+  @override
+  String get profilePersonalizationSubtitle =>
+      'Allergies, diets, cuisines & health conditions';
+
+  @override
+  String get profileSettingsTile => 'Settings & Security';
+
+  @override
+  String get profileSettingsSubtitle =>
+      'Password, privacy, version & delete account';
+
+  @override
+  String get profileExplore3dTile => 'Explore 3D Food Models';
+
+  @override
+  String get profileExplore3dSubtitle =>
+      'Orbit interactive 360° nutrition layers';
+
+  @override
+  String get prefsTitle => 'Personalization & Allergies';
+
+  @override
+  String get prefsSubtitle =>
+      'Mupy uses these preferences to tailor recipes and AI Coach guidance.';
+
+  @override
+  String get prefsAllergiesTitle => 'Food allergies';
+
+  @override
+  String get prefsDietaryTitle => 'Dietary preferences';
+
+  @override
+  String get prefsCuisinesTitle => 'Favorite cuisines';
+
+  @override
+  String get prefsHealthTitle => 'Health conditions (optional)';
+
+  @override
+  String get prefsAddCustom => 'Add';
+
+  @override
+  String get prefsCustomHint => 'Enter custom item...';
+
+  @override
+  String get prefsSavedSuccess => 'Personalization preferences saved.';
+
+  @override
+  String get prefsSaveCta => 'Save preferences';
+
+  @override
+  String get prefsHealthDisclaimer =>
+      'Used strictly for nutrition context, not medical diagnosis.';
+
+  @override
+  String get changePwTitle => 'Change password';
+
+  @override
+  String get createPwTitle => 'Create password';
+
+  @override
+  String get changePwSubtitle =>
+      'Verify your current password before setting a new one.';
+
+  @override
+  String get createPwSubtitle =>
+      'Signed in via Google. Create a password to also sign in with email.';
+
+  @override
+  String get changePwCurrentLabel => 'Current password';
+
+  @override
+  String get changePwCurrentRequired => 'Please enter your current password.';
+
+  @override
+  String get changePwSubmit => 'Update password';
+
+  @override
+  String get createPwSubmit => 'Create password';
+
+  @override
+  String get changePwSuccess => 'Password updated successfully.';
+
+  @override
+  String get changePwWrongCurrent =>
+      'Current password is incorrect. Please try again.';
+
+  @override
+  String get changePwFailed => 'Could not update password. Please try again.';
+
+  @override
+  String get settingsTitle => 'Settings & Security';
+
+  @override
+  String get settingsAccountSection => 'Account & Sign-in Methods';
+
+  @override
+  String get settingsPhoneLabel => 'Phone number';
+
+  @override
+  String get settingsPhoneMissing => 'Not added';
+
+  @override
+  String get settingsPasswordTile => 'Change password';
+
+  @override
+  String get settingsCreatePasswordTile => 'Create login password';
+
+  @override
+  String get settingsAppSection => 'App';
+
+  @override
+  String get settingsLegalSection => 'Legal & Privacy';
+
+  @override
+  String get settingsTermsTile => 'Terms of Use';
+
+  @override
+  String get settingsPrivacyTile => 'Privacy Policy';
+
+  @override
+  String get settingsUrlCopied => 'Link copied.';
+
+  @override
+  String get settingsCopyUrl => 'Copy URL';
+
+  @override
+  String get settingsVersionLabel => 'App version';
+
+  @override
+  String get settingsDangerSection => 'Danger Zone';
+
+  @override
+  String get settingsDeleteAccountCta => 'Delete account';
+
+  @override
+  String get settingsDeleteStep1Title => 'Delete Mupy account permanently?';
+
+  @override
+  String get settingsDeleteStep1Body =>
+      'Your profile, food diary, recipes, and Garden progress will be permanently deleted and cannot be recovered.\n\nIf you have an active Premium subscription, cancel renewal separately in Google Play or the App Store.';
+
+  @override
+  String get settingsDeleteContinue => 'Continue';
+
+  @override
+  String get settingsDeleteStep2Title => 'Final confirmation';
+
+  @override
+  String get settingsDeleteStep2Body =>
+      'Are you sure you want to permanently delete all Mupy account data now?';
+
+  @override
+  String get settingsDeleteConfirm => 'Confirm delete';
+
+  @override
+  String get settingsDeleteFailed =>
+      'Could not delete account right now. You remain signed in.';
+
+  @override
+  String get settingsDeleteSuccess => 'Your Mupy account has been deleted.';
+
+  @override
+  String get settingsUpdateCheckTile => 'Check for updates';
+
+  @override
+  String get settingsUpToDate => 'You are on the latest version.';
+
+  @override
+  String settingsOptionalUpdate(String version) {
+    return 'Update available ($version).';
+  }
+
+  @override
+  String settingsForceUpdate(String version) {
+    return 'Please update to at least $version.';
+  }
+
+  @override
+  String get gardenOpen3dCta => 'Explore 3D Models';
+
+  @override
+  String get food3dTitle => '3D Food Explorer';
+
+  @override
+  String get food3dSubtitle =>
+      'Drag to orbit 360°, tap hotspots to inspect nutrition layers.';
+
+  @override
+  String get food3dDisclaimer =>
+      'Illustrative nutrition structure model — not a 2D-to-3D volume scan.';
+
+  @override
+  String get food3dResetBtn => 'Reset view';
+
+  @override
+  String get food3dAutoRotateOn => 'Auto-orbit';
+
+  @override
+  String get food3dAutoRotateOff => 'Pause';
+
+  @override
+  String get food3dHotspotHint =>
+      'Tap pins on the model to inspect layer nutrition.';
+
+  @override
+  String get food3dReducedMotionNote =>
+      'Auto-orbit paused due to device Reduced Motion settings.';
+
+  @override
+  String get food3dOpenScannerCta => 'Scan real meal with AI';
 }

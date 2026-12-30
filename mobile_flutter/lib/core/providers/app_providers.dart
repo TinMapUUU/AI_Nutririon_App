@@ -17,6 +17,7 @@ import '../../features/food_scanner/data/scan_image_picker.dart';
 import '../../features/food_scanner/data/scan_repository.dart';
 import '../../features/nutrition_insights/data/insights_repository.dart';
 import '../../features/onboarding/data/onboarding_repository.dart';
+import '../../features/profile/data/profile_repository.dart';
 import '../../features/recipes/data/recipe_repository.dart';
 import '../../features/subscription/data/revenuecat_adapter.dart';
 import '../../features/subscription/data/subscription_repository.dart';
@@ -43,6 +44,8 @@ export '../../features/food_scanner/presentation/scan_controller.dart'
     show ScanController, scanControllerProvider;
 export '../../features/nutrition_insights/presentation/insights_controller.dart'
     show InsightsController, insightsControllerProvider;
+export '../../features/profile/presentation/preferences_controller.dart'
+    show PreferencesController, preferencesControllerProvider;
 export '../../features/recipes/presentation/recipes_controller.dart'
     show RecipesController, recipesControllerProvider;
 export '../../features/subscription/presentation/subscription_controller.dart'
@@ -248,6 +251,10 @@ final subscriptionRepositoryProvider = Provider<SubscriptionRepository>(
 
 final gardenRepositoryProvider = Provider<GardenRepository>(
   (ref) => ApiGardenRepository(ref.watch(dioClientProvider)),
+);
+
+final profileRepositoryProvider = Provider<ProfileRepository>(
+  (ref) => ApiProfileRepository(ref.watch(dioClientProvider)),
 );
 
 /// Derives the 8-step `GoRouter` redirect state directly from live

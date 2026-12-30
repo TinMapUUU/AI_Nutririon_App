@@ -74,6 +74,10 @@ class _TestSub extends SubscriptionController {
   );
   @override
   Future<void> refresh() async {}
+
+  void setPremium(bool value) {
+    state = state.copyWith(isPremium: value);
+  }
 }
 
 Widget _wrapCoach({required bool isPremium, required _FakeCoachRepo repo}) {
@@ -165,4 +169,33 @@ void main() {
       );
     },
   );
+
+  testWidgets('Reactive Free -> PRO flip unlocks AI Coach in-place', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrapCoach(isPremium: false, repo: _FakeCoachRepo()),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey<String>('coach_premium_gate')),
+      findsOneWidget,
+    );
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(AiCoachScreen)),
+    );
+    (container.read(subscriptionControllerProvider.notifier) as _TestSub)
+        .setPremium(true);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey<String>('coach_premium_gate')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('coach_input_field')),
+      findsOneWidget,
+    );
+  });
 }

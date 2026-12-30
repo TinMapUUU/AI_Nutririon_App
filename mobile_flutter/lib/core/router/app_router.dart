@@ -11,11 +11,15 @@ import '../../features/authentication/presentation/screens/reset_password_screen
 import '../../features/authentication/presentation/screens/transfer_device_screen.dart';
 import '../../features/authentication/presentation/screens/verify_email_screen.dart';
 import '../../features/dashboard/presentation/screens/home_screen.dart';
+import '../../features/food_3d_viewer/presentation/screens/food_3d_viewer_screen.dart';
 import '../../features/food_diary/presentation/screens/diary_screen.dart';
 import '../../features/food_scanner/presentation/screens/scan_screen.dart';
 import '../../features/nutrition_insights/presentation/screens/nutrition_insights_screen.dart';
 import '../../features/onboarding/presentation/screens/onboarding_screen.dart';
+import '../../features/profile/presentation/screens/change_password_screen.dart';
+import '../../features/profile/presentation/screens/preferences_screen.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
+import '../../features/profile/presentation/screens/settings_screen.dart';
 import '../../features/recipes/presentation/screens/recipes_screen.dart';
 import '../../features/subscription/presentation/screens/paywall_screen.dart';
 import '../../features/virtual_garden/presentation/screens/garden_screen.dart';
@@ -106,6 +110,26 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: RoutePaths.aiCoach,
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => const AiCoachScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.settings,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.preferences,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const PreferencesScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.changePassword,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const ChangePasswordScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.food3dViewer,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const Food3dViewerScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {

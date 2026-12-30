@@ -311,6 +311,14 @@ class _GardenScreenState extends ConsumerState<GardenScreen> {
             ),
           ),
           SizedBox(height: spacing.lg),
+          GreenhouseButton(
+            key: const ValueKey<String>('garden_open_3d_btn'),
+            label: l10n.gardenOpen3dCta,
+            icon: Icons.view_in_ar_rounded,
+            variant: GreenhouseButtonVariant.secondary,
+            onPressed: () => context.push(RoutePaths.food3dViewer),
+          ),
+          SizedBox(height: spacing.lg),
           GreenhouseCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
