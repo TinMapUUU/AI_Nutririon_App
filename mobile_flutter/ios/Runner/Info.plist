@@ -10,6 +10,13 @@
 	<string>Mupy uses the camera to capture food photos for AI nutrition analysis.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Mupy accesses your photo library so you can select meal photos for AI nutrition analysis.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Mupy connects to your local development server on the same Wi-Fi network during testing.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>

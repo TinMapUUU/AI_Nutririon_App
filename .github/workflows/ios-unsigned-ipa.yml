@@ -1,0 +1,154 @@
+name: Build Unsigned iOS IPA (Sideloadly)
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_mode:
+        description: "Build target mode: live (Supabase + FastAPI) or demo (in-memory sample data)"
+        type: choice
+        required: true
+        default: live
+        options:
+          - live
+          - demo
+      app_env:
+        description: "APP_ENV value for live builds"
+        type: choice
+        required: true
+        default: dev
+        options:
+          - dev
+          - preview
+      api_url_public:
+        description: "API base URL (https:// tunnel/Render for preview/dev, or http://<LAN-IP>:8000/api/v1 for dev). Falls back to repo var API_URL_PUBLIC."
+        type: string
+        required: false
+        default: ""
+      supabase_url:
+        description: "Supabase project URL. Falls back to repo var SUPABASE_URL."
+        type: string
+        required: false
+        default: ""
+      supabase_anon_key:
+        description: "Supabase publishable anon key (never service_role). Falls back to repo secret SUPABASE_ANON_KEY."
+        type: string
+        required: false
+        default: ""
+
+jobs:
+  build-unsigned-ipa:
+    runs-on: macos-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install Flutter packages and generate l10n
+        working-directory: mobile_flutter
+        run: |
+          flutter pub get
+          flutter gen-l10n
+
+      - name: Validate build inputs
+        id: config
+        shell: bash
+        env:
+          TARGET_MODE: ${{ inputs.target_mode }}
+          APP_ENV: ${{ inputs.app_env }}
+          INPUT_API_URL: ${{ inputs.api_url_public }}
+          VAR_API_URL: ${{ vars.API_URL_PUBLIC }}
+          INPUT_SUPABASE_URL: ${{ inputs.supabase_url }}
+          VAR_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          INPUT_SUPABASE_ANON_KEY: ${{ inputs.supabase_anon_key }}
+          SECRET_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          if [ "$TARGET_MODE" = "live" ]; then
+            API_URL="${INPUT_API_URL:-$VAR_API_URL}"
+            SUPA_URL="${INPUT_SUPABASE_URL:-$VAR_SUPABASE_URL}"
+            SUPA_KEY="${INPUT_SUPABASE_ANON_KEY:-$SECRET_SUPABASE_ANON_KEY}"
+
+            if [ -z "$API_URL" ]; then
+              echo "::error::Missing api_url_public (and repo variable API_URL_PUBLIC is empty)."
+              exit 1
+            fi
+            if [ "$APP_ENV" = "preview" ] && [[ ! "$API_URL" =~ ^https:// ]]; then
+              echo "::error::api_url_public must start with https:// when app_env=preview."
+              exit 1
+            fi
+            if [ "$APP_ENV" = "dev" ] && [[ ! "$API_URL" =~ ^https?:// ]]; then
+              echo "::error::api_url_public must start with http:// or https:// when app_env=dev."
+              exit 1
+            fi
+            if [ -z "$SUPA_URL" ]; then
+              echo "::error::Missing supabase_url (and repo variable SUPABASE_URL is empty)."
+              exit 1
+            fi
+            if [ -z "$SUPA_KEY" ]; then
+              echo "::error::Missing supabase_anon_key (and repo secret SUPABASE_ANON_KEY is empty)."
+              exit 1
+            fi
+            if [[ "$SUPA_KEY" == *"service_role"* ]]; then
+              echo "::error::Refusing to embed a key containing 'service_role' in mobile app."
+              exit 1
+            fi
+          fi
+          echo "Validated inputs for target_mode=${TARGET_MODE}, app_env=${APP_ENV}."
+
+      - name: Install CocoaPods dependencies
+        working-directory: mobile_flutter/ios
+        run: pod install --repo-update
+
+      - name: Build unsigned iOS release bundle
+        working-directory: mobile_flutter
+        shell: bash
+        env:
+          TARGET_MODE: ${{ inputs.target_mode }}
+          APP_ENV: ${{ inputs.app_env }}
+          INPUT_API_URL: ${{ inputs.api_url_public }}
+          VAR_API_URL: ${{ vars.API_URL_PUBLIC }}
+          INPUT_SUPABASE_URL: ${{ inputs.supabase_url }}
+          VAR_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          INPUT_SUPABASE_ANON_KEY: ${{ inputs.supabase_anon_key }}
+          SECRET_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          if [ "$TARGET_MODE" = "demo" ]; then
+            flutter build ios --release --no-codesign -t lib/main_demo.dart
+          else
+            API_URL="${INPUT_API_URL:-$VAR_API_URL}"
+            SUPA_URL="${INPUT_SUPABASE_URL:-$VAR_SUPABASE_URL}"
+            SUPA_KEY="${INPUT_SUPABASE_ANON_KEY:-$SECRET_SUPABASE_ANON_KEY}"
+            flutter build ios --release --no-codesign -t lib/main.dart \
+              --dart-define=APP_ENV="$APP_ENV" \
+              --dart-define=API_URL_PUBLIC="$API_URL" \
+              --dart-define=SUPABASE_URL="$SUPA_URL" \
+              --dart-define=SUPABASE_ANON_KEY="$SUPA_KEY"
+          fi
+
+      - name: Package unsigned IPA
+        working-directory: mobile_flutter
+        shell: bash
+        env:
+          TARGET_MODE: ${{ inputs.target_mode }}
+        run: |
+          set -euo pipefail
+          rm -rf build/ios/ipa
+          mkdir -p build/ios/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ios/ipa/Payload/Runner.app
+          (cd build/ios/ipa && zip -qry "Mupy-v2-iOS-${TARGET_MODE}-unsigned.ipa" Payload)
+          ls -lh "build/ios/ipa/Mupy-v2-iOS-${TARGET_MODE}-unsigned.ipa"
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mupy-v2-ios-${{ inputs.target_mode }}-unsigned-ipa
+          path: mobile_flutter/build/ios/ipa/*.ipa
+          retention-days: 14
