@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/router/auth_redirect.dart';
+import '../../onboarding/domain/onboarding_models.dart';
 
 /// Canonical deep-link paths owned by Mupy (`mobile/lib/auth-flow.ts`).
 enum AuthRedirectFlow {
@@ -32,7 +33,6 @@ class BackendUserProfile {
     this.dailyProteinGoalG,
     this.dailyCarbsGoalG,
     this.dailyFatGoalG,
-    this.dailyWaterGoalMl,
     this.hasPassword = false,
     this.adFreeScansUsed = 0,
   });
@@ -52,7 +52,6 @@ class BackendUserProfile {
       dailyProteinGoalG: _asInt(json['daily_protein_goal_g']),
       dailyCarbsGoalG: _asInt(json['daily_carbs_goal_g']),
       dailyFatGoalG: _asInt(json['daily_fat_goal_g']),
-      dailyWaterGoalMl: _asInt(json['daily_water_goal_ml']),
       hasPassword: json['has_password'] == true,
       adFreeScansUsed: _asInt(json['ad_free_scans_used']) ?? 0,
     );
@@ -71,7 +70,6 @@ class BackendUserProfile {
   final int? dailyProteinGoalG;
   final int? dailyCarbsGoalG;
   final int? dailyFatGoalG;
-  final int? dailyWaterGoalMl;
   final bool hasPassword;
   final int adFreeScansUsed;
 
@@ -102,7 +100,6 @@ class BackendUserProfile {
     'daily_protein_goal_g': dailyProteinGoalG,
     'daily_carbs_goal_g': dailyCarbsGoalG,
     'daily_fat_goal_g': dailyFatGoalG,
-    'daily_water_goal_ml': dailyWaterGoalMl,
     'has_password': hasPassword,
     'ad_free_scans_used': adFreeScansUsed,
   };
@@ -253,6 +250,7 @@ class AuthState {
     this.passwordAuthEnabled = false,
     this.passwordRecoveryInProgress = false,
     this.holdingOnboardingSummary = false,
+    this.lastWeightGoal,
   });
 
   final bool initialized;
@@ -264,6 +262,7 @@ class AuthState {
   final bool passwordAuthEnabled;
   final bool passwordRecoveryInProgress;
   final bool holdingOnboardingSummary;
+  final WeightGoalSnapshot? lastWeightGoal;
 
   bool get hasSession => session != null;
   bool get hasBackendUser => backendUser != null;
@@ -278,6 +277,7 @@ class AuthState {
     bool? passwordAuthEnabled,
     bool? passwordRecoveryInProgress,
     bool? holdingOnboardingSummary,
+    Object? lastWeightGoal = _unset,
   }) {
     return AuthState(
       initialized: initialized ?? this.initialized,
@@ -299,6 +299,9 @@ class AuthState {
           passwordRecoveryInProgress ?? this.passwordRecoveryInProgress,
       holdingOnboardingSummary:
           holdingOnboardingSummary ?? this.holdingOnboardingSummary,
+      lastWeightGoal: identical(lastWeightGoal, _unset)
+          ? this.lastWeightGoal
+          : lastWeightGoal as WeightGoalSnapshot?,
     );
   }
 }

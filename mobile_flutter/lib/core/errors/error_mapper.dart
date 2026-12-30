@@ -140,11 +140,19 @@ Map<Object?, Object?>? _extractDetailMap(Object? data) {
 }
 
 String? _extractCode(Map<Object?, Object?>? detailMap, Object? data) {
-  final Object? fromDetail = detailMap?['code'];
-  if (fromDetail is String && fromDetail.isNotEmpty) return fromDetail;
+  final Object? fromDetailCode = detailMap?['code'];
+  if (fromDetailCode is String && fromDetailCode.isNotEmpty) {
+    return fromDetailCode;
+  }
+  final Object? fromDetailError = detailMap?['error'];
+  if (fromDetailError is String && fromDetailError.isNotEmpty) {
+    return fromDetailError;
+  }
   if (data is Map<Object?, Object?>) {
-    final Object? top = data['code'];
-    if (top is String && top.isNotEmpty) return top;
+    final Object? topCode = data['code'];
+    if (topCode is String && topCode.isNotEmpty) return topCode;
+    final Object? topError = data['error'];
+    if (topError is String && topError.isNotEmpty) return topError;
   }
   return null;
 }

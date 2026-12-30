@@ -55,14 +55,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get homeGreeting => 'Chào mừng đến Mupy';
 
   @override
-  String get homeSubtitle =>
-      'Hệ thống dinh dưỡng thông minh Greenhouse (Phase 3 Foundation)';
+  String get homeSubtitle => 'Hệ thống dinh dưỡng thông minh Greenhouse';
 
   @override
   String get homeCaloriesLabel => 'Calories hôm nay';
-
-  @override
-  String get homeWaterLabel => 'Nước uống';
 
   @override
   String get homeMacroProtein => 'Protein';
@@ -72,6 +68,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get homeMacroFat => 'Chất béo';
+
+  @override
+  String get homeMacroFiber => 'Chất xơ';
 
   @override
   String get homeRecipesCta => 'Mở Recipe Studio';
@@ -88,7 +87,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get scanSubtitle =>
-      'Quét live camera, chụp nhiều ảnh (1–5) hoặc tra mã vạch sẽ được nối ở Phase 4.';
+      'Quét live camera, chụp nhiều ảnh (1–5) hoặc tra mã vạch sẽ được nối ở Phase 4B.';
 
   @override
   String get gardenTitle => 'Khu vườn ảo';
@@ -508,7 +507,347 @@ class AppLocalizationsVi extends AppLocalizations {
   String get onboardingDailyCaloriesUnit => 'kcal / ngày';
 
   @override
-  String get onboardingDailyWaterUnit => 'ml / ngày';
+  String get onboardingStep4Label => 'Kết quả';
+
+  @override
+  String get onboardingStepInfoLabel => 'Thông tin';
+
+  @override
+  String get onboardingStepGoalLabel => 'Mục tiêu';
+
+  @override
+  String get onboardingStepActivityLabel => 'Vận động';
+
+  @override
+  String onboardingLiveBmrLabel(int kcal) {
+    return 'BMR ước tính: $kcal kcal/ngày';
+  }
+
+  @override
+  String get onboardingSuggestButton => 'Đề xuất';
+
+  @override
+  String get onboardingWeeklySpeedLabel => 'Tốc độ mỗi tuần';
+
+  @override
+  String get onboardingTargetDateLabel => 'Ngày mục tiêu';
+
+  @override
+  String onboardingDatePresetWeeks(int weeks) {
+    return '+$weeks tuần';
+  }
+
+  @override
+  String get onboardingPickDate => 'Chọn ngày';
+
+  @override
+  String get onboardingMaintainHint =>
+      'Ở chế độ duy trì, Mupy giữ lượng calo cân bằng quanh TDEE của bạn.';
+
+  @override
+  String get onboardingDeadlineSafeTitle => 'Lộ trình an toàn & bền vững';
+
+  @override
+  String onboardingDeadlineSafeBody(String rate, String weeks, String minDate) {
+    return 'Tốc độ $rate kg/tuần trong $weeks tuần (mốc an toàn từ $minDate).';
+  }
+
+  @override
+  String get onboardingDeadlineWarningTitle => 'Tốc độ khá nhanh';
+
+  @override
+  String onboardingDeadlineWarningBody(String rate, String maxRate) {
+    return 'Bạn đang chọn $rate kg/tuần (vượt ngưỡng khuyến nghị $maxRate kg/tuần).';
+  }
+
+  @override
+  String get onboardingDeadlineAcceptRisk =>
+      'Tôi hiểu rủi ro và vẫn muốn tiếp tục tốc độ này';
+
+  @override
+  String get onboardingDeadlineDangerTitle => 'Thời hạn chưa an toàn';
+
+  @override
+  String onboardingDeadlineDangerBody(
+    String delta,
+    int minWeeks,
+    String minDate,
+  ) {
+    return 'Chênh lệch $delta kg cần tối thiểu $minWeeks tuần (từ ngày $minDate).';
+  }
+
+  @override
+  String onboardingDeadlineChooseSafe(String date) {
+    return 'Chọn ngày an toàn ($date)';
+  }
+
+  @override
+  String get onboardingActivityPickTitle => 'Hoạt động chính của bạn';
+
+  @override
+  String get onboardingActivitySedentaryNote =>
+      'Chế độ ít vận động tính TDEE = BMR × 1.2 (nền tảng sinh hoạt hằng ngày).';
+
+  @override
+  String get onboardingSessionsLabel => 'Số buổi mỗi tuần';
+
+  @override
+  String get onboardingMinutesLabel => 'Thời lượng mỗi buổi';
+
+  @override
+  String get onboardingIntensityLabel => 'Cường độ cảm nhận';
+
+  @override
+  String get onboardingIntensityLight => 'Nhẹ · Sảng khoái (0.75×)';
+
+  @override
+  String get onboardingIntensityModerate => 'Vừa · Hơi mệt nhưng ổn (1.0×)';
+
+  @override
+  String get onboardingIntensityHard => 'Nặng · Cần nghỉ ngơi (1.3×)';
+
+  @override
+  String get onboardingIntensityIntense => 'Rất nặng · Kiệt sức (1.6×)';
+
+  @override
+  String get onboardingTdeePreviewTitle => 'TDEE ước tính trực tiếp';
+
+  @override
+  String onboardingTdeeWeeklyHours(String hours, String level) {
+    return '$hours giờ/tuần · $level';
+  }
+
+  @override
+  String get onboardingTdeeEeeLabel => 'Tiêu hao luyện tập (EEE)';
+
+  @override
+  String get onboardingTdeeBaselineLabel => 'Nền sinh hoạt (BMR × 1.2)';
+
+  @override
+  String get onboardingBmrTooltip =>
+      'BMR (Basal Metabolic Rate) là lượng calo cơ thể cần để duy trì sự sống khi nghỉ ngơi hoàn toàn.';
+
+  @override
+  String get onboardingTdeeTooltip =>
+      'TDEE (Total Daily Energy Expenditure) là tổng calo tiêu hao thực tế mỗi ngày gồm BMR × 1.2 + năng lượng tập luyện (MET).';
+
+  @override
+  String get onboardingWeeklyRateRow => 'Tốc độ mục tiêu';
+
+  @override
+  String get onboardingFastGoalTitle => 'Lưu ý: Mục tiêu hơi nhanh';
+
+  @override
+  String get onboardingFastGoalBody =>
+      'Mupy đã giữ mức sàn an toàn để bảo vệ sức khỏe và trao đổi chất.';
+
+  @override
+  String get actWalking => 'Đi bộ';
+
+  @override
+  String get actGym => 'Gym / Tạ';
+
+  @override
+  String get actRunning => 'Chạy bộ';
+
+  @override
+  String get actCycling => 'Đạp xe';
+
+  @override
+  String get actSwimming => 'Bơi lội';
+
+  @override
+  String get actYoga => 'Yoga';
+
+  @override
+  String get actSports => 'Thể thao';
+
+  @override
+  String get actMartialArts => 'Võ thuật';
+
+  @override
+  String get actHomeWorkout => 'Tập tại nhà';
+
+  @override
+  String get actOther => 'Khác';
+
+  @override
+  String get actSedentary => 'Ít vận động';
+
+  @override
+  String get onboardingSubActivityLabel => 'Chọn môn cụ thể';
+
+  @override
+  String get subFootball => 'Bóng đá';
+
+  @override
+  String get subBasketball => 'Bóng rổ';
+
+  @override
+  String get subBadminton => 'Cầu lông';
+
+  @override
+  String get subPickleball => 'Pickleball';
+
+  @override
+  String get subVolleyball => 'Bóng chuyền';
+
+  @override
+  String get subTableTennis => 'Bóng bàn';
+
+  @override
+  String get subBoxing => 'Boxing';
+
+  @override
+  String get subMuayThai => 'Muay Thai';
+
+  @override
+  String get subJudo => 'Judo';
+
+  @override
+  String get subTaekwondo => 'Taekwondo';
+
+  @override
+  String get subJiuJitsu => 'Jiu-Jitsu';
+
+  @override
+  String get ghStageSeed => 'Hạt mầm';
+
+  @override
+  String get ghStageSprout => 'Chồi non';
+
+  @override
+  String get ghStageLush => 'Tán xanh';
+
+  @override
+  String get ghStageBloom => 'Trổ hoa';
+
+  @override
+  String get ghStageSanctuary => 'Cổ thụ';
+
+  @override
+  String ghBalanceLabel(int percent) {
+    return 'Cân bằng $percent%';
+  }
+
+  @override
+  String ghConsumedLabel(int kcal) {
+    return 'Đã nạp $kcal kcal';
+  }
+
+  @override
+  String get ghInsightBalanced =>
+      'Nhà kính của bạn đang cân bằng tốt. Giữ vững nhịp protein và chất xơ hôm nay nhé.';
+
+  @override
+  String ghInsightProteinGap(int grams) {
+    return 'Còn thiếu $grams g protein hôm nay — thử bổ sung ức gà, trứng hoặc sữa chua Hy Lạp.';
+  }
+
+  @override
+  String ghInsightFiberGap(int grams) {
+    return 'Chất xơ hôm nay còn thiếu $grams g — thêm rau xanh, yến mạch hoặc trái cây nguyên vỏ.';
+  }
+
+  @override
+  String ghInsightOver(int kcal) {
+    return 'Hôm nay đã vượt $kcal kcal so với mục tiêu. Ưu tiên bữa nhẹ và đi bộ thư giãn nhé.';
+  }
+
+  @override
+  String get gardenSanctuaryTitle => 'Nhà kính Mupy';
+
+  @override
+  String get gardenSanctuarySubtitle =>
+      'Duy trì chuỗi ghi nhận bữa ăn, protein & chất xơ để mở khóa 5 cấp sinh trưởng.';
+
+  @override
+  String gardenStreakDays(int days) {
+    return '$days ngày streak';
+  }
+
+  @override
+  String gardenLevelBadge(int stage, int xp) {
+    return 'Cấp $stage/5 · $xp XP';
+  }
+
+  @override
+  String gardenXpProgressLabel(int current, int next) {
+    return '$current / $next XP tới cấp tiếp theo';
+  }
+
+  @override
+  String gardenMaxStageLabel(int xp) {
+    return 'Đã đạt đỉnh Cổ thụ Nhà kính ($xp XP)';
+  }
+
+  @override
+  String get gardenTapHint => 'Chạm vào cây để tiếp năng lượng ánh sáng';
+
+  @override
+  String get gardenTapCheer =>
+      'Nhà kính đang rạng rỡ! Tiếp tục giữ vững dinh dưỡng hôm nay nhé.';
+
+  @override
+  String get gardenLevelPreviewLabel =>
+      'Xem thử 5 giai đoạn sinh trưởng (sẵn sàng cắm Rive .riv ở Phase 5A)';
+
+  @override
+  String get gardenBiomeTitle => 'Chủ đề & Loài cây';
+
+  @override
+  String get gardenBiomeClassic => 'Nhà kính Cổ điển';
+
+  @override
+  String get gardenBiomeClassicSub => 'Miễn phí · 5 giai đoạn';
+
+  @override
+  String get gardenBiomeZenBonsai => 'Bonsai Thiền Nhật';
+
+  @override
+  String get gardenBiomeZenBonsaiSub => 'Premium · Độc quyền';
+
+  @override
+  String get gardenBiomeTropicalOrchid => 'Lan Rừng Nhiệt Đới';
+
+  @override
+  String get gardenBiomeTropicalOrchidSub => 'Premium · Độc quyền';
+
+  @override
+  String get gardenMilestoneTitle => 'Cột mốc nhận thưởng XP';
+
+  @override
+  String gardenClaimXp(int xp) {
+    return 'Nhận +$xp XP';
+  }
+
+  @override
+  String get gardenClaimed => 'Đã nhận';
+
+  @override
+  String get gardenLocked => 'Chưa mở khóa';
+
+  @override
+  String get gardenMilestoneFirstLog => 'Ghi nhận bữa ăn đầu tiên';
+
+  @override
+  String get gardenMilestoneStreak3 => 'Chuỗi 3 ngày liên tiếp';
+
+  @override
+  String get gardenMilestoneStreak7 => 'Chuỗi 7 ngày bền bỉ';
+
+  @override
+  String get gardenMilestoneBalance3 => '3 ngày đạt Protein / Chất xơ';
+
+  @override
+  String gardenMilestoneBalanceProgress(int days) {
+    return 'Đã đạt $days/3 ngày cân bằng dinh dưỡng';
+  }
+
+  @override
+  String gardenClaimCelebration(int xp, int stage) {
+    return '+$xp XP! Cây của bạn đang vươn mình tới Cấp $stage.';
+  }
 
   @override
   String get homeGreetingMorning => 'Chào buổi sáng';
@@ -532,20 +871,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get homeMacrosTitle => 'Chất dinh dưỡng đa lượng';
-
-  @override
-  String get homeWaterTitle => 'Theo dõi nước uống';
-
-  @override
-  String homeWaterPendingBadge(int count) {
-    return '$count chờ đồng bộ';
-  }
-
-  @override
-  String get homeWaterAdd250 => '+250 ml';
-
-  @override
-  String get homeWaterAdd500 => '+500 ml';
 
   @override
   String get homeCacheNotice => 'Đang hiển thị dữ liệu lưu cục bộ';
@@ -581,6 +906,177 @@ class AppLocalizationsVi extends AppLocalizations {
   String homeMealCount(int count) {
     return '$count món';
   }
+
+  @override
+  String get homeUpgradePill => 'PRO';
+
+  @override
+  String get microTitle => 'Chất xơ & Thành phần vi lượng';
+
+  @override
+  String get microFiberLabel => 'Chất xơ hôm nay';
+
+  @override
+  String microFiberGoal(String value, int goal) {
+    return '$value / $goal g';
+  }
+
+  @override
+  String get microTabVitamins => '5 Vitamin';
+
+  @override
+  String get microTabMinerals => '6 Khoáng chất';
+
+  @override
+  String get microPremiumLockedTitle => 'Mở khóa 11 Thành phần vi lượng';
+
+  @override
+  String get microPremiumLockedBody =>
+      'Theo dõi Vitamin A, C, D, E, B12 cùng Canxi, Sắt, Magie, Kali, Kẽm, Phốt pho tổng hợp từ cả AI Scan lẫn CSDL dinh dưỡng.';
+
+  @override
+  String get microUnlockCta => 'Mở khóa Premium';
+
+  @override
+  String microSourceBadge(String sources, int covered, int total) {
+    return 'Nguồn: $sources ($covered/$total món)';
+  }
+
+  @override
+  String get microDisclaimer =>
+      'Giá trị vi lượng mang tính tham khảo, không thay thế tư vấn y tế.';
+
+  @override
+  String get microEmpty => 'Chưa có dữ liệu vi lượng cho ngày này.';
+
+  @override
+  String get paywallTitle => 'Mupy Premium';
+
+  @override
+  String get paywallSubtitle =>
+      'Mở khóa toàn bộ trí tuệ dinh dưỡng, 11 vi chất và Khu vườn độc quyền.';
+
+  @override
+  String get paywallBadgeRecommended => 'Tiết kiệm nhất';
+
+  @override
+  String get paywallPlanAnnual => 'Gói Năm';
+
+  @override
+  String get paywallPlanMonthly => 'Gói Tháng';
+
+  @override
+  String get paywallPlanLifetime => 'Trọn đời';
+
+  @override
+  String get paywallPeriodAnnual => '/ năm · linh hoạt nhất';
+
+  @override
+  String get paywallPeriodMonthly => '/ tháng';
+
+  @override
+  String get paywallPeriodLifetime => 'Thanh toán một lần';
+
+  @override
+  String get paywallBenefitScansTitle => '300 lượt AI Food Scan / tháng';
+
+  @override
+  String get paywallBenefitScansSub =>
+      'Bản Free giới hạn 5 lượt quét mỗi ngày.';
+
+  @override
+  String get paywallBenefitRecipesTitle => '30 lượt AI Công thức / tháng';
+
+  @override
+  String get paywallBenefitRecipesSub =>
+      'Sáng tạo và tối ưu thực đơn cá nhân hóa.';
+
+  @override
+  String get paywallBenefitMicroTitle => '11 Thành phần vi lượng đầy đủ';
+
+  @override
+  String get paywallBenefitMicroSub => 'Tổng hợp cả AI Scan và CSDL USDA / VN.';
+
+  @override
+  String get paywallBenefitGardenTitle => 'Chủ đề Khu vườn độc quyền';
+
+  @override
+  String get paywallBenefitGardenSub =>
+      'Bonsai Thiền Nhật & Lan Rừng Nhiệt Đới.';
+
+  @override
+  String get paywallBenefitCoachTitle => 'AI Coach & Biểu đồ 90 ngày';
+
+  @override
+  String get paywallBenefitCoachSub =>
+      'Phân tích xu hướng dài hạn không quảng cáo.';
+
+  @override
+  String get paywallCtaSubscribe => 'Đăng ký Mupy Premium';
+
+  @override
+  String get paywallCtaManage => 'Quản lý gói hiện tại';
+
+  @override
+  String get paywallCtaRestore => 'Khôi phục giao dịch';
+
+  @override
+  String paywallActiveBanner(String plan) {
+    return 'Bạn đang là thành viên Mupy Premium ($plan).';
+  }
+
+  @override
+  String get paywallUnknownGuardBanner =>
+      'Đang tạm khóa nút mua để tránh mua trùng vì chưa xác minh được trạng thái gói.';
+
+  @override
+  String get paywallPurchaseSuccess => 'Chào mừng bạn đến với Mupy Premium!';
+
+  @override
+  String get paywallRestoreSuccess => 'Đã khôi phục quyền lợi Premium của bạn.';
+
+  @override
+  String get paywallRestoreNone => 'Không tìm thấy gói Premium còn hiệu lực.';
+
+  @override
+  String get paywallPurchaseFailed =>
+      'Chưa thể hoàn tất giao dịch. Vui lòng thử lại sau.';
+
+  @override
+  String get paywallLegalNote =>
+      'Thanh toán do cửa hàng ứng dụng xử lý. Bạn có thể hủy gia hạn bất cứ lúc nào trong phần Cài đặt tài khoản.';
+
+  @override
+  String get profilePlanTitle => 'Gói dịch vụ & Hạn mức AI';
+
+  @override
+  String get profilePlanFree => 'Miễn phí';
+
+  @override
+  String get profilePlanPremium => 'Premium';
+
+  @override
+  String get profileQuotaScan => 'AI Food Scan';
+
+  @override
+  String get profileQuotaRecipe => 'AI Công thức';
+
+  @override
+  String profileQuotaRemaining(int remaining, int limit) {
+    return 'Còn $remaining/$limit';
+  }
+
+  @override
+  String get profileComparePlansCta => 'So sánh & nâng cấp gói';
+
+  @override
+  String get profileManagePlanCta => 'Xem quyền lợi Premium';
+
+  @override
+  String get profileGoalsTitle => 'Mục tiêu dinh dưỡng hiện tại';
+
+  @override
+  String get profilePreferencesTitle => 'Tùy chọn ứng dụng';
 
   @override
   String get errorNetwork =>

@@ -60,6 +60,8 @@ class DailySummary(BaseModel):
     total_vitamins: dict[str, float] | None = None
     total_minerals: dict[str, float] | None = None
     reference_goals: dict[str, float]
+    micronutrient_covered_logs: int = 0
+    micronutrient_sources: list[str] = Field(default_factory=list)
     logs: list[FoodLogResponse]
 
 

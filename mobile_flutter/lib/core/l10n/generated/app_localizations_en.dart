@@ -55,13 +55,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeGreeting => 'Welcome to Mupy';
 
   @override
-  String get homeSubtitle => 'Greenhouse smart nutrition foundation (Phase 3)';
+  String get homeSubtitle => 'Greenhouse smart nutrition system';
 
   @override
   String get homeCaloriesLabel => 'Today\'s Calories';
-
-  @override
-  String get homeWaterLabel => 'Water Intake';
 
   @override
   String get homeMacroProtein => 'Protein';
@@ -71,6 +68,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeMacroFat => 'Fat';
+
+  @override
+  String get homeMacroFiber => 'Fiber';
 
   @override
   String get homeRecipesCta => 'Open Recipe Studio';
@@ -87,7 +87,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scanSubtitle =>
-      'Live camera viewfinder, batch scan (1–5 photos), and barcode lookup arrive in Phase 4.';
+      'Live camera viewfinder, batch scan (1–5 photos), and barcode lookup arrive in Phase 4B.';
 
   @override
   String get gardenTitle => 'Virtual Garden';
@@ -505,7 +505,347 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onboardingDailyCaloriesUnit => 'kcal / day';
 
   @override
-  String get onboardingDailyWaterUnit => 'ml / day';
+  String get onboardingStep4Label => 'Result';
+
+  @override
+  String get onboardingStepInfoLabel => 'Profile';
+
+  @override
+  String get onboardingStepGoalLabel => 'Goal';
+
+  @override
+  String get onboardingStepActivityLabel => 'Activity';
+
+  @override
+  String onboardingLiveBmrLabel(int kcal) {
+    return 'Estimated BMR: $kcal kcal/day';
+  }
+
+  @override
+  String get onboardingSuggestButton => 'Suggest';
+
+  @override
+  String get onboardingWeeklySpeedLabel => 'Weekly pace';
+
+  @override
+  String get onboardingTargetDateLabel => 'Target date';
+
+  @override
+  String onboardingDatePresetWeeks(int weeks) {
+    return '+$weeks wk';
+  }
+
+  @override
+  String get onboardingPickDate => 'Pick date';
+
+  @override
+  String get onboardingMaintainHint =>
+      'In Maintain mode, Mupy keeps your calories balanced around your TDEE.';
+
+  @override
+  String get onboardingDeadlineSafeTitle => 'Safe & sustainable pace';
+
+  @override
+  String onboardingDeadlineSafeBody(String rate, String weeks, String minDate) {
+    return '$rate kg/week over $weeks weeks (safe from $minDate).';
+  }
+
+  @override
+  String get onboardingDeadlineWarningTitle => 'Aggressive pace';
+
+  @override
+  String onboardingDeadlineWarningBody(String rate, String maxRate) {
+    return 'Selected pace $rate kg/week exceeds recommended $maxRate kg/week.';
+  }
+
+  @override
+  String get onboardingDeadlineAcceptRisk =>
+      'I understand the risk and want to proceed with this pace';
+
+  @override
+  String get onboardingDeadlineDangerTitle => 'Unsafe target deadline';
+
+  @override
+  String onboardingDeadlineDangerBody(
+    String delta,
+    int minWeeks,
+    String minDate,
+  ) {
+    return 'A $delta kg change requires at least $minWeeks weeks (from $minDate).';
+  }
+
+  @override
+  String onboardingDeadlineChooseSafe(String date) {
+    return 'Use safe date ($date)';
+  }
+
+  @override
+  String get onboardingActivityPickTitle => 'Your primary activities';
+
+  @override
+  String get onboardingActivitySedentaryNote =>
+      'Sedentary mode uses TDEE = BMR × 1.2 (daily baseline activity).';
+
+  @override
+  String get onboardingSessionsLabel => 'Sessions per week';
+
+  @override
+  String get onboardingMinutesLabel => 'Minutes per session';
+
+  @override
+  String get onboardingIntensityLabel => 'Perceived intensity';
+
+  @override
+  String get onboardingIntensityLight => 'Light · Refreshed (0.75×)';
+
+  @override
+  String get onboardingIntensityModerate => 'Moderate · Good effort (1.0×)';
+
+  @override
+  String get onboardingIntensityHard => 'Hard · Needs recovery (1.3×)';
+
+  @override
+  String get onboardingIntensityIntense => 'Intense · All-out (1.6×)';
+
+  @override
+  String get onboardingTdeePreviewTitle => 'Live estimated TDEE';
+
+  @override
+  String onboardingTdeeWeeklyHours(String hours, String level) {
+    return '$hours hrs/week · $level';
+  }
+
+  @override
+  String get onboardingTdeeEeeLabel => 'Exercise burn (EEE)';
+
+  @override
+  String get onboardingTdeeBaselineLabel => 'Daily baseline (BMR × 1.2)';
+
+  @override
+  String get onboardingBmrTooltip =>
+      'BMR (Basal Metabolic Rate) is the calories your body burns at complete rest.';
+
+  @override
+  String get onboardingTdeeTooltip =>
+      'TDEE (Total Daily Energy Expenditure) is total daily burn: BMR × 1.2 + exercise energy (MET).';
+
+  @override
+  String get onboardingWeeklyRateRow => 'Weekly pace';
+
+  @override
+  String get onboardingFastGoalTitle => 'Note: Fast goal pace';
+
+  @override
+  String get onboardingFastGoalBody =>
+      'Mupy applied a safe calorie floor to protect your metabolism and health.';
+
+  @override
+  String get actWalking => 'Walking';
+
+  @override
+  String get actGym => 'Gym / Strength';
+
+  @override
+  String get actRunning => 'Running';
+
+  @override
+  String get actCycling => 'Cycling';
+
+  @override
+  String get actSwimming => 'Swimming';
+
+  @override
+  String get actYoga => 'Yoga';
+
+  @override
+  String get actSports => 'Sports';
+
+  @override
+  String get actMartialArts => 'Martial arts';
+
+  @override
+  String get actHomeWorkout => 'Home workout';
+
+  @override
+  String get actOther => 'Other';
+
+  @override
+  String get actSedentary => 'Sedentary';
+
+  @override
+  String get onboardingSubActivityLabel => 'Choose specific sport';
+
+  @override
+  String get subFootball => 'Football';
+
+  @override
+  String get subBasketball => 'Basketball';
+
+  @override
+  String get subBadminton => 'Badminton';
+
+  @override
+  String get subPickleball => 'Pickleball';
+
+  @override
+  String get subVolleyball => 'Volleyball';
+
+  @override
+  String get subTableTennis => 'Table tennis';
+
+  @override
+  String get subBoxing => 'Boxing';
+
+  @override
+  String get subMuayThai => 'Muay Thai';
+
+  @override
+  String get subJudo => 'Judo';
+
+  @override
+  String get subTaekwondo => 'Taekwondo';
+
+  @override
+  String get subJiuJitsu => 'Jiu-Jitsu';
+
+  @override
+  String get ghStageSeed => 'Seed';
+
+  @override
+  String get ghStageSprout => 'Sprout';
+
+  @override
+  String get ghStageLush => 'Lush Canopy';
+
+  @override
+  String get ghStageBloom => 'Bloom';
+
+  @override
+  String get ghStageSanctuary => 'Sanctuary';
+
+  @override
+  String ghBalanceLabel(int percent) {
+    return 'Balance $percent%';
+  }
+
+  @override
+  String ghConsumedLabel(int kcal) {
+    return 'Consumed $kcal kcal';
+  }
+
+  @override
+  String get ghInsightBalanced =>
+      'Your greenhouse is well balanced. Keep up your protein and fiber rhythm today.';
+
+  @override
+  String ghInsightProteinGap(int grams) {
+    return '$grams g protein left today — try chicken breast, eggs, or Greek yogurt.';
+  }
+
+  @override
+  String ghInsightFiberGap(int grams) {
+    return '$grams g fiber left today — add leafy greens, oats, or whole fruit.';
+  }
+
+  @override
+  String ghInsightOver(int kcal) {
+    return 'You are $kcal kcal over target today. Consider a light dinner and a walk.';
+  }
+
+  @override
+  String get gardenSanctuaryTitle => 'Mupy Greenhouse';
+
+  @override
+  String get gardenSanctuarySubtitle =>
+      'Keep logging meals, protein & fiber to evolve through 5 conservatory stages.';
+
+  @override
+  String gardenStreakDays(int days) {
+    return '$days day streak';
+  }
+
+  @override
+  String gardenLevelBadge(int stage, int xp) {
+    return 'Lv.$stage/5 · $xp XP';
+  }
+
+  @override
+  String gardenXpProgressLabel(int current, int next) {
+    return '$current / $next XP to next stage';
+  }
+
+  @override
+  String gardenMaxStageLabel(int xp) {
+    return 'Ancient Sanctuary reached ($xp XP)';
+  }
+
+  @override
+  String get gardenTapHint => 'Tap the plant to spark warm conservatory light';
+
+  @override
+  String get gardenTapCheer =>
+      'Your greenhouse glows! Keep your nutrition steady today.';
+
+  @override
+  String get gardenLevelPreviewLabel =>
+      'Preview 5 growth stages (ready for Rive .riv drop-in in Phase 5A)';
+
+  @override
+  String get gardenBiomeTitle => 'Biomes & Species';
+
+  @override
+  String get gardenBiomeClassic => 'Classic Greenhouse';
+
+  @override
+  String get gardenBiomeClassicSub => 'Free · 5 stages';
+
+  @override
+  String get gardenBiomeZenBonsai => 'Zen Sakura Bonsai';
+
+  @override
+  String get gardenBiomeZenBonsaiSub => 'Premium · Exclusive';
+
+  @override
+  String get gardenBiomeTropicalOrchid => 'Tropical Jewel Orchid';
+
+  @override
+  String get gardenBiomeTropicalOrchidSub => 'Premium · Exclusive';
+
+  @override
+  String get gardenMilestoneTitle => 'XP Milestones';
+
+  @override
+  String gardenClaimXp(int xp) {
+    return 'Claim +$xp XP';
+  }
+
+  @override
+  String get gardenClaimed => 'Claimed';
+
+  @override
+  String get gardenLocked => 'Locked';
+
+  @override
+  String get gardenMilestoneFirstLog => 'Log your first meal';
+
+  @override
+  String get gardenMilestoneStreak3 => '3-day logging streak';
+
+  @override
+  String get gardenMilestoneStreak7 => '7-day dedicated streak';
+
+  @override
+  String get gardenMilestoneBalance3 => '3 balanced Protein / Fiber days';
+
+  @override
+  String gardenMilestoneBalanceProgress(int days) {
+    return '$days/3 balanced nutrition days reached';
+  }
+
+  @override
+  String gardenClaimCelebration(int xp, int stage) {
+    return '+$xp XP! Your plant is evolving to Lv.$stage.';
+  }
 
   @override
   String get homeGreetingMorning => 'Good morning';
@@ -529,20 +869,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeMacrosTitle => 'Macronutrients';
-
-  @override
-  String get homeWaterTitle => 'Water intake';
-
-  @override
-  String homeWaterPendingBadge(int count) {
-    return '$count pending sync';
-  }
-
-  @override
-  String get homeWaterAdd250 => '+250 ml';
-
-  @override
-  String get homeWaterAdd500 => '+500 ml';
 
   @override
   String get homeCacheNotice => 'Showing locally cached data';
@@ -578,6 +904,176 @@ class AppLocalizationsEn extends AppLocalizations {
   String homeMealCount(int count) {
     return '$count items';
   }
+
+  @override
+  String get homeUpgradePill => 'PRO';
+
+  @override
+  String get microTitle => 'Fiber & Micronutrients';
+
+  @override
+  String get microFiberLabel => 'Today\'s fiber';
+
+  @override
+  String microFiberGoal(String value, int goal) {
+    return '$value / $goal g';
+  }
+
+  @override
+  String get microTabVitamins => '5 Vitamins';
+
+  @override
+  String get microTabMinerals => '6 Minerals';
+
+  @override
+  String get microPremiumLockedTitle => 'Unlock 11 Micronutrients';
+
+  @override
+  String get microPremiumLockedBody =>
+      'Track Vitamins A, C, D, E, B12 plus Calcium, Iron, Magnesium, Potassium, Zinc & Phosphorus unified from AI Scans and nutrition DB.';
+
+  @override
+  String get microUnlockCta => 'Unlock Premium';
+
+  @override
+  String microSourceBadge(String sources, int covered, int total) {
+    return 'Sources: $sources ($covered/$total items)';
+  }
+
+  @override
+  String get microDisclaimer =>
+      'Micronutrient values are estimates for guidance, not medical advice.';
+
+  @override
+  String get microEmpty => 'No micronutrient data logged for this day yet.';
+
+  @override
+  String get paywallTitle => 'Mupy Premium';
+
+  @override
+  String get paywallSubtitle =>
+      'Unlock full nutrition intelligence, 11 micronutrients & exclusive Garden biomes.';
+
+  @override
+  String get paywallBadgeRecommended => 'Best value';
+
+  @override
+  String get paywallPlanAnnual => 'Annual';
+
+  @override
+  String get paywallPlanMonthly => 'Monthly';
+
+  @override
+  String get paywallPlanLifetime => 'Lifetime';
+
+  @override
+  String get paywallPeriodAnnual => '/ year · most flexible';
+
+  @override
+  String get paywallPeriodMonthly => '/ month';
+
+  @override
+  String get paywallPeriodLifetime => 'One-time purchase';
+
+  @override
+  String get paywallBenefitScansTitle => '300 AI Food Scans / month';
+
+  @override
+  String get paywallBenefitScansSub => 'Free includes 5 scans per day.';
+
+  @override
+  String get paywallBenefitRecipesTitle => '30 Recipe AI / month';
+
+  @override
+  String get paywallBenefitRecipesSub =>
+      'Create and optimize personalized meals.';
+
+  @override
+  String get paywallBenefitMicroTitle => 'Full 11 Micronutrients';
+
+  @override
+  String get paywallBenefitMicroSub =>
+      'Unified across AI Scans & USDA / VN DB.';
+
+  @override
+  String get paywallBenefitGardenTitle => 'Exclusive Garden Biomes';
+
+  @override
+  String get paywallBenefitGardenSub =>
+      'Zen Sakura Bonsai & Tropical Jewel Orchid.';
+
+  @override
+  String get paywallBenefitCoachTitle => 'AI Coach & 90-Day Trends';
+
+  @override
+  String get paywallBenefitCoachSub => 'Long-term insights with zero ads.';
+
+  @override
+  String get paywallCtaSubscribe => 'Upgrade to Mupy Premium';
+
+  @override
+  String get paywallCtaManage => 'Manage current plan';
+
+  @override
+  String get paywallCtaRestore => 'Restore purchases';
+
+  @override
+  String paywallActiveBanner(String plan) {
+    return 'You are an active Mupy Premium member ($plan).';
+  }
+
+  @override
+  String get paywallUnknownGuardBanner =>
+      'Purchases are temporarily paused to prevent duplicate billing while status is verified.';
+
+  @override
+  String get paywallPurchaseSuccess => 'Welcome to Mupy Premium!';
+
+  @override
+  String get paywallRestoreSuccess => 'Your Premium access has been restored.';
+
+  @override
+  String get paywallRestoreNone => 'No active Premium subscription found.';
+
+  @override
+  String get paywallPurchaseFailed =>
+      'Purchase could not be completed. Please try again.';
+
+  @override
+  String get paywallLegalNote =>
+      'Billing is managed by your app store. You can cancel renewal anytime in account settings.';
+
+  @override
+  String get profilePlanTitle => 'Plan & AI Quotas';
+
+  @override
+  String get profilePlanFree => 'Free';
+
+  @override
+  String get profilePlanPremium => 'Premium';
+
+  @override
+  String get profileQuotaScan => 'AI Food Scan';
+
+  @override
+  String get profileQuotaRecipe => 'Recipe AI';
+
+  @override
+  String profileQuotaRemaining(int remaining, int limit) {
+    return '$remaining/$limit left';
+  }
+
+  @override
+  String get profileComparePlansCta => 'Compare & upgrade plans';
+
+  @override
+  String get profileManagePlanCta => 'View Premium benefits';
+
+  @override
+  String get profileGoalsTitle => 'Current nutrition goals';
+
+  @override
+  String get profilePreferencesTitle => 'App preferences';
 
   @override
   String get errorNetwork =>

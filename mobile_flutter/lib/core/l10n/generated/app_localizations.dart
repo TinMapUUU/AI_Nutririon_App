@@ -188,7 +188,7 @@ abstract class AppLocalizations {
   /// No description provided for @homeSubtitle.
   ///
   /// In vi, this message translates to:
-  /// **'Hệ thống dinh dưỡng thông minh Greenhouse (Phase 3 Foundation)'**
+  /// **'Hệ thống dinh dưỡng thông minh Greenhouse'**
   String get homeSubtitle;
 
   /// No description provided for @homeCaloriesLabel.
@@ -196,12 +196,6 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Calories hôm nay'**
   String get homeCaloriesLabel;
-
-  /// No description provided for @homeWaterLabel.
-  ///
-  /// In vi, this message translates to:
-  /// **'Nước uống'**
-  String get homeWaterLabel;
 
   /// No description provided for @homeMacroProtein.
   ///
@@ -220,6 +214,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Chất béo'**
   String get homeMacroFat;
+
+  /// No description provided for @homeMacroFiber.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chất xơ'**
+  String get homeMacroFiber;
 
   /// No description provided for @homeRecipesCta.
   ///
@@ -248,7 +248,7 @@ abstract class AppLocalizations {
   /// No description provided for @scanSubtitle.
   ///
   /// In vi, this message translates to:
-  /// **'Quét live camera, chụp nhiều ảnh (1–5) hoặc tra mã vạch sẽ được nối ở Phase 4.'**
+  /// **'Quét live camera, chụp nhiều ảnh (1–5) hoặc tra mã vạch sẽ được nối ở Phase 4B.'**
   String get scanSubtitle;
 
   /// No description provided for @gardenTitle.
@@ -989,11 +989,591 @@ abstract class AppLocalizations {
   /// **'kcal / ngày'**
   String get onboardingDailyCaloriesUnit;
 
-  /// No description provided for @onboardingDailyWaterUnit.
+  /// No description provided for @onboardingStep4Label.
   ///
   /// In vi, this message translates to:
-  /// **'ml / ngày'**
-  String get onboardingDailyWaterUnit;
+  /// **'Kết quả'**
+  String get onboardingStep4Label;
+
+  /// No description provided for @onboardingStepInfoLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thông tin'**
+  String get onboardingStepInfoLabel;
+
+  /// No description provided for @onboardingStepGoalLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mục tiêu'**
+  String get onboardingStepGoalLabel;
+
+  /// No description provided for @onboardingStepActivityLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vận động'**
+  String get onboardingStepActivityLabel;
+
+  /// No description provided for @onboardingLiveBmrLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'BMR ước tính: {kcal} kcal/ngày'**
+  String onboardingLiveBmrLabel(int kcal);
+
+  /// No description provided for @onboardingSuggestButton.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đề xuất'**
+  String get onboardingSuggestButton;
+
+  /// No description provided for @onboardingWeeklySpeedLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tốc độ mỗi tuần'**
+  String get onboardingWeeklySpeedLabel;
+
+  /// No description provided for @onboardingTargetDateLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ngày mục tiêu'**
+  String get onboardingTargetDateLabel;
+
+  /// No description provided for @onboardingDatePresetWeeks.
+  ///
+  /// In vi, this message translates to:
+  /// **'+{weeks} tuần'**
+  String onboardingDatePresetWeeks(int weeks);
+
+  /// No description provided for @onboardingPickDate.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn ngày'**
+  String get onboardingPickDate;
+
+  /// No description provided for @onboardingMaintainHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ở chế độ duy trì, Mupy giữ lượng calo cân bằng quanh TDEE của bạn.'**
+  String get onboardingMaintainHint;
+
+  /// No description provided for @onboardingDeadlineSafeTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lộ trình an toàn & bền vững'**
+  String get onboardingDeadlineSafeTitle;
+
+  /// No description provided for @onboardingDeadlineSafeBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tốc độ {rate} kg/tuần trong {weeks} tuần (mốc an toàn từ {minDate}).'**
+  String onboardingDeadlineSafeBody(String rate, String weeks, String minDate);
+
+  /// No description provided for @onboardingDeadlineWarningTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tốc độ khá nhanh'**
+  String get onboardingDeadlineWarningTitle;
+
+  /// No description provided for @onboardingDeadlineWarningBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn đang chọn {rate} kg/tuần (vượt ngưỡng khuyến nghị {maxRate} kg/tuần).'**
+  String onboardingDeadlineWarningBody(String rate, String maxRate);
+
+  /// No description provided for @onboardingDeadlineAcceptRisk.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tôi hiểu rủi ro và vẫn muốn tiếp tục tốc độ này'**
+  String get onboardingDeadlineAcceptRisk;
+
+  /// No description provided for @onboardingDeadlineDangerTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thời hạn chưa an toàn'**
+  String get onboardingDeadlineDangerTitle;
+
+  /// No description provided for @onboardingDeadlineDangerBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chênh lệch {delta} kg cần tối thiểu {minWeeks} tuần (từ ngày {minDate}).'**
+  String onboardingDeadlineDangerBody(
+    String delta,
+    int minWeeks,
+    String minDate,
+  );
+
+  /// No description provided for @onboardingDeadlineChooseSafe.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn ngày an toàn ({date})'**
+  String onboardingDeadlineChooseSafe(String date);
+
+  /// No description provided for @onboardingActivityPickTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hoạt động chính của bạn'**
+  String get onboardingActivityPickTitle;
+
+  /// No description provided for @onboardingActivitySedentaryNote.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chế độ ít vận động tính TDEE = BMR × 1.2 (nền tảng sinh hoạt hằng ngày).'**
+  String get onboardingActivitySedentaryNote;
+
+  /// No description provided for @onboardingSessionsLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số buổi mỗi tuần'**
+  String get onboardingSessionsLabel;
+
+  /// No description provided for @onboardingMinutesLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thời lượng mỗi buổi'**
+  String get onboardingMinutesLabel;
+
+  /// No description provided for @onboardingIntensityLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cường độ cảm nhận'**
+  String get onboardingIntensityLabel;
+
+  /// No description provided for @onboardingIntensityLight.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhẹ · Sảng khoái (0.75×)'**
+  String get onboardingIntensityLight;
+
+  /// No description provided for @onboardingIntensityModerate.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vừa · Hơi mệt nhưng ổn (1.0×)'**
+  String get onboardingIntensityModerate;
+
+  /// No description provided for @onboardingIntensityHard.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nặng · Cần nghỉ ngơi (1.3×)'**
+  String get onboardingIntensityHard;
+
+  /// No description provided for @onboardingIntensityIntense.
+  ///
+  /// In vi, this message translates to:
+  /// **'Rất nặng · Kiệt sức (1.6×)'**
+  String get onboardingIntensityIntense;
+
+  /// No description provided for @onboardingTdeePreviewTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'TDEE ước tính trực tiếp'**
+  String get onboardingTdeePreviewTitle;
+
+  /// No description provided for @onboardingTdeeWeeklyHours.
+  ///
+  /// In vi, this message translates to:
+  /// **'{hours} giờ/tuần · {level}'**
+  String onboardingTdeeWeeklyHours(String hours, String level);
+
+  /// No description provided for @onboardingTdeeEeeLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tiêu hao luyện tập (EEE)'**
+  String get onboardingTdeeEeeLabel;
+
+  /// No description provided for @onboardingTdeeBaselineLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nền sinh hoạt (BMR × 1.2)'**
+  String get onboardingTdeeBaselineLabel;
+
+  /// No description provided for @onboardingBmrTooltip.
+  ///
+  /// In vi, this message translates to:
+  /// **'BMR (Basal Metabolic Rate) là lượng calo cơ thể cần để duy trì sự sống khi nghỉ ngơi hoàn toàn.'**
+  String get onboardingBmrTooltip;
+
+  /// No description provided for @onboardingTdeeTooltip.
+  ///
+  /// In vi, this message translates to:
+  /// **'TDEE (Total Daily Energy Expenditure) là tổng calo tiêu hao thực tế mỗi ngày gồm BMR × 1.2 + năng lượng tập luyện (MET).'**
+  String get onboardingTdeeTooltip;
+
+  /// No description provided for @onboardingWeeklyRateRow.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tốc độ mục tiêu'**
+  String get onboardingWeeklyRateRow;
+
+  /// No description provided for @onboardingFastGoalTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu ý: Mục tiêu hơi nhanh'**
+  String get onboardingFastGoalTitle;
+
+  /// No description provided for @onboardingFastGoalBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mupy đã giữ mức sàn an toàn để bảo vệ sức khỏe và trao đổi chất.'**
+  String get onboardingFastGoalBody;
+
+  /// No description provided for @actWalking.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đi bộ'**
+  String get actWalking;
+
+  /// No description provided for @actGym.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gym / Tạ'**
+  String get actGym;
+
+  /// No description provided for @actRunning.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chạy bộ'**
+  String get actRunning;
+
+  /// No description provided for @actCycling.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đạp xe'**
+  String get actCycling;
+
+  /// No description provided for @actSwimming.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bơi lội'**
+  String get actSwimming;
+
+  /// No description provided for @actYoga.
+  ///
+  /// In vi, this message translates to:
+  /// **'Yoga'**
+  String get actYoga;
+
+  /// No description provided for @actSports.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thể thao'**
+  String get actSports;
+
+  /// No description provided for @actMartialArts.
+  ///
+  /// In vi, this message translates to:
+  /// **'Võ thuật'**
+  String get actMartialArts;
+
+  /// No description provided for @actHomeWorkout.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tập tại nhà'**
+  String get actHomeWorkout;
+
+  /// No description provided for @actOther.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khác'**
+  String get actOther;
+
+  /// No description provided for @actSedentary.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ít vận động'**
+  String get actSedentary;
+
+  /// No description provided for @onboardingSubActivityLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn môn cụ thể'**
+  String get onboardingSubActivityLabel;
+
+  /// No description provided for @subFootball.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bóng đá'**
+  String get subFootball;
+
+  /// No description provided for @subBasketball.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bóng rổ'**
+  String get subBasketball;
+
+  /// No description provided for @subBadminton.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cầu lông'**
+  String get subBadminton;
+
+  /// No description provided for @subPickleball.
+  ///
+  /// In vi, this message translates to:
+  /// **'Pickleball'**
+  String get subPickleball;
+
+  /// No description provided for @subVolleyball.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bóng chuyền'**
+  String get subVolleyball;
+
+  /// No description provided for @subTableTennis.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bóng bàn'**
+  String get subTableTennis;
+
+  /// No description provided for @subBoxing.
+  ///
+  /// In vi, this message translates to:
+  /// **'Boxing'**
+  String get subBoxing;
+
+  /// No description provided for @subMuayThai.
+  ///
+  /// In vi, this message translates to:
+  /// **'Muay Thai'**
+  String get subMuayThai;
+
+  /// No description provided for @subJudo.
+  ///
+  /// In vi, this message translates to:
+  /// **'Judo'**
+  String get subJudo;
+
+  /// No description provided for @subTaekwondo.
+  ///
+  /// In vi, this message translates to:
+  /// **'Taekwondo'**
+  String get subTaekwondo;
+
+  /// No description provided for @subJiuJitsu.
+  ///
+  /// In vi, this message translates to:
+  /// **'Jiu-Jitsu'**
+  String get subJiuJitsu;
+
+  /// No description provided for @ghStageSeed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hạt mầm'**
+  String get ghStageSeed;
+
+  /// No description provided for @ghStageSprout.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chồi non'**
+  String get ghStageSprout;
+
+  /// No description provided for @ghStageLush.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tán xanh'**
+  String get ghStageLush;
+
+  /// No description provided for @ghStageBloom.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trổ hoa'**
+  String get ghStageBloom;
+
+  /// No description provided for @ghStageSanctuary.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cổ thụ'**
+  String get ghStageSanctuary;
+
+  /// No description provided for @ghBalanceLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cân bằng {percent}%'**
+  String ghBalanceLabel(int percent);
+
+  /// No description provided for @ghConsumedLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã nạp {kcal} kcal'**
+  String ghConsumedLabel(int kcal);
+
+  /// No description provided for @ghInsightBalanced.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhà kính của bạn đang cân bằng tốt. Giữ vững nhịp protein và chất xơ hôm nay nhé.'**
+  String get ghInsightBalanced;
+
+  /// No description provided for @ghInsightProteinGap.
+  ///
+  /// In vi, this message translates to:
+  /// **'Còn thiếu {grams} g protein hôm nay — thử bổ sung ức gà, trứng hoặc sữa chua Hy Lạp.'**
+  String ghInsightProteinGap(int grams);
+
+  /// No description provided for @ghInsightFiberGap.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chất xơ hôm nay còn thiếu {grams} g — thêm rau xanh, yến mạch hoặc trái cây nguyên vỏ.'**
+  String ghInsightFiberGap(int grams);
+
+  /// No description provided for @ghInsightOver.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hôm nay đã vượt {kcal} kcal so với mục tiêu. Ưu tiên bữa nhẹ và đi bộ thư giãn nhé.'**
+  String ghInsightOver(int kcal);
+
+  /// No description provided for @gardenSanctuaryTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhà kính Mupy'**
+  String get gardenSanctuaryTitle;
+
+  /// No description provided for @gardenSanctuarySubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Duy trì chuỗi ghi nhận bữa ăn, protein & chất xơ để mở khóa 5 cấp sinh trưởng.'**
+  String get gardenSanctuarySubtitle;
+
+  /// No description provided for @gardenStreakDays.
+  ///
+  /// In vi, this message translates to:
+  /// **'{days} ngày streak'**
+  String gardenStreakDays(int days);
+
+  /// No description provided for @gardenLevelBadge.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cấp {stage}/5 · {xp} XP'**
+  String gardenLevelBadge(int stage, int xp);
+
+  /// No description provided for @gardenXpProgressLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'{current} / {next} XP tới cấp tiếp theo'**
+  String gardenXpProgressLabel(int current, int next);
+
+  /// No description provided for @gardenMaxStageLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã đạt đỉnh Cổ thụ Nhà kính ({xp} XP)'**
+  String gardenMaxStageLabel(int xp);
+
+  /// No description provided for @gardenTapHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chạm vào cây để tiếp năng lượng ánh sáng'**
+  String get gardenTapHint;
+
+  /// No description provided for @gardenTapCheer.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhà kính đang rạng rỡ! Tiếp tục giữ vững dinh dưỡng hôm nay nhé.'**
+  String get gardenTapCheer;
+
+  /// No description provided for @gardenLevelPreviewLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem thử 5 giai đoạn sinh trưởng (sẵn sàng cắm Rive .riv ở Phase 5A)'**
+  String get gardenLevelPreviewLabel;
+
+  /// No description provided for @gardenBiomeTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chủ đề & Loài cây'**
+  String get gardenBiomeTitle;
+
+  /// No description provided for @gardenBiomeClassic.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhà kính Cổ điển'**
+  String get gardenBiomeClassic;
+
+  /// No description provided for @gardenBiomeClassicSub.
+  ///
+  /// In vi, this message translates to:
+  /// **'Miễn phí · 5 giai đoạn'**
+  String get gardenBiomeClassicSub;
+
+  /// No description provided for @gardenBiomeZenBonsai.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bonsai Thiền Nhật'**
+  String get gardenBiomeZenBonsai;
+
+  /// No description provided for @gardenBiomeZenBonsaiSub.
+  ///
+  /// In vi, this message translates to:
+  /// **'Premium · Độc quyền'**
+  String get gardenBiomeZenBonsaiSub;
+
+  /// No description provided for @gardenBiomeTropicalOrchid.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lan Rừng Nhiệt Đới'**
+  String get gardenBiomeTropicalOrchid;
+
+  /// No description provided for @gardenBiomeTropicalOrchidSub.
+  ///
+  /// In vi, this message translates to:
+  /// **'Premium · Độc quyền'**
+  String get gardenBiomeTropicalOrchidSub;
+
+  /// No description provided for @gardenMilestoneTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cột mốc nhận thưởng XP'**
+  String get gardenMilestoneTitle;
+
+  /// No description provided for @gardenClaimXp.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhận +{xp} XP'**
+  String gardenClaimXp(int xp);
+
+  /// No description provided for @gardenClaimed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã nhận'**
+  String get gardenClaimed;
+
+  /// No description provided for @gardenLocked.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa mở khóa'**
+  String get gardenLocked;
+
+  /// No description provided for @gardenMilestoneFirstLog.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ghi nhận bữa ăn đầu tiên'**
+  String get gardenMilestoneFirstLog;
+
+  /// No description provided for @gardenMilestoneStreak3.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chuỗi 3 ngày liên tiếp'**
+  String get gardenMilestoneStreak3;
+
+  /// No description provided for @gardenMilestoneStreak7.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chuỗi 7 ngày bền bỉ'**
+  String get gardenMilestoneStreak7;
+
+  /// No description provided for @gardenMilestoneBalance3.
+  ///
+  /// In vi, this message translates to:
+  /// **'3 ngày đạt Protein / Chất xơ'**
+  String get gardenMilestoneBalance3;
+
+  /// No description provided for @gardenMilestoneBalanceProgress.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã đạt {days}/3 ngày cân bằng dinh dưỡng'**
+  String gardenMilestoneBalanceProgress(int days);
+
+  /// No description provided for @gardenClaimCelebration.
+  ///
+  /// In vi, this message translates to:
+  /// **'+{xp} XP! Cây của bạn đang vươn mình tới Cấp {stage}.'**
+  String gardenClaimCelebration(int xp, int stage);
 
   /// No description provided for @homeGreetingMorning.
   ///
@@ -1036,30 +1616,6 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Chất dinh dưỡng đa lượng'**
   String get homeMacrosTitle;
-
-  /// No description provided for @homeWaterTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Theo dõi nước uống'**
-  String get homeWaterTitle;
-
-  /// No description provided for @homeWaterPendingBadge.
-  ///
-  /// In vi, this message translates to:
-  /// **'{count} chờ đồng bộ'**
-  String homeWaterPendingBadge(int count);
-
-  /// No description provided for @homeWaterAdd250.
-  ///
-  /// In vi, this message translates to:
-  /// **'+250 ml'**
-  String get homeWaterAdd250;
-
-  /// No description provided for @homeWaterAdd500.
-  ///
-  /// In vi, this message translates to:
-  /// **'+500 ml'**
-  String get homeWaterAdd500;
 
   /// No description provided for @homeCacheNotice.
   ///
@@ -1126,6 +1682,312 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'{count} món'**
   String homeMealCount(int count);
+
+  /// No description provided for @homeUpgradePill.
+  ///
+  /// In vi, this message translates to:
+  /// **'PRO'**
+  String get homeUpgradePill;
+
+  /// No description provided for @microTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chất xơ & Thành phần vi lượng'**
+  String get microTitle;
+
+  /// No description provided for @microFiberLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chất xơ hôm nay'**
+  String get microFiberLabel;
+
+  /// No description provided for @microFiberGoal.
+  ///
+  /// In vi, this message translates to:
+  /// **'{value} / {goal} g'**
+  String microFiberGoal(String value, int goal);
+
+  /// No description provided for @microTabVitamins.
+  ///
+  /// In vi, this message translates to:
+  /// **'5 Vitamin'**
+  String get microTabVitamins;
+
+  /// No description provided for @microTabMinerals.
+  ///
+  /// In vi, this message translates to:
+  /// **'6 Khoáng chất'**
+  String get microTabMinerals;
+
+  /// No description provided for @microPremiumLockedTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở khóa 11 Thành phần vi lượng'**
+  String get microPremiumLockedTitle;
+
+  /// No description provided for @microPremiumLockedBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Theo dõi Vitamin A, C, D, E, B12 cùng Canxi, Sắt, Magie, Kali, Kẽm, Phốt pho tổng hợp từ cả AI Scan lẫn CSDL dinh dưỡng.'**
+  String get microPremiumLockedBody;
+
+  /// No description provided for @microUnlockCta.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở khóa Premium'**
+  String get microUnlockCta;
+
+  /// No description provided for @microSourceBadge.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nguồn: {sources} ({covered}/{total} món)'**
+  String microSourceBadge(String sources, int covered, int total);
+
+  /// No description provided for @microDisclaimer.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giá trị vi lượng mang tính tham khảo, không thay thế tư vấn y tế.'**
+  String get microDisclaimer;
+
+  /// No description provided for @microEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có dữ liệu vi lượng cho ngày này.'**
+  String get microEmpty;
+
+  /// No description provided for @paywallTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mupy Premium'**
+  String get paywallTitle;
+
+  /// No description provided for @paywallSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở khóa toàn bộ trí tuệ dinh dưỡng, 11 vi chất và Khu vườn độc quyền.'**
+  String get paywallSubtitle;
+
+  /// No description provided for @paywallBadgeRecommended.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tiết kiệm nhất'**
+  String get paywallBadgeRecommended;
+
+  /// No description provided for @paywallPlanAnnual.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gói Năm'**
+  String get paywallPlanAnnual;
+
+  /// No description provided for @paywallPlanMonthly.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gói Tháng'**
+  String get paywallPlanMonthly;
+
+  /// No description provided for @paywallPlanLifetime.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trọn đời'**
+  String get paywallPlanLifetime;
+
+  /// No description provided for @paywallPeriodAnnual.
+  ///
+  /// In vi, this message translates to:
+  /// **'/ năm · linh hoạt nhất'**
+  String get paywallPeriodAnnual;
+
+  /// No description provided for @paywallPeriodMonthly.
+  ///
+  /// In vi, this message translates to:
+  /// **'/ tháng'**
+  String get paywallPeriodMonthly;
+
+  /// No description provided for @paywallPeriodLifetime.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thanh toán một lần'**
+  String get paywallPeriodLifetime;
+
+  /// No description provided for @paywallBenefitScansTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'300 lượt AI Food Scan / tháng'**
+  String get paywallBenefitScansTitle;
+
+  /// No description provided for @paywallBenefitScansSub.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bản Free giới hạn 5 lượt quét mỗi ngày.'**
+  String get paywallBenefitScansSub;
+
+  /// No description provided for @paywallBenefitRecipesTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'30 lượt AI Công thức / tháng'**
+  String get paywallBenefitRecipesTitle;
+
+  /// No description provided for @paywallBenefitRecipesSub.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sáng tạo và tối ưu thực đơn cá nhân hóa.'**
+  String get paywallBenefitRecipesSub;
+
+  /// No description provided for @paywallBenefitMicroTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'11 Thành phần vi lượng đầy đủ'**
+  String get paywallBenefitMicroTitle;
+
+  /// No description provided for @paywallBenefitMicroSub.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tổng hợp cả AI Scan và CSDL USDA / VN.'**
+  String get paywallBenefitMicroSub;
+
+  /// No description provided for @paywallBenefitGardenTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chủ đề Khu vườn độc quyền'**
+  String get paywallBenefitGardenTitle;
+
+  /// No description provided for @paywallBenefitGardenSub.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bonsai Thiền Nhật & Lan Rừng Nhiệt Đới.'**
+  String get paywallBenefitGardenSub;
+
+  /// No description provided for @paywallBenefitCoachTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'AI Coach & Biểu đồ 90 ngày'**
+  String get paywallBenefitCoachTitle;
+
+  /// No description provided for @paywallBenefitCoachSub.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phân tích xu hướng dài hạn không quảng cáo.'**
+  String get paywallBenefitCoachSub;
+
+  /// No description provided for @paywallCtaSubscribe.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đăng ký Mupy Premium'**
+  String get paywallCtaSubscribe;
+
+  /// No description provided for @paywallCtaManage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quản lý gói hiện tại'**
+  String get paywallCtaManage;
+
+  /// No description provided for @paywallCtaRestore.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khôi phục giao dịch'**
+  String get paywallCtaRestore;
+
+  /// No description provided for @paywallActiveBanner.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn đang là thành viên Mupy Premium ({plan}).'**
+  String paywallActiveBanner(String plan);
+
+  /// No description provided for @paywallUnknownGuardBanner.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang tạm khóa nút mua để tránh mua trùng vì chưa xác minh được trạng thái gói.'**
+  String get paywallUnknownGuardBanner;
+
+  /// No description provided for @paywallPurchaseSuccess.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chào mừng bạn đến với Mupy Premium!'**
+  String get paywallPurchaseSuccess;
+
+  /// No description provided for @paywallRestoreSuccess.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã khôi phục quyền lợi Premium của bạn.'**
+  String get paywallRestoreSuccess;
+
+  /// No description provided for @paywallRestoreNone.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tìm thấy gói Premium còn hiệu lực.'**
+  String get paywallRestoreNone;
+
+  /// No description provided for @paywallPurchaseFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa thể hoàn tất giao dịch. Vui lòng thử lại sau.'**
+  String get paywallPurchaseFailed;
+
+  /// No description provided for @paywallLegalNote.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thanh toán do cửa hàng ứng dụng xử lý. Bạn có thể hủy gia hạn bất cứ lúc nào trong phần Cài đặt tài khoản.'**
+  String get paywallLegalNote;
+
+  /// No description provided for @profilePlanTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gói dịch vụ & Hạn mức AI'**
+  String get profilePlanTitle;
+
+  /// No description provided for @profilePlanFree.
+  ///
+  /// In vi, this message translates to:
+  /// **'Miễn phí'**
+  String get profilePlanFree;
+
+  /// No description provided for @profilePlanPremium.
+  ///
+  /// In vi, this message translates to:
+  /// **'Premium'**
+  String get profilePlanPremium;
+
+  /// No description provided for @profileQuotaScan.
+  ///
+  /// In vi, this message translates to:
+  /// **'AI Food Scan'**
+  String get profileQuotaScan;
+
+  /// No description provided for @profileQuotaRecipe.
+  ///
+  /// In vi, this message translates to:
+  /// **'AI Công thức'**
+  String get profileQuotaRecipe;
+
+  /// No description provided for @profileQuotaRemaining.
+  ///
+  /// In vi, this message translates to:
+  /// **'Còn {remaining}/{limit}'**
+  String profileQuotaRemaining(int remaining, int limit);
+
+  /// No description provided for @profileComparePlansCta.
+  ///
+  /// In vi, this message translates to:
+  /// **'So sánh & nâng cấp gói'**
+  String get profileComparePlansCta;
+
+  /// No description provided for @profileManagePlanCta.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem quyền lợi Premium'**
+  String get profileManagePlanCta;
+
+  /// No description provided for @profileGoalsTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mục tiêu dinh dưỡng hiện tại'**
+  String get profileGoalsTitle;
+
+  /// No description provided for @profilePreferencesTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tùy chọn ứng dụng'**
+  String get profilePreferencesTitle;
 
   /// No description provided for @errorNetwork.
   ///

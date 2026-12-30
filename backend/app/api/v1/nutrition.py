@@ -19,7 +19,6 @@ from app.models.garden import CoachMessage
 from app.models.recipe import Recipe
 from app.models.subscription import Subscription
 from app.models.user import User, UserProfile
-from app.models.water_log import WaterLog
 from app.schemas.nutrition import (
     CoachHistoryResponse,
     CoachInsight,
@@ -147,11 +146,6 @@ async def get_nutrition_trends(
     )
     profile = profile_result.scalar_one_or_none()
     calorie_goal = profile.daily_calorie_goal if profile else None
-    water_goal_ml = (
-        int(profile.daily_water_goal_ml)
-        if profile and getattr(profile, "daily_water_goal_ml", None)
-        else 2000
-    )
 
     food_day = func.date(func.timezone(tz_name, FoodLog.logged_at)).label("day")
     food_rows = await db.execute(
@@ -171,24 +165,11 @@ async def get_nutrition_trends(
     )
     food_by_day = {row[0]: row[1:] for row in food_rows.all()}
 
-    water_day = func.date(func.timezone(tz_name, WaterLog.logged_at)).label("day")
-    water_rows = await db.execute(
-        select(water_day, func.coalesce(func.sum(WaterLog.amount_ml), 0))
-        .where(
-            WaterLog.user_id == current_user.id,
-            WaterLog.logged_at >= start_utc,
-            WaterLog.logged_at < end_utc,
-        )
-        .group_by(water_day)
-    )
-    water_by_day = {row[0]: int(row[1]) for row in water_rows.all()}
-
     days: list[TrendDayPoint] = []
     for offset in range(days_span):
         day = from_date + timedelta(days=offset)
         cals, prot, carbs, fat = food_by_day.get(day, (0.0, 0.0, 0.0, 0.0))
         cals_rounded = round(float(cals), 1)
-        water_ml = water_by_day.get(day, 0)
         goal_hit = bool(
             calorie_goal and calorie_goal > 0 and calorie_goal * 0.9 <= cals_rounded <= calorie_goal * 1.1
         )
@@ -200,8 +181,6 @@ async def get_nutrition_trends(
                 protein_g=round(float(prot), 1),
                 carbs_g=round(float(carbs), 1),
                 fat_g=round(float(fat), 1),
-                water_ml=water_ml,
-                water_goal_ml=water_goal_ml,
                 goal_hit=goal_hit,
             )
         )

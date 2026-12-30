@@ -11,7 +11,10 @@ import '../../features/authentication/presentation/screens/transfer_device_scree
 import '../../features/authentication/presentation/screens/verify_email_screen.dart';
 import '../../features/dashboard/presentation/screens/home_screen.dart';
 import '../../features/onboarding/presentation/screens/onboarding_screen.dart';
+import '../../features/profile/presentation/screens/profile_screen.dart';
 import '../../features/shell/feature_shell_screens.dart';
+import '../../features/subscription/presentation/screens/paywall_screen.dart';
+import '../../features/virtual_garden/presentation/screens/garden_screen.dart';
 import '../../shared/widgets/greenhouse_bottom_bar.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../providers/app_providers.dart';
@@ -80,6 +83,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: RoutePaths.onboarding,
         builder: (context, state) => const OnboardingScreen(),
       ),
+      GoRoute(
+        path: RoutePaths.paywall,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const PaywallScreen(),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return _MainTabScaffold(navigationShell: navigationShell);
@@ -113,7 +121,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: <RouteBase>[
               GoRoute(
                 path: RoutePaths.garden,
-                builder: (context, state) => const GardenShellScreen(),
+                builder: (context, state) => const GardenScreen(),
               ),
             ],
           ),
@@ -121,7 +129,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: <RouteBase>[
               GoRoute(
                 path: RoutePaths.profile,
-                builder: (context, state) => const ProfileShellScreen(),
+                builder: (context, state) => const ProfileScreen(),
               ),
             ],
           ),

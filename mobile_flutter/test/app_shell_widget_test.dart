@@ -11,9 +11,31 @@ import 'package:mupy/core/theme/greenhouse_colors.dart';
 import 'package:mupy/features/authentication/domain/auth_models.dart';
 import 'package:mupy/features/dashboard/data/dashboard_repository.dart';
 import 'package:mupy/features/dashboard/domain/dashboard_models.dart';
+import 'package:mupy/features/virtual_garden/data/garden_repository.dart';
+import 'package:mupy/features/virtual_garden/domain/garden_models.dart';
 import 'package:mupy/shared/widgets/greenhouse_bottom_bar.dart';
 import 'package:mupy/shared/widgets/safe_screen.dart';
 import 'package:mupy/shared/widgets/skeleton.dart';
+
+class _ShellGardenRepo implements GardenRepository {
+  @override
+  Future<GardenStateModel> fetchGardenState({CancelToken? cancelToken}) async =>
+      GardenStateModel.initial();
+
+  @override
+  Future<ClaimMilestoneResult> claimMilestone(String achievementCode) async =>
+      ClaimMilestoneResult(
+        achievementCode: achievementCode,
+        xpAwarded: 50,
+        xpPoints: 50,
+        growthStage: 2,
+        alreadyClaimed: false,
+      );
+
+  @override
+  Future<GardenStateModel> updateTheme(GardenBiome biome) async =>
+      GardenStateModel.initial().copyWith(activeTheme: biome);
+}
 
 class _ShellDashboardRepo implements DashboardRepository {
   @override
@@ -26,31 +48,6 @@ class _ShellDashboardRepo implements DashboardRepository {
     summary: DailySummaryModel.empty(dateIso, calorieGoal: 2000),
     isFromCache: false,
   );
-
-  @override
-  Future<DailyWaterSummaryModel> loadDailyWater({
-    required String userId,
-    required String dateIso,
-    int fallbackGoalMl = 2000,
-    CancelToken? cancelToken,
-  }) async => DailyWaterSummaryModel.empty(dateIso, goalMl: fallbackGoalMl);
-
-  @override
-  Future<WaterLogWriteResult> logWater({
-    required String userId,
-    required int amountMl,
-    required DateTime loggedAt,
-    String? clientRequestId,
-  }) async => WaterLogWriteResult(
-    clientRequestId: clientRequestId ?? 'w',
-    synced: true,
-  );
-
-  @override
-  Future<int> getPendingWaterCount(String userId) async => 0;
-
-  @override
-  Future<int> flushPendingWaterLogs(String userId) async => 0;
 }
 
 const AuthState _kAuthenticatedTestState = AuthState(
@@ -101,6 +98,7 @@ void main() {
               dashboardRepositoryProvider.overrideWithValue(
                 _ShellDashboardRepo(),
               ),
+              gardenRepositoryProvider.overrideWithValue(_ShellGardenRepo()),
               authControllerProvider.overrideWith(
                 () => _FakeAuthController(_kAuthenticatedTestState),
               ),
@@ -108,29 +106,35 @@ void main() {
             child: const MupyApp(),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
 
         expect(find.text('Chào mừng đến Mupy'), findsOneWidget);
         expect(find.byType(GreenhouseBottomBar), findsOneWidget);
 
         await tester.tap(find.byKey(const ValueKey<String>('nav_tab_1')));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
         expect(find.text('Nhật ký bữa ăn'), findsWidgets);
 
         await tester.tap(find.byKey(const ValueKey<String>('nav_tab_2')));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
         expect(find.text('AI Food Scanner'), findsWidgets);
 
         await tester.tap(find.byKey(const ValueKey<String>('nav_tab_3')));
-        await tester.pumpAndSettle();
-        expect(find.text('Khu vườn ảo'), findsWidgets);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('Nhà kính Mupy'), findsWidgets);
 
         await tester.tap(find.byKey(const ValueKey<String>('nav_tab_4')));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
         expect(find.text('Hồ sơ & Mục tiêu'), findsWidgets);
 
         await tester.tap(find.byKey(const ValueKey<String>('nav_tab_0')));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
         expect(find.text('Chào mừng đến Mupy'), findsOneWidget);
       },
     );
@@ -165,6 +169,7 @@ void main() {
             dashboardRepositoryProvider.overrideWithValue(
               _ShellDashboardRepo(),
             ),
+            gardenRepositoryProvider.overrideWithValue(_ShellGardenRepo()),
             authControllerProvider.overrideWith(
               () => _FakeAuthController(_kAuthenticatedTestState),
             ),
@@ -172,18 +177,21 @@ void main() {
           child: const MupyApp(),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       await tester.tap(
         find.byKey(const ValueKey<String>('toggle_locale_button')),
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
       expect(find.text('Welcome to Mupy'), findsOneWidget);
 
       await tester.tap(
         find.byKey(const ValueKey<String>('toggle_theme_button')),
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
 
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).last);
       expect(scaffold.backgroundColor, GreenhouseColors.dark.background);
@@ -206,6 +214,7 @@ void main() {
                 dashboardRepositoryProvider.overrideWithValue(
                   _ShellDashboardRepo(),
                 ),
+                gardenRepositoryProvider.overrideWithValue(_ShellGardenRepo()),
                 authControllerProvider.overrideWith(
                   () => _FakeAuthController(_kAuthenticatedTestState),
                 ),
@@ -214,7 +223,8 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
 
         final barSize = tester.getSize(find.byType(GreenhouseBottomBar));
         expect(
@@ -252,6 +262,7 @@ void main() {
             dashboardRepositoryProvider.overrideWithValue(
               _ShellDashboardRepo(),
             ),
+            gardenRepositoryProvider.overrideWithValue(_ShellGardenRepo()),
             authControllerProvider.overrideWith(() => fakeController),
           ],
         );
@@ -263,13 +274,15 @@ void main() {
             child: const MupyApp(),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
 
         final initialRouter = container.read(appRouterProvider);
         expect(find.text('Chào mừng đến Mupy'), findsOneWidget);
 
         fakeController.setTestState(const AuthState(initialized: true));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
 
         expect(
           identical(container.read(appRouterProvider), initialRouter),
@@ -278,7 +291,8 @@ void main() {
         expect(find.text('Đăng nhập Mupy'), findsWidgets);
 
         fakeController.setTestState(_kAuthenticatedTestState);
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
 
         expect(
           identical(container.read(appRouterProvider), initialRouter),

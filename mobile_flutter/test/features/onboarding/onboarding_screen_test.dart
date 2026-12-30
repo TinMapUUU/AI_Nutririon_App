@@ -17,24 +17,36 @@ class _FakeOnboardingRepo extends OnboardingRepository {
   OnboardingPayload? lastPayload;
 
   @override
-  Future<BackendUser> submitOnboarding(OnboardingPayload payload) async {
+  Future<OnboardingSubmissionResult> submitOnboarding(
+    OnboardingPayload payload,
+  ) async {
     lastPayload = payload;
-    return BackendUser(
-      id: 'u1',
-      email: 'u1@mupy.app',
-      name: payload.name,
-      age: payload.age,
-      onboardingCompleted: true,
-      profile: BackendUserProfile(
-        heightCm: payload.heightCm,
-        weightKg: payload.weightKg,
-        goal: payload.goal.wireValue,
-        activityLevel: payload.activityLevel.wireValue,
+    return OnboardingSubmissionResult(
+      user: BackendUser(
+        id: 'u1',
+        email: 'u1@mupy.app',
+        name: payload.name,
+        age: payload.age,
+        onboardingCompleted: true,
+        profile: BackendUserProfile(
+          heightCm: payload.heightCm,
+          weightKg: payload.weightKg,
+          goal: payload.goal.wireValue,
+          activityLevel: payload.activityLevel.wireValue,
+          dailyCalorieGoal: 2150,
+          dailyProteinGoalG: 140,
+          dailyCarbsGoalG: 230,
+          dailyFatGoalG: 68,
+        ),
+      ),
+      weightGoal: const WeightGoalSnapshot(
+        bmr: 1580,
+        tdee: 2150,
         dailyCalorieGoal: 2150,
-        dailyProteinGoalG: 140,
-        dailyCarbsGoalG: 230,
-        dailyFatGoalG: 68,
-        dailyWaterGoalMl: 2300,
+        proteinG: 140,
+        carbG: 230,
+        fatG: 68,
+        weeklyRateKg: 0,
       ),
     );
   }
@@ -57,8 +69,15 @@ class _TestAuthController extends AuthController {
 
 void main() {
   testWidgets(
-    'completes 3 steps, blocks underage lose_weight with one-tap switch to maintain, and holds summary until Enter App',
+    'completes 4-step TDEE flow: Body+BMR -> Goal+underage guard -> ActivityHabitPicker live TDEE -> BMR/TDEE ResultPanel',
     (tester) async {
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
       final repo = _FakeOnboardingRepo();
       final container = ProviderContainer(
         overrides: [
@@ -83,7 +102,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Step 1: Name + underage (16)
+      // Step 1: Name, underage (16), height, weight -> live BMR pill appears!
       await tester.enterText(
         find.byKey(const ValueKey<String>('onboarding_name_field')),
         'Minh Tran',
@@ -92,12 +111,6 @@ void main() {
         find.byKey(const ValueKey<String>('onboarding_age_field')),
         '16',
       );
-      await tester.tap(
-        find.byKey(const ValueKey<String>('onboarding_next_button')),
-      );
-      await tester.pumpAndSettle();
-
-      // Step 2: Height + Weight
       await tester.enterText(
         find.byKey(const ValueKey<String>('onboarding_height_field')),
         '168',
@@ -106,21 +119,26 @@ void main() {
         find.byKey(const ValueKey<String>('onboarding_weight_field')),
         '60',
       );
-      final nextBtn = find.byKey(
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('onboarding_live_bmr_pill')),
+        findsOneWidget,
+      );
+
+      final next1 = find.byKey(
         const ValueKey<String>('onboarding_next_button'),
       );
-      await tester.ensureVisible(nextBtn);
-      await tester.tap(nextBtn);
+      await tester.ensureVisible(next1);
+      await tester.tap(next1);
       await tester.pumpAndSettle();
 
-      // Step 3: Selecting lose_weight under 18 shows warning & one-tap switch.
+      // Step 2: Selecting lose_weight under 18 shows warning & one-tap switch.
       await tester.tap(find.byKey(const ValueKey<String>('goal_lose_weight')));
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey<String>('onboarding_underage_banner')),
         findsOneWidget,
       );
-
       await tester.tap(
         find.byKey(const ValueKey<String>('onboarding_switch_maintain_button')),
       );
@@ -130,7 +148,39 @@ void main() {
         findsNothing,
       );
 
-      // Submit onboarding -> summary shown, holdingOnboardingSummary == true.
+      final next2 = find.byKey(
+        const ValueKey<String>('onboarding_next_button'),
+      );
+      await tester.ensureVisible(next2);
+      await tester.tap(next2);
+      await tester.pumpAndSettle();
+
+      // Step 3: ActivityHabitPicker shows live MET TDEE card & updates on sport tap.
+      expect(
+        find.byKey(const ValueKey<String>('onboarding_live_tdee_card')),
+        findsOneWidget,
+      );
+      final initialTdeeText = tester
+          .widget<Text>(
+            find.byKey(const ValueKey<String>('onboarding_live_tdee_value')),
+          )
+          .data;
+      await tester.tap(
+        find.byKey(const ValueKey<String>('activity_type_sedentary')),
+      );
+      await tester.pumpAndSettle();
+      final sedentaryTdeeText = tester
+          .widget<Text>(
+            find.byKey(const ValueKey<String>('onboarding_live_tdee_value')),
+          )
+          .data;
+      expect(sedentaryTdeeText, isNot(initialTdeeText));
+
+      // Switch back to running and submit!
+      await tester.tap(
+        find.byKey(const ValueKey<String>('activity_type_running')),
+      );
+      await tester.pumpAndSettle();
       final submitBtn = find.byKey(
         const ValueKey<String>('onboarding_submit_button'),
       );
@@ -139,17 +189,16 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(repo.lastPayload?.goal, UserGoal.maintain);
+      expect(repo.lastPayload?.activityType, contains('running'));
+      expect(repo.lastPayload?.sessionsPerWeek, 3);
       expect(
         container.read(authControllerProvider).holdingOnboardingSummary,
         isTrue,
       );
-      expect(
-        find.byKey(const ValueKey<String>('onboarding_summary_kcal')),
-        findsOneWidget,
-      );
-      expect(find.text('2150'), findsOneWidget);
+      expect(find.text('BMR'), findsOneWidget);
+      expect(find.text('TDEE'), findsOneWidget);
+      expect(find.text('1580 kcal'), findsOneWidget);
 
-      // Tap Enter App -> clears holdingOnboardingSummary flag.
       await tester.tap(
         find.byKey(const ValueKey<String>('onboarding_enter_app_button')),
       );

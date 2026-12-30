@@ -6,14 +6,24 @@ import '../../authentication/domain/auth_models.dart';
 import '../domain/onboarding_models.dart';
 import '../domain/underage_goal.dart';
 
+class OnboardingSubmissionResult {
+  const OnboardingSubmissionResult({required this.user, this.weightGoal});
+
+  final BackendUser user;
+  final WeightGoalSnapshot? weightGoal;
+}
+
 class OnboardingRepository {
   OnboardingRepository(this._dio);
 
   final Dio _dio;
 
-  /// Calls `POST /api/v1/auth/onboarding` and normalizes underage 422 errors
-  /// via dual structured + age/goal fallback detection.
-  Future<BackendUser> submitOnboarding(OnboardingPayload payload) async {
+  /// Calls `POST /api/v1/auth/onboarding` then fetches the newly computed
+  /// active weight goal (`GET /api/v1/profile/weight-goal/active`) so BMR/TDEE
+  /// display accurately in Step 4 ResultPanel.
+  Future<OnboardingSubmissionResult> submitOnboarding(
+    OnboardingPayload payload,
+  ) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
         '/auth/onboarding',
@@ -23,7 +33,21 @@ class OnboardingRepository {
       if (body == null) {
         throw StateError('Empty response body from POST /auth/onboarding');
       }
-      return BackendUser.fromJson(body);
+      final user = BackendUser.fromJson(body);
+
+      WeightGoalSnapshot? goalSnapshot;
+      try {
+        final goalResponse = await _dio.get<Map<String, dynamic>>(
+          '/profile/weight-goal/active',
+        );
+        if (goalResponse.data != null) {
+          goalSnapshot = WeightGoalSnapshot.fromJson(goalResponse.data!);
+        }
+      } catch (_) {
+        // Fallback to client-computed preview snapshot in OnboardingScreen.
+      }
+
+      return OnboardingSubmissionResult(user: user, weightGoal: goalSnapshot);
     } on DioException catch (error) {
       final status = error.response?.statusCode;
       final data = error.response?.data;

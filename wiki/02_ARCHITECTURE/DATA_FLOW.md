@@ -1,5 +1,12 @@
 # Data flow
 
+## Gỡ dữ liệu nước ở lớp API/Client & giữ nguyên Schema DB an toàn · 2026-12-28
+
+> 2026-12-28 · Status: AUTOMATED_TESTED · Scope: Flutter Drift v1, Backend v2 ORM/API · Source: `build_runner` (`198 outputs`), Docker `pytest` (`249 passed, 3 skipped`)
+
+- **Flutter Drift:** Đã xóa bảng `OfflineWaterLogQueue` khỏi `tables.dart` / `app_database.dart` (chỉ còn 5 bảng cục bộ: `CachedDailySummaries`, `OfflineFoodLogQueue`, `CachedFoodSearch`, `RecipeLibraryPrefs`, `KvMeta`).
+- **PostgreSQL (chưa drop bảng/cột cũ):** Các bảng/cột từ Alembic `020`/`021` (`water_logs`, `user_profiles.daily_water_goal_ml`, `garden_state.hydration_bonus_days`) tạm được giữ nguyên để an toàn cho DB môi trường thực tế; cột `hydration_bonus_days` nay lưu `balanced_nutrition_days` (số ngày đạt ≥85% Protein hoặc ≥25 g Chất xơ). Cột macro bảng `recipes` từ `020` được bảo toàn hoàn toàn.
+
 ## Device-transfer proof data · 2026-10-01
 
 > 2026-10-01 · Status: IN_PROGRESS · Scope: verified Supabase session proof and device-session mutation · Source: current backend patch, Android failure runtime and focused tests

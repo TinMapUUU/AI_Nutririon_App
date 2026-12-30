@@ -65,8 +65,8 @@ void main() {
           palette.surfaceCard,
         ),
         (
-          '$name: macroWater on surfaceCard',
-          palette.macroWater,
+          '$name: macroFiber on surfaceCard',
+          palette.macroFiber,
           palette.surfaceCard,
         ),
       ];
@@ -85,7 +85,7 @@ void main() {
         palette.macroProtein,
         palette.macroCarbs,
         palette.macroFat,
-        palette.macroWater,
+        palette.macroFiber,
       };
       expect(uniqueMacros.length, 4);
     }

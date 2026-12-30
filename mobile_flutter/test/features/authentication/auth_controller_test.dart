@@ -358,11 +358,11 @@ void main() {
       await store.write(SecureStorageKeys.appUpdateSnoozedUntil, '999999999');
       await store.write(SecureStorageKeys.recipeLibrary('u1'), '[]');
       final db = AppDatabase(NativeDatabase.memory());
-      await db.enqueueWaterLog(
-        clientRequestId: 'w-1',
+      await db.enqueueFoodLogMutation(
+        clientRequestId: 'f-1',
         userId: 'u1',
-        amountMl: 250,
-        loggedAt: DateTime.now().toUtc(),
+        payloadJson: '{}',
+        opType: 'create',
       );
 
       final gateway = _FakeAuthGateway(initialSession: _session());
@@ -396,7 +396,7 @@ void main() {
         '999999999',
       );
       expect(await store.read(SecureStorageKeys.recipeLibrary('u1')), isNull);
-      expect(await db.getPendingWaterLogs('u1'), isEmpty);
+      expect(await db.getPendingFoodLogMutations('u1'), isEmpty);
     });
   });
 }

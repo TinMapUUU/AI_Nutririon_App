@@ -16,6 +16,7 @@ class GreenhouseButton extends StatelessWidget {
     this.icon,
     this.variant = GreenhouseButtonVariant.primary,
     this.expanded = true,
+    this.isLoading = false,
   });
 
   final String label;
@@ -23,6 +24,7 @@ class GreenhouseButton extends StatelessWidget {
   final IconData? icon;
   final GreenhouseButtonVariant variant;
   final bool expanded;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
@@ -52,7 +54,17 @@ class GreenhouseButton extends StatelessWidget {
       mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: <Widget>[
-        if (icon != null) ...<Widget>[
+        if (isLoading) ...<Widget>[
+          SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              valueColor: AlwaysStoppedAnimation<Color>(fg),
+            ),
+          ),
+          SizedBox(width: spacing.sm),
+        ] else if (icon != null) ...<Widget>[
           Icon(icon, size: 18, color: fg),
           SizedBox(width: spacing.sm),
         ],
@@ -70,7 +82,7 @@ class GreenhouseButton extends StatelessWidget {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
       child: FilledButton(
-        onPressed: onPressed,
+        onPressed: isLoading ? null : onPressed,
         style: FilledButton.styleFrom(
           backgroundColor: bg,
           foregroundColor: fg,

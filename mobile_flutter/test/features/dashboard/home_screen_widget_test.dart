@@ -1,9 +1,11 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mupy/core/l10n/generated/app_localizations.dart';
 import 'package:mupy/core/providers/app_providers.dart';
+import 'package:mupy/core/router/route_paths.dart';
 import 'package:mupy/core/storage/secure_storage_keys.dart';
 import 'package:mupy/core/theme/app_theme.dart';
 import 'package:mupy/features/authentication/domain/auth_models.dart';
@@ -11,15 +13,16 @@ import 'package:mupy/features/dashboard/data/dashboard_repository.dart';
 import 'package:mupy/features/dashboard/domain/dashboard_models.dart';
 import 'package:mupy/features/dashboard/presentation/screens/home_screen.dart';
 import 'package:mupy/features/dashboard/presentation/widgets/calorie_progress_ring.dart';
+import 'package:mupy/features/dashboard/presentation/widgets/greenhouse_terrarium_hero.dart';
 import 'package:mupy/features/dashboard/presentation/widgets/macro_progress_card.dart';
-import 'package:mupy/features/dashboard/presentation/widgets/water_tracker_card.dart';
+import 'package:mupy/features/dashboard/presentation/widgets/micronutrient_card.dart';
+import 'package:mupy/features/subscription/data/revenuecat_adapter.dart';
+import 'package:mupy/features/subscription/domain/subscription_models.dart';
+import 'package:mupy/features/virtual_garden/data/garden_repository.dart';
+import 'package:mupy/features/virtual_garden/domain/garden_models.dart';
+import 'package:mupy/features/virtual_garden/presentation/screens/garden_screen.dart';
 
 class _FakeDashboardRepo implements DashboardRepository {
-  _FakeDashboardRepo({this.syncWater = true});
-
-  final bool syncWater;
-  int _pending = 0;
-
   @override
   Future<DashboardSummaryResult> loadDailySummary({
     required String userId,
@@ -33,10 +36,28 @@ class _FakeDashboardRepo implements DashboardRepository {
       totalProteinG: 80,
       totalCarbsG: 140,
       totalFatG: 35,
+      totalFiberG: 18.5,
       calorieGoal: 2000,
       proteinGoalG: 130,
       carbsGoalG: 220,
       fatGoalG: 65,
+      totalVitamins: const <String, double>{
+        'vitamin_a_mcg': 500,
+        'vitamin_c_mg': 60,
+        'vitamin_d_mcg': 7.5,
+        'vitamin_e_mg': 9.2,
+        'vitamin_b12_mcg': 2.1,
+      },
+      totalMinerals: const <String, double>{
+        'calcium_mg': 520,
+        'iron_mg': 11,
+        'magnesium_mg': 230,
+        'potassium_mg': 1950,
+        'zinc_mg': 7.4,
+        'phosphorus_mg': 610,
+      },
+      micronutrientCoveredLogs: 1,
+      micronutrientSources: const <String>['usda', 'ai_estimated'],
       logs: const <FoodLogEntryModel>[
         FoodLogEntryModel(
           id: 'l1',
@@ -45,6 +66,7 @@ class _FakeDashboardRepo implements DashboardRepository {
           proteinTotalG: 45,
           carbsTotalG: 80,
           fatTotalG: 20,
+          fiberTotalG: 9.0,
           quantityG: 350,
           loggedAt: '2026-12-27T05:00:00Z',
           displayName: 'Pho Bo',
@@ -53,35 +75,46 @@ class _FakeDashboardRepo implements DashboardRepository {
     ),
     isFromCache: false,
   );
+}
+
+class _FakeGardenRepo implements GardenRepository {
+  GardenStateModel _state = GardenStateModel(
+    currentStreak: 7,
+    longestStreak: 7,
+    growthStage: 3,
+    xpPoints: 200,
+    balancedNutritionDays: 3,
+    activeTheme: GardenBiome.classic,
+    achievements: <GardenAchievementModel>[
+      GardenAchievementModel(
+        achievementCode: 'nutrition_balance_3',
+        xpReward: 150,
+        unlockedAt: DateTime.utc(2026, 12, 28),
+      ),
+    ],
+  );
 
   @override
-  Future<DailyWaterSummaryModel> loadDailyWater({
-    required String userId,
-    required String dateIso,
-    int fallbackGoalMl = 2000,
-    CancelToken? cancelToken,
-  }) async =>
-      DailyWaterSummaryModel(dateIso: dateIso, totalMl: 1000, goalMl: 2000);
+  Future<GardenStateModel> fetchGardenState({CancelToken? cancelToken}) async =>
+      _state;
 
   @override
-  Future<WaterLogWriteResult> logWater({
-    required String userId,
-    required int amountMl,
-    required DateTime loggedAt,
-    String? clientRequestId,
-  }) async {
-    if (!syncWater) _pending += 1;
-    return WaterLogWriteResult(
-      clientRequestId: clientRequestId ?? 'w-1',
-      synced: syncWater,
+  Future<ClaimMilestoneResult> claimMilestone(String achievementCode) async {
+    _state = _state.copyWith(xpPoints: 350, growthStage: 4);
+    return const ClaimMilestoneResult(
+      achievementCode: 'nutrition_balance_3',
+      xpAwarded: 150,
+      xpPoints: 350,
+      growthStage: 4,
+      alreadyClaimed: false,
     );
   }
 
   @override
-  Future<int> getPendingWaterCount(String userId) async => _pending;
-
-  @override
-  Future<int> flushPendingWaterLogs(String userId) async => 0;
+  Future<GardenStateModel> updateTheme(GardenBiome biome) async {
+    _state = _state.copyWith(activeTheme: biome);
+    return _state;
+  }
 }
 
 class _TestAuthController extends AuthController {
@@ -104,7 +137,6 @@ class _TestAuthController extends AuthController {
         goal: 'maintain',
         activityLevel: 'moderate',
         dailyCalorieGoal: 2000,
-        dailyWaterGoalMl: 2000,
       ),
     ),
   );
@@ -113,29 +145,69 @@ class _TestAuthController extends AuthController {
   Future<void> initialize() async {}
 }
 
-Widget _wrapHome({
-  required DashboardRepository repo,
-  ThemeData? theme,
-  Locale locale = const Locale('vi'),
-  bool disableAnimations = false,
+class _TestSubController extends SubscriptionController {
+  _TestSubController(this._premium);
+  final bool _premium;
+
+  @override
+  SubscriptionState build() => SubscriptionState(
+    isInitialized: true,
+    isPremium: _premium,
+    activePlanId: _premium ? SubscriptionPlanId.premiumAnnual : null,
+    guardState: _premium
+        ? PurchaseGuardState.active
+        : PurchaseGuardState.eligible,
+    packages: kFallbackPreviewOffers,
+    usage: _premium
+        ? UsageSummarySnapshot.defaultPremium
+        : UsageSummarySnapshot.defaultFree,
+  );
+
+  @override
+  Future<void> refresh() async {}
+}
+
+Widget _wrapWithRouter({
+  required Widget child,
+  required bool isPremium,
+  bool disableAnimations = true,
 }) {
+  final router = GoRouter(
+    initialLocation: '/root',
+    routes: <RouteBase>[
+      GoRoute(path: '/root', builder: (_, _) => child),
+      GoRoute(
+        path: RoutePaths.paywall,
+        builder: (_, _) => const Scaffold(body: Text('PAYWALL_ROUTE')),
+      ),
+      GoRoute(
+        path: RoutePaths.garden,
+        builder: (_, _) => const Scaffold(body: Text('GARDEN_ROUTE')),
+      ),
+    ],
+  );
   return ProviderScope(
     overrides: [
       secureStoreProvider.overrideWithValue(InMemorySecureStore()),
       authControllerProvider.overrideWith(_TestAuthController.new),
-      dashboardRepositoryProvider.overrideWithValue(repo),
+      dashboardRepositoryProvider.overrideWithValue(_FakeDashboardRepo()),
+      gardenRepositoryProvider.overrideWithValue(_FakeGardenRepo()),
+      subscriptionControllerProvider.overrideWith(
+        () => _TestSubController(isPremium),
+      ),
     ],
-    child: MaterialApp(
-      theme: theme ?? GreenhouseTheme.light(),
-      locale: locale,
+    child: MaterialApp.router(
+      routerConfig: router,
+      theme: GreenhouseTheme.light(),
+      locale: const Locale('vi'),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
-      home: MediaQuery(
-        data: MediaQueryData(
+      builder: (context, widget) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
           size: const Size(390, 844),
           disableAnimations: disableAnimations,
         ),
-        child: const HomeScreen(),
+        child: widget!,
       ),
     ),
   );
@@ -143,7 +215,7 @@ Widget _wrapHome({
 
 void main() {
   testWidgets(
-    'renders ring, macros, water card, and updates total on +250 ml offline tap',
+    'Free HomeScreen hides water, shows Fiber + locked micronutrients, and routes to /paywall',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
@@ -153,50 +225,122 @@ void main() {
       });
 
       await tester.pumpWidget(
-        _wrapHome(repo: _FakeDashboardRepo(syncWater: false)),
+        _wrapWithRouter(child: const HomeScreen(), isPremium: false),
       );
       await tester.pumpAndSettle();
 
+      expect(find.byType(GreenhouseTerrariumHero), findsOneWidget);
       expect(find.byType(CalorieProgressRing), findsOneWidget);
       expect(find.byType(MacroProgressCard), findsOneWidget);
-      expect(find.text('800'), findsOneWidget); // remaining 2000 - 1200
+      expect(find.text('1000 / 2000 ml'), findsNothing);
+      expect(
+        find.byKey(const ValueKey<String>('home_upgrade_pill')),
+        findsOneWidget,
+      );
 
-      final add250 = find.byKey(const ValueKey<String>('water_add_250'));
+      final microCard = find.byType(MicronutrientCard);
       await tester.scrollUntilVisible(
-        add250,
+        microCard,
         200,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
-      expect(find.byType(WaterTrackerCard), findsOneWidget);
-      expect(find.text('1000 / 2000 ml'), findsOneWidget);
-
-      await tester.tap(add250);
-      await tester.pumpAndSettle();
-
-      expect(find.text('1250 / 2000 ml'), findsOneWidget);
+      expect(find.text('18.5 / 30 g'), findsOneWidget);
       expect(
-        find.byKey(const ValueKey<String>('water_pending_badge')),
+        find.byKey(const ValueKey<String>('micro_locked_teaser')),
         findsOneWidget,
       );
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('micro_unlock_button')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('PAYWALL_ROUTE'), findsOneWidget);
     },
   );
 
-  testWidgets('renders cleanly in Dark English mode with Reduced Motion', (
+  testWidgets('Premium HomeScreen unlocks all 11 micronutrients tabs', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
     await tester.pumpWidget(
-      _wrapHome(
-        repo: _FakeDashboardRepo(),
-        theme: GreenhouseTheme.dark(),
-        locale: const Locale('en'),
-        disableAnimations: true,
-      ),
+      _wrapWithRouter(child: const HomeScreen(), isPremium: true),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Welcome to Mupy'), findsOneWidget);
-    expect(find.text('Macronutrients'), findsOneWidget);
-    expect(find.text('Water intake'), findsOneWidget);
+    final vitTab = find.byKey(const ValueKey<String>('micro_tab_vitamins'));
+    await tester.scrollUntilVisible(
+      vitTab,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Vitamin C'), findsOneWidget);
+    expect(find.text('Vitamin B12'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey<String>('micro_tab_minerals')));
+    await tester.pumpAndSettle();
+    expect(find.text('Canxi'), findsOneWidget);
+    expect(find.text('Phốt pho'), findsOneWidget);
   });
+
+  testWidgets(
+    'GardenScreen claims milestone XP to evolve Lv.3 -> Lv.4 and locks Premium biomes for Free',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        _wrapWithRouter(child: const GardenScreen(), isPremium: false),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nhà kính Mupy'), findsOneWidget);
+      expect(find.text('Cấp 3/5 · 200 XP'), findsOneWidget);
+
+      final claimBtn = find.byKey(
+        const ValueKey<String>('garden_claim_nutrition_balance_3'),
+      );
+      await tester.scrollUntilVisible(
+        claimBtn,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(claimBtn);
+      await tester.pumpAndSettle();
+
+      final evolvedBadge = find.text('Cấp 4/5 · 350 XP');
+      await tester.scrollUntilVisible(
+        evolvedBadge,
+        -200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(evolvedBadge, findsOneWidget);
+
+      final bonsai = find.byKey(
+        const ValueKey<String>('garden_biome_zen_bonsai'),
+      );
+      await tester.scrollUntilVisible(
+        bonsai,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(bonsai);
+      await tester.pumpAndSettle();
+      expect(find.text('PAYWALL_ROUTE'), findsOneWidget);
+    },
+  );
 }

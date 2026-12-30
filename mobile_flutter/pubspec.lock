@@ -869,6 +869,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.7.0"
+  purchases_flutter:
+    dependency: "direct main"
+    description:
+      name: purchases_flutter
+      sha256: "62019f9d777428fa38206f237bb5cb06e39199d30541a2a950a3b9e85fe06245"
+      url: "https://pub.dev"
+    source: hosted
+    version: "12.6.2"
   realtime_client:
     dependency: transitive
     description:

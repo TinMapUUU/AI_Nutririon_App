@@ -12,7 +12,7 @@ from app.models.food import Food
 from app.models.food_log import FoodLog
 from app.models.ai_scan import AIScan
 from app.models.recipe import Recipe
-from app.services.nutrition_service import build_food_nutrient_snapshot
+from app.services.nutrition_service import build_food_nutrient_snapshot, get_log_nutrients
 from app.schemas.food_log import (
     DailySummary,
     DatesWithLogsResponse,
@@ -62,6 +62,88 @@ def _sum_micronutrient_groups(groups: list[dict[str, float] | None]) -> dict[str
         for key, value in (group or {}).items():
             totals[key] = totals.get(key, 0.0) + value
     return {key: round(value, 4) for key, value in totals.items()} or None
+
+
+_VERIFIED_VITAMIN_MAP: dict[str, tuple[str, str]] = {
+    "vitamin_a": ("vitamin_a_mcg", "ug"),
+    "vitamin_a_mcg": ("vitamin_a_mcg", "ug"),
+    "vitamin_c": ("vitamin_c_mg", "mg"),
+    "vitamin_c_mg": ("vitamin_c_mg", "mg"),
+    "vitamin_d": ("vitamin_d_mcg", "ug"),
+    "vitamin_d_mcg": ("vitamin_d_mcg", "ug"),
+    "vitamin_e": ("vitamin_e_mg", "mg"),
+    "vitamin_e_mg": ("vitamin_e_mg", "mg"),
+    "vitamin_b12": ("vitamin_b12_mcg", "ug"),
+    "vitamin_b12_mcg": ("vitamin_b12_mcg", "ug"),
+}
+
+_VERIFIED_MINERAL_MAP: dict[str, tuple[str, str]] = {
+    "calcium": ("calcium_mg", "mg"),
+    "calcium_mg": ("calcium_mg", "mg"),
+    "iron": ("iron_mg", "mg"),
+    "iron_mg": ("iron_mg", "mg"),
+    "magnesium": ("magnesium_mg", "mg"),
+    "magnesium_mg": ("magnesium_mg", "mg"),
+    "potassium": ("potassium_mg", "mg"),
+    "potassium_mg": ("potassium_mg", "mg"),
+    "zinc": ("zinc_mg", "mg"),
+    "zinc_mg": ("zinc_mg", "mg"),
+    "phosphorus": ("phosphorus_mg", "mg"),
+    "phosphorus_mg": ("phosphorus_mg", "mg"),
+}
+
+
+def _convert_nutrient_unit(amount: float, from_unit: str, target_unit: str) -> float | None:
+    unit = from_unit.lower()
+    if unit == target_unit or (unit == "mcg" and target_unit == "ug") or (unit == "ug" and target_unit == "mcg"):
+        return amount
+    if unit == "g" and target_unit == "mg":
+        return amount * 1000.0
+    if unit == "mg" and target_unit in {"ug", "mcg"}:
+        return amount * 1000.0
+    if unit == "mg" and target_unit == "g":
+        return amount / 1000.0
+    if unit in {"ug", "mcg"} and target_unit == "mg":
+        return amount / 1000.0
+    return None
+
+
+def _extract_verified_micronutrients(
+    log: FoodLog,
+) -> tuple[dict[str, float] | None, dict[str, float] | None, set[str]]:
+    raw = get_log_nutrients(log)
+    if not raw:
+        return None, None, set()
+    vitamins: dict[str, float] = {}
+    minerals: dict[str, float] = {}
+    sources: set[str] = set()
+    default_source = "recipe" if log.recipe_id else (log.food.source.value if log.food else "verified")
+    for raw_key, entry in raw.items():
+        if not isinstance(raw_key, str) or not isinstance(entry, dict):
+            continue
+        amount = entry.get("amount")
+        unit = entry.get("unit")
+        if (
+            not isinstance(amount, (int, float))
+            or isinstance(amount, bool)
+            or float(amount) < 0
+            or not isinstance(unit, str)
+        ):
+            continue
+        norm_key = raw_key.lower()
+        if norm_key in _VERIFIED_VITAMIN_MAP:
+            canon_key, target_unit = _VERIFIED_VITAMIN_MAP[norm_key]
+            converted = _convert_nutrient_unit(float(amount), unit, target_unit)
+            if converted is not None:
+                vitamins[canon_key] = round(converted, 4)
+                sources.add(str(entry.get("source") or default_source))
+        elif norm_key in _VERIFIED_MINERAL_MAP:
+            canon_key, target_unit = _VERIFIED_MINERAL_MAP[norm_key]
+            converted = _convert_nutrient_unit(float(amount), unit, target_unit)
+            if converted is not None:
+                minerals[canon_key] = round(converted, 4)
+                sources.add(str(entry.get("source") or default_source))
+    return (vitamins or None), (minerals or None), sources
 
 
 def _resolve_recipe_macro(
@@ -154,12 +236,28 @@ async def get_daily_summary(
     log_rows = result.all()
     logs = [row[0] for row in log_rows]
     log_responses = []
+    covered_logs = 0
+    all_sources: set[str] = set()
     for log, ai_result in log_rows:
+        verified_vit, verified_min, verified_sources = _extract_verified_micronutrients(log)
+        if verified_vit or verified_min:
+            vitamins = verified_vit
+            minerals = verified_min
+            all_sources.update(verified_sources)
+            covered_logs += 1
+        else:
+            ai_vit = _scale_micronutrient_group(ai_result, "vitamins", log.quantity_g)
+            ai_min = _scale_micronutrient_group(ai_result, "minerals", log.quantity_g)
+            vitamins = ai_vit
+            minerals = ai_min
+            if ai_vit or ai_min:
+                all_sources.add("ai_estimated")
+                covered_logs += 1
         log_responses.append(
             FoodLogResponse.model_validate(log).model_copy(
                 update={
-                    "vitamins": _scale_micronutrient_group(ai_result, "vitamins", log.quantity_g),
-                    "minerals": _scale_micronutrient_group(ai_result, "minerals", log.quantity_g),
+                    "vitamins": vitamins,
+                    "minerals": minerals,
                 }
             )
         )
@@ -193,6 +291,8 @@ async def get_daily_summary(
         total_vitamins=_sum_micronutrient_groups([log.vitamins for log in log_responses]),
         total_minerals=_sum_micronutrient_groups([log.minerals for log in log_responses]),
         reference_goals=REFERENCE_MICRONUTRIENT_GOALS,
+        micronutrient_covered_logs=covered_logs,
+        micronutrient_sources=sorted(all_sources),
         logs=log_responses,
     )
 

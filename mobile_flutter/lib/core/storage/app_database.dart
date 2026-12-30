@@ -12,7 +12,6 @@ const Duration kDailySummaryStaleDuration = Duration(seconds: 60);
   tables: <Type>[
     CachedDailySummaries,
     OfflineFoodLogQueue,
-    OfflineWaterLogQueue,
     CachedFoodSearch,
     RecipeLibraryPrefs,
     KvMeta,
@@ -102,44 +101,6 @@ class AppDatabase extends _$AppDatabase {
     )..where((tbl) => tbl.clientRequestId.equals(clientRequestId))).go();
   }
 
-  // --- Offline Water Log Queue ---
-
-  Future<void> enqueueWaterLog({
-    required String clientRequestId,
-    required String userId,
-    required int amountMl,
-    required DateTime loggedAt,
-    DateTime? createdAt,
-  }) {
-    return into(offlineWaterLogQueue).insert(
-      OfflineWaterLogQueueCompanion.insert(
-        clientRequestId: clientRequestId,
-        userId: userId,
-        amountMl: amountMl,
-        loggedAt: loggedAt.toUtc(),
-        createdAt: createdAt ?? DateTime.now().toUtc(),
-      ),
-      mode: InsertMode.insertOrIgnore,
-    );
-  }
-
-  Future<List<OfflineWaterLogQueueData>> getPendingWaterLogs(String userId) {
-    return (select(offlineWaterLogQueue)
-          ..where(
-            (tbl) => tbl.userId.equals(userId) & tbl.status.equals('pending'),
-          )
-          ..orderBy(<OrderingTerm Function(OfflineWaterLogQueue)>[
-            (tbl) => OrderingTerm.asc(tbl.createdAt),
-          ]))
-        .get();
-  }
-
-  Future<int> removeWaterLog(String clientRequestId) {
-    return (delete(
-      offlineWaterLogQueue,
-    )..where((tbl) => tbl.clientRequestId.equals(clientRequestId))).go();
-  }
-
   // --- Food Search Cache ---
 
   Future<void> putFoodSearchCache({
@@ -218,9 +179,6 @@ class AppDatabase extends _$AppDatabase {
       )..where((tbl) => tbl.userId.equals(userId))).go();
       await (delete(
         offlineFoodLogQueue,
-      )..where((tbl) => tbl.userId.equals(userId))).go();
-      await (delete(
-        offlineWaterLogQueue,
       )..where((tbl) => tbl.userId.equals(userId))).go();
       await (delete(
         recipeLibraryPrefs,

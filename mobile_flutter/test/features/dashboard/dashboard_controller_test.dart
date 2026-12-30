@@ -48,7 +48,6 @@ class _TestAuthController extends AuthController {
         goal: 'maintain',
         activityLevel: 'moderate',
         dailyCalorieGoal: 2000,
-        dailyWaterGoalMl: 2000,
       ),
     ),
   );
@@ -59,43 +58,49 @@ class _TestAuthController extends AuthController {
 
 void main() {
   group('ApiDashboardRepository', () {
-    test(
-      'returns Drift 60s fresh cached summary without hitting network',
-      () async {
-        final db = AppDatabase(NativeDatabase.memory());
-        addTearDown(db.close);
-        await db.upsertDailySummary(
-          userId: 'u1',
-          dateIso: '2026-12-27',
-          payloadJson: jsonEncode(
-            const DailySummaryModel(
-              dateIso: '2026-12-27',
-              totalCalories: 750,
-              totalProteinG: 40,
-              totalCarbsG: 90,
-              totalFatG: 20,
-              calorieGoal: 2000,
-            ).toJson(),
-          ),
-        );
+    test('returns Drift 60s fresh cached summary with unified micronutrients without hitting network', () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      await db.upsertDailySummary(
+        userId: 'u1',
+        dateIso: '2026-12-27',
+        payloadJson: jsonEncode(
+          const DailySummaryModel(
+            dateIso: '2026-12-27',
+            totalCalories: 750,
+            totalProteinG: 40,
+            totalCarbsG: 90,
+            totalFatG: 20,
+            totalFiberG: 12.5,
+            calorieGoal: 2000,
+            totalVitamins: <String, double>{'vitamin_c_mg': 45},
+            totalMinerals: <String, double>{'iron_mg': 6.2},
+            micronutrientCoveredLogs: 2,
+            micronutrientSources: <String>['usda', 'ai_estimated'],
+          ).toJson(),
+        ),
+      );
 
-        var networkCalls = 0;
-        final dio = Dio()
-          ..httpClientAdapter = _StubAdapter((_) async {
-            networkCalls += 1;
-            throw Exception('should not hit network');
-          });
-        final repo = ApiDashboardRepository(dio: dio, database: db);
+      var networkCalls = 0;
+      final dio = Dio()
+        ..httpClientAdapter = _StubAdapter((_) async {
+          networkCalls += 1;
+          throw Exception('should not hit network');
+        });
+      final repo = ApiDashboardRepository(dio: dio, database: db);
 
-        final result = await repo.loadDailySummary(
-          userId: 'u1',
-          dateIso: '2026-12-27',
-        );
-        expect(result.isFromCache, isTrue);
-        expect(result.summary.totalCalories, 750);
-        expect(networkCalls, 0);
-      },
-    );
+      final result = await repo.loadDailySummary(
+        userId: 'u1',
+        dateIso: '2026-12-27',
+      );
+      expect(result.isFromCache, isTrue);
+      expect(result.summary.totalCalories, 750);
+      expect(result.summary.totalFiberG, 12.5);
+      expect(result.summary.totalVitamins?['vitamin_c_mg'], 45);
+      expect(result.summary.totalMinerals?['iron_mg'], 6.2);
+      expect(result.summary.micronutrientSources, contains('usda'));
+      expect(networkCalls, 0);
+    });
 
     test('falls back to stale Drift cache on network error', () async {
       final db = AppDatabase(NativeDatabase.memory());
@@ -130,64 +135,6 @@ void main() {
       );
       expect(result.isFromCache, isTrue);
       expect(result.summary.totalCalories, 500);
-    });
-
-    test('queues offline water logs with strict 3-field schema and flushes idempotently', () async {
-      final db = AppDatabase(NativeDatabase.memory());
-      addTearDown(db.close);
-
-      var online = false;
-      final postedPayloads = <Map<String, dynamic>>[];
-
-      final dio = Dio()
-        ..httpClientAdapter = _StubAdapter((options) async {
-          if (!online) {
-            throw DioException(
-              requestOptions: options,
-              type: DioExceptionType.connectionError,
-            );
-          }
-          final raw = options.data;
-          if (raw is Map<String, dynamic>) {
-            postedPayloads.add(raw);
-          }
-          return ResponseBody.fromString(
-            jsonEncode(<String, dynamic>{
-              'id': 'srv-1',
-              'user_id': 'u1',
-              'amount_ml': 250,
-              'logged_at': DateTime.now().toUtc().toIso8601String(),
-              'client_request_id': 'req-123',
-              'created_at': DateTime.now().toUtc().toIso8601String(),
-            }),
-            201,
-            headers: <String, List<String>>{
-              Headers.contentTypeHeader: <String>['application/json'],
-            },
-          );
-        });
-      final repo = ApiDashboardRepository(dio: dio, database: db);
-
-      final offlineWrite = await repo.logWater(
-        userId: 'u1',
-        amountMl: 250,
-        loggedAt: DateTime.utc(2026, 12, 27, 8),
-        clientRequestId: 'req-123',
-      );
-      expect(offlineWrite.synced, isFalse);
-      expect(await repo.getPendingWaterCount('u1'), 1);
-
-      // Reconnect and flush queued item.
-      online = true;
-      final syncedCount = await repo.flushPendingWaterLogs('u1');
-      expect(syncedCount, 1);
-      expect(await repo.getPendingWaterCount('u1'), 0);
-      expect(postedPayloads, hasLength(1));
-      expect(
-        postedPayloads.first.keys.toSet(),
-        equals(<String>{'amount_ml', 'logged_at', 'client_request_id'}),
-      );
-      expect(postedPayloads.first['client_request_id'], 'req-123');
     });
   });
 
@@ -267,29 +214,4 @@ class _RaceRepo implements DashboardRepository {
     if (dateIso == '2026-12-26') return first.future;
     return second.future;
   }
-
-  @override
-  Future<DailyWaterSummaryModel> loadDailyWater({
-    required String userId,
-    required String dateIso,
-    int fallbackGoalMl = 2000,
-    CancelToken? cancelToken,
-  }) async => DailyWaterSummaryModel.empty(dateIso, goalMl: fallbackGoalMl);
-
-  @override
-  Future<WaterLogWriteResult> logWater({
-    required String userId,
-    required int amountMl,
-    required DateTime loggedAt,
-    String? clientRequestId,
-  }) async => WaterLogWriteResult(
-    clientRequestId: clientRequestId ?? 'w',
-    synced: true,
-  );
-
-  @override
-  Future<int> getPendingWaterCount(String userId) async => 0;
-
-  @override
-  Future<int> flushPendingWaterLogs(String userId) async => 0;
 }

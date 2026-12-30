@@ -28,20 +28,6 @@ class OfflineFoodLogQueue extends Table {
   Set<Column<Object>> get primaryKey => <Column<Object>>{clientRequestId};
 }
 
-/// Offline write queue for Water Logs matching backend `client_request_id`
-/// partial unique index.
-class OfflineWaterLogQueue extends Table {
-  TextColumn get clientRequestId => text()();
-  TextColumn get userId => text()();
-  IntColumn get amountMl => integer()();
-  DateTimeColumn get loggedAt => dateTime()();
-  TextColumn get status => text().withDefault(const Constant('pending'))();
-  DateTimeColumn get createdAt => dateTime()();
-
-  @override
-  Set<Column<Object>> get primaryKey => <Column<Object>>{clientRequestId};
-}
-
 /// Local cache for food search queries (`(queryNorm, lang)`).
 class CachedFoodSearch extends Table {
   TextColumn get queryNorm => text()();

@@ -87,8 +87,6 @@ class TrendDayPoint(BaseModel):
     protein_g: float = Field(ge=0)
     carbs_g: float = Field(ge=0)
     fat_g: float = Field(ge=0)
-    water_ml: int = Field(ge=0)
-    water_goal_ml: int = Field(ge=0)
     goal_hit: bool
 
 

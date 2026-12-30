@@ -12,11 +12,12 @@ import '../../../../shared/widgets/greenhouse_button.dart';
 import '../../../../shared/widgets/greenhouse_card.dart';
 import '../../../../shared/widgets/safe_screen.dart';
 import '../../../../shared/widgets/skeleton.dart';
+import '../../../virtual_garden/domain/garden_models.dart';
 import '../../domain/dashboard_models.dart';
 import '../../domain/home_metrics.dart';
-import '../widgets/calorie_progress_ring.dart';
+import '../widgets/greenhouse_terrarium_hero.dart';
 import '../widgets/macro_progress_card.dart';
-import '../widgets/water_tracker_card.dart';
+import '../widgets/micronutrient_card.dart';
 import '../widgets/week_date_strip.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -46,6 +47,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final typography = context.ghTypography;
     final auth = ref.watch(authControllerProvider);
     final dashboard = ref.watch(dashboardControllerProvider);
+    final sub = ref.watch(subscriptionControllerProvider);
+    final gardenView = ref.watch(gardenControllerProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final userName = auth.backendUser?.name.trim().isNotEmpty == true
@@ -66,17 +69,36 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           carbsGoalG: auth.backendUser?.profile?.dailyCarbsGoalG,
           fatGoalG: auth.backendUser?.profile?.dailyFatGoalG,
         );
-    final water =
-        dashboard.waterSummary ??
-        DailyWaterSummaryModel.empty(
-          dashboard.selectedDateIso,
-          goalMl: auth.backendUser?.profile?.dailyWaterGoalMl ?? 2000,
-        );
     final calorieGoal =
         summary.calorieGoal?.toDouble() ??
         auth.backendUser?.profile?.dailyCalorieGoal ??
         2000;
     final calorieState = getCalorieState(summary.totalCalories, calorieGoal);
+    final proteinGoal =
+        summary.proteinGoalG ?? auth.backendUser?.profile?.dailyProteinGoalG;
+    final proteinProgress = (proteinGoal != null && proteinGoal > 0)
+        ? (summary.totalProteinG / proteinGoal).clamp(0.0, 1.0)
+        : 0.0;
+    final fiberProgress = (summary.totalFiberG / kDefaultFiberGoalG).clamp(
+      0.0,
+      1.0,
+    );
+    final nutritionBalance =
+        ((calorieState.progress * 0.45) +
+                (proteinProgress * 0.35) +
+                (fiberProgress * 0.20))
+            .clamp(0.0, 1.0);
+    final activeBiome =
+        (!sub.isPremium && gardenView.garden.activeTheme.isPremium)
+        ? GardenBiome.classic
+        : gardenView.garden.activeTheme;
+    final insightText = _buildHonestInsight(
+      calorieState: calorieState,
+      proteinG: summary.totalProteinG,
+      proteinGoalG: proteinGoal,
+      fiberG: summary.totalFiberG,
+      l10n: l10n,
+    );
 
     return SafeScreen(
       applyBottomInset: false,
@@ -111,6 +133,46 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ],
                   ),
                 ),
+                if (!sub.isPremium)
+                  Padding(
+                    padding: EdgeInsets.only(top: spacing.xs, right: 2),
+                    child: InkWell(
+                      key: const ValueKey<String>('home_upgrade_pill'),
+                      borderRadius: BorderRadius.circular(spacing.radiusPill),
+                      onTap: () => context.push(RoutePaths.paywall),
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: spacing.sm,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.brandAccent,
+                          borderRadius: BorderRadius.circular(
+                            spacing.radiusPill,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Icon(
+                              Icons.workspace_premium_rounded,
+                              size: 13,
+                              color: colors.onBrandAccent,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              l10n.homeUpgradePill,
+                              style: typography.caption.copyWith(
+                                color: colors.onBrandAccent,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 IconButton(
                   key: const ValueKey<String>('toggle_locale_button'),
                   tooltip: l10n.actionSwitchLanguage,
@@ -134,7 +196,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
               ],
             ),
-            SizedBox(height: spacing.lg),
+            SizedBox(height: spacing.md),
             WeekDateStrip(
               selectedDateIso: dashboard.selectedDateIso,
               onSelectDate: (date) {
@@ -173,18 +235,51 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               SizedBox(height: spacing.lg),
             ],
             if (dashboard.isLoading && dashboard.summary == null) ...<Widget>[
-              const GreenhouseSkeleton(height: 200),
+              const GreenhouseSkeleton(height: 220),
               SizedBox(height: spacing.lg),
               const GreenhouseSkeleton(height: 150),
               SizedBox(height: spacing.lg),
               const GreenhouseSkeleton(height: 132),
             ] else ...<Widget>[
-              GreenhouseCard(
-                child: Column(
+              GreenhouseTerrariumHero(
+                calorieState: calorieState,
+                nutritionBalanceProgress: nutritionBalance,
+                gardenStage: gardenView.garden.growthStage,
+                gardenBiome: activeBiome,
+                onTapGarden: () => context.go(RoutePaths.garden),
+              ),
+              SizedBox(height: spacing.md),
+              Container(
+                key: const ValueKey<String>('greenhouse_insight_card'),
+                padding: EdgeInsets.all(spacing.md),
+                decoration: BoxDecoration(
+                  color: colors.surfaceCard,
+                  borderRadius: BorderRadius.circular(spacing.radiusMd),
+                  border: Border.all(
+                    color: calorieState.isOverTarget
+                        ? colors.warning
+                        : colors.brandPrimary,
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(l10n.homeCaloriesLabel, style: typography.title),
-                    SizedBox(height: spacing.md),
-                    CalorieProgressRing(calorieState: calorieState),
+                    Icon(
+                      Icons.spa_outlined,
+                      size: 18,
+                      color: calorieState.isOverTarget
+                          ? colors.warning
+                          : colors.brandPrimary,
+                    ),
+                    SizedBox(width: spacing.sm),
+                    Expanded(
+                      child: Text(
+                        insightText,
+                        style: typography.bodyMuted.copyWith(
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -193,9 +288,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 proteinG: summary.totalProteinG,
                 carbsG: summary.totalCarbsG,
                 fatG: summary.totalFatG,
-                proteinGoalG:
-                    summary.proteinGoalG ??
-                    auth.backendUser?.profile?.dailyProteinGoalG,
+                proteinGoalG: proteinGoal,
                 carbsGoalG:
                     summary.carbsGoalG ??
                     auth.backendUser?.profile?.dailyCarbsGoalG,
@@ -204,17 +297,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     auth.backendUser?.profile?.dailyFatGoalG,
               ),
               SizedBox(height: spacing.lg),
-              WaterTrackerCard(
-                totalMl: water.totalMl,
-                goalMl: water.goalMl,
-                pendingSyncCount: dashboard.pendingWaterCount,
-                onQuickAdd: (ml) {
-                  unawaited(
-                    ref
-                        .read(dashboardControllerProvider.notifier)
-                        .quickAddWater(ml),
-                  );
-                },
+              MicronutrientCard(
+                summary: summary,
+                isPremium: sub.isPremium,
+                onUnlockPremium: () => context.push(RoutePaths.paywall),
               ),
               SizedBox(height: spacing.lg),
               _MealSummaryCard(summary: summary),
@@ -228,6 +314,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
       ),
     );
+  }
+
+  String _buildHonestInsight({
+    required CalorieState calorieState,
+    required double proteinG,
+    required int? proteinGoalG,
+    required double fiberG,
+    required AppLocalizations l10n,
+  }) {
+    if (calorieState.isOverTarget && calorieState.remaining != null) {
+      return l10n.ghInsightOver(calorieState.remaining!.abs().round());
+    }
+    if (proteinGoalG != null && proteinGoalG > 0) {
+      final gap = (proteinGoalG - proteinG).round();
+      if (gap >= 15) {
+        return l10n.ghInsightProteinGap(gap);
+      }
+    }
+    final fiberGap = (kDefaultFiberGoalG - fiberG).round();
+    if (fiberGap >= 8) {
+      return l10n.ghInsightFiberGap(fiberGap);
+    }
+    return l10n.ghInsightBalanced;
   }
 }
 
@@ -302,32 +411,68 @@ class _MealSummaryCard extends StatelessWidget {
             Builder(
               builder: (context) {
                 final (type, label, icon) = meals[i];
-                final count = summary.countForMeal(type);
+                final entries = summary.logs
+                    .where((entry) => entry.mealType == type)
+                    .toList(growable: false);
                 final kcal = summary.caloriesForMeal(type).round();
                 return Padding(
                   padding: EdgeInsets.symmetric(vertical: spacing.sm),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      Icon(icon, size: 20, color: colors.brandPrimary),
-                      SizedBox(width: spacing.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(label, style: typography.label),
-                            Text(
-                              count == 0
-                                  ? l10n.homeMealEmpty
-                                  : l10n.homeMealCount(count),
-                              style: typography.caption,
+                      Row(
+                        children: <Widget>[
+                          Icon(icon, size: 20, color: colors.brandPrimary),
+                          SizedBox(width: spacing.md),
+                          Expanded(child: Text(label, style: typography.label)),
+                          Text(
+                            entries.isEmpty ? '—' : '$kcal kcal',
+                            style: typography.metricSmall,
+                          ),
+                        ],
+                      ),
+                      if (entries.isEmpty)
+                        Padding(
+                          padding: EdgeInsets.only(
+                            left: 20 + spacing.md,
+                            top: 2,
+                          ),
+                          child: Text(
+                            l10n.homeMealEmpty,
+                            style: typography.caption,
+                          ),
+                        )
+                      else
+                        for (final entry in entries)
+                          Padding(
+                            padding: EdgeInsets.only(
+                              left: 20 + spacing.md,
+                              top: spacing.xs,
                             ),
-                          ],
-                        ),
-                      ),
-                      Text(
-                        count == 0 ? '—' : '$kcal kcal',
-                        style: typography.metricSmall,
-                      ),
+                            child: Row(
+                              children: <Widget>[
+                                Expanded(
+                                  child: Text(
+                                    entry.displayName?.trim().isNotEmpty == true
+                                        ? entry.displayName!.trim()
+                                        : label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: typography.body.copyWith(
+                                      fontSize: 13.5,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'P${entry.proteinTotalG.round()} · C${entry.carbsTotalG.round()} · F${entry.fatTotalG.round()}',
+                                  style: typography.caption.copyWith(
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                     ],
                   ),
                 );

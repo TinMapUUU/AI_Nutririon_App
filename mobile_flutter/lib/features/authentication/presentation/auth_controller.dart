@@ -483,16 +483,17 @@ class AuthController extends Notifier<AuthState> {
   Future<BackendUser> completeOnboarding(OnboardingPayload payload) async {
     state = state.copyWith(isLoading: true, errorMessage: null);
     try {
-      final user = await ref
+      final result = await ref
           .read(onboardingRepositoryProvider)
           .submitOnboarding(payload);
       state = state.copyWith(
-        backendUser: user,
+        backendUser: result.user,
+        lastWeightGoal: result.weightGoal,
         holdingOnboardingSummary: true,
         errorMessage: null,
         syncErrorCode: null,
       );
-      return user;
+      return result.user;
     } catch (error) {
       state = state.copyWith(errorMessage: _extractErrorMessage(error));
       rethrow;
@@ -532,6 +533,7 @@ class AuthController extends Notifier<AuthState> {
       passwordAuthEnabled: false,
       passwordRecoveryInProgress: false,
       holdingOnboardingSummary: false,
+      lastWeightGoal: null,
     );
   }
 

@@ -30,10 +30,13 @@ class FoodLogEntryModel {
     required this.fatTotalG,
     required this.quantityG,
     required this.loggedAt,
+    this.fiberTotalG,
     this.displayName,
     this.foodId,
     this.recipeId,
     this.note,
+    this.vitamins,
+    this.minerals,
   });
 
   factory FoodLogEntryModel.fromJson(Map<String, dynamic> json) {
@@ -52,12 +55,15 @@ class FoodLogEntryModel {
       proteinTotalG: _asDouble(json['protein_total_g']),
       carbsTotalG: _asDouble(json['carbs_total_g']),
       fatTotalG: _asDouble(json['fat_total_g']),
+      fiberTotalG: _asNullableDouble(json['fiber_total_g']),
       quantityG: _asDouble(json['quantity_g']),
       loggedAt: (json['logged_at'] as String?) ?? '',
       displayName: name,
       foodId: json['food_id'] as String?,
       recipeId: json['recipe_id'] as String?,
       note: json['note'] as String?,
+      vitamins: _asDoubleMap(json['vitamins']),
+      minerals: _asDoubleMap(json['minerals']),
     );
   }
 
@@ -67,12 +73,15 @@ class FoodLogEntryModel {
   final double proteinTotalG;
   final double carbsTotalG;
   final double fatTotalG;
+  final double? fiberTotalG;
   final double quantityG;
   final String loggedAt;
   final String? displayName;
   final String? foodId;
   final String? recipeId;
   final String? note;
+  final Map<String, double>? vitamins;
+  final Map<String, double>? minerals;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'id': id,
@@ -81,14 +90,29 @@ class FoodLogEntryModel {
     'protein_total_g': proteinTotalG,
     'carbs_total_g': carbsTotalG,
     'fat_total_g': fatTotalG,
+    if (fiberTotalG != null) 'fiber_total_g': fiberTotalG,
     'quantity_g': quantityG,
     'logged_at': loggedAt,
     if (foodId != null) 'food_id': foodId,
     if (recipeId != null) 'recipe_id': recipeId,
     if (note != null) 'note': note,
     if (displayName != null) 'food': <String, dynamic>{'name': displayName},
+    if (vitamins != null) 'vitamins': vitamins,
+    if (minerals != null) 'minerals': minerals,
   };
 }
+
+/// Default daily reference goals matching `backend/app/api/v1/food_logs.py`.
+const Map<String, double> kDefaultMicronutrientGoals = <String, double>{
+  'vitamin_c_mg': 90.0,
+  'iron_mg': 18.0,
+  'calcium_mg': 1000.0,
+  'magnesium_mg': 400.0,
+  'zinc_mg': 11.0,
+  'potassium_mg': 3500.0,
+};
+
+const double kDefaultFiberGoalG = 30.0;
 
 /// Mirrors `backend/app/schemas/food_log.py::DailySummary`.
 @immutable
@@ -105,6 +129,11 @@ class DailySummaryModel {
     this.carbsGoalG,
     this.fatGoalG,
     this.remainingCalories,
+    this.totalVitamins,
+    this.totalMinerals,
+    this.referenceGoals = kDefaultMicronutrientGoals,
+    this.micronutrientCoveredLogs = 0,
+    this.micronutrientSources = const <String>[],
     this.logs = const <FoodLogEntryModel>[],
   });
 
@@ -142,6 +171,12 @@ class DailySummaryModel {
               .toList(growable: false)
         : const <FoodLogEntryModel>[];
 
+    final parsedGoals = _asDoubleMap(json['reference_goals']);
+    final rawSources = json['micronutrient_sources'];
+    final sources = rawSources is List<Object?>
+        ? rawSources.whereType<String>().toList(growable: false)
+        : const <String>[];
+
     return DailySummaryModel(
       dateIso: (json['date'] as String?) ?? '',
       totalCalories: _asDouble(json['total_calories']),
@@ -154,6 +189,14 @@ class DailySummaryModel {
       carbsGoalG: _asNullableInt(json['carbs_goal_g']),
       fatGoalG: _asNullableInt(json['fat_goal_g']),
       remainingCalories: _asNullableDouble(json['remaining_calories']),
+      totalVitamins: _asDoubleMap(json['total_vitamins']),
+      totalMinerals: _asDoubleMap(json['total_minerals']),
+      referenceGoals: parsedGoals != null && parsedGoals.isNotEmpty
+          ? parsedGoals
+          : kDefaultMicronutrientGoals,
+      micronutrientCoveredLogs:
+          _asNullableInt(json['micronutrient_covered_logs']) ?? 0,
+      micronutrientSources: sources,
       logs: logs,
     );
   }
@@ -169,7 +212,16 @@ class DailySummaryModel {
   final int? carbsGoalG;
   final int? fatGoalG;
   final double? remainingCalories;
+  final Map<String, double>? totalVitamins;
+  final Map<String, double>? totalMinerals;
+  final Map<String, double> referenceGoals;
+  final int micronutrientCoveredLogs;
+  final List<String> micronutrientSources;
   final List<FoodLogEntryModel> logs;
+
+  bool get hasMicronutrientData =>
+      (totalVitamins?.isNotEmpty ?? false) ||
+      (totalMinerals?.isNotEmpty ?? false);
 
   double caloriesForMeal(MealType type) {
     var total = 0.0;
@@ -196,76 +248,13 @@ class DailySummaryModel {
     'carbs_goal_g': carbsGoalG,
     'fat_goal_g': fatGoalG,
     'remaining_calories': remainingCalories,
+    if (totalVitamins != null) 'total_vitamins': totalVitamins,
+    if (totalMinerals != null) 'total_minerals': totalMinerals,
+    'reference_goals': referenceGoals,
+    'micronutrient_covered_logs': micronutrientCoveredLogs,
+    'micronutrient_sources': micronutrientSources,
     'logs': logs.map((e) => e.toJson()).toList(growable: false),
   };
-}
-
-@immutable
-class WaterLogEntryModel {
-  const WaterLogEntryModel({
-    required this.id,
-    required this.amountMl,
-    required this.loggedAt,
-    this.clientRequestId,
-    this.pendingSync = false,
-  });
-
-  factory WaterLogEntryModel.fromJson(Map<String, dynamic> json) {
-    return WaterLogEntryModel(
-      id: (json['id'] as String?) ?? '',
-      amountMl: _asNullableInt(json['amount_ml']) ?? 0,
-      loggedAt: (json['logged_at'] as String?) ?? '',
-      clientRequestId: json['client_request_id'] as String?,
-    );
-  }
-
-  final String id;
-  final int amountMl;
-  final String loggedAt;
-  final String? clientRequestId;
-  final bool pendingSync;
-}
-
-@immutable
-class DailyWaterSummaryModel {
-  const DailyWaterSummaryModel({
-    required this.dateIso,
-    required this.totalMl,
-    required this.goalMl,
-    this.logs = const <WaterLogEntryModel>[],
-  });
-
-  factory DailyWaterSummaryModel.empty(String dateIso, {int goalMl = 2000}) =>
-      DailyWaterSummaryModel(dateIso: dateIso, totalMl: 0, goalMl: goalMl);
-
-  factory DailyWaterSummaryModel.fromJson(Map<String, dynamic> json) {
-    final rawLogs = json['logs'];
-    final logs = rawLogs is List<Object?>
-        ? rawLogs
-              .whereType<Map<Object?, Object?>>()
-              .map(
-                (item) => WaterLogEntryModel.fromJson(
-                  Map<String, dynamic>.from(
-                    item.map((k, v) => MapEntry<String, dynamic>('$k', v)),
-                  ),
-                ),
-              )
-              .toList(growable: false)
-        : const <WaterLogEntryModel>[];
-    return DailyWaterSummaryModel(
-      dateIso: (json['date'] as String?) ?? '',
-      totalMl: _asNullableInt(json['total_ml']) ?? 0,
-      goalMl: _asNullableInt(json['goal_ml']) ?? 2000,
-      logs: logs,
-    );
-  }
-
-  final String dateIso;
-  final int totalMl;
-  final int goalMl;
-  final List<WaterLogEntryModel> logs;
-
-  double get progress => goalMl <= 0 ? 0 : (totalMl / goalMl).clamp(0.0, 1.0);
 }
 
 @immutable
@@ -280,46 +269,29 @@ class DashboardSummaryResult {
 }
 
 @immutable
-class WaterLogWriteResult {
-  const WaterLogWriteResult({
-    required this.clientRequestId,
-    required this.synced,
-  });
-
-  final String clientRequestId;
-  final bool synced;
-}
-
-@immutable
 class DashboardState {
   const DashboardState({
     required this.selectedDateIso,
     this.summary,
-    this.waterSummary,
     this.isLoading = false,
     this.isRefreshing = false,
     this.isFromCache = false,
-    this.pendingWaterCount = 0,
     this.errorFailure,
   });
 
   final String selectedDateIso;
   final DailySummaryModel? summary;
-  final DailyWaterSummaryModel? waterSummary;
   final bool isLoading;
   final bool isRefreshing;
   final bool isFromCache;
-  final int pendingWaterCount;
   final AppFailure? errorFailure;
 
   DashboardState copyWith({
     String? selectedDateIso,
     Object? summary = _unset,
-    Object? waterSummary = _unset,
     bool? isLoading,
     bool? isRefreshing,
     bool? isFromCache,
-    int? pendingWaterCount,
     Object? errorFailure = _unset,
   }) {
     return DashboardState(
@@ -327,13 +299,9 @@ class DashboardState {
       summary: identical(summary, _unset)
           ? this.summary
           : summary as DailySummaryModel?,
-      waterSummary: identical(waterSummary, _unset)
-          ? this.waterSummary
-          : waterSummary as DailyWaterSummaryModel?,
       isLoading: isLoading ?? this.isLoading,
       isRefreshing: isRefreshing ?? this.isRefreshing,
       isFromCache: isFromCache ?? this.isFromCache,
-      pendingWaterCount: pendingWaterCount ?? this.pendingWaterCount,
       errorFailure: identical(errorFailure, _unset)
           ? this.errorFailure
           : errorFailure as AppFailure?,
@@ -351,6 +319,19 @@ Map<String, dynamic>? _asMap(Object? raw) {
     );
   }
   return null;
+}
+
+Map<String, double>? _asDoubleMap(Object? raw) {
+  final map = _asMap(raw);
+  if (map == null) return null;
+  final out = <String, double>{};
+  for (final entry in map.entries) {
+    final val = _asNullableDouble(entry.value);
+    if (val != null && val >= 0) {
+      out[entry.key] = val;
+    }
+  }
+  return out.isEmpty ? null : out;
 }
 
 double _asDouble(Object? raw) => _asNullableDouble(raw) ?? 0;

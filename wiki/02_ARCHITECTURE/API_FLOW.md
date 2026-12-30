@@ -1,5 +1,13 @@
 # API flow
 
+> 2026-12-28 · Status: AUTOMATED_TESTED (Phase 4A++ Backend v2 Additive) · Scope: Gỡ mount `/api/v1/water-logs`, bỏ `water_ml`/`water_goal_ml` khỏi `GET /api/v1/nutrition/trends`, hợp nhất nguồn vi lượng trong `GET /api/v1/food-logs/daily` (AI Scan + USDA/VN DB/Recipe, thêm `micronutrient_covered_logs` & `micronutrient_sources`), thay `hydration_hero` bằng `nutrition_balance_3` (`150 XP`) trong `garden.py` và bổ sung `PATCH /api/v1/garden/theme` (kiểm tra quyền Premium `403 premium_required`) · Source: Docker Postgres 16 + Redis 7 (`249 passed, 3 skipped`)
+
+## Hợp đồng Mupy v2 Phase 4A++ · 2026-12-28
+
+- **`/api/v1/water-logs`:** Đã gỡ mount khỏi `app/api/router.py` (trả `404`). `TrendDayPoint` trên `GET /api/v1/nutrition/trends` chỉ còn `date`, `calories`, `calorie_goal`, `protein_g`, `carbs_g`, `fat_g`, `goal_hit`.
+- **`GET /api/v1/food-logs/daily` (vi lượng hợp nhất):** Với từng `FoodLog`, ưu tiên vi chất đã xác minh từ `get_log_nutrients(log)` (USDA / VN DB / Recipe) quy đổi chuẩn về 11 khóa canonical (`vitamin_{a,c,d,e,b12}`, `calcium`, `iron`, `magnesium`, `potassium`, `zinc`, `phosphorus`); nếu không có thì fallback sang `AIScan.ai_result` (`ai_estimated`). Response bổ sung `micronutrient_covered_logs` và `micronutrient_sources`.
+- **`GET /api/v1/garden/state` & `PATCH /api/v1/garden/theme`:** Mốc `nutrition_balance_3` (`150 XP`) thay `hydration_hero` (đếm ngày đạt ≥85% mục tiêu Protein hoặc ≥25 g Chất xơ; tổng XP tối đa giữ `550 XP` để Cấp 5 `500 XP` khả đạt). `PATCH /api/v1/garden/theme` nhận `{"theme": "classic" | "zen_bonsai" | "tropical_orchid"}` (`422` nếu sai tên, `403 {"error": "premium_required", "code": "premium_required"}` nếu Free chọn biome Premium).
+
 > 2026-10-05 · Status: PENDING_USER_TEST · Scope: Entitlement backend ba plan và quét công thức từ direct image URL · Source: mobile 79/79, backend recipe/payment 16/16; production AAB/Render UAT pending
 
 > 2026-10-02 · Status: IN_PROGRESS · Scope: Recipe URL metadata/vision fallback and RevenueCat sync mapping · Source: user production retest, backend 178/178, live thumbnail Vision and mobile 79/79; second deployment/device UAT pending

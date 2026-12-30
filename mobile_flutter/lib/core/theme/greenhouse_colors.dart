@@ -30,7 +30,7 @@ class GreenhouseColors extends ThemeExtension<GreenhouseColors> {
     required this.macroProtein,
     required this.macroCarbs,
     required this.macroFat,
-    required this.macroWater,
+    required this.macroFiber,
   });
 
   final Brightness brightness;
@@ -51,7 +51,7 @@ class GreenhouseColors extends ThemeExtension<GreenhouseColors> {
   final Color macroProtein;
   final Color macroCarbs;
   final Color macroFat;
-  final Color macroWater;
+  final Color macroFiber;
 
   static const GreenhouseColors light = GreenhouseColors(
     brightness: Brightness.light,
@@ -72,7 +72,7 @@ class GreenhouseColors extends ThemeExtension<GreenhouseColors> {
     macroProtein: Color(0xFFB5382A),
     macroCarbs: Color(0xFF9A5D00),
     macroFat: Color(0xFF5B46A8),
-    macroWater: Color(0xFF14638F),
+    macroFiber: Color(0xFF0D7A6F),
   );
 
   static const GreenhouseColors dark = GreenhouseColors(
@@ -94,7 +94,7 @@ class GreenhouseColors extends ThemeExtension<GreenhouseColors> {
     macroProtein: Color(0xFFF48C7F),
     macroCarbs: Color(0xFFF3C468),
     macroFat: Color(0xFFBFA8F7),
-    macroWater: Color(0xFF78C7F2),
+    macroFiber: Color(0xFF4FD1C5),
   );
 
   @override
@@ -117,7 +117,7 @@ class GreenhouseColors extends ThemeExtension<GreenhouseColors> {
     Color? macroProtein,
     Color? macroCarbs,
     Color? macroFat,
-    Color? macroWater,
+    Color? macroFiber,
   }) {
     return GreenhouseColors(
       brightness: brightness ?? this.brightness,
@@ -138,7 +138,7 @@ class GreenhouseColors extends ThemeExtension<GreenhouseColors> {
       macroProtein: macroProtein ?? this.macroProtein,
       macroCarbs: macroCarbs ?? this.macroCarbs,
       macroFat: macroFat ?? this.macroFat,
-      macroWater: macroWater ?? this.macroWater,
+      macroFiber: macroFiber ?? this.macroFiber,
     );
   }
 
@@ -164,7 +164,7 @@ class GreenhouseColors extends ThemeExtension<GreenhouseColors> {
       macroProtein: Color.lerp(macroProtein, other.macroProtein, t)!,
       macroCarbs: Color.lerp(macroCarbs, other.macroCarbs, t)!,
       macroFat: Color.lerp(macroFat, other.macroFat, t)!,
-      macroWater: Color.lerp(macroWater, other.macroWater, t)!,
+      macroFiber: Color.lerp(macroFiber, other.macroFiber, t)!,
     );
   }
 }

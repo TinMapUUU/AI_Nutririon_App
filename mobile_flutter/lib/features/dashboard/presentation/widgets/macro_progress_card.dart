@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/generated/app_localizations.dart';
@@ -5,6 +7,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/motion/reduced_motion.dart';
 import '../../../../shared/widgets/greenhouse_card.dart';
 
+/// Signature **Botanical Nutrient Vials** replacing generic flat progress bars.
 class MacroProgressCard extends StatelessWidget {
   const MacroProgressCard({
     required this.proteinG,
@@ -36,25 +39,35 @@ class MacroProgressCard extends StatelessWidget {
         children: <Widget>[
           Text(l10n.homeMacrosTitle, style: typography.title),
           SizedBox(height: spacing.md),
-          _MacroBarRow(
-            label: l10n.homeMacroProtein,
-            consumed: proteinG,
-            goal: proteinGoalG,
-            color: colors.macroProtein,
-          ),
-          SizedBox(height: spacing.md),
-          _MacroBarRow(
-            label: l10n.homeMacroCarbs,
-            consumed: carbsG,
-            goal: carbsGoalG,
-            color: colors.macroCarbs,
-          ),
-          SizedBox(height: spacing.md),
-          _MacroBarRow(
-            label: l10n.homeMacroFat,
-            consumed: fatG,
-            goal: fatGoalG,
-            color: colors.macroFat,
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: _NutrientVial(
+                  label: l10n.homeMacroProtein,
+                  consumed: proteinG,
+                  goal: proteinGoalG,
+                  color: colors.macroProtein,
+                ),
+              ),
+              SizedBox(width: spacing.sm),
+              Expanded(
+                child: _NutrientVial(
+                  label: l10n.homeMacroCarbs,
+                  consumed: carbsG,
+                  goal: carbsGoalG,
+                  color: colors.macroCarbs,
+                ),
+              ),
+              SizedBox(width: spacing.sm),
+              Expanded(
+                child: _NutrientVial(
+                  label: l10n.homeMacroFat,
+                  consumed: fatG,
+                  goal: fatGoalG,
+                  color: colors.macroFat,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -62,8 +75,8 @@ class MacroProgressCard extends StatelessWidget {
   }
 }
 
-class _MacroBarRow extends StatelessWidget {
-  const _MacroBarRow({
+class _NutrientVial extends StatelessWidget {
+  const _NutrientVial({
     required this.label,
     required this.consumed,
     required this.goal,
@@ -87,40 +100,135 @@ class _MacroBarRow extends StatelessWidget {
     final progress = safeGoal == null
         ? 0.0
         : (consumed / safeGoal).clamp(0.0, 1.0);
+    final pct = (progress * 100).round();
     final metricText = safeGoal == null
         ? '${consumed.round()} g'
-        : '${consumed.round()} / $safeGoal g';
+        : '${consumed.round()}/$safeGoal g';
 
-    Widget bar(double value) => ClipRRect(
-      borderRadius: BorderRadius.circular(spacing.radiusPill),
-      child: LinearProgressIndicator(
-        value: value,
-        minHeight: 8,
-        backgroundColor: colors.surfaceElevated,
-        color: color,
-      ),
-    );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Row(
+    Widget buildVial(double animatedProgress) {
+      return Container(
+        padding: EdgeInsets.all(spacing.sm),
+        decoration: BoxDecoration(
+          color: colors.surfaceElevated,
+          borderRadius: BorderRadius.circular(spacing.radiusMd),
+          border: Border.all(color: colors.borderSubtle),
+        ),
+        child: Column(
           children: <Widget>[
-            Expanded(child: Text(label, style: typography.label)),
-            Text(metricText, style: typography.metricSmall),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: typography.caption.copyWith(
+                color: color,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            SizedBox(height: spacing.sm),
+            SizedBox(
+              width: 38,
+              height: 68,
+              child: CustomPaint(
+                painter: _LiquidVialPainter(
+                  progress: animatedProgress,
+                  liquidColor: color,
+                  glassBorder: colors.borderSubtle,
+                  glassFill: colors.surfaceCard,
+                ),
+              ),
+            ),
+            SizedBox(height: spacing.xs),
+            Text('$pct%', style: typography.metricSmall.copyWith(color: color)),
+            Text(
+              metricText,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: typography.caption.copyWith(fontSize: 10.5),
+            ),
           ],
         ),
-        SizedBox(height: spacing.xs),
-        if (reduceMotion)
-          bar(progress)
-        else
-          TweenAnimationBuilder<double>(
-            tween: Tween<double>(begin: 0, end: progress),
-            duration: motion.normal,
-            curve: motion.emphasizedCurve,
-            builder: (context, animated, _) => bar(animated),
-          ),
-      ],
+      );
+    }
+
+    if (reduceMotion) return buildVial(progress);
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: progress),
+      duration: motion.normal,
+      curve: motion.emphasizedCurve,
+      builder: (context, animated, _) => buildVial(animated),
     );
+  }
+}
+
+class _LiquidVialPainter extends CustomPainter {
+  const _LiquidVialPainter({
+    required this.progress,
+    required this.liquidColor,
+    required this.glassBorder,
+    required this.glassFill,
+  });
+
+  final double progress;
+  final Color liquidColor;
+  final Color glassBorder;
+  final Color glassFill;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final capsule = RRect.fromRectAndRadius(
+      rect,
+      Radius.circular(size.width / 2),
+    );
+    canvas.drawRRect(capsule, Paint()..color = glassFill);
+
+    if (progress > 0) {
+      canvas.save();
+      canvas.clipRRect(capsule);
+      final fillTop = size.height * (1.0 - progress.clamp(0.0, 1.0));
+      final path = Path()..moveTo(0, size.height);
+      path.lineTo(0, fillTop);
+      for (double x = 0; x <= size.width; x += 2) {
+        final wave = math.sin((x / size.width) * math.pi * 2) * 2.2;
+        path.lineTo(x, fillTop + wave);
+      }
+      path.lineTo(size.width, size.height);
+      path.close();
+      canvas.drawPath(
+        path,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[liquidColor.withValues(alpha: 0.78), liquidColor],
+          ).createShader(rect),
+      );
+      canvas.restore();
+    }
+
+    // Subtle glass reflection line.
+    canvas.drawLine(
+      Offset(size.width * 0.24, size.height * 0.16),
+      Offset(size.width * 0.24, size.height * 0.62),
+      Paint()
+        ..color = const Color(0x55FFFFFF)
+        ..strokeWidth = 2.0
+        ..strokeCap = StrokeCap.round,
+    );
+
+    canvas.drawRRect(
+      capsule,
+      Paint()
+        ..color = glassBorder
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_LiquidVialPainter oldDelegate) {
+    return oldDelegate.progress != progress ||
+        oldDelegate.liquidColor != liquidColor;
   }
 }

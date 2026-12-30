@@ -11,14 +11,16 @@ from app.core.dependencies import get_current_user
 from app.core.timezone import get_request_timezone, local_today
 from app.models.food_log import FoodLog
 from app.models.garden import GardenState, UserAchievement, UserStreak
+from app.models.subscription import Subscription
 from app.models.user import User, UserProfile
-from app.models.water_log import WaterLog
 from app.schemas.garden import (
     AchievementResponse,
     ClaimMilestoneRequest,
     ClaimMilestoneResponse,
     GardenStateResponse,
+    UpdateGardenThemeRequest,
 )
+from app.services.payment_service import is_entitled
 
 
 router = APIRouter()
@@ -27,8 +29,11 @@ ACHIEVEMENT_XP_REWARDS: dict[str, int] = {
     "first_log": 50,
     "streak_3": 100,
     "streak_7": 250,
-    "hydration_hero": 150,
+    "nutrition_balance_3": 150,
 }
+
+ALLOWED_GARDEN_THEMES: set[str] = {"classic", "zen_bonsai", "tropical_orchid"}
+PREMIUM_GARDEN_THEMES: set[str] = {"zen_bonsai", "tropical_orchid"}
 
 
 def _compute_growth_stage(xp_points: int) -> int:
@@ -85,17 +90,25 @@ async def get_garden_state(
     food_dates = {row[0] for row in food_dates_result.all() if row[0] is not None}
 
     profile_result = await db.execute(
-        select(UserProfile.daily_water_goal_ml).where(UserProfile.user_id == current_user.id)
+        select(UserProfile.daily_protein_goal_g).where(UserProfile.user_id == current_user.id)
     )
-    water_goal = int(profile_result.scalar_one_or_none() or 2000)
+    protein_goal = float(profile_result.scalar_one_or_none() or 60.0)
+    protein_threshold = protein_goal * 0.85
 
-    water_day = func.date(func.timezone(tz_name, WaterLog.logged_at)).label("day")
-    water_rows = await db.execute(
-        select(water_day, func.coalesce(func.sum(WaterLog.amount_ml), 0))
-        .where(WaterLog.user_id == current_user.id)
-        .group_by(water_day)
+    day_nutrition_rows = await db.execute(
+        select(
+            food_day.label("day"),
+            func.coalesce(func.sum(FoodLog.protein_total_g), 0.0),
+            func.coalesce(func.sum(func.coalesce(FoodLog.fiber_total_g, 0.0)), 0.0),
+        )
+        .where(FoodLog.user_id == current_user.id)
+        .group_by(food_day)
     )
-    hydration_bonus_days = sum(1 for _, total_ml in water_rows.all() if int(total_ml) >= water_goal)
+    balanced_nutrition_days = sum(
+        1
+        for _, total_protein, total_fiber in day_nutrition_rows.all()
+        if float(total_protein) >= protein_threshold or float(total_fiber) >= 25.0
+    )
 
     current_streak, longest_streak, last_qualified = _compute_streaks(food_dates, today_local)
 
@@ -129,13 +142,13 @@ async def get_garden_state(
             user_id=current_user.id,
             growth_stage=1,
             xp_points=0,
-            hydration_bonus_days=hydration_bonus_days,
+            hydration_bonus_days=balanced_nutrition_days,
             active_theme="classic",
             updated_at=now,
         )
         db.add(garden)
     else:
-        garden.hydration_bonus_days = hydration_bonus_days
+        garden.hydration_bonus_days = balanced_nutrition_days
         garden.growth_stage = _compute_growth_stage(int(garden.xp_points))
         garden.updated_at = now
 
@@ -151,8 +164,8 @@ async def get_garden_state(
         qualified_codes.append("streak_3")
     if streak.longest_streak >= 7:
         qualified_codes.append("streak_7")
-    if hydration_bonus_days >= 3:
-        qualified_codes.append("hydration_hero")
+    if balanced_nutrition_days >= 3:
+        qualified_codes.append("nutrition_balance_3")
 
     for code in qualified_codes:
         if code not in achievements_map:
@@ -184,6 +197,7 @@ async def get_garden_state(
         last_qualified_date=streak.last_qualified_date,
         growth_stage=int(garden.growth_stage),
         xp_points=int(garden.xp_points),
+        balanced_nutrition_days=int(balanced_nutrition_days),
         hydration_bonus_days=int(garden.hydration_bonus_days),
         active_theme=garden.active_theme,
         achievements=achievements_out,
@@ -251,3 +265,54 @@ async def claim_garden_milestone(
         growth_stage=int(garden.growth_stage),
         already_claimed=False,
     )
+
+
+@router.patch("/theme", response_model=GardenStateResponse)
+async def update_garden_theme(
+    body: UpdateGardenThemeRequest,
+    tz_info: tuple[str, ZoneInfo] = Depends(get_request_timezone),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if body.theme not in ALLOWED_GARDEN_THEMES:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Invalid theme. Allowed themes: {', '.join(sorted(ALLOWED_GARDEN_THEMES))}",
+        )
+
+    if body.theme in PREMIUM_GARDEN_THEMES:
+        sub_result = await db.execute(
+            select(Subscription).where(Subscription.user_id == current_user.id)
+        )
+        if not is_entitled(sub_result.scalar_one_or_none()):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "error": "premium_required",
+                    "code": "premium_required",
+                    "message": "Chủ đề Nhà kính này cần gói Premium",
+                },
+            )
+
+    now = datetime.now(timezone.utc)
+    garden_result = await db.execute(
+        select(GardenState).where(GardenState.user_id == current_user.id)
+    )
+    garden = garden_result.scalar_one_or_none()
+    if garden is None:
+        garden = GardenState(
+            id=str(uuid.uuid4()),
+            user_id=current_user.id,
+            growth_stage=1,
+            xp_points=0,
+            hydration_bonus_days=0,
+            active_theme=body.theme,
+            updated_at=now,
+        )
+        db.add(garden)
+    else:
+        garden.active_theme = body.theme
+        garden.updated_at = now
+    await db.flush()
+
+    return await get_garden_state(tz_info=tz_info, current_user=current_user, db=db)

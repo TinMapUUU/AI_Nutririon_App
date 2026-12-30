@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 /// Greenhouse Design System typography scale.
 ///
 /// Numeric styles (`metricLarge`, `metricMedium`, `metricSmall`) enforce
-/// `FontFeature.tabularFigures()` so calories, macro grams, ml water, and
+/// `FontFeature.tabularFigures()` so calories, macro grams, fiber, and
 /// countdowns never jitter horizontally during dynamic updates.
 @immutable
 class GreenhouseTypography extends ThemeExtension<GreenhouseTypography> {

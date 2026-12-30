@@ -17,9 +17,16 @@ class GardenStateResponse(BaseModel):
     last_qualified_date: Optional[date] = None
     growth_stage: int
     xp_points: int
-    hydration_bonus_days: int
+    balanced_nutrition_days: int = 0
+    hydration_bonus_days: int = 0
     active_theme: str
     achievements: list[AchievementResponse]
+
+
+class UpdateGardenThemeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    theme: str = Field(min_length=1, max_length=64)
 
 
 class ClaimMilestoneRequest(BaseModel):

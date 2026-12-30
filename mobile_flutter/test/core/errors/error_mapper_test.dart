@@ -16,13 +16,24 @@ void main() {
     });
 
     test('maps 403 premium_required to PremiumRequiredFailure', () {
-      final failure = mapHttpResponseToFailure(
+      final byCode = mapHttpResponseToFailure(
         statusCode: 403,
         data: <String, Object?>{
           'detail': <String, Object?>{'code': 'premium_required'},
         },
       );
-      expect(failure, isA<PremiumRequiredFailure>());
+      expect(byCode, isA<PremiumRequiredFailure>());
+
+      final byError = mapHttpResponseToFailure(
+        statusCode: 403,
+        data: <String, Object?>{
+          'detail': <String, Object?>{
+            'error': 'premium_required',
+            'message': 'Premium required',
+          },
+        },
+      );
+      expect(byError, isA<PremiumRequiredFailure>());
     });
 
     test('maps 409 device_transfer_required with challenge_id', () {

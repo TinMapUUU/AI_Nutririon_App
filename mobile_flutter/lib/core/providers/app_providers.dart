@@ -12,6 +12,9 @@ import '../../features/authentication/domain/auth_callback_parser.dart';
 import '../../features/authentication/presentation/auth_controller.dart';
 import '../../features/dashboard/data/dashboard_repository.dart';
 import '../../features/onboarding/data/onboarding_repository.dart';
+import '../../features/subscription/data/revenuecat_adapter.dart';
+import '../../features/subscription/data/subscription_repository.dart';
+import '../../features/virtual_garden/data/garden_repository.dart';
 import '../config/api_url_resolver.dart';
 import '../config/app_env.dart';
 import '../l10n/locale_helper.dart';
@@ -26,6 +29,10 @@ export '../../features/authentication/presentation/auth_controller.dart'
     show AuthController, authControllerProvider;
 export '../../features/dashboard/presentation/dashboard_controller.dart'
     show DashboardController, dashboardControllerProvider;
+export '../../features/subscription/presentation/subscription_controller.dart'
+    show SubscriptionController, subscriptionControllerProvider;
+export '../../features/virtual_garden/presentation/garden_controller.dart'
+    show GardenController, gardenControllerProvider;
 
 final appEnvProvider = Provider<AppEnvConfig>(
   (ref) => AppEnvConfig.fromEnvironment(),
@@ -177,6 +184,24 @@ final dashboardRepositoryProvider = Provider<DashboardRepository>(
     dio: ref.watch(dioClientProvider),
     database: ref.watch(appDatabaseProvider),
   ),
+);
+
+final billingAdapterProvider = Provider<BillingAdapter>((ref) {
+  final env = ref.watch(appEnvProvider);
+  return RevenueCatBillingAdapter(
+    entitlementId: env.revenueCatEntitlementId,
+    extraMonthlyAliases: env.revenueCatMonthlyAliases.toSet(),
+    extraAnnualAliases: env.revenueCatAnnualAliases.toSet(),
+    extraLifetimeAliases: env.revenueCatLifetimeAliases.toSet(),
+  );
+});
+
+final subscriptionRepositoryProvider = Provider<SubscriptionRepository>(
+  (ref) => ApiSubscriptionRepository(ref.watch(dioClientProvider)),
+);
+
+final gardenRepositoryProvider = Provider<GardenRepository>(
+  (ref) => ApiGardenRepository(ref.watch(dioClientProvider)),
 );
 
 /// Derives the 8-step `GoRouter` redirect state directly from live

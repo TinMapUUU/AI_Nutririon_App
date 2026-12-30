@@ -15,17 +15,17 @@
   "actionSwitchTheme": "Đổi giao diện",
   "actionSwitchLanguage": "Đổi ngôn ngữ",
   "homeGreeting": "Chào mừng đến Mupy",
-  "homeSubtitle": "Hệ thống dinh dưỡng thông minh Greenhouse (Phase 3 Foundation)",
+  "homeSubtitle": "Hệ thống dinh dưỡng thông minh Greenhouse",
   "homeCaloriesLabel": "Calories hôm nay",
-  "homeWaterLabel": "Nước uống",
   "homeMacroProtein": "Protein",
   "homeMacroCarbs": "Carbs",
   "homeMacroFat": "Chất béo",
+  "homeMacroFiber": "Chất xơ",
   "homeRecipesCta": "Mở Recipe Studio",
   "diaryTitle": "Nhật ký bữa ăn",
   "diaryEmpty": "Chưa có bữa ăn nào hôm nay. Hãy quét hoặc thêm món để bắt đầu.",
   "scanTitle": "AI Food Scanner",
-  "scanSubtitle": "Quét live camera, chụp nhiều ảnh (1–5) hoặc tra mã vạch sẽ được nối ở Phase 4.",
+  "scanSubtitle": "Quét live camera, chụp nhiều ảnh (1–5) hoặc tra mã vạch sẽ được nối ở Phase 4B.",
   "gardenTitle": "Khu vườn ảo",
   "gardenSubtitle": "Chuỗi ngày duy trì và thành tựu của bạn sẽ sinh trưởng tại đây.",
   "profileTitle": "Hồ sơ & Mục tiêu",
@@ -162,7 +162,183 @@
   "onboardingSummarySubtitle": "Mupy đã tính sẵn mục tiêu dinh dưỡng mỗi ngày dựa trên hồ sơ của bạn.",
   "onboardingEnterApp": "Vào ứng dụng",
   "onboardingDailyCaloriesUnit": "kcal / ngày",
-  "onboardingDailyWaterUnit": "ml / ngày",
+  "onboardingStep4Label": "Kết quả",
+  "onboardingStepInfoLabel": "Thông tin",
+  "onboardingStepGoalLabel": "Mục tiêu",
+  "onboardingStepActivityLabel": "Vận động",
+  "onboardingLiveBmrLabel": "BMR ước tính: {kcal} kcal/ngày",
+  "@onboardingLiveBmrLabel": {
+    "placeholders": { "kcal": { "type": "int" } }
+  },
+  "onboardingSuggestButton": "Đề xuất",
+  "onboardingWeeklySpeedLabel": "Tốc độ mỗi tuần",
+  "onboardingTargetDateLabel": "Ngày mục tiêu",
+  "onboardingDatePresetWeeks": "+{weeks} tuần",
+  "@onboardingDatePresetWeeks": {
+    "placeholders": { "weeks": { "type": "int" } }
+  },
+  "onboardingPickDate": "Chọn ngày",
+  "onboardingMaintainHint": "Ở chế độ duy trì, Mupy giữ lượng calo cân bằng quanh TDEE của bạn.",
+  "onboardingDeadlineSafeTitle": "Lộ trình an toàn & bền vững",
+  "onboardingDeadlineSafeBody": "Tốc độ {rate} kg/tuần trong {weeks} tuần (mốc an toàn từ {minDate}).",
+  "@onboardingDeadlineSafeBody": {
+    "placeholders": {
+      "rate": { "type": "String" },
+      "weeks": { "type": "String" },
+      "minDate": { "type": "String" }
+    }
+  },
+  "onboardingDeadlineWarningTitle": "Tốc độ khá nhanh",
+  "onboardingDeadlineWarningBody": "Bạn đang chọn {rate} kg/tuần (vượt ngưỡng khuyến nghị {maxRate} kg/tuần).",
+  "@onboardingDeadlineWarningBody": {
+    "placeholders": {
+      "rate": { "type": "String" },
+      "maxRate": { "type": "String" }
+    }
+  },
+  "onboardingDeadlineAcceptRisk": "Tôi hiểu rủi ro và vẫn muốn tiếp tục tốc độ này",
+  "onboardingDeadlineDangerTitle": "Thời hạn chưa an toàn",
+  "onboardingDeadlineDangerBody": "Chênh lệch {delta} kg cần tối thiểu {minWeeks} tuần (từ ngày {minDate}).",
+  "@onboardingDeadlineDangerBody": {
+    "placeholders": {
+      "delta": { "type": "String" },
+      "minWeeks": { "type": "int" },
+      "minDate": { "type": "String" }
+    }
+  },
+  "onboardingDeadlineChooseSafe": "Chọn ngày an toàn ({date})",
+  "@onboardingDeadlineChooseSafe": {
+    "placeholders": { "date": { "type": "String" } }
+  },
+  "onboardingActivityPickTitle": "Hoạt động chính của bạn",
+  "onboardingActivitySedentaryNote": "Chế độ ít vận động tính TDEE = BMR × 1.2 (nền tảng sinh hoạt hằng ngày).",
+  "onboardingSessionsLabel": "Số buổi mỗi tuần",
+  "onboardingMinutesLabel": "Thời lượng mỗi buổi",
+  "onboardingIntensityLabel": "Cường độ cảm nhận",
+  "onboardingIntensityLight": "Nhẹ · Sảng khoái (0.75×)",
+  "onboardingIntensityModerate": "Vừa · Hơi mệt nhưng ổn (1.0×)",
+  "onboardingIntensityHard": "Nặng · Cần nghỉ ngơi (1.3×)",
+  "onboardingIntensityIntense": "Rất nặng · Kiệt sức (1.6×)",
+  "onboardingTdeePreviewTitle": "TDEE ước tính trực tiếp",
+  "onboardingTdeeWeeklyHours": "{hours} giờ/tuần · {level}",
+  "@onboardingTdeeWeeklyHours": {
+    "placeholders": {
+      "hours": { "type": "String" },
+      "level": { "type": "String" }
+    }
+  },
+  "onboardingTdeeEeeLabel": "Tiêu hao luyện tập (EEE)",
+  "onboardingTdeeBaselineLabel": "Nền sinh hoạt (BMR × 1.2)",
+  "onboardingBmrTooltip": "BMR (Basal Metabolic Rate) là lượng calo cơ thể cần để duy trì sự sống khi nghỉ ngơi hoàn toàn.",
+  "onboardingTdeeTooltip": "TDEE (Total Daily Energy Expenditure) là tổng calo tiêu hao thực tế mỗi ngày gồm BMR × 1.2 + năng lượng tập luyện (MET).",
+  "onboardingWeeklyRateRow": "Tốc độ mục tiêu",
+  "onboardingFastGoalTitle": "Lưu ý: Mục tiêu hơi nhanh",
+  "onboardingFastGoalBody": "Mupy đã giữ mức sàn an toàn để bảo vệ sức khỏe và trao đổi chất.",
+  "actWalking": "Đi bộ",
+  "actGym": "Gym / Tạ",
+  "actRunning": "Chạy bộ",
+  "actCycling": "Đạp xe",
+  "actSwimming": "Bơi lội",
+  "actYoga": "Yoga",
+  "actSports": "Thể thao",
+  "actMartialArts": "Võ thuật",
+  "actHomeWorkout": "Tập tại nhà",
+  "actOther": "Khác",
+  "actSedentary": "Ít vận động",
+  "onboardingSubActivityLabel": "Chọn môn cụ thể",
+  "subFootball": "Bóng đá",
+  "subBasketball": "Bóng rổ",
+  "subBadminton": "Cầu lông",
+  "subPickleball": "Pickleball",
+  "subVolleyball": "Bóng chuyền",
+  "subTableTennis": "Bóng bàn",
+  "subBoxing": "Boxing",
+  "subMuayThai": "Muay Thai",
+  "subJudo": "Judo",
+  "subTaekwondo": "Taekwondo",
+  "subJiuJitsu": "Jiu-Jitsu",
+  "ghStageSeed": "Hạt mầm",
+  "ghStageSprout": "Chồi non",
+  "ghStageLush": "Tán xanh",
+  "ghStageBloom": "Trổ hoa",
+  "ghStageSanctuary": "Cổ thụ",
+  "ghBalanceLabel": "Cân bằng {percent}%",
+  "@ghBalanceLabel": {
+    "placeholders": { "percent": { "type": "int" } }
+  },
+  "ghConsumedLabel": "Đã nạp {kcal} kcal",
+  "@ghConsumedLabel": {
+    "placeholders": { "kcal": { "type": "int" } }
+  },
+  "ghInsightBalanced": "Nhà kính của bạn đang cân bằng tốt. Giữ vững nhịp protein và chất xơ hôm nay nhé.",
+  "ghInsightProteinGap": "Còn thiếu {grams} g protein hôm nay — thử bổ sung ức gà, trứng hoặc sữa chua Hy Lạp.",
+  "@ghInsightProteinGap": {
+    "placeholders": { "grams": { "type": "int" } }
+  },
+  "ghInsightFiberGap": "Chất xơ hôm nay còn thiếu {grams} g — thêm rau xanh, yến mạch hoặc trái cây nguyên vỏ.",
+  "@ghInsightFiberGap": {
+    "placeholders": { "grams": { "type": "int" } }
+  },
+  "ghInsightOver": "Hôm nay đã vượt {kcal} kcal so với mục tiêu. Ưu tiên bữa nhẹ và đi bộ thư giãn nhé.",
+  "@ghInsightOver": {
+    "placeholders": { "kcal": { "type": "int" } }
+  },
+  "gardenSanctuaryTitle": "Nhà kính Mupy",
+  "gardenSanctuarySubtitle": "Duy trì chuỗi ghi nhận bữa ăn, protein & chất xơ để mở khóa 5 cấp sinh trưởng.",
+  "gardenStreakDays": "{days} ngày streak",
+  "@gardenStreakDays": {
+    "placeholders": { "days": { "type": "int" } }
+  },
+  "gardenLevelBadge": "Cấp {stage}/5 · {xp} XP",
+  "@gardenLevelBadge": {
+    "placeholders": {
+      "stage": { "type": "int" },
+      "xp": { "type": "int" }
+    }
+  },
+  "gardenXpProgressLabel": "{current} / {next} XP tới cấp tiếp theo",
+  "@gardenXpProgressLabel": {
+    "placeholders": {
+      "current": { "type": "int" },
+      "next": { "type": "int" }
+    }
+  },
+  "gardenMaxStageLabel": "Đã đạt đỉnh Cổ thụ Nhà kính ({xp} XP)",
+  "@gardenMaxStageLabel": {
+    "placeholders": { "xp": { "type": "int" } }
+  },
+  "gardenTapHint": "Chạm vào cây để tiếp năng lượng ánh sáng",
+  "gardenTapCheer": "Nhà kính đang rạng rỡ! Tiếp tục giữ vững dinh dưỡng hôm nay nhé.",
+  "gardenLevelPreviewLabel": "Xem thử 5 giai đoạn sinh trưởng (sẵn sàng cắm Rive .riv ở Phase 5A)",
+  "gardenBiomeTitle": "Chủ đề & Loài cây",
+  "gardenBiomeClassic": "Nhà kính Cổ điển",
+  "gardenBiomeClassicSub": "Miễn phí · 5 giai đoạn",
+  "gardenBiomeZenBonsai": "Bonsai Thiền Nhật",
+  "gardenBiomeZenBonsaiSub": "Premium · Độc quyền",
+  "gardenBiomeTropicalOrchid": "Lan Rừng Nhiệt Đới",
+  "gardenBiomeTropicalOrchidSub": "Premium · Độc quyền",
+  "gardenMilestoneTitle": "Cột mốc nhận thưởng XP",
+  "gardenClaimXp": "Nhận +{xp} XP",
+  "@gardenClaimXp": {
+    "placeholders": { "xp": { "type": "int" } }
+  },
+  "gardenClaimed": "Đã nhận",
+  "gardenLocked": "Chưa mở khóa",
+  "gardenMilestoneFirstLog": "Ghi nhận bữa ăn đầu tiên",
+  "gardenMilestoneStreak3": "Chuỗi 3 ngày liên tiếp",
+  "gardenMilestoneStreak7": "Chuỗi 7 ngày bền bỉ",
+  "gardenMilestoneBalance3": "3 ngày đạt Protein / Chất xơ",
+  "gardenMilestoneBalanceProgress": "Đã đạt {days}/3 ngày cân bằng dinh dưỡng",
+  "@gardenMilestoneBalanceProgress": {
+    "placeholders": { "days": { "type": "int" } }
+  },
+  "gardenClaimCelebration": "+{xp} XP! Cây của bạn đang vươn mình tới Cấp {stage}.",
+  "@gardenClaimCelebration": {
+    "placeholders": {
+      "xp": { "type": "int" },
+      "stage": { "type": "int" }
+    }
+  },
   "homeGreetingMorning": "Chào buổi sáng",
   "homeGreetingAfternoon": "Chào buổi chiều",
   "homeGreetingEvening": "Chào buổi tối",
@@ -175,15 +351,6 @@
     }
   },
   "homeMacrosTitle": "Chất dinh dưỡng đa lượng",
-  "homeWaterTitle": "Theo dõi nước uống",
-  "homeWaterPendingBadge": "{count} chờ đồng bộ",
-  "@homeWaterPendingBadge": {
-    "placeholders": {
-      "count": { "type": "int" }
-    }
-  },
-  "homeWaterAdd250": "+250 ml",
-  "homeWaterAdd500": "+500 ml",
   "homeCacheNotice": "Đang hiển thị dữ liệu lưu cục bộ",
   "homeMealsTitle": "Tóm tắt bữa ăn",
   "mealBreakfast": "Bữa sáng",
@@ -200,6 +367,79 @@
       "count": { "type": "int" }
     }
   },
+  "homeUpgradePill": "PRO",
+  "microTitle": "Chất xơ & Thành phần vi lượng",
+  "microFiberLabel": "Chất xơ hôm nay",
+  "microFiberGoal": "{value} / {goal} g",
+  "@microFiberGoal": {
+    "placeholders": {
+      "value": { "type": "String" },
+      "goal": { "type": "int" }
+    }
+  },
+  "microTabVitamins": "5 Vitamin",
+  "microTabMinerals": "6 Khoáng chất",
+  "microPremiumLockedTitle": "Mở khóa 11 Thành phần vi lượng",
+  "microPremiumLockedBody": "Theo dõi Vitamin A, C, D, E, B12 cùng Canxi, Sắt, Magie, Kali, Kẽm, Phốt pho tổng hợp từ cả AI Scan lẫn CSDL dinh dưỡng.",
+  "microUnlockCta": "Mở khóa Premium",
+  "microSourceBadge": "Nguồn: {sources} ({covered}/{total} món)",
+  "@microSourceBadge": {
+    "placeholders": {
+      "sources": { "type": "String" },
+      "covered": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "microDisclaimer": "Giá trị vi lượng mang tính tham khảo, không thay thế tư vấn y tế.",
+  "microEmpty": "Chưa có dữ liệu vi lượng cho ngày này.",
+  "paywallTitle": "Mupy Premium",
+  "paywallSubtitle": "Mở khóa toàn bộ trí tuệ dinh dưỡng, 11 vi chất và Khu vườn độc quyền.",
+  "paywallBadgeRecommended": "Tiết kiệm nhất",
+  "paywallPlanAnnual": "Gói Năm",
+  "paywallPlanMonthly": "Gói Tháng",
+  "paywallPlanLifetime": "Trọn đời",
+  "paywallPeriodAnnual": "/ năm · linh hoạt nhất",
+  "paywallPeriodMonthly": "/ tháng",
+  "paywallPeriodLifetime": "Thanh toán một lần",
+  "paywallBenefitScansTitle": "300 lượt AI Food Scan / tháng",
+  "paywallBenefitScansSub": "Bản Free giới hạn 5 lượt quét mỗi ngày.",
+  "paywallBenefitRecipesTitle": "30 lượt AI Công thức / tháng",
+  "paywallBenefitRecipesSub": "Sáng tạo và tối ưu thực đơn cá nhân hóa.",
+  "paywallBenefitMicroTitle": "11 Thành phần vi lượng đầy đủ",
+  "paywallBenefitMicroSub": "Tổng hợp cả AI Scan và CSDL USDA / VN.",
+  "paywallBenefitGardenTitle": "Chủ đề Khu vườn độc quyền",
+  "paywallBenefitGardenSub": "Bonsai Thiền Nhật & Lan Rừng Nhiệt Đới.",
+  "paywallBenefitCoachTitle": "AI Coach & Biểu đồ 90 ngày",
+  "paywallBenefitCoachSub": "Phân tích xu hướng dài hạn không quảng cáo.",
+  "paywallCtaSubscribe": "Đăng ký Mupy Premium",
+  "paywallCtaManage": "Quản lý gói hiện tại",
+  "paywallCtaRestore": "Khôi phục giao dịch",
+  "paywallActiveBanner": "Bạn đang là thành viên Mupy Premium ({plan}).",
+  "@paywallActiveBanner": {
+    "placeholders": { "plan": { "type": "String" } }
+  },
+  "paywallUnknownGuardBanner": "Đang tạm khóa nút mua để tránh mua trùng vì chưa xác minh được trạng thái gói.",
+  "paywallPurchaseSuccess": "Chào mừng bạn đến với Mupy Premium!",
+  "paywallRestoreSuccess": "Đã khôi phục quyền lợi Premium của bạn.",
+  "paywallRestoreNone": "Không tìm thấy gói Premium còn hiệu lực.",
+  "paywallPurchaseFailed": "Chưa thể hoàn tất giao dịch. Vui lòng thử lại sau.",
+  "paywallLegalNote": "Thanh toán do cửa hàng ứng dụng xử lý. Bạn có thể hủy gia hạn bất cứ lúc nào trong phần Cài đặt tài khoản.",
+  "profilePlanTitle": "Gói dịch vụ & Hạn mức AI",
+  "profilePlanFree": "Miễn phí",
+  "profilePlanPremium": "Premium",
+  "profileQuotaScan": "AI Food Scan",
+  "profileQuotaRecipe": "AI Công thức",
+  "profileQuotaRemaining": "Còn {remaining}/{limit}",
+  "@profileQuotaRemaining": {
+    "placeholders": {
+      "remaining": { "type": "int" },
+      "limit": { "type": "int" }
+    }
+  },
+  "profileComparePlansCta": "So sánh & nâng cấp gói",
+  "profileManagePlanCta": "Xem quyền lợi Premium",
+  "profileGoalsTitle": "Mục tiêu dinh dưỡng hiện tại",
+  "profilePreferencesTitle": "Tùy chọn ứng dụng",
   "errorNetwork": "Không thể kết nối máy chủ. Vui lòng kiểm tra mạng và thử lại.",
   "errorTimeout": "Kết nối quá thời gian chờ. Vui lòng thử lại.",
   "errorUnauthorized": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",

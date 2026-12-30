@@ -28,10 +28,6 @@ class DashboardController extends Notifier<DashboardState> {
           ?.round() ??
       2000;
 
-  int get _fallbackWaterGoal =>
-      ref.read(authControllerProvider).backendUser?.profile?.dailyWaterGoalMl ??
-      2000;
-
   @override
   DashboardState build() {
     ref.onDispose(() {
@@ -61,14 +57,9 @@ class DashboardController extends Notifier<DashboardState> {
           dateIso,
           calorieGoal: _fallbackCalorieGoal,
         ),
-        waterSummary: DailyWaterSummaryModel.empty(
-          dateIso,
-          goalMl: _fallbackWaterGoal,
-        ),
         isLoading: false,
         isRefreshing: false,
         isFromCache: false,
-        pendingWaterCount: 0,
         errorFailure: null,
       );
       return;
@@ -88,35 +79,24 @@ class DashboardController extends Notifier<DashboardState> {
         cancelToken: cancelToken,
         forceRefresh: forceRefresh,
       );
-      final waterSummary = await _repo.loadDailyWater(
-        userId: userId,
-        dateIso: dateIso,
-        fallbackGoalMl: _fallbackWaterGoal,
-        cancelToken: cancelToken,
-      );
-      final pendingCount = await _repo.getPendingWaterCount(userId);
 
       if (generation != _requestGeneration) return;
 
       state = state.copyWith(
         selectedDateIso: dateIso,
         summary: summaryResult.summary,
-        waterSummary: waterSummary,
         isLoading: false,
         isRefreshing: false,
         isFromCache: summaryResult.isFromCache,
-        pendingWaterCount: pendingCount,
         errorFailure: null,
       );
     } on CancelledFailure {
       return;
     } on AppFailure catch (failure) {
       if (generation != _requestGeneration) return;
-      final pendingCount = await _repo.getPendingWaterCount(userId);
       state = state.copyWith(
         isLoading: false,
         isRefreshing: false,
-        pendingWaterCount: pendingCount,
         errorFailure: failure,
       );
     } catch (_) {
@@ -131,65 +111,7 @@ class DashboardController extends Notifier<DashboardState> {
 
   Future<void> refresh() async {
     final parsed = DateTime.tryParse(state.selectedDateIso) ?? DateTime.now();
-    await syncPendingWater();
     await loadDate(parsed, forceRefresh: true, isRefresh: true);
-  }
-
-  Future<void> quickAddWater(int amountMl) async {
-    final userId = _userId;
-    if (userId == null || userId.isEmpty || amountMl <= 0) return;
-
-    final selectedDate =
-        DateTime.tryParse(state.selectedDateIso) ?? DateTime.now();
-    final now = DateTime.now();
-    final loggedAt = DateTime(
-      selectedDate.year,
-      selectedDate.month,
-      selectedDate.day,
-      now.hour,
-      now.minute,
-      now.second,
-    );
-
-    final currentWater =
-        state.waterSummary ??
-        DailyWaterSummaryModel.empty(
-          state.selectedDateIso,
-          goalMl: _fallbackWaterGoal,
-        );
-    final result = await _repo.logWater(
-      userId: userId,
-      amountMl: amountMl,
-      loggedAt: loggedAt,
-    );
-
-    final pendingCount = await _repo.getPendingWaterCount(userId);
-    state = state.copyWith(
-      waterSummary: DailyWaterSummaryModel(
-        dateIso: currentWater.dateIso,
-        totalMl: currentWater.totalMl + amountMl,
-        goalMl: currentWater.goalMl,
-        logs: <WaterLogEntryModel>[
-          ...currentWater.logs,
-          WaterLogEntryModel(
-            id: result.clientRequestId,
-            amountMl: amountMl,
-            loggedAt: loggedAt.toUtc().toIso8601String(),
-            clientRequestId: result.clientRequestId,
-            pendingSync: !result.synced,
-          ),
-        ],
-      ),
-      pendingWaterCount: pendingCount,
-    );
-  }
-
-  Future<void> syncPendingWater() async {
-    final userId = _userId;
-    if (userId == null || userId.isEmpty) return;
-    await _repo.flushPendingWaterLogs(userId);
-    final pendingCount = await _repo.getPendingWaterCount(userId);
-    state = state.copyWith(pendingWaterCount: pendingCount);
   }
 }
 

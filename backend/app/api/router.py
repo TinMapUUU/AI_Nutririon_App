@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api.v1 import account, auth, foods, food_logs, garden, recipes, profile, profiles, subscriptions, ai_scan, payments, languages, usage, nutrition, app_version, water_logs
+from app.api.v1 import account, auth, foods, food_logs, garden, recipes, profile, profiles, subscriptions, ai_scan, payments, languages, usage, nutrition, app_version
 
 api_router = APIRouter()
 
@@ -9,7 +9,6 @@ api_router.include_router(profile.router, prefix="/profile", tags=["profile"])
 api_router.include_router(profiles.router, prefix="/profiles", tags=["profiles"])
 api_router.include_router(foods.router, prefix="/foods", tags=["foods"])
 api_router.include_router(food_logs.router, prefix="/food-logs", tags=["food-logs"])
-api_router.include_router(water_logs.router, prefix="/water-logs", tags=["water-logs"])
 api_router.include_router(garden.router, prefix="/garden", tags=["garden"])
 api_router.include_router(recipes.router, prefix="/recipes", tags=["recipes"])
 api_router.include_router(ai_scan.router, prefix="/ai-scan", tags=["ai-scan"])
