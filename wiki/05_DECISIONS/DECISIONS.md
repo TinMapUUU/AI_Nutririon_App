@@ -12,6 +12,7 @@
 | 2026-08-05 | DEC-2026-002 | MVP không hỗ trợ switch-plan khi Premium active; active/unknown state fail closed trước purchase | Subscription/payment lifecycle | `IN_PROGRESS` | [Decision record](#dec-2026-002), [review](../06_REPORTS/v1_history/2026-08-05-subscription-lifecycle-feasibility-review.md) |
 | 2026-08-11 | DEC-2026-003 | Chốt baseline redesign mobile: tab order, locale Việt, Back header, semantic teal/Lavender và global dark theme | Mobile UI/design system | `PENDING_USER_TEST` | [Decision record](#dec-2026-003) |
 | 2026-12-26 | DEC-2026-004 | Định hướng nâng cấp Mupy v2 (codename Greenhouse): giữ nguyên thương hiệu/Store `Mupy`, Rive 5A / Filament 3D 5B, 5 tab có `Garden`, backend additive + Free 7-day Insights; **đã chốt Option 2 (Flutter 3.50.4 + Dart 3.14.4 + Riverpod + GoRouter + Drift + Rive tại `mobile_flutter/`, đóng băng `mobile/` làm tham chiếu)** | Product identity, mobile architecture, backend & design system | `ACCEPTED` | [Decision record](#dec-2026-004), [Phase 1 docs](../02_ARCHITECTURE/v2_greenhouse/ARCHITECTURE_PROPOSAL.md) |
+| 2026-12-31 | DEC-2026-005 | Giữ 1 Monorepo; Dev dùng Postgres Docker (`021 head`) + Redis cục bộ & Supabase Free mới cho Auth; Production dùng Render Starter `$7/tháng` (`Root Directory = backend`) + Supabase Postgres + Upstash Redis Free; hoãn Vercel tới khi làm `admin_web/`; gỡ PyTorch/model local chuyển AI Scan sang OpenAI Vision trực tiếp | Hosting, repo topology, AI Scan backend & cost optimization | `ACCEPTED` | [Decision record](#dec-2026-005) |
 <!-- WIKIQA:DECISION_ROWS -->
 
 ## DEC-2026-001
@@ -58,4 +59,16 @@
 - **Local Toolchain Check (Windows, 2026-12-26):** Đã có **Android SDK** (`C:\Users\Admin\AppData\Local\Android\Sdk`), `adb.exe`, **JDK 17**, **Docker**. **Chưa cài Flutter SDK / Dart**, chưa set `ANDROID_HOME` / `ANDROID_SDK_ROOT`, chưa có `gh` CLI và không có macOS/Xcode cục bộ.
 - **Greenhouse Visual Direction (thay thế màu baseline cũ của `DEC-2026-003` khi thực thi v2):** Primary `#1C6B42`, Accent `#86D3A0`, Light Background `#F5F8F5`, Dark Background `#14231B`, White Surface `#FFFFFF` — triển khai bằng Flutter `ThemeExtension` trên core `widgets` (gỡ bỏ coupling `PlatformColor` Android XML).
 - **Evidence:** [PROJECT_AUDIT.md](../02_ARCHITECTURE/v2_greenhouse/PROJECT_AUDIT.md), [TECHNOLOGY_COMPARISON.md](../02_ARCHITECTURE/v2_greenhouse/TECHNOLOGY_COMPARISON.md), [ARCHITECTURE_PROPOSAL.md](../02_ARCHITECTURE/v2_greenhouse/ARCHITECTURE_PROPOSAL.md), [MIGRATION_ROADMAP.md](../02_ARCHITECTURE/v2_greenhouse/MIGRATION_ROADMAP.md), [RISK_ASSESSMENT.md](../02_ARCHITECTURE/v2_greenhouse/RISK_ASSESSMENT.md).
+
+## DEC-2026-005
+
+> 2026-12-31 · Status: ACCEPTED · Scope: Monorepo vs multi-repo, Render/Supabase/Vercel strategy & PyTorch removal · Source: owner `/grill-me` decisions + measured Docker footprint (`2.14GB → 765MB`, `436.6MiB → 147.6MiB`)
+
+- **Decision:**
+  1. **Giữ 1 Monorepo:** Không tách riêng 2 repo FE/BE để đảm bảo đồng bộ schema/API contract tự động (ví dụ `check_quota_sync.dart`) và giảm chi phí phối hợp. Khi deploy cloud dùng `Root Directory` riêng (`backend` trên Render, `admin_web` sau này trên Vercel).
+  2. **Môi trường Dev hiện tại:** Dùng PostgreSQL 16 (`021 head`, `54` món Việt) + Redis 7 trên Docker máy Windows cho tốc độ cao và tránh pause 7 ngày; tạo project **Supabase Free mới** chỉ phục vụ Auth JWT.
+  3. **Môi trường Production sau khi test xong:** Mở lại **Render Starter (`$7/tháng`)** (`Root Directory = backend`, không ngủ đông) + **Supabase PostgreSQL** + **Upstash Redis Free**.
+  4. **Chưa dùng Vercel ngay:** Trang pháp lý đã có GitHub Pages; app mobile chạy trên thiết bị người dùng nên Vercel không giảm tải Render. Vercel (`$0`) sẽ được thêm khi phát triển **`admin_web/`** (quản trị user realtime, báo cáo góp ý, doanh thu RevenueCat vs chi phí hạ tầng).
+  5. **Gỡ PyTorch/model local và nhánh tham vấn `food_database_vn` khỏi luồng quét ảnh Backend:** Chuyển **cả** AI Food Scan (`ai_scan.py`) và Recipe Image Scan (`recipes.py`) sang gọi thẳng **OpenAI Vision (`gpt-4o`)**, loại bỏ `torch`/`torchvision`, 2 file `.pth` trùng và mọi tra cứu `food_database_vn` khi quét ảnh/sinh công thức để tối ưu RAM (`436.6MiB → 147.6MiB`) trên gói Render `512 MB RAM`. Giữ nguyên bảng `FoodDatabaseVN` (`54` món Việt) cho tìm kiếm thủ công Food Diary (`GET /foods/search`) và gợi ý AI Coach (`recommendation_engine.py`).
+- **Evidence:** Docker build & runtime measurements (`ai-nutrition-app-backend:latest` `765MB`, `147.6MiB`), `NO_TORCH_OK`, `pytest` kèm Redis thật (`251 passed, 3 skipped`, `14.57s`).
 - **Boundary:** Chưa có mã nguồn nào trong `mobile/` hay `backend/` được thay đổi; `mobile_flutter/` chưa được khởi tạo. Cần hoàn thành Phase 0 (bảo mật `RISK-2026-035`, cài Flutter SDK + set `ANDROID_HOME`, chạy baseline backend `pytest`, `mobile-ci.yml`) và hoàn thiện Phase 2 Architecture spec trước khi scaffold `mobile_flutter/`.

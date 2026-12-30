@@ -156,3 +156,38 @@ async def test_recipe_localization_persists_missing_locale(monkeypatch) -> None:
     assert result.cached is False
     assert recipe.localized_recipe_texts["en"] == "METHOD:\n1. Simmer."
     db.flush.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_recipe_scan_and_lookup_have_no_vn_database_or_local_model_reference(monkeypatch) -> None:
+    assert not hasattr(recipes_api, "try_identify_recipe_with_local_model")
+    assert not hasattr(recipes_api, "build_recipe_nutrition_reference")
+    assert not hasattr(recipes_api, "FoodDatabaseVN")
+
+    captured_messages = []
+
+    async def fake_request(messages, **_kwargs):
+        captured_messages.append(messages)
+        return {
+            "label": "Phở bò",
+            "originalName": "Phở bò",
+            "localizedNames": {"vi": "Phở bò", "en": "Beef Pho"},
+            "servings": 1,
+            "kcal": 430,
+            "ingredients": [{"name": "Bánh phở", "amount": "150", "unit": "g", "is_required": True}],
+            "recipeText": "NGUYÊN LIỆU...\n\nCÁCH NẤU...",
+        }
+
+    monkeypatch.setattr(recipes_api, "request_openai_json", fake_request)
+
+    result = await recipes_api.lookup_recipe_from_name(
+        "Phở bò",
+        dish_name_vi="Phở bò",
+        dish_name_en="Beef Pho",
+        cuisine="vietnamese",
+        locale="vi",
+    )
+
+    prompt = captured_messages[0][1]["content"]
+    assert "food_database_vn" not in prompt.lower()
+    assert result.kcal == 430

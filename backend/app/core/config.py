@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     AI_COACH_CONTEXT_SCHEMA_VERSION: str = "2.0"
     AI_COACH_TOOL_SCHEMA_VERSION: str = "1.0"
     AI_COACH_SAFETY_RULE_VERSION: str = "2026-08-24"
+    # Deprecated no-op: kept so existing .env / Render env vars do not trigger Pydantic extra='forbid' errors.
     LOCAL_MODEL_CONFIDENCE_THRESHOLD: float = 0.25
     S3_BUCKET: str = ""
     S3_REGION: str = "ap-southeast-1"

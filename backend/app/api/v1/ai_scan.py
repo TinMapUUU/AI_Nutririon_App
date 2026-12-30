@@ -1,4 +1,3 @@
-import asyncio
 import logging
 import uuid
 from datetime import datetime, date, timezone
@@ -6,16 +5,14 @@ from time import perf_counter
 
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, Form, status
 from fastapi.responses import JSONResponse
-from PIL import UnidentifiedImageError
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, and_, or_
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
-from app.core.config import settings
 from app.core.rate_limit import get_rate_limiter
 from app.models.user import User
-from app.models.food import CuisineType, Food, FoodDatabaseVN, FoodSource
+from app.models.food import Food, FoodSource
 from app.models.food_log import FoodLog, MealType
 from app.models.ai_scan import AIScan, ScanModel
 from app.models.subscription import Subscription, SubscriptionPlan, SubscriptionStatus
@@ -50,7 +47,6 @@ ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic"}
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
 MAX_BATCH_SIZE = 5
 INTERNAL_ERROR_DETAIL = "internal_error"
-PREDICTION_UNAVAILABLE_DETAIL = "prediction_unavailable"
 
 
 SUPPORTED_AI_LOCALES = {"vi", "en", "ja", "ko", "zh", "th"}
@@ -95,76 +91,6 @@ async def _is_premium(db: AsyncSession, user_id: str) -> bool:
     return result.scalar_one_or_none() is not None
 
 
-async def _build_local_scan_result(
-    db: AsyncSession,
-    prediction: dict,
-    locale: str = "vi",
-) -> tuple[AIScanResult, int] | None:
-    class_index = int(prediction["class_index"])
-    result = await db.execute(
-        select(FoodDatabaseVN).where(
-            FoodDatabaseVN.pth_class_index == class_index,
-            FoodDatabaseVN.is_active.is_(True),
-        )
-    )
-    food_vn = result.scalar_one_or_none()
-    if not food_vn:
-        logger.warning("local_prediction_mapping_missing", extra={"class_index": class_index})
-        return None
-
-    display_name = food_vn.name_en if _normalize_locale(locale) == "en" and food_vn.name_en else food_vn.name_vi
-    return (
-        AIScanResult(
-            food_name=display_name,
-            food_name_vi=food_vn.name_vi,
-            confidence=float(prediction["confidence"]),
-            estimated_quantity_g=float(food_vn.serving_size_g or 100.0),
-            serving_size_g=float(food_vn.serving_size_g or 100.0),
-            calories_per_100g=float(food_vn.calories_per_100g),
-            protein_g=float(food_vn.protein_g),
-            carbs_g=float(food_vn.carbs_g),
-            fat_g=float(food_vn.fat_g),
-            alternatives=(prediction.get("top3") or [])[1:],
-        ),
-        food_vn.id,
-    )
-
-
-async def _try_local_model_scan(
-    request: Request,
-    db: AsyncSession,
-    image_bytes: bytes,
-    locale: str = "vi",
-) -> tuple[AIScanResult, ScanModel, int, int | None] | None:
-    local_model = getattr(request.app.state, "local_model", None)
-    if local_model is None or not await local_model.ensure_loaded():
-        return None
-
-    try:
-        prediction = await asyncio.to_thread(local_model.predict, image_bytes)
-    except Exception as exc:
-        logger.warning("local_prediction_failed", extra={"error_type": type(exc).__name__})
-        return None
-
-    confidence = float(prediction.get("confidence", 0.0))
-    if confidence < settings.LOCAL_MODEL_CONFIDENCE_THRESHOLD:
-        logger.info(
-            "local_prediction_below_threshold",
-            extra={
-                "confidence": confidence,
-                "threshold": settings.LOCAL_MODEL_CONFIDENCE_THRESHOLD,
-            },
-        )
-        return None
-
-    local_result = await _build_local_scan_result(db, prediction, locale)
-    if local_result is None:
-        return None
-
-    result, vn_food_id = local_result
-    return result, ScanModel.LOCAL_PTH, int(prediction.get("inference_time_ms", 0)), vn_food_id
-
-
 def _escape_like(value: str) -> str:
     return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
@@ -179,44 +105,6 @@ async def _get_food_by_id(db: AsyncSession, food_id: str) -> Food:
     food = result.scalar_one_or_none()
     if not food:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Food not found")
-    return food
-
-
-async def _get_or_create_food_from_vn_database(
-    db: AsyncSession,
-    vn_food_id: int,
-    scanned_at: datetime,
-) -> Food:
-    existing_result = await db.execute(select(Food).where(Food.vn_food_id == vn_food_id).limit(1))
-    food = existing_result.scalar_one_or_none()
-    if food:
-        _touch_food_scan(food, scanned_at)
-        return food
-
-    vn_result = await db.execute(select(FoodDatabaseVN).where(FoodDatabaseVN.id == vn_food_id))
-    vn_food = vn_result.scalar_one_or_none()
-    if not vn_food:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Vietnamese food mapping not found")
-
-    food = Food(
-        id=str(uuid.uuid4()),
-        name=vn_food.name_en or vn_food.name_vi,
-        name_vi=vn_food.name_vi,
-        cuisine_type=CuisineType.VIETNAMESE,
-        calories_per_100g=vn_food.calories_per_100g,
-        protein_g=vn_food.protein_g,
-        carbs_g=vn_food.carbs_g,
-        fat_g=vn_food.fat_g,
-        fiber_g=vn_food.fiber_g,
-        serving_size_g=vn_food.serving_size_g,
-        source=FoodSource.VN_DATABASE,
-        vn_food_id=vn_food.id,
-        is_verified=True,
-        scan_count=1,
-        last_scanned=scanned_at,
-    )
-    db.add(food)
-    await db.flush()
     return food
 
 
@@ -273,9 +161,6 @@ async def _resolve_confirmed_food(
     if food_id:
         return await _get_food_by_id(db, food_id)
 
-    if scan.vn_food_id:
-        return await _get_or_create_food_from_vn_database(db, scan.vn_food_id, scanned_at)
-
     if not scan.ai_result:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Scan result is empty")
 
@@ -287,43 +172,6 @@ async def _resolve_confirmed_food(
             detail="nutrition_incomplete",
         ) from exc
     return await _get_or_create_food_from_ai_result(db, validated_result.model_dump(), scanned_at)
-
-
-@router.post("/test-local")
-async def test_local_scan(request: Request, file: UploadFile = File(...)):
-    if settings.ENVIRONMENT != "development":
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
-
-    if file.content_type not in ALLOWED_CONTENT_TYPES:
-        raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail="Unsupported image format")
-
-    image_bytes = await file.read()
-    if not image_bytes:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Image is required")
-    if len(image_bytes) > MAX_FILE_SIZE:
-        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Image too large (max 10MB)")
-
-    local_model = getattr(request.app.state, "local_model", None)
-    if local_model is None or not await local_model.ensure_loaded():
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=PREDICTION_UNAVAILABLE_DETAIL,
-        )
-
-    try:
-        return await asyncio.to_thread(local_model.predict, image_bytes)
-    except UnidentifiedImageError:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid image file")
-    except RuntimeError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=PREDICTION_UNAVAILABLE_DETAIL,
-        ) from exc
-    except Exception as exc:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=INTERNAL_ERROR_DETAIL,
-        ) from exc
 
 
 @router.post(
@@ -431,20 +279,13 @@ async def _analyze_and_store_scan(
 ) -> tuple[AIScanResponse, float, bool]:
     image_data_url = await encode_image_to_base64(image_bytes, content_type)
     response_locale = _get_request_locale(request, locale)
-    local_scan = await _try_local_model_scan(request, db, image_bytes, response_locale)
-    if local_scan:
-        result, model_used, inference_time_ms, vn_food_id = local_scan
-        matched_local_model = True
-        credit_cost = 0.0
-    else:
-        started_at = perf_counter()
-        result = await analyze_food_image(image_data_url, locale=response_locale)
-        result.serving_size_g = result.estimated_quantity_g
-        inference_time_ms = int((perf_counter() - started_at) * 1000)
-        model_used = ScanModel.GPT4O
-        vn_food_id = None
-        matched_local_model = False
-        credit_cost = 10.0
+    started_at = perf_counter()
+    result = await analyze_food_image(image_data_url, locale=response_locale)
+    result.serving_size_g = result.estimated_quantity_g
+    inference_time_ms = int((perf_counter() - started_at) * 1000)
+    model_used = ScanModel.GPT4O
+    matched_local_model = False
+    credit_cost = 10.0
 
     scan = AIScan(
         id=str(uuid.uuid4()),
@@ -453,7 +294,7 @@ async def _analyze_and_store_scan(
         model_used=model_used,
         confidence=result.confidence,
         inference_time_ms=inference_time_ms,
-        vn_food_id=vn_food_id,
+        vn_food_id=None,
         ai_result=result.model_dump(),
         scanned_at=datetime.now(timezone.utc),
     )

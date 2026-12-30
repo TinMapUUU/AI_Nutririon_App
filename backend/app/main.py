@@ -1,4 +1,3 @@
-import asyncio
 from contextlib import asynccontextmanager
 import logging
 from pathlib import Path
@@ -9,7 +8,6 @@ from fastapi.responses import FileResponse
 from redis.asyncio import Redis
 from app.core.config import settings
 from app.api.router import api_router
-from app.services.local_model_service import LocalModelService
 from app.services.coach_provider import build_coach_provider
 
 logger = logging.getLogger("uvicorn.error")
@@ -20,19 +18,11 @@ AUTH_BRIDGE_PAGE = Path(__file__).resolve().parent / "static" / "auth-bridge.htm
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.redis = Redis.from_url(settings.REDIS_URL, decode_responses=True)
-    app.state.local_model = LocalModelService()
     app.state.coach_provider = build_coach_provider(settings)
-    local_model_warmup = asyncio.create_task(
-        app.state.local_model.ensure_loaded(),
-        name="local-model-warmup",
-    )
-    logger.info("APP_STARTUP_READY local_model_warmup=background")
+    logger.info("APP_STARTUP_READY ai_scan_provider=openai_vision")
     try:
         yield
     finally:
-        if not local_model_warmup.done():
-            local_model_warmup.cancel()
-        await asyncio.gather(local_model_warmup, return_exceptions=True)
         if app.state.coach_provider is not None:
             await app.state.coach_provider.aclose()
         await app.state.redis.aclose()

@@ -1,4 +1,5 @@
 import json
+import sys
 from contextlib import asynccontextmanager
 from io import BytesIO
 from types import SimpleNamespace
@@ -9,6 +10,7 @@ from pydantic import ValidationError
 
 from app.api.v1 import ai_scan
 from app.models.ai_scan import ScanModel
+from app.models.food import FoodSource
 from app.models.food_log import FoodLog
 from app.models.payment import UsagePoolType
 from app.schemas.ai_scan import AIScanResponse, AIScanResult, ConfirmScanRequest
@@ -397,3 +399,108 @@ async def test_confirm_scan_is_idempotent_after_first_diary_write():
     assert response["food_log_id"] == "log-1"
     assert response["food_id"] == "food-1"
     assert "đã được lưu" in response["message"]
+
+
+@pytest.mark.asyncio
+async def test_analyze_and_store_scan_uses_openai_vision_directly(monkeypatch):
+    called = {"vision": False}
+
+    async def fake_analyze(image_url: str, locale: str = "vi") -> AIScanResult:
+        called["vision"] = True
+        assert image_url.startswith("data:image/jpeg;base64,")
+        assert locale == "vi"
+        return AIScanResult(
+            food_name="Phở bò",
+            food_name_vi="Phở bò",
+            confidence=0.91,
+            estimated_quantity_g=450,
+            calories_per_100g=105,
+            protein_g=7.2,
+            carbs_g=11.5,
+            fat_g=3.0,
+        )
+
+    class FakeDb:
+        def __init__(self):
+            self.added = []
+
+        def add(self, value):
+            self.added.append(value)
+
+        async def flush(self):
+            return None
+
+    monkeypatch.setattr(ai_scan, "analyze_food_image", fake_analyze)
+
+    response, credit_cost, matched_local_model = await ai_scan._analyze_and_store_scan(
+        request=SimpleNamespace(headers={}, app=SimpleNamespace(state=SimpleNamespace())),
+        db=FakeDb(),
+        image_bytes=b"fake-image-bytes",
+        content_type="image/jpeg",
+        locale="vi",
+        current_user=SimpleNamespace(id="user-1"),
+        daily_scans_used=1,
+        daily_scans_limit=5,
+    )
+
+    assert called["vision"] is True
+    assert response.model_used == "gpt4o"
+    assert response.vn_food_id is None
+    assert response.result.serving_size_g == 450
+    assert credit_cost == 10.0
+    assert matched_local_model is False
+    assert "torch" not in sys.modules
+
+
+@pytest.mark.asyncio
+async def test_resolve_confirmed_food_ignores_legacy_vn_food_id_and_has_no_vn_lookup():
+    assert not hasattr(ai_scan, "_get_or_create_food_from_vn_database")
+    assert not hasattr(ai_scan, "FoodDatabaseVN")
+
+    scan = SimpleNamespace(
+        id="scan-legacy-vn",
+        vn_food_id=12,
+        ai_result={
+            "food_name": "Phở bò",
+            "food_name_vi": "Phở bò",
+            "confidence": 0.92,
+            "estimated_quantity_g": 400,
+            "calories_per_100g": 110,
+            "protein_g": 7.0,
+            "carbs_g": 12.0,
+            "fat_g": 3.5,
+        },
+    )
+
+    class Result:
+        def scalar_one_or_none(self):
+            return None
+
+    class FakeDb:
+        def __init__(self):
+            self.queries = 0
+            self.added = []
+
+        async def execute(self, query):
+            self.queries += 1
+            assert "food_database_vn" not in str(query).lower()
+            return Result()
+
+        def add(self, value):
+            self.added.append(value)
+
+        async def flush(self):
+            return None
+
+    db = FakeDb()
+    food = await ai_scan._resolve_confirmed_food(
+        db,
+        scan,
+        None,
+        ai_scan.datetime(2026, 12, 31, tzinfo=ai_scan.timezone.utc),
+    )
+
+    assert db.queries == 1
+    assert food.source == FoodSource.AI_GENERATED
+    assert food.vn_food_id is None
+    assert food.calories_per_100g == 110

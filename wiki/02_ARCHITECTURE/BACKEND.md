@@ -1,5 +1,19 @@
 # Backend
 
+> 2026-12-31 · Status: AUTOMATED_TESTED + DOCKER_VERIFIED · Scope: Gỡ hoàn toàn PyTorch (`torch==2.3.1`, `torchvision==0.18.1`), 2 bản trùng `vn_food_classifier.pth` (~45 MB mỗi bản), `LocalModelService`, `POST /api/v1/ai-scan/test-local`, và toàn bộ nhánh tham vấn `food_database_vn` (`54` món Việt) / model local trong **cả 2 luồng quét ảnh** (`ai_scan.py` & `recipes.py`); chuyển AI Food Scan và Recipe Image Scan gọi thẳng **OpenAI Vision (`gpt-4o`)**; giữ nguyên `ScanModel.LOCAL_PTH`, cột/field `vn_food_id` & `nutrition_reference` (`None`), và bảng `FoodDatabaseVN` cho tìm kiếm thủ công Food Diary (`GET /foods/search`) & gợi ý AI Coach (`recommendation_engine.py`) · Source: Docker rebuild (`2.14GB → 765MB`, RAM idle `436.6MiB → 147.6MiB`), `NO_TORCH_OK`, `compileall`, `pytest` kèm Redis thật (`251 passed, 3 skipped`, `14.57s`)
+
+## AI Food Scan OpenAI Vision-Only & Tối ưu Docker Image · 2026-12-31
+
+- **Đã gỡ bỏ:**
+  - `torch==2.3.1`, `torchvision==0.18.1` khỏi `backend/requirements.txt` và `backend/Dockerfile`, xóa 2 bản trùng `backend/model/vn_food_classifier.pth` & `backend/models/vn_food_classifier.pth` (thêm `model/`, `models/`, `*.pth` vào `.dockerignore`), xóa `backend/app/services/local_model_service.py`, bỏ warmup nền trong `backend/app/main.py`.
+  - Trong `backend/app/api/v1/ai_scan.py`: gỡ `_build_local_scan_result`, `_try_local_model_scan`, `POST /api/v1/ai-scan/test-local`, `_get_or_create_food_from_vn_database`, nhánh `if scan.vn_food_id:` trong `_resolve_confirmed_food()`, và các import thừa (`CuisineType`, `FoodDatabaseVN`, `settings`).
+  - Trong `backend/app/api/v1/recipes.py`: gỡ `build_recipe_nutrition_reference`, `recipe_reference_matches_dish`, `try_identify_recipe_with_local_model`, khối prompt `food_database_vn` trong `lookup_recipe_from_name()`, nhánh local model ở `POST /recipes/identify-dish` & `POST /recipes/generate-from-image`, xử lý `body.nutrition_reference` ở `POST /recipes/generate-from-name` (`matched_local_model=False`), và các import thừa (`asyncio`, `FoodDatabaseVN`, `RecipeNutritionReference`).
+- **Tương thích ngược an toàn:** Giữ `LOCAL_MODEL_CONFIDENCE_THRESHOLD` trong `backend/app/core/config.py` (no-op) để biến môi trường cũ trong `.env`/Render không gây lỗi Pydantic; giữ enum `ScanModel.LOCAL_PTH`, cột/field tùy chọn `vn_food_id` & `nutrition_reference` (luôn trả `None`), tham số `matched_local_model` trên `complete_quota_reservation`. Bảng `FoodDatabaseVN` (`54` món Việt) vẫn được giữ riêng cho **tìm kiếm thủ công Food Diary** (`GET /foods/search`) và **AI Coach recommendation engine** (`recommendation_engine.py`).
+- **Hiệu quả đo thực tế trên container `ai-nutrition-app-backend-1`:**
+  - Dung lượng Docker image: **`2.14GB` → `765MB`** (giảm ~**64.3%**).
+  - RAM khi chạy idle: **`436.6MiB` → `147.6MiB`** (giảm ~**66.2%**, dư dả cho gói Render Starter `512 MB RAM`).
+  - Xác nhận không có `torch`/`torchvision` trong image (`NO_TORCH_OK`); `http://127.0.0.1:8000/health` và `http://192.168.1.3:8000/health` trả `200 OK`.
+
 > 2026-10-05 · Status: PENDING_USER_TEST · Scope: Đồng bộ entitlement cho ba gói và tạo công thức từ URL ảnh · Source: user report, fallback subscriber theo SKU, direct image Vision và focused tests; Render production retest pending
 
 > 2026-10-02 · Status: IN_PROGRESS · Scope: BUG-2026-030 YouTube metadata/thumbnail vision fallback và BUG-2026-031 RevenueCat product aliases · Source: user production retest failure, current patch, live thumbnail/Vision probe and full backend suite 178/178; second deploy/UAT pending

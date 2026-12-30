@@ -1,5 +1,18 @@
 # Test matrix
 
+> 2026-12-31 · Status: AUTOMATED_TESTED + DOCKER_VERIFIED · Scope: Backend PyTorch-Free Rebuild & OpenAI Vision Direct (`torch`/`torchvision`, 2 bản `vn_food_classifier.pth`, `LocalModelService`, `POST /ai-scan/test-local`, và toàn bộ nhánh tham vấn `food_database_vn` trong `ai_scan.py` & `recipes.py` đã gỡ) · Source: Docker Compose rebuild (`2.14GB → 765MB`, RAM idle `436.6MiB → 147.6MiB`), `NO_TORCH_OK`, `compileall`, `pytest` kèm Redis thật (`251 passed, 3 skipped`, `14.57s`)
+
+## Backend OpenAI Vision-Only & Slim Container · 2026-12-31
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| Gỡ `torch`/`torchvision` khỏi container | `find_spec('torch') is None` và `find_spec('torchvision') is None`; dung lượng giảm mạnh | `docker compose build backend` (`2.14GB → 765MB`, RAM `436.6MiB → 147.6MiB`) + `NO_TORCH_OK` | `AUTOMATED_TESTED`: PASS |
+| Lifespan & Health không phụ thuộc model local | `lifespan` khởi tạo/đóng Redis & `coach_provider`, không gắn `app.state.local_model`; `/health` `200 OK` cả local & LAN | `backend/tests/test_startup.py` + `http://127.0.0.1:8000/health` & `http://192.168.1.3:8000/health` | `AUTOMATED_TESTED`: PASS |
+| `_analyze_and_store_scan` gọi thẳng OpenAI Vision | Gọi `analyze_food_image`, trả `model_used="gpt4o"`, `vn_food_id=None`, `credit_cost=10.0`, `matched_local_model=False`, không import `torch` | `backend/tests/test_ai_scan.py` | `AUTOMATED_TESTED`: PASS |
+| AI Food Scan bỏ hẳn tham vấn `food_database_vn` | Không còn `_get_or_create_food_from_vn_database` / `FoodDatabaseVN` trong `ai_scan.py`; `_resolve_confirmed_food` bỏ qua `vn_food_id` cũ và tạo `FoodSource.AI_GENERATED` từ `ai_result` | `backend/tests/test_ai_scan.py::test_resolve_confirmed_food_ignores_legacy_vn_food_id_and_has_no_vn_lookup` | `AUTOMATED_TESTED`: PASS |
+| Recipe Image Scan & Lookup bỏ hẳn `food_database_vn` / model local | Không còn `try_identify_recipe_with_local_model`, `build_recipe_nutrition_reference`, `FoodDatabaseVN` trong `recipes.py`; prompt `lookup_recipe_from_name` không nhắc `food_database_vn` và giữ nguyên `kcal` từ OpenAI | `backend/tests/test_recipes.py::test_recipe_scan_and_lookup_have_no_vn_database_or_local_model_reference` | `AUTOMATED_TESTED`: PASS |
+| Full Backend Regression + Real Redis | Không hồi quy trên toàn bộ API, quota, rate-limit Redis thật, Alembic `021 (head)` | `docker compose exec -T -e TEST_REDIS_URL=redis://redis:6379/15 backend pytest tests/ -q --tb=short` (`251 passed, 3 skipped`, `14.57s`) | `AUTOMATED_TESTED`: PASS |
+
 > 2026-12-30 · Status: AUTOMATED_TESTED + WEB_DEMO_VERIFIED · Scope: Phase 5 `mobile_flutter/` (Settings, Personalization Preferences, Change Password, 2-step Account Deletion, Fail-Closed Ads Policy, Interactive 3D Food Explorer, Reactive `Free → PRO` Reload, Dialog `TextEditingController` lifecycle fix) · Source: Flutter `3.50.4` (`148/148 passed`, `dart format` `166 files, 0 changed`, `flutter analyze` `0 issues`, `check_env_config.dart` & `check_quota_sync.dart` PASS, `flutter build web` PASS `158.2s`, `flutter build apk --debug` PASS `189.8s`) + Browser Subagent live verification tại `http://127.0.0.1:8088/?v=5`
 
 ## Mupy v2 Phase 5 (Polish, Settings/Preferences/Security, Ads Policy & 3D Explorer) · 2026-12-30
