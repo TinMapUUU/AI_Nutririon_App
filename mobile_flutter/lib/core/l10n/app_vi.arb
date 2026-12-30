@@ -449,5 +449,125 @@
   "errorRateLimited": "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít giây.",
   "errorServiceUnavailable": "Dịch vụ tạm thời gián đoạn. Vui lòng thử lại sau.",
   "errorUnderageWeightLoss": "Chế độ giảm cân không áp dụng cho người dùng dưới 18 tuổi.",
-  "errorUnknown": "Đã xảy ra lỗi không mong muốn. Vui lòng thử lại."
+  "errorUnknown": "Đã xảy ra lỗi không mong muốn. Vui lòng thử lại.",
+  "microFiberShort": "Chất xơ",
+  "diaryCalendarTooltip": "Mở lịch tháng",
+  "diaryCalendarUnder": "Dưới mục tiêu",
+  "diaryCalendarOnTarget": "Đạt mục tiêu",
+  "diaryCalendarOver": "Vượt mục tiêu",
+  "diaryOfflinePendingBanner": "Đang chờ đồng bộ {count} thao tác nhật ký khi có mạng.",
+  "@diaryOfflinePendingBanner": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "diarySyncNow": "Đồng bộ ngay",
+  "diaryScanCta": "Quét món ăn bằng AI",
+  "diaryAddSheetTitle": "Thêm vào {meal}",
+  "@diaryAddSheetTitle": {
+    "placeholders": { "meal": { "type": "String" } }
+  },
+  "diaryTabSearch": "Tìm món",
+  "diaryTabManual": "Nhập thủ công",
+  "diarySearchHint": "Tìm món Việt, USDA hoặc thực phẩm...",
+  "diarySearchEmpty": "Không tìm thấy món ăn phù hợp.",
+  "diarySearchFailed": "Chưa thể tìm kiếm món ăn. Vui lòng thử lại.",
+  "diaryChangeFood": "Đổi món",
+  "diaryPortionGramsLabel": "Khẩu phần",
+  "diaryServingsLabel": "Số khẩu phần",
+  "diaryNoteLabel": "Ghi chú (tùy chọn)",
+  "diaryEstimatedTotal": "Ước tính: {kcal} kcal",
+  "@diaryEstimatedTotal": {
+    "placeholders": { "kcal": { "type": "int" } }
+  },
+  "diaryAddConfirm": "Thêm vào nhật ký",
+  "diaryFoodNameLabel": "Tên món ăn",
+  "diaryCalPer100gLabel": "Calo / 100g",
+  "diaryFiberPer100gLabel": "Chất xơ / 100g",
+  "diaryMissingFoodName": "Vui lòng nhập tên món ăn.",
+  "diaryInvalidGrams": "Vui lòng nhập khẩu phần lớn hơn 0.",
+  "diaryInvalidCalories": "Vui lòng nhập calories hợp lệ (>= 0).",
+  "diaryInvalidMacros": "Các chỉ số macro/chất xơ phải >= 0.",
+  "diarySaveFailed": "Không thể lưu thay đổi. Vui lòng thử lại.",
+  "diaryAddedSuccess": "Đã thêm món ăn vào nhật ký.",
+  "diaryUpdatedSuccess": "Đã cập nhật món ăn.",
+  "diaryDeletedSuccess": "Đã xóa món ăn khỏi nhật ký.",
+  "diaryQueuedOfflineNotice": "Mất kết nối — đã lưu hàng đợi ngoại tuyến để đồng bộ sau.",
+  "diaryEditTitle": "Chỉnh sửa món ăn",
+  "diaryEditSave": "Lưu thay đổi",
+  "diaryMealLabel": "Bữa ăn",
+  "diaryDeleteTitle": "Xóa món ăn này?",
+  "diaryDeleteBody": "Bạn có chắc muốn xóa \"{name}\" khỏi nhật ký?",
+  "@diaryDeleteBody": {
+    "placeholders": { "name": { "type": "String" } }
+  },
+  "diaryDeleteConfirm": "Xóa",
+  "diaryFoodUnit": "Món ăn",
+  "diaryMicroLockedHint": "11 Vitamin & Khoáng chất dành riêng cho Mupy Premium.",
+  "scanCameraAction": "Chụp ảnh",
+  "scanGalleryAction": "Chọn ảnh (1–5)",
+  "scanViewfinderPrompt": "Chụp hoặc chọn tối đa 5 ảnh món ăn",
+  "scanReadyCount": "Đã sẵn sàng {count} ảnh để quét AI",
+  "@scanReadyCount": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "scanAnalyzingTitle": "AI đang phân tích món ăn...",
+  "scanAnalyzingProgress": "Đang tải & nhận diện ({percent}%)",
+  "@scanAnalyzingProgress": {
+    "placeholders": { "percent": { "type": "int" } }
+  },
+  "scanHonestEstimateNote": "Kết quả từ ảnh 2D chỉ là ước tính tham khảo — bạn có thể chỉnh khẩu phần trước khi lưu.",
+  "scanQueueTitle": "Hàng chờ ({count}/{max} ảnh)",
+  "@scanQueueTitle": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "max": { "type": "int" }
+    }
+  },
+  "scanClearQueue": "Xóa hết",
+  "scanSubmitEmpty": "Chọn ảnh để bắt đầu quét",
+  "scanSubmitCount": "Quét {count} ảnh bằng AI",
+  "@scanSubmitCount": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "scanResultsTitle": "Kết quả AI",
+  "scanSavedBadge": "Đã lưu",
+  "scanConfidenceBadge": "Độ tin cậy {percent}%",
+  "@scanConfidenceBadge": {
+    "placeholders": { "percent": { "type": "int" } }
+  },
+  "scanLowConfidenceNotice": "Độ tin cậy thấp — vui lòng kiểm tra tên món và khẩu phần trước khi lưu.",
+  "scanAdjustPortionTitle": "Chỉnh khẩu phần & bữa ăn",
+  "scanMicronutrientsTitle": "11 Thành phần vi lượng (ước tính)",
+  "scanIngredientsTitle": "Thành phần nhận diện",
+  "scanItemFailedTitle": "Không thể xử lý ảnh này",
+  "scanRetryItem": "Thử lại ảnh này",
+  "scanErrNotRecognized": "Không nhận diện được món ăn rõ ràng trong ảnh.",
+  "scanErrUpload": "Định dạng ảnh không hợp lệ hoặc tệp rỗng.",
+  "scanErrIncomplete": "Dữ liệu dinh dưỡng trả về chưa đầy đủ. Vui lòng thử ảnh khác.",
+  "scanErrGeneric": "AI chưa thể xử lý yêu cầu. Vui lòng thử lại.",
+  "scanErrPermission": "Hãy cấp quyền Camera hoặc Thư viện ảnh trong Cài đặt thiết bị.",
+  "scanErrFileTooLarge": "Ảnh vượt quá giới hạn 10 MB. Vui lòng chọn ảnh nhẹ hơn.",
+  "scanDeleteTitle": "Xóa kết quả này?",
+  "scanDeleteBody": "Bạn có chắc muốn bỏ kết quả này khỏi danh sách? Lượt quét đã dùng sẽ không được hoàn lại.",
+  "scanNoResultsLeft": "Không còn kết quả nào",
+  "scanNoRefundNote": "Các lượt quét đã dùng sẽ không được hoàn lại.",
+  "scanChooseNewPhotos": "Chọn ảnh mới",
+  "scanSaveAllCount": "Lưu tất cả ({count})",
+  "@scanSaveAllCount": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "scanAllSaved": "Đã lưu hết kết quả",
+  "scanPartialSaveError": "Đã lưu {saved} món; {failed} món bị lỗi và vẫn chưa lưu.",
+  "@scanPartialSaveError": {
+    "placeholders": {
+      "saved": { "type": "int" },
+      "failed": { "type": "int" }
+    }
+  },
+  "scanSaveSuccessTitle": "Đã lưu vào nhật ký",
+  "scanSaveSuccessBody": "{count} món ăn đã được thêm vào Nhật ký và cập nhật Dashboard.",
+  "@scanSaveSuccessBody": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "scanStayHere": "Ở lại",
+  "scanGoToDiary": "Về nhật ký"
 }

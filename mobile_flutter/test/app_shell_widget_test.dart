@@ -11,6 +11,10 @@ import 'package:mupy/core/theme/greenhouse_colors.dart';
 import 'package:mupy/features/authentication/domain/auth_models.dart';
 import 'package:mupy/features/dashboard/data/dashboard_repository.dart';
 import 'package:mupy/features/dashboard/domain/dashboard_models.dart';
+import 'package:mupy/features/food_diary/data/diary_repository.dart';
+import 'package:mupy/features/food_diary/domain/diary_models.dart';
+import 'package:mupy/features/food_scanner/data/scan_repository.dart';
+import 'package:mupy/features/food_scanner/domain/scan_models.dart';
 import 'package:mupy/features/virtual_garden/data/garden_repository.dart';
 import 'package:mupy/features/virtual_garden/domain/garden_models.dart';
 import 'package:mupy/shared/widgets/greenhouse_bottom_bar.dart';
@@ -47,6 +51,72 @@ class _ShellDashboardRepo implements DashboardRepository {
   }) async => DashboardSummaryResult(
     summary: DailySummaryModel.empty(dateIso, calorieGoal: 2000),
     isFromCache: false,
+  );
+}
+
+class _ShellDiaryRepo implements DiaryRepository {
+  @override
+  Future<int> countPendingOfflineMutations(String userId) async => 0;
+  @override
+  Future<String> createFood(ManualFoodDraft draft) async => 'f';
+  @override
+  Future<DiaryMutationOutcome> deleteFoodLog({
+    required String userId,
+    required String logId,
+  }) async => const DiaryMutationOutcome(queuedOffline: false);
+  @override
+  Future<List<DateLogStats>> fetchDatesWithLogs({
+    required String monthIso,
+    CancelToken? cancelToken,
+  }) async => const <DateLogStats>[];
+  @override
+  Future<OfflineSyncResult> flushOfflineQueue(String userId) async =>
+      const OfflineSyncResult(syncedCount: 0, remainingCount: 0);
+  @override
+  Future<DiaryMutationOutcome> logManualFood({
+    required String userId,
+    required ManualFoodDraft draft,
+    required String dateIso,
+  }) async => const DiaryMutationOutcome(queuedOffline: false);
+  @override
+  Future<DiaryMutationOutcome> logSearchResult({
+    required String userId,
+    required FoodSearchItem food,
+    required double quantityG,
+    required MealType mealType,
+    required String dateIso,
+    String? note,
+  }) async => const DiaryMutationOutcome(queuedOffline: false);
+  @override
+  Future<FoodSearchOutcome> searchFoods({
+    required String query,
+    required String langCode,
+    int limit = 20,
+    CancelToken? cancelToken,
+  }) async =>
+      const FoodSearchOutcome(items: <FoodSearchItem>[], isFromCache: false);
+  @override
+  Future<void> updateFoodLog({
+    required String userId,
+    required FoodLogEditDraft draft,
+  }) async {}
+}
+
+class _ShellScanRepo implements ScanRepository {
+  @override
+  Future<ConfirmScanResponseModel> confirmScan(
+    ConfirmScanPayload payload,
+  ) async => const ConfirmScanResponseModel(foodId: 'f', message: 'ok');
+  @override
+  Future<BatchScanResponseModel> scanBatch({
+    required List<ScanImageDraft> images,
+    required String locale,
+    void Function(double progress)? onUploadProgress,
+    CancelToken? cancelToken,
+  }) async => const BatchScanResponseModel(
+    items: <BatchScanItemModel>[],
+    dailyScansUsed: 0,
+    dailyScansLimit: 5,
   );
 }
 
@@ -98,6 +168,8 @@ void main() {
               dashboardRepositoryProvider.overrideWithValue(
                 _ShellDashboardRepo(),
               ),
+              diaryRepositoryProvider.overrideWithValue(_ShellDiaryRepo()),
+              scanRepositoryProvider.overrideWithValue(_ShellScanRepo()),
               gardenRepositoryProvider.overrideWithValue(_ShellGardenRepo()),
               authControllerProvider.overrideWith(
                 () => _FakeAuthController(_kAuthenticatedTestState),
@@ -169,6 +241,8 @@ void main() {
             dashboardRepositoryProvider.overrideWithValue(
               _ShellDashboardRepo(),
             ),
+            diaryRepositoryProvider.overrideWithValue(_ShellDiaryRepo()),
+            scanRepositoryProvider.overrideWithValue(_ShellScanRepo()),
             gardenRepositoryProvider.overrideWithValue(_ShellGardenRepo()),
             authControllerProvider.overrideWith(
               () => _FakeAuthController(_kAuthenticatedTestState),
@@ -262,6 +336,8 @@ void main() {
             dashboardRepositoryProvider.overrideWithValue(
               _ShellDashboardRepo(),
             ),
+            diaryRepositoryProvider.overrideWithValue(_ShellDiaryRepo()),
+            scanRepositoryProvider.overrideWithValue(_ShellScanRepo()),
             gardenRepositoryProvider.overrideWithValue(_ShellGardenRepo()),
             authControllerProvider.overrideWith(() => fakeController),
           ],

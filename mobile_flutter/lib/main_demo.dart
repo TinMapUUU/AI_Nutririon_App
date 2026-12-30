@@ -1,11 +1,15 @@
 // DEV/DEMO PREVIEW ENTRYPOINT ONLY.
 // Strictly separate from production `lib/main.dart`.
 // Provides realistic in-memory Vietnamese nutrition data, 11 micronutrients,
-// live TDEE calculations, interactive 5-stage/3-Biome Garden, and Free/PRO
-// Paywall toggling so Mupy v2 (Greenhouse) can be previewed without live
-// Supabase/FastAPI/RevenueCat.
+// live TDEE calculations, interactive 5-stage/3-Biome Garden, Free/PRO
+// Paywall toggling, live Food Diary CRUD, and AI Food Scanner batch flow
+// sharing one in-memory store so changes update Dashboard immediately.
+
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,6 +24,11 @@ import 'features/authentication/domain/auth_models.dart';
 import 'features/dashboard/data/dashboard_repository.dart';
 import 'features/dashboard/domain/dashboard_models.dart';
 import 'features/dashboard/domain/home_metrics.dart';
+import 'features/food_diary/data/diary_repository.dart';
+import 'features/food_diary/domain/diary_models.dart';
+import 'features/food_scanner/data/scan_image_picker.dart';
+import 'features/food_scanner/data/scan_repository.dart';
+import 'features/food_scanner/domain/scan_models.dart';
 import 'features/onboarding/data/onboarding_repository.dart';
 import 'features/onboarding/domain/onboarding_models.dart';
 import 'features/onboarding/domain/tdee_calculator.dart';
@@ -61,6 +70,303 @@ const BackendUser _kDemoUser = BackendUser(
   profile: _kDemoProfile,
 );
 
+// 1x1 transparent PNG fallback if asset bytes aren't reachable in a test env.
+final Uint8List _kTinyPng = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+);
+
+class _DemoNutritionStore {
+  _DemoNutritionStore() {
+    final todayIso = formatDateIso(DateTime.now());
+    final yesterdayIso = formatDateIso(
+      DateTime.now().subtract(const Duration(days: 1)),
+    );
+    _logsByDate[todayIso] = <FoodLogEntryModel>[
+      FoodLogEntryModel(
+        id: 'demo-l1',
+        foodId: 'food-pho-bo',
+        mealType: MealType.breakfast,
+        caloriesTotal: 520,
+        proteinTotalG: 32,
+        carbsTotalG: 62,
+        fatTotalG: 15,
+        fiberTotalG: 4.5,
+        quantityG: 420,
+        loggedAt: '${todayIso}T00:30:00Z',
+        displayName: 'Phở Bò Tái',
+        vitamins: const <String, double>{
+          'vitamin_a_mcg': 140,
+          'vitamin_c_mg': 12.5,
+          'vitamin_b12_mcg': 1.2,
+        },
+        minerals: const <String, double>{
+          'iron_mg': 4.1,
+          'zinc_mg': 3.4,
+          'calcium_mg': 110,
+          'potassium_mg': 520,
+        },
+      ),
+      FoodLogEntryModel(
+        id: 'demo-l2',
+        foodId: 'food-com-ga',
+        mealType: MealType.lunch,
+        caloriesTotal: 680,
+        proteinTotalG: 48,
+        carbsTotalG: 68,
+        fatTotalG: 21,
+        fiberTotalG: 11.2,
+        quantityG: 380,
+        loggedAt: '${todayIso}T05:15:00Z',
+        displayName: 'Cơm Gà Áp Chảo & Bông Cải Xanh',
+        vitamins: const <String, double>{
+          'vitamin_a_mcg': 380,
+          'vitamin_c_mg': 46.0,
+          'vitamin_d_mcg': 5.0,
+          'vitamin_e_mg': 6.2,
+          'vitamin_b12_mcg': 0.9,
+        },
+        minerals: const <String, double>{
+          'calcium_mg': 240,
+          'iron_mg': 5.2,
+          'magnesium_mg': 165,
+          'potassium_mg': 1180,
+          'zinc_mg': 3.8,
+          'phosphorus_mg': 430,
+        },
+      ),
+      FoodLogEntryModel(
+        id: 'demo-l3',
+        foodId: 'food-sua-chua',
+        mealType: MealType.snack,
+        caloriesTotal: 150,
+        proteinTotalG: 12,
+        carbsTotalG: 15,
+        fatTotalG: 5,
+        fiberTotalG: 6.8,
+        quantityG: 180,
+        loggedAt: '${todayIso}T09:00:00Z',
+        displayName: 'Sữa Chua Hy Lạp, Hạt Chia & Kiwi',
+        vitamins: const <String, double>{
+          'vitamin_a_mcg': 100,
+          'vitamin_c_mg': 16.0,
+          'vitamin_d_mcg': 3.2,
+          'vitamin_e_mg': 5.2,
+          'vitamin_b12_mcg': 0.5,
+        },
+        minerals: const <String, double>{
+          'calcium_mg': 330,
+          'iron_mg': 3.1,
+          'magnesium_mg': 110,
+          'potassium_mg': 780,
+          'zinc_mg': 1.7,
+          'phosphorus_mg': 290,
+        },
+      ),
+    ];
+    _logsByDate[yesterdayIso] = <FoodLogEntryModel>[
+      FoodLogEntryModel(
+        id: 'demo-p1',
+        foodId: 'food-bun-thit',
+        mealType: MealType.lunch,
+        caloriesTotal: 640,
+        proteinTotalG: 42,
+        carbsTotalG: 72,
+        fatTotalG: 19,
+        fiberTotalG: 8.5,
+        quantityG: 360,
+        loggedAt: '${yesterdayIso}T05:00:00Z',
+        displayName: 'Bún Thịt Nướng',
+        vitamins: const <String, double>{
+          'vitamin_a_mcg': 240,
+          'vitamin_c_mg': 28,
+          'vitamin_b12_mcg': 1.1,
+        },
+        minerals: const <String, double>{
+          'calcium_mg': 210,
+          'iron_mg': 4.8,
+          'zinc_mg': 3.2,
+        },
+      ),
+    ];
+  }
+
+  final Map<String, List<FoodLogEntryModel>> _logsByDate =
+      <String, List<FoodLogEntryModel>>{};
+  final Map<String, _PendingDemoScan> _pendingScans =
+      <String, _PendingDemoScan>{};
+  int _nextId = 100;
+
+  static const List<FoodSearchItem> catalog = <FoodSearchItem>[
+    FoodSearchItem(
+      id: 'vn-101',
+      name: 'Chicken Pho',
+      nameVi: 'Phở Gà Ta',
+      caloriesPer100g: 112,
+      proteinG: 8.5,
+      carbsG: 12.2,
+      fatG: 2.8,
+      fiberG: 1.0,
+      servingSizeG: 400,
+      source: 'food_database_vn',
+    ),
+    FoodSearchItem(
+      id: 'vn-102',
+      name: 'Broken Rice with Grilled Pork',
+      nameVi: 'Cơm Tấm Sườn Bì',
+      caloriesPer100g: 168,
+      proteinG: 8.8,
+      carbsG: 19.5,
+      fatG: 5.9,
+      fiberG: 1.2,
+      servingSizeG: 360,
+      source: 'food_database_vn',
+    ),
+    FoodSearchItem(
+      id: 'food-salmon',
+      name: 'Pan-Seared Salmon',
+      nameVi: 'Cá Hồi Áp Chảo',
+      caloriesPer100g: 206,
+      proteinG: 22.0,
+      carbsG: 0.0,
+      fatG: 12.5,
+      fiberG: 0.0,
+      servingSizeG: 150,
+      source: 'usda',
+    ),
+    FoodSearchItem(
+      id: 'food-salad',
+      name: 'Chicken Avocado Salad',
+      nameVi: 'Salad Ức Gà & Bơ',
+      caloriesPer100g: 126,
+      proteinG: 11.5,
+      carbsG: 6.4,
+      fatG: 6.2,
+      fiberG: 3.1,
+      servingSizeG: 260,
+      source: 'custom',
+    ),
+  ];
+
+  DailySummaryModel buildSummary(String dateIso) {
+    final logs = List<FoodLogEntryModel>.from(
+      _logsByDate[dateIso] ?? const <FoodLogEntryModel>[],
+    );
+    final totalCal = logs.fold<double>(0, (s, e) => s + e.caloriesTotal);
+    final totalP = logs.fold<double>(0, (s, e) => s + e.proteinTotalG);
+    final totalC = logs.fold<double>(0, (s, e) => s + e.carbsTotalG);
+    final totalF = logs.fold<double>(0, (s, e) => s + e.fatTotalG);
+    final totalFiber = logs.fold<double>(0, (s, e) => s + (e.fiberTotalG ?? 0));
+
+    final vitamins = <String, double>{};
+    final minerals = <String, double>{};
+    var covered = 0;
+    for (final log in logs) {
+      if ((log.vitamins?.isNotEmpty ?? false) ||
+          (log.minerals?.isNotEmpty ?? false)) {
+        covered++;
+      }
+      log.vitamins?.forEach((k, v) => vitamins[k] = (vitamins[k] ?? 0) + v);
+      log.minerals?.forEach((k, v) => minerals[k] = (minerals[k] ?? 0) + v);
+    }
+
+    return DailySummaryModel(
+      dateIso: dateIso,
+      totalCalories: totalCal,
+      totalProteinG: totalP,
+      totalCarbsG: totalC,
+      totalFatG: totalF,
+      totalFiberG: totalFiber,
+      calorieGoal: 2000,
+      proteinGoalG: 135,
+      carbsGoalG: 220,
+      fatGoalG: 65,
+      remainingCalories: 2000 - totalCal,
+      totalVitamins: vitamins.isEmpty ? null : vitamins,
+      totalMinerals: minerals.isEmpty ? null : minerals,
+      micronutrientCoveredLogs: covered,
+      micronutrientSources: covered > 0
+          ? const <String>['ai_estimated', 'vn_database']
+          : const <String>[],
+      logs: logs,
+    );
+  }
+
+  List<DateLogStats> buildMonthStats(String monthIso) {
+    final out = <DateLogStats>[];
+    _logsByDate.forEach((dateIso, logs) {
+      if (dateIso.startsWith(monthIso) && logs.isNotEmpty) {
+        final kcal = logs.fold<double>(0, (s, e) => s + e.caloriesTotal);
+        out.add(
+          DateLogStats(
+            dateIso: dateIso,
+            totalCalories: kcal,
+            calorieGoal: 2000,
+            ratio: kcal / 2000.0,
+          ),
+        );
+      }
+    });
+    return out;
+  }
+
+  void addLog(String dateIso, FoodLogEntryModel entry) {
+    final list = _logsByDate.putIfAbsent(dateIso, () => <FoodLogEntryModel>[]);
+    list.add(entry);
+  }
+
+  void updateLog(FoodLogEditDraft draft) {
+    for (final entryList in _logsByDate.values) {
+      final idx = entryList.indexWhere((item) => item.id == draft.logId);
+      if (idx >= 0) {
+        final old = entryList[idx];
+        final newQty = draft.quantityG ?? old.quantityG;
+        final ratio = old.quantityG > 0 ? newQty / old.quantityG : 1.0;
+        entryList[idx] = FoodLogEntryModel(
+          id: old.id,
+          foodId: old.foodId,
+          recipeId: old.recipeId,
+          mealType: draft.mealType,
+          quantityG: newQty,
+          servingsLogged: draft.servingsLogged ?? old.servingsLogged,
+          caloriesTotal: old.caloriesTotal * ratio,
+          proteinTotalG: old.proteinTotalG * ratio,
+          carbsTotalG: old.carbsTotalG * ratio,
+          fatTotalG: old.fatTotalG * ratio,
+          fiberTotalG: old.fiberTotalG == null
+              ? null
+              : old.fiberTotalG! * ratio,
+          loggedAt: old.loggedAt,
+          displayName: old.displayName,
+          note: draft.note,
+          vitamins: old.vitamins?.map((k, v) => MapEntry(k, v * ratio)),
+          minerals: old.minerals?.map((k, v) => MapEntry(k, v * ratio)),
+        );
+        return;
+      }
+    }
+  }
+
+  void deleteLog(String logId) {
+    for (final entryList in _logsByDate.values) {
+      entryList.removeWhere((item) => item.id == logId);
+    }
+  }
+
+  String allocateId(String prefix) => '$prefix-${_nextId++}';
+
+  void registerPendingScan(String scanId, AiScanResultModel result) {
+    _pendingScans[scanId] = _PendingDemoScan(result);
+  }
+
+  AiScanResultModel? consumePendingScan(String scanId) =>
+      _pendingScans[scanId]?.result;
+}
+
+class _PendingDemoScan {
+  const _PendingDemoScan(this.result);
+  final AiScanResultModel result;
+}
+
 class _DemoAuthController extends AuthController {
   @override
   AuthState build() => const AuthState(
@@ -72,41 +378,21 @@ class _DemoAuthController extends AuthController {
   @override
   Future<void> initialize() async {}
 
-  void showDashboard() {
+  void _ensureSignedIn(String route) {
     state = const AuthState(
       initialized: true,
       session: _kDemoSession,
       backendUser: _kDemoUser,
     );
-    ref.read(appRouterProvider).go(RoutePaths.home);
+    ref.read(appRouterProvider).go(route);
   }
 
-  void showGarden() {
-    state = const AuthState(
-      initialized: true,
-      session: _kDemoSession,
-      backendUser: _kDemoUser,
-    );
-    ref.read(appRouterProvider).go(RoutePaths.garden);
-  }
-
-  void showProfile() {
-    state = const AuthState(
-      initialized: true,
-      session: _kDemoSession,
-      backendUser: _kDemoUser,
-    );
-    ref.read(appRouterProvider).go(RoutePaths.profile);
-  }
-
-  void showPaywall() {
-    state = const AuthState(
-      initialized: true,
-      session: _kDemoSession,
-      backendUser: _kDemoUser,
-    );
-    ref.read(appRouterProvider).go(RoutePaths.paywall);
-  }
+  void showDashboard() => _ensureSignedIn(RoutePaths.home);
+  void showDiary() => _ensureSignedIn(RoutePaths.diary);
+  void showScan() => _ensureSignedIn(RoutePaths.scan);
+  void showGarden() => _ensureSignedIn(RoutePaths.garden);
+  void showProfile() => _ensureSignedIn(RoutePaths.profile);
+  void showPaywall() => _ensureSignedIn(RoutePaths.paywall);
 
   void showOnboarding() {
     state = const AuthState(
@@ -138,9 +424,7 @@ class _DemoAuthController extends AuthController {
   }
 
   @override
-  Future<void> signOut() async {
-    showLogin();
-  }
+  Future<void> signOut() async => showLogin();
 }
 
 class _DemoSubscriptionController extends SubscriptionController {
@@ -171,6 +455,28 @@ class _DemoSubscriptionController extends SubscriptionController {
 
   @override
   Future<void> refresh() async {}
+
+  void consumeScans(int count) {
+    final current = state.usage;
+    if (current == null) return;
+    final nextUsed = (current.nutritionScan.used + count).clamp(
+      0,
+      current.nutritionScan.limit,
+    );
+    state = state.copyWith(
+      usage: UsageSummarySnapshot(
+        plan: current.plan,
+        nutritionScan: QuotaPoolSnapshot(
+          feature: 'nutrition_scan',
+          limit: current.nutritionScan.limit,
+          used: nextUsed,
+          remaining: (current.nutritionScan.limit - nextUsed).clamp(0, 999),
+          unit: current.nutritionScan.unit,
+        ),
+        recipeAi: current.recipeAi,
+      ),
+    );
+  }
 
   void setDemoPremium(bool enabled) {
     state = state.copyWith(
@@ -222,29 +528,8 @@ class _DemoSubscriptionController extends SubscriptionController {
   Future<bool> purchase(StoreOfferPackage offer) async {
     state = state.copyWith(isPurchasing: true);
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    state = state.copyWith(
-      isPurchasing: false,
-      isPremium: true,
-      activePlanId: offer.planId,
-      guardState: PurchaseGuardState.active,
-      usage: const UsageSummarySnapshot(
-        plan: 'premium_annual',
-        nutritionScan: QuotaPoolSnapshot(
-          feature: 'nutrition_scan',
-          limit: 300,
-          used: 28,
-          remaining: 272,
-          unit: 'request_count',
-        ),
-        recipeAi: QuotaPoolSnapshot(
-          feature: 'recipe_ai',
-          limit: 30,
-          used: 6,
-          remaining: 24,
-          unit: 'request_count',
-        ),
-      ),
-    );
+    setDemoPremium(true);
+    state = state.copyWith(isPurchasing: false, activePlanId: offer.planId);
     return true;
   }
 
@@ -346,9 +631,7 @@ class _DemoGardenRepository implements GardenRepository {
     final idx = _state.achievements.indexWhere(
       (a) => a.achievementCode == achievementCode,
     );
-    if (idx < 0) {
-      throw const UnknownFailure();
-    }
+    if (idx < 0) throw const UnknownFailure();
     final ach = _state.achievements[idx];
     if (ach.isClaimed) {
       return ClaimMilestoneResult(
@@ -467,6 +750,10 @@ class _DemoOnboardingRepository extends OnboardingRepository {
 }
 
 class _DemoDashboardRepository implements DashboardRepository {
+  _DemoDashboardRepository(this._store);
+
+  final _DemoNutritionStore _store;
+
   @override
   Future<DashboardSummaryResult> loadDailySummary({
     required String userId,
@@ -474,115 +761,306 @@ class _DemoDashboardRepository implements DashboardRepository {
     CancelToken? cancelToken,
     bool forceRefresh = false,
   }) async {
-    final todayIso = formatDateIso(DateTime.now());
-    final isToday = dateIso == todayIso;
-    final logs = isToday
-        ? <FoodLogEntryModel>[
-            FoodLogEntryModel(
-              id: 'demo-l1',
-              mealType: MealType.breakfast,
-              caloriesTotal: 520,
-              proteinTotalG: 32,
-              carbsTotalG: 62,
-              fatTotalG: 15,
-              fiberTotalG: 4.5,
-              quantityG: 420,
-              loggedAt: '${dateIso}T00:30:00Z',
-              displayName: 'Phở Bò Tái',
-            ),
-            FoodLogEntryModel(
-              id: 'demo-l2',
-              mealType: MealType.lunch,
-              caloriesTotal: 680,
-              proteinTotalG: 48,
-              carbsTotalG: 68,
-              fatTotalG: 21,
-              fiberTotalG: 11.2,
-              quantityG: 380,
-              loggedAt: '${dateIso}T05:15:00Z',
-              displayName: 'Cơm Gà Áp Chảo & Bông Cải Xanh',
-            ),
-            FoodLogEntryModel(
-              id: 'demo-l3',
-              mealType: MealType.snack,
-              caloriesTotal: 150,
-              proteinTotalG: 12,
-              carbsTotalG: 15,
-              fatTotalG: 5,
-              fiberTotalG: 6.8,
-              quantityG: 180,
-              loggedAt: '${dateIso}T09:00:00Z',
-              displayName: 'Sữa Chua Hy Lạp, Hạt Chia & Kiwi',
-            ),
-          ]
-        : <FoodLogEntryModel>[
-            FoodLogEntryModel(
-              id: 'demo-p1-$dateIso',
-              mealType: MealType.lunch,
-              caloriesTotal: 640,
-              proteinTotalG: 42,
-              carbsTotalG: 72,
-              fatTotalG: 19,
-              fiberTotalG: 8.5,
-              quantityG: 360,
-              loggedAt: '${dateIso}T05:00:00Z',
-              displayName: 'Bún Thịt Nướng',
-            ),
-          ];
-
-    final totalCal = logs.fold<double>(0, (s, e) => s + e.caloriesTotal);
-    final totalP = logs.fold<double>(0, (s, e) => s + e.proteinTotalG);
-    final totalC = logs.fold<double>(0, (s, e) => s + e.carbsTotalG);
-    final totalF = logs.fold<double>(0, (s, e) => s + e.fatTotalG);
-    final totalFiber = logs.fold<double>(0, (s, e) => s + (e.fiberTotalG ?? 0));
-
     return DashboardSummaryResult(
-      summary: DailySummaryModel(
-        dateIso: dateIso,
-        totalCalories: totalCal,
-        totalProteinG: totalP,
-        totalCarbsG: totalC,
-        totalFatG: totalF,
-        totalFiberG: totalFiber,
-        calorieGoal: 2000,
-        proteinGoalG: 135,
-        carbsGoalG: 220,
-        fatGoalG: 65,
-        remainingCalories: 2000 - totalCal,
-        totalVitamins: isToday
-            ? const <String, double>{
-                'vitamin_a_mcg': 620.0,
-                'vitamin_c_mg': 74.5,
-                'vitamin_d_mcg': 8.2,
-                'vitamin_e_mg': 11.4,
-                'vitamin_b12_mcg': 2.6,
-              }
-            : const <String, double>{
-                'vitamin_a_mcg': 240.0,
-                'vitamin_c_mg': 28.0,
-                'vitamin_b12_mcg': 1.1,
-              },
-        totalMinerals: isToday
-            ? const <String, double>{
-                'calcium_mg': 680.0,
-                'iron_mg': 12.4,
-                'magnesium_mg': 275.0,
-                'potassium_mg': 2480.0,
-                'zinc_mg': 8.9,
-                'phosphorus_mg': 720.0,
-              }
-            : const <String, double>{
-                'calcium_mg': 210.0,
-                'iron_mg': 4.8,
-                'zinc_mg': 3.2,
-              },
-        micronutrientCoveredLogs: logs.length,
-        micronutrientSources: isToday
-            ? const <String>['ai_estimated', 'vn_database']
-            : const <String>['ai_estimated'],
-        logs: logs,
-      ),
+      summary: _store.buildSummary(dateIso),
       isFromCache: false,
+    );
+  }
+}
+
+class _DemoDiaryRepository implements DiaryRepository {
+  _DemoDiaryRepository(this._store);
+
+  final _DemoNutritionStore _store;
+
+  @override
+  Future<List<DateLogStats>> fetchDatesWithLogs({
+    required String monthIso,
+    CancelToken? cancelToken,
+  }) async => _store.buildMonthStats(monthIso);
+
+  @override
+  Future<FoodSearchOutcome> searchFoods({
+    required String query,
+    required String langCode,
+    int limit = 20,
+    CancelToken? cancelToken,
+  }) async {
+    final q = query.trim().toLowerCase();
+    final hits = _DemoNutritionStore.catalog
+        .where(
+          (item) =>
+              item.name.toLowerCase().contains(q) ||
+              (item.nameVi?.toLowerCase().contains(q) ?? false),
+        )
+        .take(limit)
+        .toList(growable: false);
+    return FoodSearchOutcome(items: hits, isFromCache: false);
+  }
+
+  @override
+  Future<String> createFood(ManualFoodDraft draft) async =>
+      _store.allocateId('demo-food');
+
+  @override
+  Future<DiaryMutationOutcome> logSearchResult({
+    required String userId,
+    required FoodSearchItem food,
+    required double quantityG,
+    required MealType mealType,
+    required String dateIso,
+    String? note,
+  }) async {
+    final ratio = quantityG / 100.0;
+    _store.addLog(
+      dateIso,
+      FoodLogEntryModel(
+        id: _store.allocateId('demo-log'),
+        foodId: food.isVnDatabaseEntry ? _store.allocateId('vn-mat') : food.id,
+        mealType: mealType,
+        quantityG: quantityG,
+        caloriesTotal: food.caloriesPer100g * ratio,
+        proteinTotalG: food.proteinG * ratio,
+        carbsTotalG: food.carbsG * ratio,
+        fatTotalG: food.fatG * ratio,
+        fiberTotalG: food.fiberG * ratio,
+        loggedAt: loggedAtUtcForDateIso(dateIso),
+        displayName: food.nameVi ?? food.name,
+        note: note,
+        vitamins: const <String, double>{'vitamin_c_mg': 8.0},
+        minerals: const <String, double>{'iron_mg': 2.2, 'calcium_mg': 45.0},
+      ),
+    );
+    return const DiaryMutationOutcome(queuedOffline: false);
+  }
+
+  @override
+  Future<DiaryMutationOutcome> logManualFood({
+    required String userId,
+    required ManualFoodDraft draft,
+    required String dateIso,
+  }) async {
+    final ratio = draft.quantityG / 100.0;
+    _store.addLog(
+      dateIso,
+      FoodLogEntryModel(
+        id: _store.allocateId('demo-log'),
+        foodId: _store.allocateId('demo-food'),
+        mealType: draft.mealType,
+        quantityG: draft.quantityG,
+        caloriesTotal: draft.caloriesPer100g * ratio,
+        proteinTotalG: draft.proteinG * ratio,
+        carbsTotalG: draft.carbsG * ratio,
+        fatTotalG: draft.fatG * ratio,
+        fiberTotalG: draft.fiberG * ratio,
+        loggedAt: draft.loggedAtIso,
+        displayName: draft.name,
+        note: draft.note,
+      ),
+    );
+    return const DiaryMutationOutcome(queuedOffline: false);
+  }
+
+  @override
+  Future<void> updateFoodLog({
+    required String userId,
+    required FoodLogEditDraft draft,
+  }) async => _store.updateLog(draft);
+
+  @override
+  Future<DiaryMutationOutcome> deleteFoodLog({
+    required String userId,
+    required String logId,
+  }) async {
+    _store.deleteLog(logId);
+    return const DiaryMutationOutcome(queuedOffline: false);
+  }
+
+  @override
+  Future<OfflineSyncResult> flushOfflineQueue(String userId) async =>
+      const OfflineSyncResult(syncedCount: 0, remainingCount: 0);
+
+  @override
+  Future<int> countPendingOfflineMutations(String userId) async => 0;
+}
+
+class _DemoScanImagePickerAdapter implements ScanImagePickerAdapter {
+  int _counter = 0;
+
+  static const List<(String, String)> _samples = <(String, String)>[
+    ('sample_pho_ga.jpg', 'assets/garden/classic_stage_4.jpg'),
+    ('sample_com_tam.jpg', 'assets/garden/classic_stage_3.jpg'),
+    ('sample_salad_bo.jpg', 'assets/garden/biome_tropical_orchid.jpg'),
+  ];
+
+  Future<ScanImageDraft> _nextDraft() async {
+    final idx = _counter++ % _samples.length;
+    final (name, assetPath) = _samples[idx];
+    Uint8List bytes;
+    try {
+      final data = await rootBundle.load(assetPath);
+      bytes = data.buffer.asUint8List();
+    } catch (_) {
+      bytes = _kTinyPng;
+    }
+    return ScanImageDraft(
+      id: 'demo-img-$_counter',
+      bytes: bytes,
+      filename: name,
+      mimeType: 'image/jpeg',
+    );
+  }
+
+  @override
+  Future<ScanImageDraft?> pickFromCamera() => _nextDraft();
+
+  @override
+  Future<List<ScanImageDraft>> pickFromGallery({required int limit}) async {
+    final take = limit >= 2 ? 2 : limit;
+    final out = <ScanImageDraft>[];
+    for (var i = 0; i < take; i++) {
+      out.add(await _nextDraft());
+    }
+    return out;
+  }
+}
+
+class _DemoScanRepository implements ScanRepository {
+  _DemoScanRepository(this._store, this._onScansUsed);
+
+  final _DemoNutritionStore _store;
+  final void Function(int count) _onScansUsed;
+
+  static const List<AiScanResultModel> _presets = <AiScanResultModel>[
+    AiScanResultModel(
+      foodName: 'Chicken Pho',
+      foodNameVi: 'Phở Gà Ta',
+      cuisineType: 'vietnamese',
+      caloriesPer100g: 112,
+      proteinG: 8.5,
+      carbsG: 12.2,
+      fatG: 2.8,
+      fiberG: 1.0,
+      confidence: 0.92,
+      estimatedQuantityG: 350,
+      servingSizeG: 350,
+      ingredients: <String>['Bánh phở', 'Thịt gà ta', 'Hành lá', 'Nước dùng'],
+      vitamins: <String, double>{
+        'vitamin_a_mcg': 42,
+        'vitamin_c_mg': 4.5,
+        'vitamin_d_mcg': 0.8,
+        'vitamin_e_mg': 0.7,
+        'vitamin_b12_mcg': 0.35,
+      },
+      minerals: <String, double>{
+        'calcium_mg': 28,
+        'iron_mg': 1.2,
+        'magnesium_mg': 19,
+        'potassium_mg': 180,
+        'zinc_mg': 0.9,
+        'phosphorus_mg': 72,
+      },
+    ),
+    AiScanResultModel(
+      foodName: 'Chicken Avocado Salad',
+      foodNameVi: 'Salad Ức Gà & Bơ',
+      cuisineType: 'international',
+      caloriesPer100g: 126,
+      proteinG: 11.5,
+      carbsG: 6.4,
+      fatG: 6.2,
+      fiberG: 3.1,
+      confidence: 0.84,
+      estimatedQuantityG: 240,
+      servingSizeG: 240,
+      ingredients: <String>['Ức gà nướng', 'Quả bơ', 'Xà lách', 'Cà chua bi'],
+      vitamins: <String, double>{
+        'vitamin_a_mcg': 95,
+        'vitamin_c_mg': 18.0,
+        'vitamin_d_mcg': 1.1,
+        'vitamin_e_mg': 2.6,
+        'vitamin_b12_mcg': 0.25,
+      },
+      minerals: <String, double>{
+        'calcium_mg': 35,
+        'iron_mg': 1.0,
+        'magnesium_mg': 31,
+        'potassium_mg': 340,
+        'zinc_mg': 0.8,
+        'phosphorus_mg': 98,
+      },
+    ),
+  ];
+
+  @override
+  Future<BatchScanResponseModel> scanBatch({
+    required List<ScanImageDraft> images,
+    required String locale,
+    void Function(double progress)? onUploadProgress,
+    CancelToken? cancelToken,
+  }) async {
+    onUploadProgress?.call(0.35);
+    await Future<void>.delayed(const Duration(milliseconds: 220));
+    onUploadProgress?.call(0.85);
+    await Future<void>.delayed(const Duration(milliseconds: 220));
+    onUploadProgress?.call(1.0);
+
+    final items = <BatchScanItemModel>[];
+    for (var i = 0; i < images.length; i++) {
+      final preset = _presets[i % _presets.length];
+      final scanId = _store.allocateId('demo-scan');
+      _store.registerPendingScan(scanId, preset);
+      items.add(
+        BatchScanItemModel(
+          imageIndex: i,
+          status: BatchScanStatus.success,
+          scanId: scanId,
+          modelUsed: 'gpt-4o',
+          result: preset,
+        ),
+      );
+    }
+    _onScansUsed(images.length);
+    return BatchScanResponseModel(
+      items: items,
+      dailyScansUsed: images.length,
+      dailyScansLimit: 5,
+    );
+  }
+
+  @override
+  Future<ConfirmScanResponseModel> confirmScan(
+    ConfirmScanPayload payload,
+  ) async {
+    final result = _store.consumePendingScan(payload.scanId) ?? _presets.first;
+    final ratio = payload.quantityG / 100.0;
+    final dateIso = payload.loggedAtIso.length >= 10
+        ? payload.loggedAtIso.substring(0, 10)
+        : formatDateIso(DateTime.now());
+    final logId = _store.allocateId('demo-scan-log');
+    _store.addLog(
+      dateIso,
+      FoodLogEntryModel(
+        id: logId,
+        foodId: _store.allocateId('demo-scan-food'),
+        mealType: payload.mealType,
+        quantityG: payload.quantityG,
+        caloriesTotal: result.caloriesPer100g * ratio,
+        proteinTotalG: result.proteinG * ratio,
+        carbsTotalG: result.carbsG * ratio,
+        fatTotalG: result.fatG * ratio,
+        fiberTotalG: result.fiberG * ratio,
+        loggedAt: payload.loggedAtIso,
+        displayName: result.foodNameVi ?? result.foodName,
+        vitamins: result.vitamins?.map((k, v) => MapEntry(k, v * ratio)),
+        minerals: result.minerals?.map((k, v) => MapEntry(k, v * ratio)),
+      ),
+    );
+    return ConfirmScanResponseModel(
+      foodId: _store.allocateId('demo-scan-food'),
+      foodLogId: logId,
+      loggedAtIso: payload.loggedAtIso,
+      message: 'Đã xác nhận và lưu vào nhật ký',
     );
   }
 }
@@ -645,6 +1123,18 @@ class _DemoShell extends ConsumerWidget {
                       label: 'Dashboard',
                       active: activeView == 'dashboard',
                       onTap: authController.showDashboard,
+                    ),
+                    _DemoSwitchButton(
+                      key: const ValueKey<String>('demo_btn_diary'),
+                      label: 'Diary',
+                      active: false,
+                      onTap: authController.showDiary,
+                    ),
+                    _DemoSwitchButton(
+                      key: const ValueKey<String>('demo_btn_scan'),
+                      label: 'Scan',
+                      active: false,
+                      onTap: authController.showScan,
                     ),
                     _DemoSwitchButton(
                       key: const ValueKey<String>('demo_btn_garden'),
@@ -759,27 +1249,39 @@ class _DemoSwitchButton extends StatelessWidget {
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  final store = _DemoNutritionStore();
+  late final ProviderContainer container;
+  container = ProviderContainer(
+    overrides: [
+      secureStoreProvider.overrideWithValue(InMemorySecureStore()),
+      onboardingRepositoryProvider.overrideWithValue(
+        _DemoOnboardingRepository(),
+      ),
+      dashboardRepositoryProvider.overrideWithValue(
+        _DemoDashboardRepository(store),
+      ),
+      diaryRepositoryProvider.overrideWithValue(_DemoDiaryRepository(store)),
+      scanImagePickerProvider.overrideWithValue(_DemoScanImagePickerAdapter()),
+      scanRepositoryProvider.overrideWithValue(
+        _DemoScanRepository(store, (count) {
+          final ctrl = container.read(
+            subscriptionControllerProvider.notifier,
+          ) as _DemoSubscriptionController;
+          ctrl.consumeScans(count);
+        }),
+      ),
+      billingAdapterProvider.overrideWithValue(_DemoBillingAdapter()),
+      subscriptionRepositoryProvider.overrideWithValue(
+        _DemoSubscriptionRepository(),
+      ),
+      gardenRepositoryProvider.overrideWithValue(_DemoGardenRepository()),
+      authControllerProvider.overrideWith(_DemoAuthController.new),
+      subscriptionControllerProvider.overrideWith(
+        _DemoSubscriptionController.new,
+      ),
+    ],
+  );
   runApp(
-    ProviderScope(
-      overrides: [
-        secureStoreProvider.overrideWithValue(InMemorySecureStore()),
-        onboardingRepositoryProvider.overrideWithValue(
-          _DemoOnboardingRepository(),
-        ),
-        dashboardRepositoryProvider.overrideWithValue(
-          _DemoDashboardRepository(),
-        ),
-        billingAdapterProvider.overrideWithValue(_DemoBillingAdapter()),
-        subscriptionRepositoryProvider.overrideWithValue(
-          _DemoSubscriptionRepository(),
-        ),
-        gardenRepositoryProvider.overrideWithValue(_DemoGardenRepository()),
-        authControllerProvider.overrideWith(_DemoAuthController.new),
-        subscriptionControllerProvider.overrideWith(
-          _DemoSubscriptionController.new,
-        ),
-      ],
-      child: const _DemoShell(),
-    ),
+    UncontrolledProviderScope(container: container, child: const _DemoShell()),
   );
 }

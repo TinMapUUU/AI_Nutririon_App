@@ -31,6 +31,8 @@ class FoodLogEntryModel {
     required this.quantityG,
     required this.loggedAt,
     this.fiberTotalG,
+    this.servingsLogged,
+    this.imageUrl,
     this.displayName,
     this.foodId,
     this.recipeId,
@@ -56,6 +58,8 @@ class FoodLogEntryModel {
       carbsTotalG: _asDouble(json['carbs_total_g']),
       fatTotalG: _asDouble(json['fat_total_g']),
       fiberTotalG: _asNullableDouble(json['fiber_total_g']),
+      servingsLogged: _asNullableDouble(json['servings_logged']),
+      imageUrl: json['image_url'] as String?,
       quantityG: _asDouble(json['quantity_g']),
       loggedAt: (json['logged_at'] as String?) ?? '',
       displayName: name,
@@ -74,6 +78,8 @@ class FoodLogEntryModel {
   final double carbsTotalG;
   final double fatTotalG;
   final double? fiberTotalG;
+  final double? servingsLogged;
+  final String? imageUrl;
   final double quantityG;
   final String loggedAt;
   final String? displayName;
@@ -83,6 +89,9 @@ class FoodLogEntryModel {
   final Map<String, double>? vitamins;
   final Map<String, double>? minerals;
 
+  bool get isRecipeBacked =>
+      recipeId != null || (foodId == null && servingsLogged != null);
+
   Map<String, dynamic> toJson() => <String, dynamic>{
     'id': id,
     'meal_type': mealType.wireValue,
@@ -91,6 +100,8 @@ class FoodLogEntryModel {
     'carbs_total_g': carbsTotalG,
     'fat_total_g': fatTotalG,
     if (fiberTotalG != null) 'fiber_total_g': fiberTotalG,
+    if (servingsLogged != null) 'servings_logged': servingsLogged,
+    if (imageUrl != null) 'image_url': imageUrl,
     'quantity_g': quantityG,
     'logged_at': loggedAt,
     if (foodId != null) 'food_id': foodId,

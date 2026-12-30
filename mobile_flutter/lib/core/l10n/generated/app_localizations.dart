@@ -2048,6 +2048,474 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Đã xảy ra lỗi không mong muốn. Vui lòng thử lại.'**
   String get errorUnknown;
+
+  /// No description provided for @microFiberShort.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chất xơ'**
+  String get microFiberShort;
+
+  /// No description provided for @diaryCalendarTooltip.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở lịch tháng'**
+  String get diaryCalendarTooltip;
+
+  /// No description provided for @diaryCalendarUnder.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dưới mục tiêu'**
+  String get diaryCalendarUnder;
+
+  /// No description provided for @diaryCalendarOnTarget.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đạt mục tiêu'**
+  String get diaryCalendarOnTarget;
+
+  /// No description provided for @diaryCalendarOver.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vượt mục tiêu'**
+  String get diaryCalendarOver;
+
+  /// No description provided for @diaryOfflinePendingBanner.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang chờ đồng bộ {count} thao tác nhật ký khi có mạng.'**
+  String diaryOfflinePendingBanner(int count);
+
+  /// No description provided for @diarySyncNow.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đồng bộ ngay'**
+  String get diarySyncNow;
+
+  /// No description provided for @diaryScanCta.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quét món ăn bằng AI'**
+  String get diaryScanCta;
+
+  /// No description provided for @diaryAddSheetTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thêm vào {meal}'**
+  String diaryAddSheetTitle(String meal);
+
+  /// No description provided for @diaryTabSearch.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tìm món'**
+  String get diaryTabSearch;
+
+  /// No description provided for @diaryTabManual.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhập thủ công'**
+  String get diaryTabManual;
+
+  /// No description provided for @diarySearchHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tìm món Việt, USDA hoặc thực phẩm...'**
+  String get diarySearchHint;
+
+  /// No description provided for @diarySearchEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tìm thấy món ăn phù hợp.'**
+  String get diarySearchEmpty;
+
+  /// No description provided for @diarySearchFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa thể tìm kiếm món ăn. Vui lòng thử lại.'**
+  String get diarySearchFailed;
+
+  /// No description provided for @diaryChangeFood.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đổi món'**
+  String get diaryChangeFood;
+
+  /// No description provided for @diaryPortionGramsLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khẩu phần'**
+  String get diaryPortionGramsLabel;
+
+  /// No description provided for @diaryServingsLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số khẩu phần'**
+  String get diaryServingsLabel;
+
+  /// No description provided for @diaryNoteLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ghi chú (tùy chọn)'**
+  String get diaryNoteLabel;
+
+  /// No description provided for @diaryEstimatedTotal.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ước tính: {kcal} kcal'**
+  String diaryEstimatedTotal(int kcal);
+
+  /// No description provided for @diaryAddConfirm.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thêm vào nhật ký'**
+  String get diaryAddConfirm;
+
+  /// No description provided for @diaryFoodNameLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tên món ăn'**
+  String get diaryFoodNameLabel;
+
+  /// No description provided for @diaryCalPer100gLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Calo / 100g'**
+  String get diaryCalPer100gLabel;
+
+  /// No description provided for @diaryFiberPer100gLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chất xơ / 100g'**
+  String get diaryFiberPer100gLabel;
+
+  /// No description provided for @diaryMissingFoodName.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng nhập tên món ăn.'**
+  String get diaryMissingFoodName;
+
+  /// No description provided for @diaryInvalidGrams.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng nhập khẩu phần lớn hơn 0.'**
+  String get diaryInvalidGrams;
+
+  /// No description provided for @diaryInvalidCalories.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng nhập calories hợp lệ (>= 0).'**
+  String get diaryInvalidCalories;
+
+  /// No description provided for @diaryInvalidMacros.
+  ///
+  /// In vi, this message translates to:
+  /// **'Các chỉ số macro/chất xơ phải >= 0.'**
+  String get diaryInvalidMacros;
+
+  /// No description provided for @diarySaveFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể lưu thay đổi. Vui lòng thử lại.'**
+  String get diarySaveFailed;
+
+  /// No description provided for @diaryAddedSuccess.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã thêm món ăn vào nhật ký.'**
+  String get diaryAddedSuccess;
+
+  /// No description provided for @diaryUpdatedSuccess.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã cập nhật món ăn.'**
+  String get diaryUpdatedSuccess;
+
+  /// No description provided for @diaryDeletedSuccess.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã xóa món ăn khỏi nhật ký.'**
+  String get diaryDeletedSuccess;
+
+  /// No description provided for @diaryQueuedOfflineNotice.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mất kết nối — đã lưu hàng đợi ngoại tuyến để đồng bộ sau.'**
+  String get diaryQueuedOfflineNotice;
+
+  /// No description provided for @diaryEditTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chỉnh sửa món ăn'**
+  String get diaryEditTitle;
+
+  /// No description provided for @diaryEditSave.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu thay đổi'**
+  String get diaryEditSave;
+
+  /// No description provided for @diaryMealLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bữa ăn'**
+  String get diaryMealLabel;
+
+  /// No description provided for @diaryDeleteTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xóa món ăn này?'**
+  String get diaryDeleteTitle;
+
+  /// No description provided for @diaryDeleteBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn có chắc muốn xóa \"{name}\" khỏi nhật ký?'**
+  String diaryDeleteBody(String name);
+
+  /// No description provided for @diaryDeleteConfirm.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xóa'**
+  String get diaryDeleteConfirm;
+
+  /// No description provided for @diaryFoodUnit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Món ăn'**
+  String get diaryFoodUnit;
+
+  /// No description provided for @diaryMicroLockedHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'11 Vitamin & Khoáng chất dành riêng cho Mupy Premium.'**
+  String get diaryMicroLockedHint;
+
+  /// No description provided for @scanCameraAction.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chụp ảnh'**
+  String get scanCameraAction;
+
+  /// No description provided for @scanGalleryAction.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn ảnh (1–5)'**
+  String get scanGalleryAction;
+
+  /// No description provided for @scanViewfinderPrompt.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chụp hoặc chọn tối đa 5 ảnh món ăn'**
+  String get scanViewfinderPrompt;
+
+  /// No description provided for @scanReadyCount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã sẵn sàng {count} ảnh để quét AI'**
+  String scanReadyCount(int count);
+
+  /// No description provided for @scanAnalyzingTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'AI đang phân tích món ăn...'**
+  String get scanAnalyzingTitle;
+
+  /// No description provided for @scanAnalyzingProgress.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang tải & nhận diện ({percent}%)'**
+  String scanAnalyzingProgress(int percent);
+
+  /// No description provided for @scanHonestEstimateNote.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kết quả từ ảnh 2D chỉ là ước tính tham khảo — bạn có thể chỉnh khẩu phần trước khi lưu.'**
+  String get scanHonestEstimateNote;
+
+  /// No description provided for @scanQueueTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hàng chờ ({count}/{max} ảnh)'**
+  String scanQueueTitle(int count, int max);
+
+  /// No description provided for @scanClearQueue.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xóa hết'**
+  String get scanClearQueue;
+
+  /// No description provided for @scanSubmitEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn ảnh để bắt đầu quét'**
+  String get scanSubmitEmpty;
+
+  /// No description provided for @scanSubmitCount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quét {count} ảnh bằng AI'**
+  String scanSubmitCount(int count);
+
+  /// No description provided for @scanResultsTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kết quả AI'**
+  String get scanResultsTitle;
+
+  /// No description provided for @scanSavedBadge.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã lưu'**
+  String get scanSavedBadge;
+
+  /// No description provided for @scanConfidenceBadge.
+  ///
+  /// In vi, this message translates to:
+  /// **'Độ tin cậy {percent}%'**
+  String scanConfidenceBadge(int percent);
+
+  /// No description provided for @scanLowConfidenceNotice.
+  ///
+  /// In vi, this message translates to:
+  /// **'Độ tin cậy thấp — vui lòng kiểm tra tên món và khẩu phần trước khi lưu.'**
+  String get scanLowConfidenceNotice;
+
+  /// No description provided for @scanAdjustPortionTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chỉnh khẩu phần & bữa ăn'**
+  String get scanAdjustPortionTitle;
+
+  /// No description provided for @scanMicronutrientsTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'11 Thành phần vi lượng (ước tính)'**
+  String get scanMicronutrientsTitle;
+
+  /// No description provided for @scanIngredientsTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thành phần nhận diện'**
+  String get scanIngredientsTitle;
+
+  /// No description provided for @scanItemFailedTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể xử lý ảnh này'**
+  String get scanItemFailedTitle;
+
+  /// No description provided for @scanRetryItem.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thử lại ảnh này'**
+  String get scanRetryItem;
+
+  /// No description provided for @scanErrNotRecognized.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không nhận diện được món ăn rõ ràng trong ảnh.'**
+  String get scanErrNotRecognized;
+
+  /// No description provided for @scanErrUpload.
+  ///
+  /// In vi, this message translates to:
+  /// **'Định dạng ảnh không hợp lệ hoặc tệp rỗng.'**
+  String get scanErrUpload;
+
+  /// No description provided for @scanErrIncomplete.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dữ liệu dinh dưỡng trả về chưa đầy đủ. Vui lòng thử ảnh khác.'**
+  String get scanErrIncomplete;
+
+  /// No description provided for @scanErrGeneric.
+  ///
+  /// In vi, this message translates to:
+  /// **'AI chưa thể xử lý yêu cầu. Vui lòng thử lại.'**
+  String get scanErrGeneric;
+
+  /// No description provided for @scanErrPermission.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hãy cấp quyền Camera hoặc Thư viện ảnh trong Cài đặt thiết bị.'**
+  String get scanErrPermission;
+
+  /// No description provided for @scanErrFileTooLarge.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ảnh vượt quá giới hạn 10 MB. Vui lòng chọn ảnh nhẹ hơn.'**
+  String get scanErrFileTooLarge;
+
+  /// No description provided for @scanDeleteTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xóa kết quả này?'**
+  String get scanDeleteTitle;
+
+  /// No description provided for @scanDeleteBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn có chắc muốn bỏ kết quả này khỏi danh sách? Lượt quét đã dùng sẽ không được hoàn lại.'**
+  String get scanDeleteBody;
+
+  /// No description provided for @scanNoResultsLeft.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không còn kết quả nào'**
+  String get scanNoResultsLeft;
+
+  /// No description provided for @scanNoRefundNote.
+  ///
+  /// In vi, this message translates to:
+  /// **'Các lượt quét đã dùng sẽ không được hoàn lại.'**
+  String get scanNoRefundNote;
+
+  /// No description provided for @scanChooseNewPhotos.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn ảnh mới'**
+  String get scanChooseNewPhotos;
+
+  /// No description provided for @scanSaveAllCount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu tất cả ({count})'**
+  String scanSaveAllCount(int count);
+
+  /// No description provided for @scanAllSaved.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã lưu hết kết quả'**
+  String get scanAllSaved;
+
+  /// No description provided for @scanPartialSaveError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã lưu {saved} món; {failed} món bị lỗi và vẫn chưa lưu.'**
+  String scanPartialSaveError(int saved, int failed);
+
+  /// No description provided for @scanSaveSuccessTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã lưu vào nhật ký'**
+  String get scanSaveSuccessTitle;
+
+  /// No description provided for @scanSaveSuccessBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'{count} món ăn đã được thêm vào Nhật ký và cập nhật Dashboard.'**
+  String scanSaveSuccessBody(int count);
+
+  /// No description provided for @scanStayHere.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ở lại'**
+  String get scanStayHere;
+
+  /// No description provided for @scanGoToDiary.
+  ///
+  /// In vi, this message translates to:
+  /// **'Về nhật ký'**
+  String get scanGoToDiary;
 }
 
 class _AppLocalizationsDelegate

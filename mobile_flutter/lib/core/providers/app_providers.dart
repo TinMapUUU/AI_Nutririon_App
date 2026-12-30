@@ -11,6 +11,9 @@ import '../../features/authentication/data/native_social_auth.dart';
 import '../../features/authentication/domain/auth_callback_parser.dart';
 import '../../features/authentication/presentation/auth_controller.dart';
 import '../../features/dashboard/data/dashboard_repository.dart';
+import '../../features/food_diary/data/diary_repository.dart';
+import '../../features/food_scanner/data/scan_image_picker.dart';
+import '../../features/food_scanner/data/scan_repository.dart';
 import '../../features/onboarding/data/onboarding_repository.dart';
 import '../../features/subscription/data/revenuecat_adapter.dart';
 import '../../features/subscription/data/subscription_repository.dart';
@@ -29,6 +32,10 @@ export '../../features/authentication/presentation/auth_controller.dart'
     show AuthController, authControllerProvider;
 export '../../features/dashboard/presentation/dashboard_controller.dart'
     show DashboardController, dashboardControllerProvider;
+export '../../features/food_diary/presentation/diary_controller.dart'
+    show DiaryController, diaryControllerProvider;
+export '../../features/food_scanner/presentation/scan_controller.dart'
+    show ScanController, scanControllerProvider;
 export '../../features/subscription/presentation/subscription_controller.dart'
     show SubscriptionController, subscriptionControllerProvider;
 export '../../features/virtual_garden/presentation/garden_controller.dart'
@@ -184,6 +191,21 @@ final dashboardRepositoryProvider = Provider<DashboardRepository>(
     dio: ref.watch(dioClientProvider),
     database: ref.watch(appDatabaseProvider),
   ),
+);
+
+final diaryRepositoryProvider = Provider<DiaryRepository>(
+  (ref) => ApiDiaryRepository(
+    dio: ref.watch(dioClientProvider),
+    database: ref.watch(appDatabaseProvider),
+  ),
+);
+
+final scanImagePickerProvider = Provider<ScanImagePickerAdapter>(
+  (ref) => FlutterImagePickerAdapter(),
+);
+
+final scanRepositoryProvider = Provider<ScanRepository>(
+  (ref) => ApiScanRepository(ref.watch(dioClientProvider)),
 );
 
 final billingAdapterProvider = Provider<BillingAdapter>((ref) {

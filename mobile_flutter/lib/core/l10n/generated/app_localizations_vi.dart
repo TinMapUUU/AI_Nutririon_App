@@ -1115,4 +1115,272 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get errorUnknown => 'Đã xảy ra lỗi không mong muốn. Vui lòng thử lại.';
+
+  @override
+  String get microFiberShort => 'Chất xơ';
+
+  @override
+  String get diaryCalendarTooltip => 'Mở lịch tháng';
+
+  @override
+  String get diaryCalendarUnder => 'Dưới mục tiêu';
+
+  @override
+  String get diaryCalendarOnTarget => 'Đạt mục tiêu';
+
+  @override
+  String get diaryCalendarOver => 'Vượt mục tiêu';
+
+  @override
+  String diaryOfflinePendingBanner(int count) {
+    return 'Đang chờ đồng bộ $count thao tác nhật ký khi có mạng.';
+  }
+
+  @override
+  String get diarySyncNow => 'Đồng bộ ngay';
+
+  @override
+  String get diaryScanCta => 'Quét món ăn bằng AI';
+
+  @override
+  String diaryAddSheetTitle(String meal) {
+    return 'Thêm vào $meal';
+  }
+
+  @override
+  String get diaryTabSearch => 'Tìm món';
+
+  @override
+  String get diaryTabManual => 'Nhập thủ công';
+
+  @override
+  String get diarySearchHint => 'Tìm món Việt, USDA hoặc thực phẩm...';
+
+  @override
+  String get diarySearchEmpty => 'Không tìm thấy món ăn phù hợp.';
+
+  @override
+  String get diarySearchFailed => 'Chưa thể tìm kiếm món ăn. Vui lòng thử lại.';
+
+  @override
+  String get diaryChangeFood => 'Đổi món';
+
+  @override
+  String get diaryPortionGramsLabel => 'Khẩu phần';
+
+  @override
+  String get diaryServingsLabel => 'Số khẩu phần';
+
+  @override
+  String get diaryNoteLabel => 'Ghi chú (tùy chọn)';
+
+  @override
+  String diaryEstimatedTotal(int kcal) {
+    return 'Ước tính: $kcal kcal';
+  }
+
+  @override
+  String get diaryAddConfirm => 'Thêm vào nhật ký';
+
+  @override
+  String get diaryFoodNameLabel => 'Tên món ăn';
+
+  @override
+  String get diaryCalPer100gLabel => 'Calo / 100g';
+
+  @override
+  String get diaryFiberPer100gLabel => 'Chất xơ / 100g';
+
+  @override
+  String get diaryMissingFoodName => 'Vui lòng nhập tên món ăn.';
+
+  @override
+  String get diaryInvalidGrams => 'Vui lòng nhập khẩu phần lớn hơn 0.';
+
+  @override
+  String get diaryInvalidCalories => 'Vui lòng nhập calories hợp lệ (>= 0).';
+
+  @override
+  String get diaryInvalidMacros => 'Các chỉ số macro/chất xơ phải >= 0.';
+
+  @override
+  String get diarySaveFailed => 'Không thể lưu thay đổi. Vui lòng thử lại.';
+
+  @override
+  String get diaryAddedSuccess => 'Đã thêm món ăn vào nhật ký.';
+
+  @override
+  String get diaryUpdatedSuccess => 'Đã cập nhật món ăn.';
+
+  @override
+  String get diaryDeletedSuccess => 'Đã xóa món ăn khỏi nhật ký.';
+
+  @override
+  String get diaryQueuedOfflineNotice =>
+      'Mất kết nối — đã lưu hàng đợi ngoại tuyến để đồng bộ sau.';
+
+  @override
+  String get diaryEditTitle => 'Chỉnh sửa món ăn';
+
+  @override
+  String get diaryEditSave => 'Lưu thay đổi';
+
+  @override
+  String get diaryMealLabel => 'Bữa ăn';
+
+  @override
+  String get diaryDeleteTitle => 'Xóa món ăn này?';
+
+  @override
+  String diaryDeleteBody(String name) {
+    return 'Bạn có chắc muốn xóa \"$name\" khỏi nhật ký?';
+  }
+
+  @override
+  String get diaryDeleteConfirm => 'Xóa';
+
+  @override
+  String get diaryFoodUnit => 'Món ăn';
+
+  @override
+  String get diaryMicroLockedHint =>
+      '11 Vitamin & Khoáng chất dành riêng cho Mupy Premium.';
+
+  @override
+  String get scanCameraAction => 'Chụp ảnh';
+
+  @override
+  String get scanGalleryAction => 'Chọn ảnh (1–5)';
+
+  @override
+  String get scanViewfinderPrompt => 'Chụp hoặc chọn tối đa 5 ảnh món ăn';
+
+  @override
+  String scanReadyCount(int count) {
+    return 'Đã sẵn sàng $count ảnh để quét AI';
+  }
+
+  @override
+  String get scanAnalyzingTitle => 'AI đang phân tích món ăn...';
+
+  @override
+  String scanAnalyzingProgress(int percent) {
+    return 'Đang tải & nhận diện ($percent%)';
+  }
+
+  @override
+  String get scanHonestEstimateNote =>
+      'Kết quả từ ảnh 2D chỉ là ước tính tham khảo — bạn có thể chỉnh khẩu phần trước khi lưu.';
+
+  @override
+  String scanQueueTitle(int count, int max) {
+    return 'Hàng chờ ($count/$max ảnh)';
+  }
+
+  @override
+  String get scanClearQueue => 'Xóa hết';
+
+  @override
+  String get scanSubmitEmpty => 'Chọn ảnh để bắt đầu quét';
+
+  @override
+  String scanSubmitCount(int count) {
+    return 'Quét $count ảnh bằng AI';
+  }
+
+  @override
+  String get scanResultsTitle => 'Kết quả AI';
+
+  @override
+  String get scanSavedBadge => 'Đã lưu';
+
+  @override
+  String scanConfidenceBadge(int percent) {
+    return 'Độ tin cậy $percent%';
+  }
+
+  @override
+  String get scanLowConfidenceNotice =>
+      'Độ tin cậy thấp — vui lòng kiểm tra tên món và khẩu phần trước khi lưu.';
+
+  @override
+  String get scanAdjustPortionTitle => 'Chỉnh khẩu phần & bữa ăn';
+
+  @override
+  String get scanMicronutrientsTitle => '11 Thành phần vi lượng (ước tính)';
+
+  @override
+  String get scanIngredientsTitle => 'Thành phần nhận diện';
+
+  @override
+  String get scanItemFailedTitle => 'Không thể xử lý ảnh này';
+
+  @override
+  String get scanRetryItem => 'Thử lại ảnh này';
+
+  @override
+  String get scanErrNotRecognized =>
+      'Không nhận diện được món ăn rõ ràng trong ảnh.';
+
+  @override
+  String get scanErrUpload => 'Định dạng ảnh không hợp lệ hoặc tệp rỗng.';
+
+  @override
+  String get scanErrIncomplete =>
+      'Dữ liệu dinh dưỡng trả về chưa đầy đủ. Vui lòng thử ảnh khác.';
+
+  @override
+  String get scanErrGeneric => 'AI chưa thể xử lý yêu cầu. Vui lòng thử lại.';
+
+  @override
+  String get scanErrPermission =>
+      'Hãy cấp quyền Camera hoặc Thư viện ảnh trong Cài đặt thiết bị.';
+
+  @override
+  String get scanErrFileTooLarge =>
+      'Ảnh vượt quá giới hạn 10 MB. Vui lòng chọn ảnh nhẹ hơn.';
+
+  @override
+  String get scanDeleteTitle => 'Xóa kết quả này?';
+
+  @override
+  String get scanDeleteBody =>
+      'Bạn có chắc muốn bỏ kết quả này khỏi danh sách? Lượt quét đã dùng sẽ không được hoàn lại.';
+
+  @override
+  String get scanNoResultsLeft => 'Không còn kết quả nào';
+
+  @override
+  String get scanNoRefundNote =>
+      'Các lượt quét đã dùng sẽ không được hoàn lại.';
+
+  @override
+  String get scanChooseNewPhotos => 'Chọn ảnh mới';
+
+  @override
+  String scanSaveAllCount(int count) {
+    return 'Lưu tất cả ($count)';
+  }
+
+  @override
+  String get scanAllSaved => 'Đã lưu hết kết quả';
+
+  @override
+  String scanPartialSaveError(int saved, int failed) {
+    return 'Đã lưu $saved món; $failed món bị lỗi và vẫn chưa lưu.';
+  }
+
+  @override
+  String get scanSaveSuccessTitle => 'Đã lưu vào nhật ký';
+
+  @override
+  String scanSaveSuccessBody(int count) {
+    return '$count món ăn đã được thêm vào Nhật ký và cập nhật Dashboard.';
+  }
+
+  @override
+  String get scanStayHere => 'Ở lại';
+
+  @override
+  String get scanGoToDiary => 'Về nhật ký';
 }

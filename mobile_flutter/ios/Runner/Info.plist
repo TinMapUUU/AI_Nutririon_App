@@ -6,6 +6,10 @@
 	<true/>
 	<key>FlutterDeepLinkingEnabled</key>
 	<false/>
+	<key>NSCameraUsageDescription</key>
+	<string>Mupy uses the camera to capture food photos for AI nutrition analysis.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Mupy accesses your photo library so you can select meal photos for AI nutrition analysis.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>

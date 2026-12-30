@@ -1112,4 +1112,272 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorUnknown => 'An unexpected error occurred. Please try again.';
+
+  @override
+  String get microFiberShort => 'Fiber';
+
+  @override
+  String get diaryCalendarTooltip => 'Open monthly calendar';
+
+  @override
+  String get diaryCalendarUnder => 'Under goal';
+
+  @override
+  String get diaryCalendarOnTarget => 'On target';
+
+  @override
+  String get diaryCalendarOver => 'Over goal';
+
+  @override
+  String diaryOfflinePendingBanner(int count) {
+    return '$count diary change(s) queued to sync when online.';
+  }
+
+  @override
+  String get diarySyncNow => 'Sync now';
+
+  @override
+  String get diaryScanCta => 'Scan meals with AI';
+
+  @override
+  String diaryAddSheetTitle(String meal) {
+    return 'Add to $meal';
+  }
+
+  @override
+  String get diaryTabSearch => 'Search';
+
+  @override
+  String get diaryTabManual => 'Manual';
+
+  @override
+  String get diarySearchHint => 'Search Vietnamese, USDA or custom foods...';
+
+  @override
+  String get diarySearchEmpty => 'No matching foods found.';
+
+  @override
+  String get diarySearchFailed => 'Could not search foods. Please try again.';
+
+  @override
+  String get diaryChangeFood => 'Change';
+
+  @override
+  String get diaryPortionGramsLabel => 'Portion';
+
+  @override
+  String get diaryServingsLabel => 'Servings';
+
+  @override
+  String get diaryNoteLabel => 'Note (optional)';
+
+  @override
+  String diaryEstimatedTotal(int kcal) {
+    return 'Estimated: $kcal kcal';
+  }
+
+  @override
+  String get diaryAddConfirm => 'Add to diary';
+
+  @override
+  String get diaryFoodNameLabel => 'Food name';
+
+  @override
+  String get diaryCalPer100gLabel => 'Calories / 100g';
+
+  @override
+  String get diaryFiberPer100gLabel => 'Fiber / 100g';
+
+  @override
+  String get diaryMissingFoodName => 'Please enter a food name.';
+
+  @override
+  String get diaryInvalidGrams => 'Please enter a portion greater than 0.';
+
+  @override
+  String get diaryInvalidCalories => 'Please enter valid calories (>= 0).';
+
+  @override
+  String get diaryInvalidMacros => 'Macro and fiber values must be >= 0.';
+
+  @override
+  String get diarySaveFailed => 'Could not save changes. Please try again.';
+
+  @override
+  String get diaryAddedSuccess => 'Food added to diary.';
+
+  @override
+  String get diaryUpdatedSuccess => 'Food log updated.';
+
+  @override
+  String get diaryDeletedSuccess => 'Food log removed.';
+
+  @override
+  String get diaryQueuedOfflineNotice =>
+      'Offline — queued locally to sync automatically later.';
+
+  @override
+  String get diaryEditTitle => 'Edit food log';
+
+  @override
+  String get diaryEditSave => 'Save changes';
+
+  @override
+  String get diaryMealLabel => 'Meal';
+
+  @override
+  String get diaryDeleteTitle => 'Delete this entry?';
+
+  @override
+  String diaryDeleteBody(String name) {
+    return 'Remove \"$name\" from your diary?';
+  }
+
+  @override
+  String get diaryDeleteConfirm => 'Delete';
+
+  @override
+  String get diaryFoodUnit => 'Food item';
+
+  @override
+  String get diaryMicroLockedHint =>
+      '11 Vitamins & Minerals are unlocked with Mupy Premium.';
+
+  @override
+  String get scanCameraAction => 'Camera';
+
+  @override
+  String get scanGalleryAction => 'Gallery (1–5)';
+
+  @override
+  String get scanViewfinderPrompt => 'Capture or pick up to 5 meal photos';
+
+  @override
+  String scanReadyCount(int count) {
+    return '$count photo(s) ready for AI scan';
+  }
+
+  @override
+  String get scanAnalyzingTitle => 'AI is analyzing your meals...';
+
+  @override
+  String scanAnalyzingProgress(int percent) {
+    return 'Uploading & recognizing ($percent%)';
+  }
+
+  @override
+  String get scanHonestEstimateNote =>
+      '2D image estimates are approximate — adjust portion grams before saving.';
+
+  @override
+  String scanQueueTitle(int count, int max) {
+    return 'Queue ($count/$max photos)';
+  }
+
+  @override
+  String get scanClearQueue => 'Clear all';
+
+  @override
+  String get scanSubmitEmpty => 'Select photos to start scanning';
+
+  @override
+  String scanSubmitCount(int count) {
+    return 'Scan $count photo(s) with AI';
+  }
+
+  @override
+  String get scanResultsTitle => 'AI results';
+
+  @override
+  String get scanSavedBadge => 'Saved';
+
+  @override
+  String scanConfidenceBadge(int percent) {
+    return '$percent% confidence';
+  }
+
+  @override
+  String get scanLowConfidenceNotice =>
+      'Low confidence — please review dish name and portion before saving.';
+
+  @override
+  String get scanAdjustPortionTitle => 'Adjust portion & meal';
+
+  @override
+  String get scanMicronutrientsTitle => '11 Micronutrients (estimated)';
+
+  @override
+  String get scanIngredientsTitle => 'Detected ingredients';
+
+  @override
+  String get scanItemFailedTitle => 'Could not process this image';
+
+  @override
+  String get scanRetryItem => 'Retry this image';
+
+  @override
+  String get scanErrNotRecognized =>
+      'No clear food item was recognized in this image.';
+
+  @override
+  String get scanErrUpload => 'Unsupported image format or empty file.';
+
+  @override
+  String get scanErrIncomplete =>
+      'Returned nutrition data is incomplete. Please try another photo.';
+
+  @override
+  String get scanErrGeneric =>
+      'AI could not process the request. Please try again.';
+
+  @override
+  String get scanErrPermission =>
+      'Please enable Camera or Photos permission in device settings.';
+
+  @override
+  String get scanErrFileTooLarge =>
+      'Image exceeds the 10 MB limit. Please select a smaller photo.';
+
+  @override
+  String get scanDeleteTitle => 'Delete this result?';
+
+  @override
+  String get scanDeleteBody =>
+      'Remove this result from the list? Used scan quota will not be refunded.';
+
+  @override
+  String get scanNoResultsLeft => 'No results left';
+
+  @override
+  String get scanNoRefundNote => 'Used scan quota is not refunded.';
+
+  @override
+  String get scanChooseNewPhotos => 'Choose new photos';
+
+  @override
+  String scanSaveAllCount(int count) {
+    return 'Save all ($count)';
+  }
+
+  @override
+  String get scanAllSaved => 'All results saved';
+
+  @override
+  String scanPartialSaveError(int saved, int failed) {
+    return 'Saved $saved item(s); $failed failed and remain unsaved.';
+  }
+
+  @override
+  String get scanSaveSuccessTitle => 'Saved to diary';
+
+  @override
+  String scanSaveSuccessBody(int count) {
+    return '$count meal(s) added to your Diary and Dashboard.';
+  }
+
+  @override
+  String get scanStayHere => 'Stay';
+
+  @override
+  String get scanGoToDiary => 'Go to diary';
 }

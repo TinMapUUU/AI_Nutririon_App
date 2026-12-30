@@ -36,6 +36,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       unawaited(
         ref.read(dashboardControllerProvider.notifier).loadDate(DateTime.now()),
       );
+      final auth = ref.read(authControllerProvider);
+      final garden = ref.read(gardenControllerProvider);
+      if (auth.hasBackendUser &&
+          !garden.isLoading &&
+          garden.garden.achievements.isEmpty &&
+          garden.errorFailure == null) {
+        unawaited(ref.read(gardenControllerProvider.notifier).loadGarden());
+      }
     });
   }
 

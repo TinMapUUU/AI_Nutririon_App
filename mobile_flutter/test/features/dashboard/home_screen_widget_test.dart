@@ -232,6 +232,7 @@ void main() {
       expect(find.byType(GreenhouseTerrariumHero), findsOneWidget);
       expect(find.byType(CalorieProgressRing), findsOneWidget);
       expect(find.byType(MacroProgressCard), findsOneWidget);
+      expect(find.textContaining('Lv.3'), findsOneWidget);
       expect(find.text('1000 / 2000 ml'), findsNothing);
       expect(
         find.byKey(const ValueKey<String>('home_upgrade_pill')),

@@ -10,9 +10,10 @@ import '../../features/authentication/presentation/screens/reset_password_screen
 import '../../features/authentication/presentation/screens/transfer_device_screen.dart';
 import '../../features/authentication/presentation/screens/verify_email_screen.dart';
 import '../../features/dashboard/presentation/screens/home_screen.dart';
+import '../../features/food_diary/presentation/screens/diary_screen.dart';
+import '../../features/food_scanner/presentation/screens/scan_screen.dart';
 import '../../features/onboarding/presentation/screens/onboarding_screen.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
-import '../../features/shell/feature_shell_screens.dart';
 import '../../features/subscription/presentation/screens/paywall_screen.dart';
 import '../../features/virtual_garden/presentation/screens/garden_screen.dart';
 import '../../shared/widgets/greenhouse_bottom_bar.dart';
@@ -105,7 +106,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: <RouteBase>[
               GoRoute(
                 path: RoutePaths.diary,
-                builder: (context, state) => const DiaryShellScreen(),
+                builder: (context, state) => const DiaryScreen(),
               ),
             ],
           ),
@@ -113,7 +114,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: <RouteBase>[
               GoRoute(
                 path: RoutePaths.scan,
-                builder: (context, state) => const ScanShellScreen(),
+                builder: (context, state) => const ScanScreen(),
               ),
             ],
           ),
