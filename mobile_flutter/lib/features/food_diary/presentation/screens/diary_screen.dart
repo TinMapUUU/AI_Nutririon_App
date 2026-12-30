@@ -195,6 +195,12 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
         title: Text(l10n.diaryTitle, style: typography.headline),
         actions: <Widget>[
           IconButton(
+            key: const ValueKey<String>('diary_open_recipes_btn'),
+            tooltip: l10n.recipesTitle,
+            onPressed: () => context.push(RoutePaths.recipes),
+            icon: Icon(Icons.menu_book_outlined, color: colors.brandPrimary),
+          ),
+          IconButton(
             key: const ValueKey<String>('diary_calendar_btn'),
             tooltip: l10n.diaryCalendarTooltip,
             onPressed: _openCalendar,

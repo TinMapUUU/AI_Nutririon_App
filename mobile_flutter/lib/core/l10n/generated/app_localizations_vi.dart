@@ -1383,4 +1383,208 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get scanGoToDiary => 'Về nhật ký';
+
+  @override
+  String get recipesTitle => 'Công thức';
+
+  @override
+  String get recipesCreateTitle => 'Tạo công thức mới';
+
+  @override
+  String get recipesSearchHint => 'Tìm công thức đã lưu...';
+
+  @override
+  String get recipesFilterAll => 'Tất cả';
+
+  @override
+  String get recipesFilterPinned => 'Đã ghim';
+
+  @override
+  String get recipesAddCollectionChip => '+ Bộ sưu tập';
+
+  @override
+  String get recipesNewCollectionTitle => 'Bộ sưu tập mới';
+
+  @override
+  String get recipesCollectionHint => 'VD: Eat Clean, Bữa sáng nhanh...';
+
+  @override
+  String get recipesCreateCollectionCta => 'Tạo';
+
+  @override
+  String get recipesEmptyTitle => 'Chưa có công thức nào';
+
+  @override
+  String get recipesEmptySubtitle =>
+      'Tạo công thức từ tên món, đường dẫn YouTube/TikTok/web hoặc tự nhập để ghi nhật ký 1 chạm.';
+
+  @override
+  String get recipesModeAiName => 'AI theo tên';
+
+  @override
+  String get recipesModeAiUrl => 'AI từ URL';
+
+  @override
+  String get recipesModeManual => 'Tự nhập';
+
+  @override
+  String get recipesDishNameLabel => 'Tên món ăn';
+
+  @override
+  String get recipesDishNameHint => 'VD: Bún chả Hà Nội eat clean';
+
+  @override
+  String get recipesUrlLabel => 'Đường dẫn công thức / YouTube / TikTok';
+
+  @override
+  String get recipesGenerateCta => 'Tạo bằng AI';
+
+  @override
+  String get recipesInputRequired => 'Vui lòng nhập tên món hoặc đường dẫn.';
+
+  @override
+  String get recipesGenerateFailed =>
+      'Chưa thể tạo công thức lúc này. Vui lòng thử lại.';
+
+  @override
+  String recipesAiDraftBadge(String level) {
+    return 'Bản nháp AI · Độ tin cậy $level';
+  }
+
+  @override
+  String get recipesCookTimeLabel => 'Thời gian nấu';
+
+  @override
+  String get recipesInstructionsLabel => 'Nguyên liệu & cách làm';
+
+  @override
+  String get recipesSaveCta => 'Lưu công thức';
+
+  @override
+  String get recipesSavedSuccess => 'Đã lưu công thức vào thư viện.';
+
+  @override
+  String get recipesValidationError =>
+      'Vui lòng nhập đủ tên món, nội dung, khẩu phần > 0 và calo >= 0.';
+
+  @override
+  String get recipesPinTooltip => 'Ghim công thức';
+
+  @override
+  String get recipesUnpinTooltip => 'Bỏ ghim';
+
+  @override
+  String get recipesQuickLog => 'Ghi nhật ký';
+
+  @override
+  String get recipesLoggedSuccess =>
+      'Đã ghi nhận công thức vào Nhật ký và Dashboard.';
+
+  @override
+  String recipesTranslateCta(String lang) {
+    return 'Dịch sang $lang';
+  }
+
+  @override
+  String recipesLocalizedReady(String lang) {
+    return 'Đã nạp bản $lang.';
+  }
+
+  @override
+  String get recipesOptimizeCta => 'Tối ưu dinh dưỡng bằng AI';
+
+  @override
+  String recipesOptimizeDone(int kcal) {
+    return 'Đã đề xuất phiên bản tối ưu (~$kcal kcal / phần).';
+  }
+
+  @override
+  String get recipesLogSectionTitle => 'Ghi vào Nhật ký hôm nay';
+
+  @override
+  String get insightsTitle => 'Phân tích dinh dưỡng';
+
+  @override
+  String get insightsShortTitle => 'Phân tích';
+
+  @override
+  String insightsRangeDays(int days) {
+    return '$days ngày';
+  }
+
+  @override
+  String insightsPremiumLockTitle(int days) {
+    return 'Mở khóa báo cáo $days ngày';
+  }
+
+  @override
+  String get insightsPremiumLockBody =>
+      'Gói Free xem xu hướng 7 ngày. Nâng cấp Mupy Premium để mở rộng 30 & 90 ngày, báo cáo tuần và độ phủ vi chất.';
+
+  @override
+  String get insightsAvgCalories => 'TB Calo / ngày';
+
+  @override
+  String get insightsGoalHitRate => 'Ngày đạt mục tiêu';
+
+  @override
+  String get insightsCaloriesChartTitle => 'Xu hướng Calories';
+
+  @override
+  String get insightsCaloriesChartQuestion =>
+      'Mức nạp năng lượng có bám sát đường mục tiêu mỗi ngày không?';
+
+  @override
+  String get insightsMacroChartTitle => 'Biến động Macro (g)';
+
+  @override
+  String get insightsWeeklyReportTitle => 'Tổng kết tuần (Premium)';
+
+  @override
+  String insightsMicroCoverage(int percent) {
+    return 'Độ phủ vi chất $percent%';
+  }
+
+  @override
+  String get coachTitle => 'AI Coach';
+
+  @override
+  String get coachOpenCta => 'Hỏi AI Nutrition Coach';
+
+  @override
+  String get coachGateTitle => 'Trợ lý Dinh dưỡng Cá nhân hóa';
+
+  @override
+  String get coachGateBody =>
+      'Trò chuyện nhiều lượt dựa trên nhật ký, dị ứng và mục tiêu của bạn kèm gợi ý bữa tiếp theo an toàn.';
+
+  @override
+  String get coachSafetyNotice =>
+      'Gợi ý dinh dưỡng mang tính tham khảo — không thay thế chẩn đoán hoặc điều trị y khoa.';
+
+  @override
+  String get coachStarterTitle => 'Bạn muốn hỏi gì hôm nay?';
+
+  @override
+  String get coachStarterPrompt1 => 'Gợi ý bữa tối giàu đạm';
+
+  @override
+  String get coachStarterPrompt2 => 'Hôm nay tôi còn thiếu chất gì?';
+
+  @override
+  String get coachStarterPrompt3 => 'Cân bằng calo phần còn lại';
+
+  @override
+  String get coachThinking => 'AI Coach đang phân tích nhật ký của bạn...';
+
+  @override
+  String get coachInputHint => 'Nhập câu hỏi dinh dưỡng...';
+
+  @override
+  String get coachBusyError =>
+      'Yêu cầu trước đang xử lý. Vui lòng thử lại sau 1 giây.';
+
+  @override
+  String get coachMedicalDisclaimer =>
+      'Lưu ý an toàn: Nội dung liên quan sức khỏe/bệnh lý chỉ mang tính tham khảo. Hãy trao đổi trực tiếp với bác sĩ khi cần.';
 }

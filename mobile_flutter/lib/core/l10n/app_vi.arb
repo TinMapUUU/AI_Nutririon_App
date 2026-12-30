@@ -569,5 +569,86 @@
     "placeholders": { "count": { "type": "int" } }
   },
   "scanStayHere": "Ở lại",
-  "scanGoToDiary": "Về nhật ký"
+  "scanGoToDiary": "Về nhật ký",
+  "recipesTitle": "Công thức",
+  "recipesCreateTitle": "Tạo công thức mới",
+  "recipesSearchHint": "Tìm công thức đã lưu...",
+  "recipesFilterAll": "Tất cả",
+  "recipesFilterPinned": "Đã ghim",
+  "recipesAddCollectionChip": "+ Bộ sưu tập",
+  "recipesNewCollectionTitle": "Bộ sưu tập mới",
+  "recipesCollectionHint": "VD: Eat Clean, Bữa sáng nhanh...",
+  "recipesCreateCollectionCta": "Tạo",
+  "recipesEmptyTitle": "Chưa có công thức nào",
+  "recipesEmptySubtitle": "Tạo công thức từ tên món, đường dẫn YouTube/TikTok/web hoặc tự nhập để ghi nhật ký 1 chạm.",
+  "recipesModeAiName": "AI theo tên",
+  "recipesModeAiUrl": "AI từ URL",
+  "recipesModeManual": "Tự nhập",
+  "recipesDishNameLabel": "Tên món ăn",
+  "recipesDishNameHint": "VD: Bún chả Hà Nội eat clean",
+  "recipesUrlLabel": "Đường dẫn công thức / YouTube / TikTok",
+  "recipesGenerateCta": "Tạo bằng AI",
+  "recipesInputRequired": "Vui lòng nhập tên món hoặc đường dẫn.",
+  "recipesGenerateFailed": "Chưa thể tạo công thức lúc này. Vui lòng thử lại.",
+  "recipesAiDraftBadge": "Bản nháp AI · Độ tin cậy {level}",
+  "@recipesAiDraftBadge": {
+    "placeholders": { "level": { "type": "String" } }
+  },
+  "recipesCookTimeLabel": "Thời gian nấu",
+  "recipesInstructionsLabel": "Nguyên liệu & cách làm",
+  "recipesSaveCta": "Lưu công thức",
+  "recipesSavedSuccess": "Đã lưu công thức vào thư viện.",
+  "recipesValidationError": "Vui lòng nhập đủ tên món, nội dung, khẩu phần > 0 và calo >= 0.",
+  "recipesPinTooltip": "Ghim công thức",
+  "recipesUnpinTooltip": "Bỏ ghim",
+  "recipesQuickLog": "Ghi nhật ký",
+  "recipesLoggedSuccess": "Đã ghi nhận công thức vào Nhật ký và Dashboard.",
+  "recipesTranslateCta": "Dịch sang {lang}",
+  "@recipesTranslateCta": {
+    "placeholders": { "lang": { "type": "String" } }
+  },
+  "recipesLocalizedReady": "Đã nạp bản {lang}.",
+  "@recipesLocalizedReady": {
+    "placeholders": { "lang": { "type": "String" } }
+  },
+  "recipesOptimizeCta": "Tối ưu dinh dưỡng bằng AI",
+  "recipesOptimizeDone": "Đã đề xuất phiên bản tối ưu (~{kcal} kcal / phần).",
+  "@recipesOptimizeDone": {
+    "placeholders": { "kcal": { "type": "int" } }
+  },
+  "recipesLogSectionTitle": "Ghi vào Nhật ký hôm nay",
+  "insightsTitle": "Phân tích dinh dưỡng",
+  "insightsShortTitle": "Phân tích",
+  "insightsRangeDays": "{days} ngày",
+  "@insightsRangeDays": {
+    "placeholders": { "days": { "type": "int" } }
+  },
+  "insightsPremiumLockTitle": "Mở khóa báo cáo {days} ngày",
+  "@insightsPremiumLockTitle": {
+    "placeholders": { "days": { "type": "int" } }
+  },
+  "insightsPremiumLockBody": "Gói Free xem xu hướng 7 ngày. Nâng cấp Mupy Premium để mở rộng 30 & 90 ngày, báo cáo tuần và độ phủ vi chất.",
+  "insightsAvgCalories": "TB Calo / ngày",
+  "insightsGoalHitRate": "Ngày đạt mục tiêu",
+  "insightsCaloriesChartTitle": "Xu hướng Calories",
+  "insightsCaloriesChartQuestion": "Mức nạp năng lượng có bám sát đường mục tiêu mỗi ngày không?",
+  "insightsMacroChartTitle": "Biến động Macro (g)",
+  "insightsWeeklyReportTitle": "Tổng kết tuần (Premium)",
+  "insightsMicroCoverage": "Độ phủ vi chất {percent}%",
+  "@insightsMicroCoverage": {
+    "placeholders": { "percent": { "type": "int" } }
+  },
+  "coachTitle": "AI Coach",
+  "coachOpenCta": "Hỏi AI Nutrition Coach",
+  "coachGateTitle": "Trợ lý Dinh dưỡng Cá nhân hóa",
+  "coachGateBody": "Trò chuyện nhiều lượt dựa trên nhật ký, dị ứng và mục tiêu của bạn kèm gợi ý bữa tiếp theo an toàn.",
+  "coachSafetyNotice": "Gợi ý dinh dưỡng mang tính tham khảo — không thay thế chẩn đoán hoặc điều trị y khoa.",
+  "coachStarterTitle": "Bạn muốn hỏi gì hôm nay?",
+  "coachStarterPrompt1": "Gợi ý bữa tối giàu đạm",
+  "coachStarterPrompt2": "Hôm nay tôi còn thiếu chất gì?",
+  "coachStarterPrompt3": "Cân bằng calo phần còn lại",
+  "coachThinking": "AI Coach đang phân tích nhật ký của bạn...",
+  "coachInputHint": "Nhập câu hỏi dinh dưỡng...",
+  "coachBusyError": "Yêu cầu trước đang xử lý. Vui lòng thử lại sau 1 giây.",
+  "coachMedicalDisclaimer": "Lưu ý an toàn: Nội dung liên quan sức khỏe/bệnh lý chỉ mang tính tham khảo. Hãy trao đổi trực tiếp với bác sĩ khi cần."
 }

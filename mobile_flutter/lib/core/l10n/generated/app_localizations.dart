@@ -2516,6 +2516,366 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Về nhật ký'**
   String get scanGoToDiary;
+
+  /// No description provided for @recipesTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Công thức'**
+  String get recipesTitle;
+
+  /// No description provided for @recipesCreateTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tạo công thức mới'**
+  String get recipesCreateTitle;
+
+  /// No description provided for @recipesSearchHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tìm công thức đã lưu...'**
+  String get recipesSearchHint;
+
+  /// No description provided for @recipesFilterAll.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tất cả'**
+  String get recipesFilterAll;
+
+  /// No description provided for @recipesFilterPinned.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã ghim'**
+  String get recipesFilterPinned;
+
+  /// No description provided for @recipesAddCollectionChip.
+  ///
+  /// In vi, this message translates to:
+  /// **'+ Bộ sưu tập'**
+  String get recipesAddCollectionChip;
+
+  /// No description provided for @recipesNewCollectionTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bộ sưu tập mới'**
+  String get recipesNewCollectionTitle;
+
+  /// No description provided for @recipesCollectionHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'VD: Eat Clean, Bữa sáng nhanh...'**
+  String get recipesCollectionHint;
+
+  /// No description provided for @recipesCreateCollectionCta.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tạo'**
+  String get recipesCreateCollectionCta;
+
+  /// No description provided for @recipesEmptyTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có công thức nào'**
+  String get recipesEmptyTitle;
+
+  /// No description provided for @recipesEmptySubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tạo công thức từ tên món, đường dẫn YouTube/TikTok/web hoặc tự nhập để ghi nhật ký 1 chạm.'**
+  String get recipesEmptySubtitle;
+
+  /// No description provided for @recipesModeAiName.
+  ///
+  /// In vi, this message translates to:
+  /// **'AI theo tên'**
+  String get recipesModeAiName;
+
+  /// No description provided for @recipesModeAiUrl.
+  ///
+  /// In vi, this message translates to:
+  /// **'AI từ URL'**
+  String get recipesModeAiUrl;
+
+  /// No description provided for @recipesModeManual.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tự nhập'**
+  String get recipesModeManual;
+
+  /// No description provided for @recipesDishNameLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tên món ăn'**
+  String get recipesDishNameLabel;
+
+  /// No description provided for @recipesDishNameHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'VD: Bún chả Hà Nội eat clean'**
+  String get recipesDishNameHint;
+
+  /// No description provided for @recipesUrlLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đường dẫn công thức / YouTube / TikTok'**
+  String get recipesUrlLabel;
+
+  /// No description provided for @recipesGenerateCta.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tạo bằng AI'**
+  String get recipesGenerateCta;
+
+  /// No description provided for @recipesInputRequired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng nhập tên món hoặc đường dẫn.'**
+  String get recipesInputRequired;
+
+  /// No description provided for @recipesGenerateFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa thể tạo công thức lúc này. Vui lòng thử lại.'**
+  String get recipesGenerateFailed;
+
+  /// No description provided for @recipesAiDraftBadge.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bản nháp AI · Độ tin cậy {level}'**
+  String recipesAiDraftBadge(String level);
+
+  /// No description provided for @recipesCookTimeLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thời gian nấu'**
+  String get recipesCookTimeLabel;
+
+  /// No description provided for @recipesInstructionsLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nguyên liệu & cách làm'**
+  String get recipesInstructionsLabel;
+
+  /// No description provided for @recipesSaveCta.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu công thức'**
+  String get recipesSaveCta;
+
+  /// No description provided for @recipesSavedSuccess.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã lưu công thức vào thư viện.'**
+  String get recipesSavedSuccess;
+
+  /// No description provided for @recipesValidationError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng nhập đủ tên món, nội dung, khẩu phần > 0 và calo >= 0.'**
+  String get recipesValidationError;
+
+  /// No description provided for @recipesPinTooltip.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ghim công thức'**
+  String get recipesPinTooltip;
+
+  /// No description provided for @recipesUnpinTooltip.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bỏ ghim'**
+  String get recipesUnpinTooltip;
+
+  /// No description provided for @recipesQuickLog.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ghi nhật ký'**
+  String get recipesQuickLog;
+
+  /// No description provided for @recipesLoggedSuccess.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã ghi nhận công thức vào Nhật ký và Dashboard.'**
+  String get recipesLoggedSuccess;
+
+  /// No description provided for @recipesTranslateCta.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dịch sang {lang}'**
+  String recipesTranslateCta(String lang);
+
+  /// No description provided for @recipesLocalizedReady.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã nạp bản {lang}.'**
+  String recipesLocalizedReady(String lang);
+
+  /// No description provided for @recipesOptimizeCta.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tối ưu dinh dưỡng bằng AI'**
+  String get recipesOptimizeCta;
+
+  /// No description provided for @recipesOptimizeDone.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã đề xuất phiên bản tối ưu (~{kcal} kcal / phần).'**
+  String recipesOptimizeDone(int kcal);
+
+  /// No description provided for @recipesLogSectionTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ghi vào Nhật ký hôm nay'**
+  String get recipesLogSectionTitle;
+
+  /// No description provided for @insightsTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phân tích dinh dưỡng'**
+  String get insightsTitle;
+
+  /// No description provided for @insightsShortTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phân tích'**
+  String get insightsShortTitle;
+
+  /// No description provided for @insightsRangeDays.
+  ///
+  /// In vi, this message translates to:
+  /// **'{days} ngày'**
+  String insightsRangeDays(int days);
+
+  /// No description provided for @insightsPremiumLockTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở khóa báo cáo {days} ngày'**
+  String insightsPremiumLockTitle(int days);
+
+  /// No description provided for @insightsPremiumLockBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gói Free xem xu hướng 7 ngày. Nâng cấp Mupy Premium để mở rộng 30 & 90 ngày, báo cáo tuần và độ phủ vi chất.'**
+  String get insightsPremiumLockBody;
+
+  /// No description provided for @insightsAvgCalories.
+  ///
+  /// In vi, this message translates to:
+  /// **'TB Calo / ngày'**
+  String get insightsAvgCalories;
+
+  /// No description provided for @insightsGoalHitRate.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ngày đạt mục tiêu'**
+  String get insightsGoalHitRate;
+
+  /// No description provided for @insightsCaloriesChartTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xu hướng Calories'**
+  String get insightsCaloriesChartTitle;
+
+  /// No description provided for @insightsCaloriesChartQuestion.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mức nạp năng lượng có bám sát đường mục tiêu mỗi ngày không?'**
+  String get insightsCaloriesChartQuestion;
+
+  /// No description provided for @insightsMacroChartTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Biến động Macro (g)'**
+  String get insightsMacroChartTitle;
+
+  /// No description provided for @insightsWeeklyReportTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tổng kết tuần (Premium)'**
+  String get insightsWeeklyReportTitle;
+
+  /// No description provided for @insightsMicroCoverage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Độ phủ vi chất {percent}%'**
+  String insightsMicroCoverage(int percent);
+
+  /// No description provided for @coachTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'AI Coach'**
+  String get coachTitle;
+
+  /// No description provided for @coachOpenCta.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hỏi AI Nutrition Coach'**
+  String get coachOpenCta;
+
+  /// No description provided for @coachGateTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trợ lý Dinh dưỡng Cá nhân hóa'**
+  String get coachGateTitle;
+
+  /// No description provided for @coachGateBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trò chuyện nhiều lượt dựa trên nhật ký, dị ứng và mục tiêu của bạn kèm gợi ý bữa tiếp theo an toàn.'**
+  String get coachGateBody;
+
+  /// No description provided for @coachSafetyNotice.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gợi ý dinh dưỡng mang tính tham khảo — không thay thế chẩn đoán hoặc điều trị y khoa.'**
+  String get coachSafetyNotice;
+
+  /// No description provided for @coachStarterTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn muốn hỏi gì hôm nay?'**
+  String get coachStarterTitle;
+
+  /// No description provided for @coachStarterPrompt1.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gợi ý bữa tối giàu đạm'**
+  String get coachStarterPrompt1;
+
+  /// No description provided for @coachStarterPrompt2.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hôm nay tôi còn thiếu chất gì?'**
+  String get coachStarterPrompt2;
+
+  /// No description provided for @coachStarterPrompt3.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cân bằng calo phần còn lại'**
+  String get coachStarterPrompt3;
+
+  /// No description provided for @coachThinking.
+  ///
+  /// In vi, this message translates to:
+  /// **'AI Coach đang phân tích nhật ký của bạn...'**
+  String get coachThinking;
+
+  /// No description provided for @coachInputHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhập câu hỏi dinh dưỡng...'**
+  String get coachInputHint;
+
+  /// No description provided for @coachBusyError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Yêu cầu trước đang xử lý. Vui lòng thử lại sau 1 giây.'**
+  String get coachBusyError;
+
+  /// No description provided for @coachMedicalDisclaimer.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu ý an toàn: Nội dung liên quan sức khỏe/bệnh lý chỉ mang tính tham khảo. Hãy trao đổi trực tiếp với bác sĩ khi cần.'**
+  String get coachMedicalDisclaimer;
 }
 
 class _AppLocalizationsDelegate

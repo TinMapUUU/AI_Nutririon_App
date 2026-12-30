@@ -316,6 +316,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               _QuickActionsCard(
                 onScan: () => context.go(RoutePaths.scan),
                 onDiary: () => context.go(RoutePaths.diary),
+                onRecipes: () => context.push(RoutePaths.recipes),
+                onInsights: () => context.push(RoutePaths.nutritionInsights),
+                onCoach: () => context.push(RoutePaths.aiCoach),
               ),
             ],
           ],
@@ -495,10 +498,19 @@ class _MealSummaryCard extends StatelessWidget {
 }
 
 class _QuickActionsCard extends StatelessWidget {
-  const _QuickActionsCard({required this.onScan, required this.onDiary});
+  const _QuickActionsCard({
+    required this.onScan,
+    required this.onDiary,
+    required this.onRecipes,
+    required this.onInsights,
+    required this.onCoach,
+  });
 
   final VoidCallback onScan;
   final VoidCallback onDiary;
+  final VoidCallback onRecipes;
+  final VoidCallback onInsights;
+  final VoidCallback onCoach;
 
   @override
   Widget build(BuildContext context) {
@@ -530,6 +542,30 @@ class _QuickActionsCard extends StatelessWidget {
                 variant: GreenhouseButtonVariant.secondary,
                 expanded: false,
                 onPressed: onDiary,
+              ),
+              GreenhouseButton(
+                key: const ValueKey<String>('home_quick_recipes'),
+                label: l10n.recipesTitle,
+                icon: Icons.menu_book_outlined,
+                variant: GreenhouseButtonVariant.secondary,
+                expanded: false,
+                onPressed: onRecipes,
+              ),
+              GreenhouseButton(
+                key: const ValueKey<String>('home_quick_insights'),
+                label: l10n.insightsShortTitle,
+                icon: Icons.show_chart_rounded,
+                variant: GreenhouseButtonVariant.secondary,
+                expanded: false,
+                onPressed: onInsights,
+              ),
+              GreenhouseButton(
+                key: const ValueKey<String>('home_quick_coach'),
+                label: l10n.coachTitle,
+                icon: Icons.psychology_outlined,
+                variant: GreenhouseButtonVariant.accent,
+                expanded: false,
+                onPressed: onCoach,
               ),
             ],
           ),

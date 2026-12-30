@@ -7,6 +7,7 @@ import 'device_identity.dart';
 abstract final class ApiTimeouts {
   static const Duration standard = Duration(seconds: 30);
   static const Duration authSync = Duration(seconds: 15);
+  static const Duration aiGeneration = Duration(seconds: 60);
   static const Duration aiScanBatch = Duration(seconds: 90);
 }
 

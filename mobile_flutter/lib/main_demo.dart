@@ -20,6 +20,8 @@ import 'core/router/app_router.dart';
 import 'core/router/route_paths.dart';
 import 'core/storage/secure_storage_keys.dart';
 import 'core/theme/greenhouse_colors.dart';
+import 'features/ai_coach/data/coach_repository.dart';
+import 'features/ai_coach/domain/coach_models.dart';
 import 'features/authentication/domain/auth_models.dart';
 import 'features/dashboard/data/dashboard_repository.dart';
 import 'features/dashboard/domain/dashboard_models.dart';
@@ -29,10 +31,14 @@ import 'features/food_diary/domain/diary_models.dart';
 import 'features/food_scanner/data/scan_image_picker.dart';
 import 'features/food_scanner/data/scan_repository.dart';
 import 'features/food_scanner/domain/scan_models.dart';
+import 'features/nutrition_insights/data/insights_repository.dart';
+import 'features/nutrition_insights/domain/insights_models.dart';
 import 'features/onboarding/data/onboarding_repository.dart';
 import 'features/onboarding/domain/onboarding_models.dart';
 import 'features/onboarding/domain/tdee_calculator.dart';
 import 'features/onboarding/domain/underage_goal.dart';
+import 'features/recipes/data/recipe_repository.dart';
+import 'features/recipes/domain/recipe_models.dart';
 import 'features/subscription/data/revenuecat_adapter.dart';
 import 'features/subscription/data/subscription_repository.dart';
 import 'features/subscription/domain/subscription_models.dart';
@@ -390,6 +396,9 @@ class _DemoAuthController extends AuthController {
   void showDashboard() => _ensureSignedIn(RoutePaths.home);
   void showDiary() => _ensureSignedIn(RoutePaths.diary);
   void showScan() => _ensureSignedIn(RoutePaths.scan);
+  void showRecipes() => _ensureSignedIn(RoutePaths.recipes);
+  void showInsights() => _ensureSignedIn(RoutePaths.nutritionInsights);
+  void showCoach() => _ensureSignedIn(RoutePaths.aiCoach);
   void showGarden() => _ensureSignedIn(RoutePaths.garden);
   void showProfile() => _ensureSignedIn(RoutePaths.profile);
   void showPaywall() => _ensureSignedIn(RoutePaths.paywall);
@@ -1065,6 +1074,415 @@ class _DemoScanRepository implements ScanRepository {
   }
 }
 
+class _DemoRecipeRepository implements RecipeRepository {
+  _DemoRecipeRepository(this._store);
+
+  final _DemoNutritionStore _store;
+  final List<RecipeCollectionModel> _collections = <RecipeCollectionModel>[
+    const RecipeCollectionModel(
+      id: 'col-eatclean',
+      name: 'Eat Clean',
+      recipeIds: <String>['rec-1', 'rec-3'],
+    ),
+  ];
+  final List<RecipeModel> _recipes = <RecipeModel>[
+    RecipeModel(
+      id: 'rec-1',
+      userId: 'demo-user-1',
+      label: 'Cơm gạo lứt cá hồi áp chảo',
+      name: 'Cơm gạo lứt cá hồi áp chảo',
+      localizedNames: const <String, String>{
+        'vi': 'Cơm gạo lứt cá hồi áp chảo',
+        'en': 'Pan-seared salmon brown rice bowl',
+      },
+      nameSource: 'AI',
+      pinned: true,
+      source: 'url',
+      cookTimeMinutes: 20,
+      servings: 2,
+      kcal: 510,
+      proteinG: 36,
+      carbsG: 48,
+      fatG: 18,
+      fiberG: 5.5,
+      recipeText: 'Nguyên liệu:\n- 250g phi lê cá hồi\n- 150g gạo lứt chín\n- 120g bông cải xanh\n- 1 thìa cà phê dầu ô liu\n\nCách làm:\n1. Áp chảo cá hồi mỗi mặt 3 phút.\n2. Hấp bông cải xanh giữ độ giòn.\n3. Bày cùng gạo lứt nóng và rắc tiêu đen.',
+      createdAt: DateTime.utc(2026, 12, 26),
+      updatedAt: DateTime.utc(2026, 12, 26),
+    ),
+    RecipeModel(
+      id: 'rec-2',
+      userId: 'demo-user-1',
+      label: 'Phở gà ta thanh đạm',
+      name: 'Phở gà ta thanh đạm',
+      localizedNames: const <String, String>{
+        'vi': 'Phở gà ta thanh đạm',
+        'en': 'Light Vietnamese chicken pho',
+      },
+      nameSource: 'AI',
+      pinned: false,
+      source: 'image',
+      cookTimeMinutes: 35,
+      servings: 2,
+      kcal: 420,
+      proteinG: 32,
+      carbsG: 52,
+      fatG: 9,
+      fiberG: 3.2,
+      recipeText: 'Nguyên liệu:\n- 200g ức gà ta luộc xé\n- 160g bánh phở tươi\n- Gừng nướng, hành tây, quế, hồi\n\nCách làm:\n1. Ninh nước dùng gà với gừng và hành nướng.\n2. Chần bánh phở, xếp thịt gà và rau thơm.\n3. Chan nước dùng nóng, thêm chanh ớt vừa ăn.',
+      createdAt: DateTime.utc(2026, 12, 27),
+      updatedAt: DateTime.utc(2026, 12, 27),
+    ),
+    RecipeModel(
+      id: 'rec-3',
+      userId: 'demo-user-1',
+      label: 'Salad ức gà bơ tươi',
+      name: 'Salad ức gà bơ tươi',
+      localizedNames: const <String, String>{
+        'vi': 'Salad ức gà bơ tươi',
+        'en': 'Grilled chicken avocado salad',
+      },
+      nameSource: 'AI',
+      pinned: false,
+      source: 'url',
+      cookTimeMinutes: 15,
+      servings: 1,
+      kcal: 360,
+      proteinG: 34,
+      carbsG: 16,
+      fatG: 17,
+      fiberG: 7.4,
+      recipeText: 'Nguyên liệu:\n- 150g ức gà áp chảo\n- 1/2 quả bơ chín\n- Xà lách, cà chua bi, sốt chanh leo\n\nCách làm:\n1. Cắt lát ức gà và bơ.\n2. Trộn đều cùng rau xanh và sốt chanh leo ít đường.',
+      createdAt: DateTime.utc(2026, 12, 28),
+      updatedAt: DateTime.utc(2026, 12, 28),
+    ),
+  ];
+
+  @override
+  Future<List<RecipeModel>> listRecipes({
+    String? query,
+    CancelToken? cancelToken,
+  }) async {
+    if (query == null || query.trim().isEmpty) {
+      return List<RecipeModel>.from(_recipes);
+    }
+    final q = query.trim().toLowerCase();
+    return _recipes
+        .where((r) => r.label.toLowerCase().contains(q))
+        .toList(growable: false);
+  }
+
+  @override
+  Future<RecipeModel> createRecipe(RecipeCreatePayload payload) async {
+    final now = DateTime.now().toUtc();
+    final created = RecipeModel(
+      id: _store.allocateId('rec'),
+      userId: 'demo-user-1',
+      label: payload.label,
+      name: payload.label,
+      originalName: payload.originalName,
+      localizedNames: payload.localizedNames,
+      nameSource: payload.nameSource ?? 'USER',
+      localizedRecipeTexts: payload.localizedRecipeTexts,
+      pinned: payload.pinned,
+      source: payload.source,
+      imageUrl: payload.imageUrl,
+      cookTimeMinutes: payload.cookTimeMinutes,
+      servings: payload.servings,
+      kcal: payload.kcal,
+      proteinG: payload.proteinG,
+      carbsG: payload.carbsG,
+      fatG: payload.fatG,
+      fiberG: payload.fiberG,
+      recipeText: payload.recipeText,
+      note: payload.note,
+      createdAt: now,
+      updatedAt: now,
+    );
+    _recipes.insert(0, created);
+    return created;
+  }
+
+  @override
+  Future<RecipeModel> updateRecipe(
+    String recipeId,
+    RecipeCreatePayload payload,
+  ) async {
+    final idx = _recipes.indexWhere((r) => r.id == recipeId);
+    final updated = await createRecipe(payload);
+    if (idx >= 0) {
+      _recipes.removeAt(0);
+      _recipes[idx] = updated;
+    }
+    return updated;
+  }
+
+  @override
+  Future<RecipeModel> togglePin(String recipeId, {required bool pinned}) async {
+    final idx = _recipes.indexWhere((r) => r.id == recipeId);
+    if (idx < 0) throw const UnknownFailure();
+    final next = _recipes[idx].copyWith(pinned: pinned);
+    _recipes[idx] = next;
+    return next;
+  }
+
+  @override
+  Future<void> deleteRecipe(String recipeId) async {
+    _recipes.removeWhere((r) => r.id == recipeId);
+  }
+
+  @override
+  Future<String> localizeRecipe(String recipeId, String locale) async {
+    final r = _recipes.where((e) => e.id == recipeId).firstOrNull;
+    if (r == null) throw const UnknownFailure();
+    return locale == 'en'
+        ? 'Ingredients & steps (EN demo):\n${r.displayTitle('en')}\n\n1. Prep lean protein & fresh veggies.\n2. Cook lightly and serve warm.'
+        : r.recipeText;
+  }
+
+  @override
+  Future<GeneratedRecipeDraft> generateFromName({
+    required String dishName,
+    required String locale,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 220));
+    return GeneratedRecipeDraft(
+      label: dishName,
+      originalName: dishName,
+      localizedNames: <String, String>{'vi': dishName, 'en': dishName},
+      servings: 2,
+      kcal: 445,
+      proteinG: 34,
+      carbsG: 46,
+      fatG: 13,
+      fiberG: 6.0,
+      cookTimeMinutes: 25,
+      sourceReliability: 'high',
+      recipeText:
+          'Nguyên liệu cho "$dishName":\n- 200g đạm nạc\n- 150g tinh bột chậm\n- 150g rau xanh theo mùa\n\nCách làm:\n1. Sơ chế sạch và ướp gia vị ít natri.\n2. Chế biến nhanh giữ trọn vi chất.',
+    );
+  }
+
+  @override
+  Future<GeneratedRecipeDraft> generateFromUrl({
+    required String url,
+    required String locale,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 220));
+    return generateFromName(dishName: 'Món ăn từ liên kết', locale: locale);
+  }
+
+  @override
+  Future<RecipeOptimizeResult> optimizeRecipe({
+    required String recipeText,
+    required double kcal,
+    required int servings,
+    required List<RecipeIngredientModel> ingredients,
+    required String locale,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 220));
+    final lowerKcal = (kcal * 0.85).clamp(120.0, 2000.0);
+    return RecipeOptimizeResult(
+      recipeText:
+          '$recipeText\n\n[Gợi ý tối ưu PRO]\n- Giảm 30% dầu ăn và thay bằng nồi chiên không dầu.\n- Tăng thêm 80g rau xanh để bổ sung chất xơ & Kali.',
+      kcal: lowerKcal,
+      changes: const <String>[
+        'Giảm 15% calories',
+        'Tăng chất xơ +4g',
+        'Ít natri hơn',
+      ],
+    );
+  }
+
+  @override
+  Future<void> logRecipeToDiary({
+    required String recipeId,
+    required double servingsLogged,
+    required MealType mealType,
+    required String dateIso,
+    String? note,
+  }) async {
+    final r = _recipes.where((e) => e.id == recipeId).firstOrNull;
+    if (r == null) throw const UnknownFailure();
+    _store.addLog(
+      dateIso,
+      FoodLogEntryModel(
+        id: _store.allocateId('demo-rec-log'),
+        recipeId: r.id,
+        servingsLogged: servingsLogged,
+        mealType: mealType,
+        quantityG: 0,
+        caloriesTotal: r.kcal * servingsLogged,
+        proteinTotalG: (r.proteinG ?? 0) * servingsLogged,
+        carbsTotalG: (r.carbsG ?? 0) * servingsLogged,
+        fatTotalG: (r.fatG ?? 0) * servingsLogged,
+        fiberTotalG: (r.fiberG ?? 0) * servingsLogged,
+        loggedAt: loggedAtUtcForDateIso(dateIso),
+        displayName: r.label,
+        note: note,
+        vitamins: const <String, double>{
+          'vitamin_c_mg': 18.0,
+          'vitamin_a_mcg': 180.0,
+        },
+        minerals: const <String, double>{'potassium_mg': 420.0, 'iron_mg': 2.6},
+      ),
+    );
+  }
+
+  @override
+  Future<List<RecipeCollectionModel>> loadCollections(String userId) async =>
+      List<RecipeCollectionModel>.from(_collections);
+
+  @override
+  Future<void> saveCollections(
+    String userId,
+    List<RecipeCollectionModel> collections,
+  ) async {
+    _collections
+      ..clear()
+      ..addAll(collections);
+  }
+}
+
+class _DemoInsightsRepository implements InsightsRepository {
+  _DemoInsightsRepository(this._isPremiumReader);
+
+  final bool Function() _isPremiumReader;
+
+  @override
+  Future<NutritionTrendsModel> fetchTrends({
+    required String fromIso,
+    required String toIso,
+    CancelToken? cancelToken,
+  }) async {
+    final start = DateTime.tryParse(fromIso) ?? DateTime.now();
+    final end = DateTime.tryParse(toIso) ?? DateTime.now();
+    final count = end.difference(start).inDays + 1;
+    if (count > 7 && !_isPremiumReader()) {
+      throw const PremiumRequiredFailure();
+    }
+
+    final days = <TrendDayPointModel>[];
+    for (var i = 0; i < count; i++) {
+      final date = start.add(Duration(days: i));
+      final wave = (i % 7) - 3;
+      final kcal = 1860.0 + (wave * 85) + (i % 2 == 0 ? 45 : -30);
+      final hit = kcal >= 1800 && kcal <= 2200;
+      days.add(
+        TrendDayPointModel(
+          dateIso: formatDateIso(date),
+          calories: kcal,
+          calorieGoal: 2000,
+          proteinG: 118.0 + (wave * 5),
+          carbsG: 195.0 + (wave * 11),
+          fatG: 58.0 + (wave * 3),
+          goalHit: hit,
+        ),
+      );
+    }
+
+    return NutritionTrendsModel(
+      fromDateIso: fromIso,
+      toDateIso: toIso,
+      timezone: 'Asia/Ho_Chi_Minh',
+      days: days,
+    );
+  }
+
+  @override
+  Future<WeeklyReportModel> fetchWeeklyReport({
+    String? weekStartIso,
+    CancelToken? cancelToken,
+  }) async {
+    final today = DateTime.now();
+    final start = today.subtract(const Duration(days: 6));
+    return WeeklyReportModel(
+      weekStartIso: formatDateIso(start),
+      weekEndIso: formatDateIso(today),
+      daysLogged: 7,
+      averageCalories: 1912,
+      averageProteinG: 122,
+      averageCarbsG: 201,
+      averageFatG: 60,
+      averageFiberG: 24.6,
+      daysWithinCalorieTarget: 5,
+      micronutrientCoverageRatio: 0.82,
+      note: 'Trung bình chỉ tính các ngày có nhật ký.',
+    );
+  }
+}
+
+class _DemoCoachRepository implements CoachRepository {
+  @override
+  Future<List<CoachMessageModel>> fetchHistory({
+    int limit = 50,
+    CancelToken? cancelToken,
+  }) async => <CoachMessageModel>[
+    CoachMessageModel(
+      id: 'hist-1',
+      isUser: false,
+      createdAt: DateTime.now().toUtc().subtract(const Duration(minutes: 10)),
+      content: 'Chào Minh Anh! Mình đã đọc nhật ký hôm nay của bạn. Hãy hỏi mình gợi ý bữa tối cân bằng hoặc cách tăng đạm lành mạnh nhé.',
+      quickReplies: const <String>[
+        'Gợi ý bữa tối giàu đạm',
+        'Cân bằng calo phần còn lại',
+        'Hôm nay tôi còn thiếu chất gì?',
+      ],
+      appliedConstraints: const <CoachAppliedConstraintModel>[
+        CoachAppliedConstraintModel(type: 'goal', label: 'Duy trì 2000 kcal'),
+      ],
+    ),
+  ];
+
+  @override
+  Future<CoachChatResponseModel> sendMessage({
+    required String message,
+    required String requestId,
+    required CoachSessionContextModel session,
+    String? dateIso,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 240));
+    final lower = message.toLowerCase();
+    final medical =
+        lower.contains('đau') ||
+        lower.contains('tiểu đường') ||
+        lower.contains('thận') ||
+        lower.contains('bệnh');
+    return CoachChatResponseModel(
+      answer: medical
+          ? 'Với thắc mắc liên quan đến sức khỏe/bệnh lý, mình khuyên bạn ưu tiên thực phẩm ít đường, kiểm soát khẩu phần và trao đổi trực tiếp với bác sĩ điều trị để có phác đồ an toàn.'
+          : 'Dựa trên nhật ký hôm nay, bạn nên chọn bữa tối giàu đạm nạc kết hợp rau xanh giàu chất xơ và kali để giữ cân bằng năng lượng và nuôi dưỡng Nhà kính.',
+      session: CoachSessionContextModel(
+        includeTags: const <String>['high_protein', 'high_fiber'],
+        excludeTags: session.excludeTags,
+        lastRecommendationIds: const <String>['rec-1', 'rec-3'],
+        mealContext: 'dinner',
+      ),
+      appliedConstraints: const <CoachAppliedConstraintModel>[
+        CoachAppliedConstraintModel(type: 'goal', label: 'Duy trì 2000 kcal'),
+        CoachAppliedConstraintModel(type: 'preference', label: 'Món Việt nhẹ'),
+      ],
+      recommendations: const <CoachRecommendationModel>[
+        CoachRecommendationModel(
+          id: 'rec-3',
+          name: 'Salad ức gà bơ tươi (360 kcal)',
+          reason: '34g Protein, 7.4g Chất xơ — phù hợp bữa tối nhẹ.',
+        ),
+        CoachRecommendationModel(
+          id: 'rec-1',
+          name: 'Cơm gạo lứt cá hồi áp chảo (510 kcal)',
+          reason: 'Giàu Omega-3, 36g Protein & Vitamin D.',
+        ),
+      ],
+      quickReplies: const <String>[
+        'Đổi món ít tinh bột hơn',
+        'Thêm rau giàu Kali',
+      ],
+      confidence: 'high',
+      disclaimerRequired: medical,
+    );
+  }
+}
+
 class _DemoShell extends ConsumerWidget {
   const _DemoShell();
 
@@ -1135,6 +1553,24 @@ class _DemoShell extends ConsumerWidget {
                       label: 'Scan',
                       active: false,
                       onTap: authController.showScan,
+                    ),
+                    _DemoSwitchButton(
+                      key: const ValueKey<String>('demo_btn_recipes'),
+                      label: 'Recipes',
+                      active: false,
+                      onTap: authController.showRecipes,
+                    ),
+                    _DemoSwitchButton(
+                      key: const ValueKey<String>('demo_btn_insights'),
+                      label: 'Insights',
+                      active: false,
+                      onTap: authController.showInsights,
+                    ),
+                    _DemoSwitchButton(
+                      key: const ValueKey<String>('demo_btn_coach'),
+                      label: 'Coach',
+                      active: false,
+                      onTap: authController.showCoach,
                     ),
                     _DemoSwitchButton(
                       key: const ValueKey<String>('demo_btn_garden'),
@@ -1270,6 +1706,13 @@ void main() {
           ctrl.consumeScans(count);
         }),
       ),
+      recipeRepositoryProvider.overrideWithValue(_DemoRecipeRepository(store)),
+      insightsRepositoryProvider.overrideWithValue(
+        _DemoInsightsRepository(
+          () => container.read(subscriptionControllerProvider).isPremium,
+        ),
+      ),
+      coachRepositoryProvider.overrideWithValue(_DemoCoachRepository()),
       billingAdapterProvider.overrideWithValue(_DemoBillingAdapter()),
       subscriptionRepositoryProvider.overrideWithValue(
         _DemoSubscriptionRepository(),

@@ -1380,4 +1380,207 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scanGoToDiary => 'Go to diary';
+
+  @override
+  String get recipesTitle => 'Recipes';
+
+  @override
+  String get recipesCreateTitle => 'Create new recipe';
+
+  @override
+  String get recipesSearchHint => 'Search saved recipes...';
+
+  @override
+  String get recipesFilterAll => 'All';
+
+  @override
+  String get recipesFilterPinned => 'Pinned';
+
+  @override
+  String get recipesAddCollectionChip => '+ Collection';
+
+  @override
+  String get recipesNewCollectionTitle => 'New collection';
+
+  @override
+  String get recipesCollectionHint => 'e.g., High Protein, Quick Breakfast...';
+
+  @override
+  String get recipesCreateCollectionCta => 'Create';
+
+  @override
+  String get recipesEmptyTitle => 'No recipes yet';
+
+  @override
+  String get recipesEmptySubtitle =>
+      'Generate from dish name, YouTube/TikTok/web URL, or enter manually for 1-tap logging.';
+
+  @override
+  String get recipesModeAiName => 'AI by name';
+
+  @override
+  String get recipesModeAiUrl => 'AI from URL';
+
+  @override
+  String get recipesModeManual => 'Manual';
+
+  @override
+  String get recipesDishNameLabel => 'Dish name';
+
+  @override
+  String get recipesDishNameHint => 'e.g., Grilled chicken quinoa bowl';
+
+  @override
+  String get recipesUrlLabel => 'Recipe / YouTube / TikTok URL';
+
+  @override
+  String get recipesGenerateCta => 'Generate with AI';
+
+  @override
+  String get recipesInputRequired => 'Please enter a dish name or URL.';
+
+  @override
+  String get recipesGenerateFailed =>
+      'Could not generate recipe right now. Please try again.';
+
+  @override
+  String recipesAiDraftBadge(String level) {
+    return 'AI draft · Reliability $level';
+  }
+
+  @override
+  String get recipesCookTimeLabel => 'Cook time';
+
+  @override
+  String get recipesInstructionsLabel => 'Ingredients & instructions';
+
+  @override
+  String get recipesSaveCta => 'Save recipe';
+
+  @override
+  String get recipesSavedSuccess => 'Recipe saved to your library.';
+
+  @override
+  String get recipesValidationError =>
+      'Please enter title, instructions, servings > 0, and kcal >= 0.';
+
+  @override
+  String get recipesPinTooltip => 'Pin recipe';
+
+  @override
+  String get recipesUnpinTooltip => 'Unpin recipe';
+
+  @override
+  String get recipesQuickLog => 'Log meal';
+
+  @override
+  String get recipesLoggedSuccess => 'Recipe logged to Diary and Dashboard.';
+
+  @override
+  String recipesTranslateCta(String lang) {
+    return 'Translate to $lang';
+  }
+
+  @override
+  String recipesLocalizedReady(String lang) {
+    return 'Loaded $lang version.';
+  }
+
+  @override
+  String get recipesOptimizeCta => 'Optimize with AI';
+
+  @override
+  String recipesOptimizeDone(int kcal) {
+    return 'Suggested healthier version (~$kcal kcal / serving).';
+  }
+
+  @override
+  String get recipesLogSectionTitle => 'Log to today\'s Diary';
+
+  @override
+  String get insightsTitle => 'Nutrition Insights';
+
+  @override
+  String get insightsShortTitle => 'Insights';
+
+  @override
+  String insightsRangeDays(int days) {
+    return '$days days';
+  }
+
+  @override
+  String insightsPremiumLockTitle(int days) {
+    return 'Unlock $days-day trends';
+  }
+
+  @override
+  String get insightsPremiumLockBody =>
+      'Free includes 7-day trends. Upgrade to Mupy Premium for 30 & 90-day analytics, weekly reports, and micronutrient coverage.';
+
+  @override
+  String get insightsAvgCalories => 'Avg kcal / day';
+
+  @override
+  String get insightsGoalHitRate => 'Goal hit days';
+
+  @override
+  String get insightsCaloriesChartTitle => 'Calorie Trend';
+
+  @override
+  String get insightsCaloriesChartQuestion =>
+      'Is your daily intake tracking closely against your calorie target?';
+
+  @override
+  String get insightsMacroChartTitle => 'Macro Trends (g)';
+
+  @override
+  String get insightsWeeklyReportTitle => 'Weekly Report (Premium)';
+
+  @override
+  String insightsMicroCoverage(int percent) {
+    return 'Micronutrient coverage $percent%';
+  }
+
+  @override
+  String get coachTitle => 'AI Coach';
+
+  @override
+  String get coachOpenCta => 'Ask AI Nutrition Coach';
+
+  @override
+  String get coachGateTitle => 'Personalized Nutrition Coach';
+
+  @override
+  String get coachGateBody =>
+      'Multi-turn coaching grounded in your diary, allergies, and goals with safe next-meal suggestions.';
+
+  @override
+  String get coachSafetyNotice =>
+      'Nutrition tips are informational only — not a substitute for medical diagnosis or care.';
+
+  @override
+  String get coachStarterTitle => 'What would you like to ask today?';
+
+  @override
+  String get coachStarterPrompt1 => 'Suggest a high-protein dinner';
+
+  @override
+  String get coachStarterPrompt2 => 'What nutrients am I short on today?';
+
+  @override
+  String get coachStarterPrompt3 => 'Balance my remaining calories';
+
+  @override
+  String get coachThinking => 'AI Coach is reviewing your diary...';
+
+  @override
+  String get coachInputHint => 'Ask a nutrition question...';
+
+  @override
+  String get coachBusyError =>
+      'Previous request is still running. Please retry in a second.';
+
+  @override
+  String get coachMedicalDisclaimer =>
+      'Safety note: Health-related guidance is informational only. Please consult a doctor when needed.';
 }

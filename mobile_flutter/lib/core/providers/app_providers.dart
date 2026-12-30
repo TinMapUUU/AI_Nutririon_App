@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/ai_coach/data/coach_repository.dart';
 import '../../features/authentication/data/auth_api_repository.dart';
 import '../../features/authentication/data/auth_gateway.dart';
 import '../../features/authentication/data/native_social_auth.dart';
@@ -14,7 +15,9 @@ import '../../features/dashboard/data/dashboard_repository.dart';
 import '../../features/food_diary/data/diary_repository.dart';
 import '../../features/food_scanner/data/scan_image_picker.dart';
 import '../../features/food_scanner/data/scan_repository.dart';
+import '../../features/nutrition_insights/data/insights_repository.dart';
 import '../../features/onboarding/data/onboarding_repository.dart';
+import '../../features/recipes/data/recipe_repository.dart';
 import '../../features/subscription/data/revenuecat_adapter.dart';
 import '../../features/subscription/data/subscription_repository.dart';
 import '../../features/virtual_garden/data/garden_repository.dart';
@@ -28,6 +31,8 @@ import '../router/auth_redirect.dart';
 import '../storage/app_database.dart';
 import '../storage/secure_storage_keys.dart';
 
+export '../../features/ai_coach/presentation/coach_controller.dart'
+    show CoachController, coachControllerProvider;
 export '../../features/authentication/presentation/auth_controller.dart'
     show AuthController, authControllerProvider;
 export '../../features/dashboard/presentation/dashboard_controller.dart'
@@ -36,6 +41,10 @@ export '../../features/food_diary/presentation/diary_controller.dart'
     show DiaryController, diaryControllerProvider;
 export '../../features/food_scanner/presentation/scan_controller.dart'
     show ScanController, scanControllerProvider;
+export '../../features/nutrition_insights/presentation/insights_controller.dart'
+    show InsightsController, insightsControllerProvider;
+export '../../features/recipes/presentation/recipes_controller.dart'
+    show RecipesController, recipesControllerProvider;
 export '../../features/subscription/presentation/subscription_controller.dart'
     show SubscriptionController, subscriptionControllerProvider;
 export '../../features/virtual_garden/presentation/garden_controller.dart'
@@ -206,6 +215,21 @@ final scanImagePickerProvider = Provider<ScanImagePickerAdapter>(
 
 final scanRepositoryProvider = Provider<ScanRepository>(
   (ref) => ApiScanRepository(ref.watch(dioClientProvider)),
+);
+
+final recipeRepositoryProvider = Provider<RecipeRepository>(
+  (ref) => ApiRecipeRepository(
+    dio: ref.watch(dioClientProvider),
+    database: ref.watch(appDatabaseProvider),
+  ),
+);
+
+final insightsRepositoryProvider = Provider<InsightsRepository>(
+  (ref) => ApiInsightsRepository(ref.watch(dioClientProvider)),
+);
+
+final coachRepositoryProvider = Provider<CoachRepository>(
+  (ref) => ApiCoachRepository(ref.watch(dioClientProvider)),
 );
 
 final billingAdapterProvider = Provider<BillingAdapter>((ref) {

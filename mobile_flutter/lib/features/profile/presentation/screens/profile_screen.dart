@@ -192,6 +192,41 @@ class ProfileScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
+                  Text(l10n.insightsTitle, style: typography.title),
+                  SizedBox(height: spacing.xs),
+                  ListTile(
+                    key: const ValueKey<String>('profile_open_insights'),
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      Icons.show_chart_rounded,
+                      color: colors.brandPrimary,
+                    ),
+                    title: Text(l10n.insightsTitle),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(RoutePaths.nutritionInsights),
+                  ),
+                  ListTile(
+                    key: const ValueKey<String>('profile_open_coach'),
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      Icons.psychology_outlined,
+                      color: colors.brandPrimary,
+                    ),
+                    title: Text(l10n.coachTitle),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(RoutePaths.aiCoach),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          SizedBox(height: spacing.lg),
+          GreenhouseCard(
+            child: Material(
+              type: MaterialType.transparency,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
                   Text(l10n.profilePreferencesTitle, style: typography.title),
                   SizedBox(height: spacing.sm),
                   ListTile(

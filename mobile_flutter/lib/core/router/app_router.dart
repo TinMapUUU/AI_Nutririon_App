@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/ai_coach/presentation/screens/ai_coach_screen.dart';
 import '../../features/authentication/presentation/screens/auth_callback_screen.dart';
 import '../../features/authentication/presentation/screens/forgot_password_screen.dart';
 import '../../features/authentication/presentation/screens/login_screen.dart';
@@ -12,8 +13,10 @@ import '../../features/authentication/presentation/screens/verify_email_screen.d
 import '../../features/dashboard/presentation/screens/home_screen.dart';
 import '../../features/food_diary/presentation/screens/diary_screen.dart';
 import '../../features/food_scanner/presentation/screens/scan_screen.dart';
+import '../../features/nutrition_insights/presentation/screens/nutrition_insights_screen.dart';
 import '../../features/onboarding/presentation/screens/onboarding_screen.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
+import '../../features/recipes/presentation/screens/recipes_screen.dart';
 import '../../features/subscription/presentation/screens/paywall_screen.dart';
 import '../../features/virtual_garden/presentation/screens/garden_screen.dart';
 import '../../shared/widgets/greenhouse_bottom_bar.dart';
@@ -88,6 +91,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: RoutePaths.paywall,
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => const PaywallScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.recipes,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const RecipesScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.nutritionInsights,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const NutritionInsightsScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.aiCoach,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const AiCoachScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
