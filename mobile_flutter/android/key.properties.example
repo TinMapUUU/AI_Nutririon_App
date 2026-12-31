@@ -1,0 +1,6 @@
+# Copy to mobile_flutter/android/key.properties (gitignored — NEVER commit real values).
+# Paths are resolved relative to mobile_flutter/android/ by app/build.gradle.kts.
+storeFile=upload-keystore.jks
+storePassword=replace-with-keystore-password
+keyAlias=replace-with-key-alias
+keyPassword=replace-with-key-password

@@ -80,6 +80,7 @@ flowchart TD
 - [Phase 0 checklist](02_ARCHITECTURE/v2_greenhouse/PHASE0_CHECKLIST.md)
 - [Phase 2 Flutter architecture](02_ARCHITECTURE/v2_greenhouse/PHASE2_FLUTTER_ARCHITECTURE.md)
 - [Phase 2 API & Backend v2 spec](02_ARCHITECTURE/v2_greenhouse/PHASE2_API_AND_BACKEND_SPEC.md)
+- [Phase 7 Production Release Checklist](02_ARCHITECTURE/v2_greenhouse/PRODUCTION_RELEASE_CHECKLIST.md)
 
 ### Lưu trữ lịch sử
 

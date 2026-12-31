@@ -1,5 +1,17 @@
 # Release status
 
+## Mupy v2.0.0 Production Release Readiness (Phase 7) · 2027-01-01
+
+> 2027-01-01 · Status: READY_FOR_DEPLOY (chờ cấu hình Cloud & Store signing bên ngoài) · Scope: Hoàn tất Phase 6 (`9b31ecf` đã push `origin/develop-v2`) và tạo trọn bộ hạ tầng phát hành Phase 7: `render.yaml` Blueprint (Starter Singapore, Docker `765 MB`, `SQL_ECHO=false`), `.github/workflows/android-release.yml` (full gates + AAB/split-APK + ký tạm `if: always()` cleanup), `mobile_flutter/android/key.properties.example`, nâng cấp `.github/workflows/ios-unsigned-ipa.yml` (truyền thêm vars tùy chọn cho bản preview), và runbook [`PRODUCTION_RELEASE_CHECKLIST.md`](../02_ARCHITECTURE/v2_greenhouse/PRODUCTION_RELEASE_CHECKLIST.md) · Source: GitHub Actions YAML validation, Flutter gates & Phase 6 release profiling (`25.33–28.68 MB` split APKs)
+
+| Hạng mục | Trạng thái kỹ thuật | Bước hành động tiếp theo |
+| --- | --- | --- |
+| 1. Render Backend Blueprint | Đã có [`render.yaml`](../../render.yaml) (`mupy-api`, `rootDir: backend`, `plan: starter`, `region: singapore`, `/health`, 8 biến `sync: false`) | Kết nối Blueprint trên Render Dashboard & điền 8 biến mật |
+| 2. Supabase Postgres & Upstash Redis | Auth `qhqqptqqhyldfofkoxxc.supabase.co` đã chạy `JWKS_OK` + Admin `200`; Postgres production chưa migrate | Chạy `alembic upgrade head` (`021`) + `seed_vn_foods.py` (`54/54`) trên Supabase Postgres; tạo Upstash Redis Free (`rediss://...`) |
+| 3. Android Release CI/CD & Signing | Đã có [`.github/workflows/android-release.yml`](../../.github/workflows/android-release.yml) + [`key.properties.example`](../../mobile_flutter/android/key.properties.example), R8 minify/shrink, `allowBackup="false"`, `usesCleartextTraffic="false"` | Di chuyển `mupy-upload.jks` ra ngoài repo, nạp 4 secret `ANDROID_KEYSTORE_*`/`ANDROID_KEY_*`, thêm SHA-1 vào Google OAuth |
+| 4. iOS Build & TestFlight | Đã nâng cấp [`.github/workflows/ios-unsigned-ipa.yml`](../../.github/workflows/ios-unsigned-ipa.yml) truyền thêm `GOOGLE_WEB_CLIENT_ID`, `REVENUECAT_IOS_API_KEY`, `SENTRY_DSN`, `ENABLE_3D_VIEWER` khi có vars | Bản `.ipa` unsigned đã test Auth + Scan trên iPhone thật qua LAN; lên Store/TestFlight cần Apple Developer (`$99/năm`) |
+| 5. Store Compliance & UAT 10 luồng | Đã ghi đầy đủ bảng Google Play Data Safety, Apple Privacy Labels, Release Notes `v2.0.0` (VI/EN) và ma trận 10 luồng UAT | Chạy UAT thiết bị thật Android + iOS trên API HTTPS Render trước khi rollout rộng |
+
 ## EAS Project Migration & Android Keystore Audit · 2026-10-19
 
 > 2026-10-19 · Status: VERIFIED · Scope: Chuyển đổi tài khoản EAS sang tổ chức mới `tinmapumaps-team` (Project ID: `0af378c9-e5b2-4116-b77a-5cfc6a61659c`), xác thực cấu hình `mobile/app.json`, đánh giá tác động Keystore / SHA-1 fingerprint tới Google Native Sign-In và remote secrets RevenueCat · Source: EAS CLI verification (`npx eas whoami`, `npx eas project:info`, `npx eas config`), quality gates, contract checks

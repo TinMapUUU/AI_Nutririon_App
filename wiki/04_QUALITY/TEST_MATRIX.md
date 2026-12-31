@@ -1,5 +1,15 @@
 # Test matrix
 
+> 2027-01-01 · Status: READY_FOR_DEPLOY (Phase 7 Production Release Assets) · Scope: `render.yaml`, `.github/workflows/android-release.yml`, `mobile_flutter/android/key.properties.example`, nâng cấp `.github/workflows/ios-unsigned-ipa.yml`, runbook `PRODUCTION_RELEASE_CHECKLIST.md`, và đồng bộ `RELEASE_STATUS.md` / `USER_ACCEPTANCE.md` · Source: YAML validation + Flutter contract/hardening gates (`check_env_config`, `check_quota_sync`, `check_phase6_hardening`)
+
+## Mupy v2 Phase 7 (Production Release Infrastructure & Compliance) · 2027-01-01
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| Render Blueprint & Workflows YAML syntax | `render.yaml`, `android-release.yml`, `ios-unsigned-ipa.yml`, `mobile-ci.yml` parse hợp lệ, không lộ secret | Python `yaml.safe_load` (`4/4 YAML_OK`) | `AUTOMATED_TESTED`: PASS |
+| Fail-closed Android Release Workflow | Chặn `service_role`, HTTP/loopback/RFC1918, `unsigned_dry_run` ở `production`, Google test AdMob ID ở `production`; dọn keystore tạm ở `if: always()` | `.github/workflows/android-release.yml` (chưa chạy trên GitHub runner vì chưa cấu hình `ANDROID_KEYSTORE_*` secrets) | `DOCUMENTED` / `READY_FOR_DEPLOY` |
+| iPhone thật LAN UAT (`UAT-IOS-V2-01`) | Đăng nhập Supabase mới + sync Postgres local + AI Food Scan `gpt-4o` | User-confirmed + `ai_scans` row `3c456a7b` (`is_confirmed=t`, `4675 ms`) | `VERIFIED` *(chỉ phạm vi LAN)* |
+
 > 2027-01-01 · Status: AUTOMATED_TESTED + RELEASE_BUILD_PROFILED · Scope: Phase 6 Hardening (`SQL_ECHO=false`, `QuotaReservationExpiredError → 408`, Flutter `cacheWidth`/`RepaintBoundary`/`Semantics`, scan image `1280px@80`, Android `allowBackup="false"`, release `usesCleartextTraffic="false"`, R8 + ProGuard, `check_phase6_hardening.dart`) · Source: Docker Compose (`253 passed, 3 skipped`, `16.46s`, `SQL_ECHO_SILENT_OK`), Flutter (`152/152 passed`, `flutter analyze` `0 issues`, 3 gates PASS), split release APKs (`25.33–28.68 MB`), Web release (`main.dart.js 4.2 MB`)
 
 ## Mupy v2 Phase 6 (Optimization, Security, Accessibility & Bundle Profiling) · 2027-01-01

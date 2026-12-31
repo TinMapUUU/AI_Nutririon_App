@@ -118,6 +118,10 @@ jobs:
           VAR_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           INPUT_SUPABASE_ANON_KEY: ${{ inputs.supabase_anon_key }}
           SECRET_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          VAR_GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+          VAR_REVENUECAT_IOS_API_KEY: ${{ vars.REVENUECAT_IOS_API_KEY }}
+          VAR_SENTRY_DSN: ${{ vars.SENTRY_DSN }}
+          VAR_ENABLE_3D_VIEWER: ${{ vars.ENABLE_3D_VIEWER }}
         run: |
           set -euo pipefail
           if [ "$TARGET_MODE" = "demo" ]; then
@@ -126,11 +130,25 @@ jobs:
             API_URL="${INPUT_API_URL:-$VAR_API_URL}"
             SUPA_URL="${INPUT_SUPABASE_URL:-$VAR_SUPABASE_URL}"
             SUPA_KEY="${INPUT_SUPABASE_ANON_KEY:-$SECRET_SUPABASE_ANON_KEY}"
-            flutter build ios --release --no-codesign -t lib/main.dart \
-              --dart-define=APP_ENV="$APP_ENV" \
-              --dart-define=API_URL_PUBLIC="$API_URL" \
-              --dart-define=SUPABASE_URL="$SUPA_URL" \
-              --dart-define=SUPABASE_ANON_KEY="$SUPA_KEY"
+            DEFINES=(
+              "--dart-define=APP_ENV=$APP_ENV"
+              "--dart-define=API_URL_PUBLIC=$API_URL"
+              "--dart-define=SUPABASE_URL=$SUPA_URL"
+              "--dart-define=SUPABASE_ANON_KEY=$SUPA_KEY"
+            )
+            if [ -n "$VAR_GOOGLE_WEB_CLIENT_ID" ]; then
+              DEFINES+=("--dart-define=GOOGLE_WEB_CLIENT_ID=$VAR_GOOGLE_WEB_CLIENT_ID")
+            fi
+            if [ -n "$VAR_REVENUECAT_IOS_API_KEY" ]; then
+              DEFINES+=("--dart-define=REVENUECAT_IOS_API_KEY=$VAR_REVENUECAT_IOS_API_KEY")
+            fi
+            if [ -n "$VAR_SENTRY_DSN" ]; then
+              DEFINES+=("--dart-define=SENTRY_DSN=$VAR_SENTRY_DSN")
+            fi
+            if [ -n "$VAR_ENABLE_3D_VIEWER" ]; then
+              DEFINES+=("--dart-define=ENABLE_3D_VIEWER=$VAR_ENABLE_3D_VIEWER")
+            fi
+            flutter build ios --release --no-codesign -t lib/main.dart "${DEFINES[@]}"
           fi
 
       - name: Package unsigned IPA

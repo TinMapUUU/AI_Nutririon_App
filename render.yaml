@@ -1,0 +1,59 @@
+services:
+  - type: web
+    name: mupy-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    region: singapore
+    branch: develop-v2
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: SQL_ECHO
+        value: "false"
+      - key: AI_SCAN_OPENAI_FALLBACK_ENABLED
+        value: "True"
+      - key: AI_COACH_PROVIDER
+        value: openai
+      - key: AI_COACH_MODEL
+        value: gpt-4o-mini
+      - key: AI_COACH_V2_ENABLED
+        value: "true"
+      - key: AI_COACH_PROMPT_VERSION
+        value: coach-v2.1
+      - key: REVENUECAT_MONTHLY_PRODUCT_ALIASES
+        value: mupy_premium:monthly
+      - key: REVENUECAT_ANNUAL_PRODUCT_ALIASES
+        value: mupy_premium:annual
+      - key: REVENUECAT_LIFETIME_PRODUCT_ALIASES
+        value: mupy_premium_lifetime
+      - key: APP_MIN_VERSION
+        value: "2.0.0"
+      - key: APP_LATEST_VERSION
+        value: "2.0.0"
+      - key: APP_UPDATE_URL_ANDROID
+        value: market://details?id=com.ainutrition.app
+      - key: APP_UPDATE_CHECK_ENABLED
+        value: "true"
+      - key: CORS_ORIGINS
+        value: https://nutritionhealth.id.vn
+      # Secret / environment-specific variables — set manually in Render Dashboard.
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: SUPABASE_JWT_SECRET
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: REVENUECAT_API_KEY
+        sync: false
+      - key: REVENUECAT_WEBHOOK_SECRET
+        sync: false
