@@ -93,124 +93,148 @@ class _GreenhouseStageArtState extends State<GreenhouseStageArt>
     };
     final glowWarm = const Color(0xFFFFE6A7);
 
-    final stageWidget = GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: widget.onTap == null && widget.compact ? null : _handleTap,
-      child: AnimatedBuilder(
-        animation: Listenable.merge(<Listenable>[
-          _ambientController,
-          _sparkController,
-        ]),
-        builder: (context, child) {
-          final phase = _reduceMotion ? 0.0 : _ambientController.value;
-          final spark = _reduceMotion ? 0.0 : _sparkController.value;
-          final breath = math.sin(phase * 2 * math.pi);
-          final sparkPulse = spark > 0 && spark < 1
-              ? math.sin(spark * math.pi)
-              : 0.0;
-          final scale = 1.0 + (breath * 0.018) + (sparkPulse * 0.045);
-          final tilt = breath * 0.012;
+    final langCode = Localizations.localeOf(context).languageCode;
+    final biomeLabel = switch (widget.biome) {
+      GardenBiome.classic => langCode == 'en' ? 'Classic' : 'Cổ điển',
+      GardenBiome.zenBonsai => langCode == 'en' ? 'Zen Bonsai' : 'Bonsai Zen',
+      GardenBiome.tropicalOrchid =>
+        langCode == 'en' ? 'Tropical Orchid' : 'Phong lan nhiệt đới',
+    };
+    final semanticLabel = langCode == 'en'
+        ? 'Greenhouse $biomeLabel plant stage ${widget.stage.clamp(1, 5)} of 5'
+        : 'Cây Greenhouse $biomeLabel giai đoạn ${widget.stage.clamp(1, 5)} trên 5';
 
-          return ClipRRect(
-            borderRadius: BorderRadius.circular(widget.compact ? 22 : 28),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: const Color(0xFF0E1B14),
-                border: Border.all(
-                  color: accentTint.withValues(
-                    alpha: widget.compact ? 0.28 : 0.35,
-                  ),
-                  width: 1.2,
-                ),
+    final stageWidget = Semantics(
+      image: true,
+      button: !(widget.onTap == null && widget.compact),
+      label: semanticLabel,
+      child: RepaintBoundary(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap == null && widget.compact ? null : _handleTap,
+          child: AnimatedBuilder(
+            animation: Listenable.merge(<Listenable>[
+              _ambientController,
+              _sparkController,
+            ]),
+            builder: (context, child) {
+              final phase = _reduceMotion ? 0.0 : _ambientController.value;
+              final spark = _reduceMotion ? 0.0 : _sparkController.value;
+              final breath = math.sin(phase * 2 * math.pi);
+              final sparkPulse = spark > 0 && spark < 1
+                  ? math.sin(spark * math.pi)
+                  : 0.0;
+              final scale = 1.0 + (breath * 0.018) + (sparkPulse * 0.045);
+              final tilt = breath * 0.012;
+
+              return ClipRRect(
                 borderRadius: BorderRadius.circular(widget.compact ? 22 : 28),
-              ),
-              child: Stack(
-                fit: StackFit.expand,
-                children: <Widget>[
-                  // Ambient radial canopy halo matching active biome.
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: RadialGradient(
-                        center: const Alignment(0, -0.08),
-                        radius: 0.85,
-                        colors: <Color>[
-                          accentTint.withValues(
-                            alpha: 0.14 + sparkPulse * 0.16,
-                          ),
-                          const Color(0xFF0E1B14),
-                        ],
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0E1B14),
+                    border: Border.all(
+                      color: accentTint.withValues(
+                        alpha: widget.compact ? 0.28 : 0.35,
                       ),
+                      width: 1.2,
+                    ),
+                    borderRadius: BorderRadius.circular(
+                      widget.compact ? 22 : 28,
                     ),
                   ),
-                  // Volumetric sunlit shafts behind the plant.
-                  CustomPaint(
-                    painter: _SunbeamPainter(
-                      phase: phase,
-                      tint: glowWarm,
-                      intensity: widget.compact ? 0.55 : 0.9,
-                    ),
-                  ),
-                  // Breathing, swaying painterly botanical artwork seamlessly masked.
-                  Center(
-                    child: Transform.rotate(
-                      angle: tilt,
-                      child: Transform.scale(
-                        scale: scale,
-                        child: AnimatedSwitcher(
-                          duration: _reduceMotion
-                              ? Duration.zero
-                              : const Duration(milliseconds: 520),
-                          switchInCurve: Curves.easeOutCubic,
-                          switchOutCurve: Curves.easeInCubic,
-                          child: ShaderMask(
-                            key: ValueKey<String>(assetPath),
-                            shaderCallback: (rect) => const RadialGradient(
-                              radius: 0.52,
-                              stops: <double>[0.58, 1.0],
-                              colors: <Color>[Colors.white, Colors.transparent],
-                            ).createShader(rect),
-                            blendMode: BlendMode.dstIn,
-                            child: Image.asset(
-                              assetPath,
-                              fit: BoxFit.contain,
-                              filterQuality: FilterQuality.high,
-                              errorBuilder: (_, _, _) => Icon(
-                                Icons.park_rounded,
-                                size: widget.compact ? 54 : 96,
-                                color: accentTint,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: <Widget>[
+                      // Ambient radial canopy halo matching active biome.
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: RadialGradient(
+                            center: const Alignment(0, -0.08),
+                            radius: 0.85,
+                            colors: <Color>[
+                              accentTint.withValues(
+                                alpha: 0.14 + sparkPulse * 0.16,
+                              ),
+                              const Color(0xFF0E1B14),
+                            ],
+                          ),
+                        ),
+                      ),
+                      // Volumetric sunlit shafts behind the plant.
+                      CustomPaint(
+                        painter: _SunbeamPainter(
+                          phase: phase,
+                          tint: glowWarm,
+                          intensity: widget.compact ? 0.55 : 0.9,
+                        ),
+                      ),
+                      // Breathing, swaying painterly botanical artwork seamlessly masked.
+                      Center(
+                        child: Transform.rotate(
+                          angle: tilt,
+                          child: Transform.scale(
+                            scale: scale,
+                            child: AnimatedSwitcher(
+                              duration: _reduceMotion
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 520),
+                              switchInCurve: Curves.easeOutCubic,
+                              switchOutCurve: Curves.easeInCubic,
+                              child: ShaderMask(
+                                key: ValueKey<String>(assetPath),
+                                shaderCallback: (rect) => const RadialGradient(
+                                  radius: 0.52,
+                                  stops: <double>[0.58, 1.0],
+                                  colors: <Color>[
+                                    Colors.white,
+                                    Colors.transparent,
+                                  ],
+                                ).createShader(rect),
+                                blendMode: BlendMode.dstIn,
+                                child: Image.asset(
+                                  assetPath,
+                                  cacheWidth: widget.compact ? 480 : 960,
+                                  fit: BoxFit.contain,
+                                  filterQuality: FilterQuality.high,
+                                  errorBuilder: (_, _, _) => Icon(
+                                    Icons.park_rounded,
+                                    size: widget.compact ? 54 : 96,
+                                    color: accentTint,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
-                  // Floating pollen / fireflies & interactive tap burst particles.
-                  IgnorePointer(
-                    child: CustomPaint(
-                      painter: _FireflyAndBurstPainter(
-                        phase: phase,
-                        sparkProgress: spark,
-                        accent: accentTint,
-                        warm: glowWarm,
-                        compact: widget.compact,
+                      // Floating pollen / fireflies & interactive tap burst particles.
+                      IgnorePointer(
+                        child: CustomPaint(
+                          painter: _FireflyAndBurstPainter(
+                            phase: phase,
+                            sparkProgress: spark,
+                            accent: accentTint,
+                            warm: glowWarm,
+                            compact: widget.compact,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                  // Subtle glass conservatory arch highlight.
-                  IgnorePointer(
-                    child: CustomPaint(
-                      painter: _ConservatoryRimPainter(
-                        compact: widget.compact,
-                        tint: accentTint,
+                      // Subtle glass conservatory arch highlight.
+                      IgnorePointer(
+                        child: CustomPaint(
+                          painter: _ConservatoryRimPainter(
+                            compact: widget.compact,
+                            tint: accentTint,
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
-              ),
-            ),
-          );
-        },
+                ),
+              );
+            },
+          ),
+        ),
       ),
     );
 

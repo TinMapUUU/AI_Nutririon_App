@@ -1,5 +1,17 @@
 # Test matrix
 
+> 2027-01-01 · Status: AUTOMATED_TESTED + RELEASE_BUILD_PROFILED · Scope: Phase 6 Hardening (`SQL_ECHO=false`, `QuotaReservationExpiredError → 408`, Flutter `cacheWidth`/`RepaintBoundary`/`Semantics`, scan image `1280px@80`, Android `allowBackup="false"`, release `usesCleartextTraffic="false"`, R8 + ProGuard, `check_phase6_hardening.dart`) · Source: Docker Compose (`253 passed, 3 skipped`, `16.46s`, `SQL_ECHO_SILENT_OK`), Flutter (`152/152 passed`, `flutter analyze` `0 issues`, 3 gates PASS), split release APKs (`25.33–28.68 MB`), Web release (`main.dart.js 4.2 MB`)
+
+## Mupy v2 Phase 6 (Optimization, Security, Accessibility & Bundle Profiling) · 2027-01-01
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| Backend `SQL_ECHO` & `QuotaReservationExpiredError` | Mặc định `SQL_ECHO=False`, `engine.echo is False`, không in SQL/base64/PII ra log; lỗi quota hết hạn trả HTTP `408` JSON sạch | `backend/tests/test_startup.py` + `docker compose exec` `pytest` (`253 passed, 3 skipped`, `16.46s`) + `SQL_ECHO_SILENT_OK` | `AUTOMATED_TESTED`: PASS |
+| Flutter Hardening Gate & CI | Không `print`/`debugPrint`, 100% `Image.memory`/`Image.asset` có `cacheWidth`, Sentry `sendDefaultPii=false` + `beforeSend`, manifest bảo mật, `RepaintBoundary` & `Semantics` | `dart run tool/check_phase6_hardening.dart` (wired in `.github/workflows/mobile-ci.yml`) | `AUTOMATED_TESTED`: PASS |
+| A11y & RepaintBoundary Widget Tests | `CalorieProgressRing`, `GreenhouseStageArt`, `Interactive3dDishStage` có `RepaintBoundary` & nhãn `Semantics` hợp lệ; scan picker `1280px` / quality `80` | `mobile_flutter/test/core/phase6_hardening_test.dart` (`flutter test`: `152/152 passed`) | `AUTOMATED_TESTED`: PASS |
+| Android Split Release APKs (R8 + ProGuard) | `isMinifyEnabled=true`, `isShrinkResources=true`, release manifest HTTPS-only, build không lỗi missing class | `flutter build apk --release --split-per-abi` (`276.6s`): `armeabi-v7a` `25.33 MB`, `arm64-v8a` `27.41 MB`, `x86_64` `28.68 MB` | `AUTOMATED_TESTED`: PASS |
+| Web Release Bundle (`main_demo.dart`) | Biên dịch release thành công, tương thích Wasm dry run, kích thước JS gọn | `flutter build web --release -t lib/main_demo.dart` (`221.5s`, `Wasm dry run succeeded`, `main.dart.js` `4.2 MB`) | `AUTOMATED_TESTED`: PASS |
+
 > 2026-12-31 · Status: AUTOMATED_TESTED + DOCKER_VERIFIED · Scope: Backend PyTorch-Free Rebuild & OpenAI Vision Direct (`torch`/`torchvision`, 2 bản `vn_food_classifier.pth`, `LocalModelService`, `POST /ai-scan/test-local`, và toàn bộ nhánh tham vấn `food_database_vn` trong `ai_scan.py` & `recipes.py` đã gỡ) · Source: Docker Compose rebuild (`2.14GB → 765MB`, RAM idle `436.6MiB → 147.6MiB`), `NO_TORCH_OK`, `compileall`, `pytest` kèm Redis thật (`251 passed, 3 skipped`, `14.57s`)
 
 ## Backend OpenAI Vision-Only & Slim Container · 2026-12-31

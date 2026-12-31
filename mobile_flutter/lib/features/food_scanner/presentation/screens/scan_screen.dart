@@ -311,6 +311,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                                 height: 88,
                                 child: Image.memory(
                                   draft.bytes,
+                                  cacheWidth: 264,
                                   fit: BoxFit.cover,
                                   errorBuilder: (context, _, _) => ColoredBox(
                                     color: colors.surfaceElevated,
@@ -324,25 +325,36 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                             ),
                             if (!scan.isScanning)
                               Positioned(
-                                top: -4,
-                                right: -4,
-                                child: InkWell(
-                                  key: ValueKey<String>(
-                                    'scan_queue_remove_$index',
-                                  ),
-                                  onTap: () =>
-                                      controller.removeFromQueue(draft.id),
-                                  child: Container(
-                                    width: 24,
-                                    height: 24,
-                                    decoration: BoxDecoration(
-                                      color: colors.error,
-                                      shape: BoxShape.circle,
+                                top: -6,
+                                right: -6,
+                                child: Semantics(
+                                  button: true,
+                                  label: l10n.scanDeleteTitle,
+                                  child: InkWell(
+                                    key: ValueKey<String>(
+                                      'scan_queue_remove_$index',
                                     ),
-                                    child: const Icon(
-                                      Icons.close_rounded,
-                                      size: 14,
-                                      color: Colors.white,
+                                    borderRadius: BorderRadius.circular(16),
+                                    onTap: () =>
+                                        controller.removeFromQueue(draft.id),
+                                    child: SizedBox(
+                                      width: 32,
+                                      height: 32,
+                                      child: Center(
+                                        child: Container(
+                                          width: 24,
+                                          height: 24,
+                                          decoration: BoxDecoration(
+                                            color: colors.error,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Icon(
+                                            Icons.close_rounded,
+                                            size: 14,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),

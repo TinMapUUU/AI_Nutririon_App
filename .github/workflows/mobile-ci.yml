@@ -123,3 +123,8 @@ jobs:
         if: steps.check.outputs.exists == 'true'
         working-directory: mobile_flutter
         run: dart run tool/check_quota_sync.dart
+
+      - name: Check Flutter Phase 6 hardening gate
+        if: steps.check.outputs.exists == 'true'
+        working-directory: mobile_flutter
+        run: dart run tool/check_phase6_hardening.dart

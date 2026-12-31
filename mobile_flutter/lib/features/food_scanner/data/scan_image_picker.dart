@@ -12,6 +12,13 @@ const Set<String> _kAllowedScanMimeTypes = <String>{
   'image/heic',
 };
 
+/// Upper bound for captured/selected scan image dimensions (px).
+/// Balances OpenAI Vision food recognition detail with fast mobile upload.
+const double kScanImageMaxDimension = 1280;
+
+/// JPEG compression quality (`0–100`) applied by `image_picker` before upload.
+const int kScanImageQuality = 80;
+
 abstract interface class ScanImagePickerAdapter {
   Future<ScanImageDraft?> pickFromCamera();
 
@@ -31,8 +38,9 @@ class FlutterImagePickerAdapter implements ScanImagePickerAdapter {
     try {
       final file = await _picker.pickImage(
         source: ImageSource.camera,
-        imageQuality: 85,
-        maxWidth: 1600,
+        imageQuality: kScanImageQuality,
+        maxWidth: kScanImageMaxDimension,
+        maxHeight: kScanImageMaxDimension,
       );
       if (file == null) return null;
       return await _toDraft(file);
@@ -51,8 +59,9 @@ class FlutterImagePickerAdapter implements ScanImagePickerAdapter {
     try {
       final files = await _picker.pickMultiImage(
         limit: limit,
-        imageQuality: 85,
-        maxWidth: 1600,
+        imageQuality: kScanImageQuality,
+        maxWidth: kScanImageMaxDimension,
+        maxHeight: kScanImageMaxDimension,
       );
       final drafts = <ScanImageDraft>[];
       for (final file in files.take(limit)) {

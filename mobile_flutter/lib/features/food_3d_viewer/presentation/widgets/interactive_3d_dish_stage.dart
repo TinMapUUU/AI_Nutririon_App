@@ -186,13 +186,18 @@ class _Interactive3dDishStageState extends State<Interactive3dDishStage>
             clipBehavior: Clip.none,
             children: <Widget>[
               Positioned.fill(
-                child: CustomPaint(
-                  painter: _Food3dDishPainter(
-                    specimen: widget.specimen,
-                    yaw: _yaw,
-                    pitch: _pitch,
-                    scale: scale,
-                    center: center,
+                child: Semantics(
+                  label: widget.specimen.nameFor(langCode),
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      painter: _Food3dDishPainter(
+                        specimen: widget.specimen,
+                        yaw: _yaw,
+                        pitch: _pitch,
+                        scale: scale,
+                        center: center,
+                      ),
+                    ),
                   ),
                 ),
               ),

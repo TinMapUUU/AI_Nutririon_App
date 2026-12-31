@@ -85,35 +85,39 @@ class _ScannerViewfinderCardState extends State<ScannerViewfinderCard>
         child: Stack(
           children: <Widget>[
             Positioned.fill(
-              child: CustomPaint(
-                painter: _ReticlePainter(color: colors.brandAccent),
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: _ReticlePainter(color: colors.brandAccent),
+                ),
               ),
             ),
             if (widget.isScanning && !reduceMotion)
-              AnimatedBuilder(
-                animation: _laserController,
-                builder: (context, _) {
-                  final top = 24 + (_laserController.value * 168);
-                  return Positioned(
-                    left: 20,
-                    right: 20,
-                    top: top,
-                    child: Container(
-                      height: 3,
-                      decoration: BoxDecoration(
-                        color: colors.brandAccent,
-                        borderRadius: BorderRadius.circular(2),
-                        boxShadow: <BoxShadow>[
-                          BoxShadow(
-                            color: colors.brandAccent.withValues(alpha: 0.7),
-                            blurRadius: 12,
-                            spreadRadius: 2,
-                          ),
-                        ],
+              RepaintBoundary(
+                child: AnimatedBuilder(
+                  animation: _laserController,
+                  builder: (context, _) {
+                    final top = 24 + (_laserController.value * 168);
+                    return Positioned(
+                      left: 20,
+                      right: 20,
+                      top: top,
+                      child: Container(
+                        height: 3,
+                        decoration: BoxDecoration(
+                          color: colors.brandAccent,
+                          borderRadius: BorderRadius.circular(2),
+                          boxShadow: <BoxShadow>[
+                            BoxShadow(
+                              color: colors.brandAccent.withValues(alpha: 0.7),
+                              blurRadius: 12,
+                              spreadRadius: 2,
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
             Center(
               child: Padding(

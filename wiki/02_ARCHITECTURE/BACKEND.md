@@ -1,5 +1,13 @@
 # Backend
 
+> 2027-01-01 · Status: AUTOMATED_TESTED + DOCKER_VERIFIED (Phase 6 Hardening) · Scope: Thêm `SQL_ECHO: bool = False` trong `config.py` / `database.py` (chặn dump ảnh base64 >1MB và PII/email ra stdout logs kể cả ở `development`); đăng ký exception handler `QuotaReservationExpiredError → HTTP 408 {"detail": "quota_reservation_expired"}` trong `main.py` tránh rò rỉ stack trace 500 khi laptop sleep/treo mạng; bổ sung 2 unit test tại `test_startup.py` · Source: Docker recreate, `compileall`, `pytest` kèm Redis thật (`253 passed, 3 skipped`, `16.46s`), `SQL_ECHO_SILENT_OK`, `/health` local & LAN `200 OK`
+
+## Phase 6 — Tắt SQL Echo mặc định & Chuẩn hóa lỗi Quota hết hạn · 2027-01-01
+
+- **`SQL_ECHO` mặc định `False`:** Thêm `SQL_ECHO: bool = False` tại `backend/app/core/config.py`, đổi `echo=settings.ENVIRONMENT == "development"` sang `echo=settings.SQL_ECHO` tại `backend/app/core/database.py`, và ghi rõ trong `backend/.env.example`. Chặn hoàn toàn việc SQLAlchemy in hàng trăm KB base64 ảnh món ăn hoặc email/PII ra log Docker/Render.
+- **Exception handler `QuotaReservationExpiredError`:** Đăng ký `@app.exception_handler(QuotaReservationExpiredError)` tại `backend/app/main.py` trả `408 {"detail": "quota_reservation_expired"}` thay vì raw ASGI 500 traceback khi phiếu giữ quota hết hạn (ví dụ laptop sleep giữa chừng lúc test LAN).
+- **Kiểm chứng:** `docker compose up -d --force-recreate backend`, `compileall` PASS, `pytest` kèm Redis thật **`253 passed, 3 skipped` (`16.46s`)**, `SQL_ECHO_SILENT_OK`, `/health` `200 OK` trên `127.0.0.1:8000` và `192.168.1.3:8000`.
+
 > 2026-12-31 · Status: AUTOMATED_TESTED + DOCKER_VERIFIED · Scope: Gỡ hoàn toàn PyTorch (`torch==2.3.1`, `torchvision==0.18.1`), 2 bản trùng `vn_food_classifier.pth` (~45 MB mỗi bản), `LocalModelService`, `POST /api/v1/ai-scan/test-local`, và toàn bộ nhánh tham vấn `food_database_vn` (`54` món Việt) / model local trong **cả 2 luồng quét ảnh** (`ai_scan.py` & `recipes.py`); chuyển AI Food Scan và Recipe Image Scan gọi thẳng **OpenAI Vision (`gpt-4o`)**; giữ nguyên `ScanModel.LOCAL_PTH`, cột/field `vn_food_id` & `nutrition_reference` (`None`), và bảng `FoodDatabaseVN` cho tìm kiếm thủ công Food Diary (`GET /foods/search`) & gợi ý AI Coach (`recommendation_engine.py`) · Source: Docker rebuild (`2.14GB → 765MB`, RAM idle `436.6MiB → 147.6MiB`), `NO_TORCH_OK`, `compileall`, `pytest` kèm Redis thật (`251 passed, 3 skipped`, `14.57s`)
 
 ## AI Food Scan OpenAI Vision-Only & Tối ưu Docker Image · 2026-12-31

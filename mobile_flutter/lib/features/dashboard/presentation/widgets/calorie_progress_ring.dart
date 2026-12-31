@@ -41,51 +41,62 @@ class CalorieProgressRing extends StatelessWidget {
               ? l10n.homeCaloriesLabel
               : l10n.homeRemainingCalories);
 
+    final semanticSummary = target == null
+        ? '$centerValue $centerLabel'
+        : '$centerValue $centerLabel, ${l10n.homeTargetLabel(target)}';
+
     Widget buildRing(double animatedProgress) {
-      return SizedBox(
-        width: size,
-        height: size,
-        child: Stack(
-          alignment: Alignment.center,
-          children: <Widget>[
-            CustomPaint(
-              size: Size(size, size),
-              painter: _RingPainter(
-                progress: animatedProgress,
-                trackColor: colors.surfaceElevated,
-                activeColor: activeColor,
-                strokeWidth: strokeWidth,
-              ),
-            ),
-            Padding(
-              padding: EdgeInsets.all(strokeWidth + 8),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text(
-                      '$centerValue',
-                      key: const ValueKey<String>('calorie_ring_value'),
-                      style: typography.metricLarge.copyWith(
-                        color: calorieState.isOverTarget
-                            ? colors.error
-                            : colors.textPrimary,
-                      ),
+      return Semantics(
+        label: semanticSummary,
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Stack(
+            alignment: Alignment.center,
+            children: <Widget>[
+              RepaintBoundary(
+                child: ExcludeSemantics(
+                  child: CustomPaint(
+                    size: Size(size, size),
+                    painter: _RingPainter(
+                      progress: animatedProgress,
+                      trackColor: colors.surfaceElevated,
+                      activeColor: activeColor,
+                      strokeWidth: strokeWidth,
                     ),
-                    Text(centerLabel, style: typography.caption),
-                    if (target != null)
-                      Text(
-                        l10n.homeTargetLabel(target),
-                        style: typography.caption.copyWith(
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ],
+              Padding(
+                padding: EdgeInsets.all(strokeWidth + 8),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        '$centerValue',
+                        key: const ValueKey<String>('calorie_ring_value'),
+                        style: typography.metricLarge.copyWith(
+                          color: calorieState.isOverTarget
+                              ? colors.error
+                              : colors.textPrimary,
+                        ),
+                      ),
+                      Text(centerLabel, style: typography.caption),
+                      if (target != null)
+                        Text(
+                          l10n.homeTargetLabel(target),
+                          style: typography.caption.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }

@@ -414,6 +414,7 @@ class _BiomeCard extends StatelessWidget {
                       color: const Color(0xFF0E1B14),
                       child: Image.asset(
                         biome.assetPathForStage(4),
+                        cacheWidth: 480,
                         fit: BoxFit.contain,
                       ),
                     ),

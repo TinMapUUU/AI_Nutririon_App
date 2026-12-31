@@ -91,6 +91,7 @@ class _ScanResultCardState extends State<ScanResultCard> {
                 children: <Widget>[
                   Image.memory(
                     widget.card.draft.bytes,
+                    cacheWidth: 960,
                     fit: BoxFit.cover,
                     errorBuilder: (context, _, _) => ColoredBox(
                       color: colors.surfaceElevated,

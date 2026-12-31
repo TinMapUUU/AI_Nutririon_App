@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     STRIPE_PREMIUM_PRICE_ID: str = ""
     STRIPE_FAMILY_PRICE_ID: str = ""
     ENVIRONMENT: str = "development"
+    SQL_ECHO: bool = False
     CORS_ORIGINS: str = "http://localhost:3000,http://localhost:8081,https://nutritionhealth.id.vn"
     AI_SCAN_OPENAI_FALLBACK_ENABLED: bool = True
     AI_SCAN_TIMEOUT_SECONDS: float = 15.0

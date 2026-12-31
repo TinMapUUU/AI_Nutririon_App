@@ -2,13 +2,14 @@ from contextlib import asynccontextmanager
 import logging
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from redis.asyncio import Redis
 from app.core.config import settings
 from app.api.router import api_router
 from app.services.coach_provider import build_coach_provider
+from app.services.usage_service import QuotaReservationExpiredError
 
 logger = logging.getLogger("uvicorn.error")
 DELETE_ACCOUNT_PAGE = Path(__file__).resolve().parent / "static" / "delete-account.html"
@@ -45,6 +46,17 @@ app.add_middleware(
 )
 
 app.include_router(api_router, prefix="/api/v1")
+
+
+@app.exception_handler(QuotaReservationExpiredError)
+async def quota_reservation_expired_handler(
+    _request: Request,
+    _exc: QuotaReservationExpiredError,
+):
+    return JSONResponse(
+        status_code=408,
+        content={"detail": "quota_reservation_expired"},
+    )
 
 
 @app.api_route(
