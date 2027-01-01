@@ -142,6 +142,10 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
         onPageChanged: controller.setActiveIndex,
         onUpdatePortion: controller.updatePortion,
         onUpdateMealType: controller.updateMealType,
+        onSelectItem: controller.selectDetectedItem,
+        onToggleItem: controller.toggleDetectedItem,
+        onUpdateItemCount: controller.updateDetectedItemCount,
+        onUpdateItemPortion: controller.updateDetectedItemPortion,
         onRetry: controller.retryItem,
         onSaveAll: _handleSaveAll,
         onUnlockPremium: () => context.push(RoutePaths.paywall),
@@ -403,6 +407,10 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
     required ValueChanged<int> onPageChanged,
     required void Function(String, double) onUpdatePortion,
     required void Function(String, MealType) onUpdateMealType,
+    required void Function(String, String) onSelectItem,
+    required void Function(String, String, bool) onToggleItem,
+    required void Function(String, String, int) onUpdateItemCount,
+    required void Function(String, String, double) onUpdateItemPortion,
     required Future<void> Function(String) onRetry,
     required Future<void> Function() onSaveAll,
     required VoidCallback onUnlockPremium,
@@ -411,7 +419,13 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
     final spacing = context.ghSpacing;
     final typography = context.ghTypography;
     final visible = scan.visibleResults;
-    final pendingCount = scan.pendingSave.length;
+    final pendingSave = scan.pendingSave;
+    final totalSaveItems = pendingSave.fold<int>(0, (sum, card) {
+      if (isPremium && card.hasMultiItems) {
+        return sum + card.includedItems.length;
+      }
+      return sum + 1;
+    });
 
     if (visible.isEmpty) {
       return SafeScreen(
@@ -493,6 +507,13 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                   isPremium: isPremium,
                   onUpdatePortion: (qty) => onUpdatePortion(card.key, qty),
                   onUpdateMealType: (meal) => onUpdateMealType(card.key, meal),
+                  onSelectItem: (itemId) => onSelectItem(card.key, itemId),
+                  onToggleItem: (itemId, included) =>
+                      onToggleItem(card.key, itemId, included),
+                  onUpdateItemCount: (itemId, count) =>
+                      onUpdateItemCount(card.key, itemId, count),
+                  onUpdateItemPortion: (itemId, qty) =>
+                      onUpdateItemPortion(card.key, itemId, qty),
                   onRetry: () => onRetry(card.key),
                   onUnlockPremium: onUnlockPremium,
                 );
@@ -529,12 +550,12 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
             ),
             child: GreenhouseButton(
               key: const ValueKey<String>('scan_save_all_btn'),
-              label: pendingCount > 0
-                  ? l10n.scanSaveAllCount(pendingCount)
+              label: totalSaveItems > 0
+                  ? l10n.scanSaveAllCount(totalSaveItems)
                   : l10n.scanAllSaved,
               icon: Icons.check_circle_outline_rounded,
               isLoading: scan.isSaving,
-              onPressed: (pendingCount == 0 || scan.isSaving)
+              onPressed: (pendingSave.isEmpty || scan.isSaving)
                   ? null
                   : onSaveAll,
             ),

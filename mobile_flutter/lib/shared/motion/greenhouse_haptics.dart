@@ -16,6 +16,15 @@ abstract final class GreenhouseHaptics {
     }
   }
 
+  static Future<void> medium(BuildContext context) async {
+    if (kIsWeb || context.shouldReduceMotion) return;
+    try {
+      await HapticFeedback.mediumImpact();
+    } catch (_) {
+      // Ignore unsupported platform haptic channels.
+    }
+  }
+
   static Future<void> selection(BuildContext context) async {
     if (kIsWeb || context.shouldReduceMotion) return;
     try {

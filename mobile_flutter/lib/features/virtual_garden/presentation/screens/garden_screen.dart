@@ -13,12 +13,15 @@ import '../../../../shared/widgets/greenhouse_button.dart';
 import '../../../../shared/widgets/greenhouse_card.dart';
 import '../../../../shared/widgets/safe_screen.dart';
 import '../../domain/garden_models.dart';
+import '../../domain/living_garden_physics.dart';
 import '../garden_controller.dart';
 import '../widgets/greenhouse_stage_art.dart';
 
-/// Interactive **Mupy Greenhouse Sanctuary** powered by painterly botanical
-/// conservatory art across **5 XP growth stages** (`0/50/150/300/500 XP`) and
-/// **3 selectable Biomes** (1 Free, 2 Premium), synced to `/api/v1/garden/*`.
+/// Interactive **Living Botanical Greenhouse Sanctuary 2.0** powered by
+/// procedural 60 FPS flora (`CustomPainter` + spring sway physics) across
+/// **5 XP growth stages** (`0/50/150/300/500 XP`), **3 selectable Biomes**
+/// (1 Free, 2 Premium), time-of-day atmosphere, and the daily Nourish Ritual,
+/// synced to `/api/v1/garden/*`.
 class GardenScreen extends ConsumerStatefulWidget {
   const GardenScreen({super.key});
 
@@ -71,6 +74,22 @@ class _GardenScreenState extends ConsumerState<GardenScreen> {
     }
   }
 
+  Future<void> _handleAbsorbOrb(NutrientOrb orb) async {
+    final l10n = AppLocalizations.of(context);
+    await ref.read(gardenControllerProvider.notifier).absorbNutrientOrb(orb);
+    if (!mounted) return;
+    final orbLabel = switch (orb.kind) {
+      NutrientOrbKind.mealSpark => l10n.gardenOrbMealSpark,
+      NutrientOrbKind.proteinDrop => l10n.gardenOrbProteinDrop,
+      NutrientOrbKind.fiberLeaf => l10n.gardenOrbFiberLeaf,
+      NutrientOrbKind.balanceSun => l10n.gardenOrbBalanceSun,
+    };
+    setState(() {
+      _tapSignal += 1;
+      _statusToast = l10n.gardenOrbAbsorbedToast(orbLabel, orb.vitalityPoints);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -80,6 +99,7 @@ class _GardenScreenState extends ConsumerState<GardenScreen> {
     final dark = GreenhouseColors.dark;
 
     final viewState = ref.watch(gardenControllerProvider);
+    final dashboard = ref.watch(dashboardControllerProvider);
     final sub = ref.watch(subscriptionControllerProvider);
     final garden = viewState.garden;
     final isPremium = sub.isPremium;
@@ -89,6 +109,41 @@ class _GardenScreenState extends ConsumerState<GardenScreen> {
         ? GardenBiome.classic
         : garden.activeTheme;
     final nextXp = nextXpThresholdForStage(garden.growthStage);
+    final orbs = deriveTodayNutrientOrbs(
+      summary: dashboard.summary,
+      claimedIds: viewState.claimedRitualOrbIds,
+    );
+    final claimedOrbCount = orbs.where((o) => o.claimed).length;
+    final unclaimedOrbs = orbs.where((o) => !o.claimed).toList(growable: false);
+    final vitality = resolveGardenVitality(
+      summary: dashboard.summary,
+      garden: garden,
+      claimedOrbsToday: claimedOrbCount,
+    );
+    final timeOfDay = resolveGardenTimeOfDay(DateTime.now().hour);
+    final (vitalityLabel, vitalityColor) = switch (vitality) {
+      GardenVitalityMood.radiant => (
+        l10n.gardenVitalityRadiant,
+        dark.brandAccent,
+      ),
+      GardenVitalityMood.healthy => (
+        l10n.gardenVitalityHealthy,
+        const Color(0xFFA7E8C2),
+      ),
+      GardenVitalityMood.thirsty => (
+        l10n.gardenVitalityThirsty,
+        const Color(0xFFFFD166),
+      ),
+    };
+    final (timeLabel, timeIcon) = switch (timeOfDay) {
+      GardenTimeOfDay.dawn => (l10n.gardenTimeDawn, Icons.wb_twilight_rounded),
+      GardenTimeOfDay.day => (l10n.gardenTimeDay, Icons.wb_sunny_rounded),
+      GardenTimeOfDay.sunset => (
+        l10n.gardenTimeSunset,
+        Icons.nights_stay_outlined,
+      ),
+      GardenTimeOfDay.night => (l10n.gardenTimeNight, Icons.dark_mode_rounded),
+    };
 
     final stageLabel = switch (displayedStage) {
       1 => l10n.ghStageSeed,
@@ -218,17 +273,94 @@ class _GardenScreenState extends ConsumerState<GardenScreen> {
                 ),
                 SizedBox(height: spacing.md),
                 SizedBox(
-                  height: 280,
+                  height: 292,
                   width: double.infinity,
                   child: GreenhouseStageArt(
                     biome: displayedBiome,
                     stage: displayedStage,
+                    vitality: vitality,
+                    orbs: orbs,
                     celebrationSignal: viewState.celebrationId + _tapSignal,
+                    onNourishOrb: (orb) => unawaited(_handleAbsorbOrb(orb)),
                     onTap: () => setState(() {
                       _tapSignal += 1;
                       _statusToast = l10n.gardenTapCheer;
                     }),
                   ),
+                ),
+                SizedBox(height: spacing.sm),
+                Wrap(
+                  spacing: spacing.xs,
+                  runSpacing: spacing.xs,
+                  alignment: WrapAlignment.center,
+                  children: <Widget>[
+                    Container(
+                      key: const ValueKey<String>('garden_vitality_chip'),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: spacing.sm + 2,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF173326),
+                        borderRadius: BorderRadius.circular(spacing.radiusPill),
+                        border: Border.all(
+                          color: vitalityColor.withValues(alpha: 0.55),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Icon(
+                            Icons.spa_rounded,
+                            size: 13,
+                            color: vitalityColor,
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              vitalityLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: typography.caption.copyWith(
+                                color: vitalityColor,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: spacing.sm + 2,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF173326),
+                        borderRadius: BorderRadius.circular(spacing.radiusPill),
+                        border: Border.all(color: const Color(0xFF397057)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Icon(timeIcon, size: 13, color: dark.textSecondary),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              timeLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: typography.caption.copyWith(
+                                color: dark.textSecondary,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
                 SizedBox(height: spacing.sm),
                 Text(
@@ -241,6 +373,45 @@ class _GardenScreenState extends ConsumerState<GardenScreen> {
                         : dark.textSecondary,
                   ),
                 ),
+                SizedBox(height: spacing.sm),
+                if (unclaimedOrbs.isNotEmpty)
+                  GreenhouseButton(
+                    key: const ValueKey<String>('garden_nourish_btn'),
+                    label: l10n.gardenNourishCta(unclaimedOrbs.length),
+                    icon: Icons.auto_awesome_rounded,
+                    variant: GreenhouseButtonVariant.accent,
+                    onPressed: () =>
+                        unawaited(_handleAbsorbOrb(unclaimedOrbs.first)),
+                  )
+                else
+                  Container(
+                    key: const ValueKey<String>('garden_nourish_status'),
+                    width: double.infinity,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: spacing.md,
+                      vertical: spacing.xs + 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF132A1F),
+                      borderRadius: BorderRadius.circular(spacing.radiusMd),
+                      border: Border.all(color: const Color(0xFF284F3B)),
+                    ),
+                    child: Text(
+                      orbs.isEmpty
+                          ? l10n.gardenNourishEmptyHint
+                          : l10n.gardenNourishDone(
+                              claimedOrbCount,
+                              orbs.length,
+                            ),
+                      textAlign: TextAlign.center,
+                      style: typography.caption.copyWith(
+                        color: orbs.isEmpty
+                            ? dark.textSecondary
+                            : dark.brandAccent,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                 SizedBox(height: spacing.md),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(spacing.radiusPill),
@@ -410,13 +581,11 @@ class _BiomeCard extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: <Widget>[
-                    ColoredBox(
-                      color: const Color(0xFF0E1B14),
-                      child: Image.asset(
-                        biome.assetPathForStage(4),
-                        cacheWidth: 480,
-                        fit: BoxFit.contain,
-                      ),
+                    GreenhouseStageArt(
+                      biome: biome,
+                      stage: 4,
+                      compact: true,
+                      staticPreview: true,
                     ),
                     if (locked)
                       Positioned(

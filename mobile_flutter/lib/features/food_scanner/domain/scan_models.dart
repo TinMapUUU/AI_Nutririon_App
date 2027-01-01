@@ -8,6 +8,136 @@ const int kMaxBatchScanSize = 5;
 const int kMaxScanImageBytes = 10 * 1024 * 1024;
 const double kLowConfidenceThreshold = 0.65;
 
+/// Canonical 5 vitamin keys ordered identically to the Dashboard / Backend.
+const List<String> kCanonicalVitaminKeys = <String>[
+  'vitamin_a_mcg',
+  'vitamin_c_mg',
+  'vitamin_d_mcg',
+  'vitamin_e_mg',
+  'vitamin_b12_mcg',
+];
+
+/// Canonical 6 mineral keys ordered identically to the Dashboard / Backend.
+const List<String> kCanonicalMineralKeys = <String>[
+  'calcium_mg',
+  'iron_mg',
+  'magnesium_mg',
+  'potassium_mg',
+  'zinc_mg',
+  'phosphorus_mg',
+];
+
+/// Mirrors `backend/app/schemas/ai_scan.py::AIScanDetectedItem`.
+@immutable
+class AiScanDetectedItemModel {
+  const AiScanDetectedItemModel({
+    required this.itemId,
+    required this.foodName,
+    required this.caloriesPer100g,
+    required this.proteinG,
+    required this.carbsG,
+    required this.fatG,
+    required this.confidence,
+    required this.estimatedQuantityG,
+    this.foodNameVi,
+    this.count = 1,
+    this.unitLabel,
+    this.unitLabelVi,
+    this.fiberG = 0,
+    this.vitamins,
+    this.minerals,
+    this.anchorX = 0.5,
+    this.anchorY = 0.5,
+  });
+
+  factory AiScanDetectedItemModel.fromJson(Map<String, dynamic> json) {
+    final rawCount = _asInt(json['count']);
+    return AiScanDetectedItemModel(
+      itemId: (json['item_id'] as String?) ?? '',
+      foodName: (json['food_name'] as String?) ?? '',
+      foodNameVi: json['food_name_vi'] as String?,
+      count: (rawCount >= 1 ? rawCount : 1).clamp(1, 50),
+      unitLabel: json['unit_label'] as String?,
+      unitLabelVi: json['unit_label_vi'] as String?,
+      confidence: _asDouble(json['confidence']).clamp(0.0, 1.0),
+      estimatedQuantityG: _asDouble(json['estimated_quantity_g']),
+      caloriesPer100g: _asDouble(json['calories_per_100g']),
+      proteinG: _asDouble(json['protein_g']),
+      carbsG: _asDouble(json['carbs_g']),
+      fatG: _asDouble(json['fat_g']),
+      fiberG: _asDouble(json['fiber_g']),
+      vitamins: _asDoubleMap(json['vitamins']),
+      minerals: _asDoubleMap(json['minerals']),
+      anchorX: (_asNullableDouble(json['anchor_x']) ?? 0.5).clamp(0.0, 1.0),
+      anchorY: (_asNullableDouble(json['anchor_y']) ?? 0.5).clamp(0.0, 1.0),
+    );
+  }
+
+  final String itemId;
+  final String foodName;
+  final String? foodNameVi;
+  final int count;
+  final String? unitLabel;
+  final String? unitLabelVi;
+  final double confidence;
+  final double estimatedQuantityG;
+  final double caloriesPer100g;
+  final double proteinG;
+  final double carbsG;
+  final double fatG;
+  final double fiberG;
+  final Map<String, double>? vitamins;
+  final Map<String, double>? minerals;
+  final double anchorX;
+  final double anchorY;
+
+  double get gramsPerUnit =>
+      count > 0 ? estimatedQuantityG / count : estimatedQuantityG;
+
+  String displayNameForLocale(String langCode) {
+    final vi = foodNameVi?.trim() ?? '';
+    final en = foodName.trim();
+    if (langCode.startsWith('en')) {
+      return en.isNotEmpty ? en : vi;
+    }
+    return vi.isNotEmpty ? vi : en;
+  }
+
+  String unitLabelForLocale(String langCode) {
+    final vi = unitLabelVi?.trim() ?? '';
+    final en = unitLabel?.trim() ?? '';
+    if (langCode.startsWith('en')) {
+      return en.isNotEmpty ? en : (vi.isNotEmpty ? vi : 'serving');
+    }
+    return vi.isNotEmpty ? vi : (en.isNotEmpty ? en : 'phần');
+  }
+}
+
+@immutable
+class DetectedItemOverride {
+  const DetectedItemOverride({
+    required this.count,
+    required this.quantityG,
+    this.included = true,
+  });
+
+  final bool included;
+  final int count;
+  final double quantityG;
+
+  DetectedItemOverride copyWith({
+    bool? included,
+    int? count,
+    double? quantityG,
+  }) {
+    return DetectedItemOverride(
+      included: included ?? this.included,
+      count: count ?? this.count,
+      quantityG: quantityG ?? this.quantityG,
+    );
+  }
+}
+
 @immutable
 class ScanImageDraft {
   const ScanImageDraft({
@@ -43,6 +173,7 @@ class AiScanResultModel {
     this.minerals,
     this.servingSizeG,
     this.ingredients = const <String>[],
+    this.items = const <AiScanDetectedItemModel>[],
   });
 
   factory AiScanResultModel.fromJson(Map<String, dynamic> json) {
@@ -50,6 +181,22 @@ class AiScanResultModel {
     final ingredients = rawIngredients is List<Object?>
         ? rawIngredients.whereType<String>().toList(growable: false)
         : const <String>[];
+    final rawItems = json['items'];
+    final items = rawItems is List<Object?>
+        ? rawItems
+              .whereType<Map<Object?, Object?>>()
+              .map(
+                (entry) => AiScanDetectedItemModel.fromJson(
+                  Map<String, dynamic>.from(
+                    entry.map((k, v) => MapEntry<String, dynamic>('$k', v)),
+                  ),
+                ),
+              )
+              .where(
+                (item) => item.itemId.isNotEmpty && item.estimatedQuantityG > 0,
+              )
+              .toList(growable: false)
+        : const <AiScanDetectedItemModel>[];
 
     return AiScanResultModel(
       foodName: (json['food_name'] as String?) ?? '',
@@ -68,6 +215,7 @@ class AiScanResultModel {
       estimatedQuantityG: _asDouble(json['estimated_quantity_g']),
       servingSizeG: _asNullableDouble(json['serving_size_g']),
       ingredients: ingredients,
+      items: items,
     );
   }
 
@@ -87,6 +235,7 @@ class AiScanResultModel {
   final double estimatedQuantityG;
   final double? servingSizeG;
   final List<String> ingredients;
+  final List<AiScanDetectedItemModel> items;
 
   bool get hasValidNutrition =>
       caloriesPer100g.isFinite &&
@@ -236,6 +385,8 @@ class BatchResultCard {
     this.saved = false,
     this.deleted = false,
     this.isRetrying = false,
+    this.selectedItemId,
+    this.itemOverrides = const <String, DetectedItemOverride>{},
   });
 
   final String key;
@@ -251,6 +402,68 @@ class BatchResultCard {
   final double quantityG;
   final MealType mealType;
   final bool isRetrying;
+  final String? selectedItemId;
+  final Map<String, DetectedItemOverride> itemOverrides;
+
+  List<AiScanDetectedItemModel> get detectedItems =>
+      result?.items ?? const <AiScanDetectedItemModel>[];
+
+  bool get hasMultiItems => detectedItems.length > 1;
+
+  bool get hasCountableItems => detectedItems.isNotEmpty;
+
+  DetectedItemOverride overrideFor(AiScanDetectedItemModel item) =>
+      itemOverrides[item.itemId] ??
+      DetectedItemOverride(
+        included: true,
+        count: item.count,
+        quantityG: item.estimatedQuantityG,
+      );
+
+  List<AiScanDetectedItemModel> get includedItems => detectedItems
+      .where((item) => overrideFor(item).included)
+      .toList(growable: false);
+
+  AiScanDetectedItemModel? get activeDetectedItem {
+    if (detectedItems.isEmpty) return null;
+    if (selectedItemId != null) {
+      for (final item in detectedItems) {
+        if (item.itemId == selectedItemId) return item;
+      }
+    }
+    return detectedItems.first;
+  }
+
+  double get multiItemTotalGrams => includedItems.fold<double>(
+    0,
+    (sum, item) => sum + overrideFor(item).quantityG,
+  );
+
+  double get multiItemTotalCalories => includedItems.fold<double>(
+    0,
+    (sum, item) =>
+        sum + item.caloriesPer100g * (overrideFor(item).quantityG / 100.0),
+  );
+
+  double get multiItemTotalProteinG => includedItems.fold<double>(
+    0,
+    (sum, item) => sum + item.proteinG * (overrideFor(item).quantityG / 100.0),
+  );
+
+  double get multiItemTotalCarbsG => includedItems.fold<double>(
+    0,
+    (sum, item) => sum + item.carbsG * (overrideFor(item).quantityG / 100.0),
+  );
+
+  double get multiItemTotalFatG => includedItems.fold<double>(
+    0,
+    (sum, item) => sum + item.fatG * (overrideFor(item).quantityG / 100.0),
+  );
+
+  double get multiItemTotalFiberG => includedItems.fold<double>(
+    0,
+    (sum, item) => sum + item.fiberG * (overrideFor(item).quantityG / 100.0),
+  );
 
   bool get isReadyToSave =>
       !deleted &&
@@ -259,7 +472,8 @@ class BatchResultCard {
       scanId != null &&
       scanId!.isNotEmpty &&
       result != null &&
-      result!.hasValidNutrition;
+      result!.hasValidNutrition &&
+      (!hasMultiItems || includedItems.isNotEmpty);
 
   BatchResultCard copyWith({
     ScanImageDraft? draft,
@@ -273,6 +487,8 @@ class BatchResultCard {
     double? quantityG,
     MealType? mealType,
     bool? isRetrying,
+    Object? selectedItemId = _unset,
+    Map<String, DetectedItemOverride>? itemOverrides,
   }) {
     return BatchResultCard(
       key: key,
@@ -294,8 +510,31 @@ class BatchResultCard {
       quantityG: quantityG ?? this.quantityG,
       mealType: mealType ?? this.mealType,
       isRetrying: isRetrying ?? this.isRetrying,
+      selectedItemId: identical(selectedItemId, _unset)
+          ? this.selectedItemId
+          : selectedItemId as String?,
+      itemOverrides: itemOverrides ?? this.itemOverrides,
     );
   }
+}
+
+@immutable
+class ConfirmScanItemInputModel {
+  const ConfirmScanItemInputModel({
+    required this.itemId,
+    required this.quantityG,
+    this.count,
+  });
+
+  final String itemId;
+  final double quantityG;
+  final int? count;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'item_id': itemId,
+    'quantity_g': quantityG,
+    if (count != null) 'count': count,
+  };
 }
 
 @immutable
@@ -307,6 +546,7 @@ class ConfirmScanPayload {
     required this.loggedAtIso,
     this.foodId,
     this.createLog = true,
+    this.selectedItems,
   });
 
   final String scanId;
@@ -315,6 +555,7 @@ class ConfirmScanPayload {
   final String loggedAtIso;
   final String? foodId;
   final bool createLog;
+  final List<ConfirmScanItemInputModel>? selectedItems;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'scan_id': scanId,
@@ -323,6 +564,10 @@ class ConfirmScanPayload {
     'logged_at': loggedAtIso,
     'create_log': createLog,
     if (foodId != null && foodId!.isNotEmpty) 'food_id': foodId,
+    if (selectedItems != null && selectedItems!.isNotEmpty)
+      'selected_items': selectedItems!
+          .map((item) => item.toJson())
+          .toList(growable: false),
   };
 }
 
@@ -333,6 +578,7 @@ class ConfirmScanResponseModel {
     required this.message,
     this.foodLogId,
     this.loggedAtIso,
+    this.itemsLogged,
   });
 
   factory ConfirmScanResponseModel.fromJson(Map<String, dynamic> json) {
@@ -341,6 +587,9 @@ class ConfirmScanResponseModel {
       foodLogId: json['food_log_id'] as String?,
       loggedAtIso: json['logged_at'] as String?,
       message: (json['message'] as String?) ?? '',
+      itemsLogged: json['items_logged'] != null
+          ? _asInt(json['items_logged'])
+          : null,
     );
   }
 
@@ -348,6 +597,7 @@ class ConfirmScanResponseModel {
   final String? foodLogId;
   final String? loggedAtIso;
   final String message;
+  final int? itemsLogged;
 }
 
 @immutable

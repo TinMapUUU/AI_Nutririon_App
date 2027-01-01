@@ -7,9 +7,9 @@
 
 import 'dart:convert';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:dio/dio.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -918,27 +918,195 @@ class _DemoDiaryRepository implements DiaryRepository {
 class _DemoScanImagePickerAdapter implements ScanImagePickerAdapter {
   int _counter = 0;
 
-  static const List<(String, String)> _samples = <(String, String)>[
-    ('sample_pho_ga.jpg', 'assets/garden/classic_stage_4.jpg'),
-    ('sample_com_tam.jpg', 'assets/garden/classic_stage_3.jpg'),
-    ('sample_salad_bo.jpg', 'assets/garden/biome_tropical_orchid.jpg'),
+  static const List<String> _sampleNames = <String>[
+    'demo_mixed_plate_5_items.png',
+    'demo_korean_chicken_8pcs.png',
   ];
 
-  Future<ScanImageDraft> _nextDraft() async {
-    final idx = _counter++ % _samples.length;
-    final (name, assetPath) = _samples[idx];
-    Uint8List bytes;
+  Future<Uint8List> _renderMixedPlatePng() async {
     try {
-      final data = await rootBundle.load(assetPath);
-      bytes = data.buffer.asUint8List();
+      const w = 480.0;
+      const h = 360.0;
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder, const Rect.fromLTWH(0, 0, w, h));
+
+      // Warm wooden bistro table backdrop.
+      canvas.drawRect(
+        const Rect.fromLTWH(0, 0, w, h),
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: <Color>[Color(0xFF4C392C), Color(0xFF2D2119)],
+          ).createShader(const Rect.fromLTWH(0, 0, w, h)),
+      );
+      // Matte cream ceramic platter.
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: const Offset(w * 0.5, h * 0.52),
+          width: 420,
+          height: 300,
+        ),
+        Paint()..color = const Color(0x22000000),
+      );
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: const Offset(w * 0.5, h * 0.50),
+          width: 408,
+          height: 288,
+        ),
+        Paint()..color = const Color(0xFFF3EFE6),
+      );
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: const Offset(w * 0.5, h * 0.50),
+          width: 374,
+          height: 256,
+        ),
+        Paint()..color = const Color(0xFFE7E1D3),
+      );
+
+      // 1. Gỏi cuốn tôm thịt (0.26, 0.30)
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: const Offset(w * 0.24, h * 0.29),
+            width: 70,
+            height: 28,
+          ),
+          const Radius.circular(14),
+        ),
+        Paint()..color = const Color(0xFFDCEDCD),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: const Offset(w * 0.29, h * 0.35),
+            width: 72,
+            height: 28,
+          ),
+          const Radius.circular(14),
+        ),
+        Paint()..color = const Color(0xFFE9F4DC),
+      );
+      canvas.drawCircle(
+        const Offset(w * 0.25, h * 0.29),
+        7,
+        Paint()..color = const Color(0xFFE47B56),
+      );
+      canvas.drawCircle(
+        const Offset(w * 0.30, h * 0.35),
+        7,
+        Paint()..color = const Color(0xFFE47B56),
+      );
+
+      // 2. Khoai lang lắc phô mai (0.70, 0.28)
+      for (var i = 0; i < 3; i++) {
+        canvas.save();
+        canvas.translate(w * 0.66 + i * 20, h * 0.28 + (i.isEven ? -6 : 6));
+        canvas.rotate((i - 1) * 0.32);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(center: Offset.zero, width: 52, height: 18),
+            const Radius.circular(8),
+          ),
+          Paint()..color = const Color(0xFFEB9B3E),
+        );
+        canvas.restore();
+      }
+
+      // 3. Gà rán sốt Hàn Quốc (0.50, 0.54)
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: const Offset(w * 0.45, h * 0.53),
+          width: 76,
+          height: 50,
+        ),
+        Paint()..color = const Color(0xFFB33F24),
+      );
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: const Offset(w * 0.56, h * 0.56),
+          width: 74,
+          height: 48,
+        ),
+        Paint()..color = const Color(0xFFA0321B),
+      );
+      // Sesame specks
+      for (final p in const <Offset>[
+        Offset(w * 0.43, h * 0.51),
+        Offset(w * 0.47, h * 0.55),
+        Offset(w * 0.54, h * 0.54),
+        Offset(w * 0.58, h * 0.57),
+      ]) {
+        canvas.drawCircle(p, 2.2, Paint()..color = const Color(0xFFFFF3C4));
+      }
+
+      // 4. Mac & Cheese (0.27, 0.72)
+      canvas.drawCircle(
+        const Offset(w * 0.27, h * 0.72),
+        44,
+        Paint()..color = const Color(0xFFFFFFFF),
+      );
+      canvas.drawCircle(
+        const Offset(w * 0.27, h * 0.72),
+        38,
+        Paint()..color = const Color(0xFFF3BA38),
+      );
+      for (var i = 0; i < 6; i++) {
+        canvas.drawArc(
+          Rect.fromCenter(
+            center: Offset(w * 0.24 + (i % 3) * 14, h * 0.69 + (i ~/ 3) * 16),
+            width: 16,
+            height: 12,
+          ),
+          0.2,
+          3.1,
+          false,
+          Paint()
+            ..color = const Color(0xFFE09119)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 4.5,
+        );
+      }
+
+      // 5. Tart trứng nướng (0.76, 0.70)
+      canvas.drawCircle(
+        const Offset(w * 0.76, h * 0.70),
+        38,
+        Paint()..color = const Color(0xFFD9A663),
+      );
+      canvas.drawCircle(
+        const Offset(w * 0.76, h * 0.70),
+        27,
+        Paint()..color = const Color(0xFFF4CE5C),
+      );
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: const Offset(w * 0.75, h * 0.69),
+          width: 22,
+          height: 14,
+        ),
+        Paint()..color = const Color(0xFF9C5420),
+      );
+
+      final picture = recorder.endRecording();
+      final img = await picture.toImage(w.toInt(), h.toInt());
+      final byteData = await img.toByteData(format: ui.ImageByteFormat.png);
+      return byteData?.buffer.asUint8List() ?? _kTinyPng;
     } catch (_) {
-      bytes = _kTinyPng;
+      return _kTinyPng;
     }
+  }
+
+  Future<ScanImageDraft> _nextDraft() async {
+    final idx = _counter++ % _sampleNames.length;
+    final bytes = await _renderMixedPlatePng();
     return ScanImageDraft(
       id: 'demo-img-$_counter',
       bytes: bytes,
-      filename: name,
-      mimeType: 'image/jpeg',
+      filename: _sampleNames[idx],
+      mimeType: 'image/png',
     );
   }
 
@@ -964,62 +1132,193 @@ class _DemoScanRepository implements ScanRepository {
 
   static const List<AiScanResultModel> _presets = <AiScanResultModel>[
     AiScanResultModel(
-      foodName: 'Chicken Pho',
-      foodNameVi: 'Phở Gà Ta',
-      cuisineType: 'vietnamese',
-      caloriesPer100g: 112,
-      proteinG: 8.5,
-      carbsG: 12.2,
-      fatG: 2.8,
-      fiberG: 1.0,
-      confidence: 0.92,
-      estimatedQuantityG: 350,
-      servingSizeG: 350,
-      ingredients: <String>['Bánh phở', 'Thịt gà ta', 'Hành lá', 'Nước dùng'],
-      vitamins: <String, double>{
-        'vitamin_a_mcg': 42,
-        'vitamin_c_mg': 4.5,
-        'vitamin_d_mcg': 0.8,
-        'vitamin_e_mg': 0.7,
-        'vitamin_b12_mcg': 0.35,
-      },
-      minerals: <String, double>{
-        'calcium_mg': 28,
-        'iron_mg': 1.2,
-        'magnesium_mg': 19,
-        'potassium_mg': 180,
-        'zinc_mg': 0.9,
-        'phosphorus_mg': 72,
-      },
+      foodName: 'Mixed 5-Item Plate',
+      foodNameVi: 'Đĩa ăn hỗn hợp 5 món',
+      cuisineType: 'fusion',
+      caloriesPer100g: 136,
+      proteinG: 8.2,
+      carbsG: 14.5,
+      fatG: 5.1,
+      fiberG: 1.4,
+      confidence: 0.89,
+      estimatedQuantityG: 605,
+      servingSizeG: 605,
+      ingredients: <String>[
+        'Gỏi cuốn',
+        'Khoai lang',
+        'Gà sốt Hàn Quốc',
+        'Mac & Cheese',
+        'Tart trứng',
+      ],
+      items: <AiScanDetectedItemModel>[
+        AiScanDetectedItemModel(
+          itemId: 'item_1',
+          foodName: 'Fresh Shrimp Spring Rolls',
+          foodNameVi: 'Gỏi cuốn tôm thịt',
+          count: 2,
+          unitLabel: 'roll',
+          unitLabelVi: 'cuốn',
+          confidence: 0.91,
+          estimatedQuantityG: 150,
+          caloriesPer100g: 120,
+          proteinG: 8.6,
+          carbsG: 16.0,
+          fatG: 2.2,
+          fiberG: 1.8,
+          anchorX: 0.26,
+          anchorY: 0.30,
+          vitamins: <String, double>{
+            'vitamin_a_mcg': 65,
+            'vitamin_c_mg': 8.5,
+            'vitamin_b12_mcg': 0.4,
+          },
+          minerals: <String, double>{
+            'calcium_mg': 32,
+            'iron_mg': 1.1,
+            'potassium_mg': 145,
+          },
+        ),
+        AiScanDetectedItemModel(
+          itemId: 'item_2',
+          foodName: 'Cheese Sweet Potato Fries',
+          foodNameVi: 'Khoai lang lắc phô mai',
+          count: 3,
+          unitLabel: 'piece',
+          unitLabelVi: 'miếng',
+          confidence: 0.87,
+          estimatedQuantityG: 110,
+          caloriesPer100g: 175,
+          proteinG: 3.1,
+          carbsG: 26.5,
+          fatG: 6.4,
+          fiberG: 3.2,
+          anchorX: 0.70,
+          anchorY: 0.28,
+          vitamins: <String, double>{
+            'vitamin_a_mcg': 480,
+            'vitamin_c_mg': 11.2,
+            'vitamin_e_mg': 0.9,
+          },
+          minerals: <String, double>{
+            'calcium_mg': 78,
+            'potassium_mg': 310,
+            'magnesium_mg': 24,
+          },
+        ),
+        AiScanDetectedItemModel(
+          itemId: 'item_3',
+          foodName: 'Korean Fried Chicken',
+          foodNameVi: 'Gà rán sốt Hàn Quốc',
+          count: 2,
+          unitLabel: 'piece',
+          unitLabelVi: 'miếng',
+          confidence: 0.93,
+          estimatedQuantityG: 160,
+          caloriesPer100g: 235,
+          proteinG: 17.5,
+          carbsG: 13.0,
+          fatG: 12.6,
+          fiberG: 0.4,
+          anchorX: 0.50,
+          anchorY: 0.54,
+          vitamins: <String, double>{
+            'vitamin_b12_mcg': 0.35,
+            'vitamin_e_mg': 1.1,
+          },
+          minerals: <String, double>{
+            'iron_mg': 1.3,
+            'zinc_mg': 1.8,
+            'phosphorus_mg': 170,
+          },
+        ),
+        AiScanDetectedItemModel(
+          itemId: 'item_4',
+          foodName: 'Mac & Cheese',
+          foodNameVi: 'Mac & Cheese',
+          count: 1,
+          unitLabel: 'portion',
+          unitLabelVi: 'phần',
+          confidence: 0.88,
+          estimatedQuantityG: 120,
+          caloriesPer100g: 165,
+          proteinG: 6.8,
+          carbsG: 19.2,
+          fatG: 6.9,
+          fiberG: 0.9,
+          anchorX: 0.27,
+          anchorY: 0.72,
+          vitamins: <String, double>{
+            'vitamin_a_mcg': 92,
+            'vitamin_d_mcg': 0.4,
+            'vitamin_b12_mcg': 0.5,
+          },
+          minerals: <String, double>{'calcium_mg': 160, 'phosphorus_mg': 135},
+        ),
+        AiScanDetectedItemModel(
+          itemId: 'item_5',
+          foodName: 'Portuguese Egg Tart',
+          foodNameVi: 'Tart trứng nướng',
+          count: 1,
+          unitLabel: 'tart',
+          unitLabelVi: 'cái',
+          confidence: 0.90,
+          estimatedQuantityG: 65,
+          caloriesPer100g: 270,
+          proteinG: 5.2,
+          carbsG: 29.0,
+          fatG: 14.8,
+          fiberG: 0.5,
+          anchorX: 0.76,
+          anchorY: 0.70,
+          vitamins: <String, double>{
+            'vitamin_a_mcg': 110,
+            'vitamin_d_mcg': 0.9,
+          },
+          minerals: <String, double>{'calcium_mg': 65, 'iron_mg': 0.9},
+        ),
+      ],
     ),
     AiScanResultModel(
-      foodName: 'Chicken Avocado Salad',
-      foodNameVi: 'Salad Ức Gà & Bơ',
-      cuisineType: 'international',
-      caloriesPer100g: 126,
-      proteinG: 11.5,
-      carbsG: 6.4,
-      fatG: 6.2,
-      fiberG: 3.1,
-      confidence: 0.84,
-      estimatedQuantityG: 240,
-      servingSizeG: 240,
-      ingredients: <String>['Ức gà nướng', 'Quả bơ', 'Xà lách', 'Cà chua bi'],
-      vitamins: <String, double>{
-        'vitamin_a_mcg': 95,
-        'vitamin_c_mg': 18.0,
-        'vitamin_d_mcg': 1.1,
-        'vitamin_e_mg': 2.6,
-        'vitamin_b12_mcg': 0.25,
-      },
-      minerals: <String, double>{
-        'calcium_mg': 35,
-        'iron_mg': 1.0,
-        'magnesium_mg': 31,
-        'potassium_mg': 340,
-        'zinc_mg': 0.8,
-        'phosphorus_mg': 98,
-      },
+      foodName: 'Korean Fried Chicken (8 pcs)',
+      foodNameVi: 'Gà rán sốt Hàn Quốc (8 miếng)',
+      cuisineType: 'korean',
+      caloriesPer100g: 235,
+      proteinG: 17.5,
+      carbsG: 13.0,
+      fatG: 12.6,
+      fiberG: 0.4,
+      confidence: 0.91,
+      estimatedQuantityG: 480,
+      servingSizeG: 480,
+      ingredients: <String>['Ức & đùi gà', 'Sốt cay ngọt', 'Mè rang'],
+      items: <AiScanDetectedItemModel>[
+        AiScanDetectedItemModel(
+          itemId: 'item_1',
+          foodName: 'Korean Fried Chicken',
+          foodNameVi: 'Gà rán sốt Hàn Quốc',
+          count: 8,
+          unitLabel: 'piece',
+          unitLabelVi: 'miếng',
+          confidence: 0.91,
+          estimatedQuantityG: 480,
+          caloriesPer100g: 235,
+          proteinG: 17.5,
+          carbsG: 13.0,
+          fatG: 12.6,
+          fiberG: 0.4,
+          anchorX: 0.50,
+          anchorY: 0.50,
+          vitamins: <String, double>{
+            'vitamin_b12_mcg': 0.35,
+            'vitamin_e_mg': 1.1,
+          },
+          minerals: <String, double>{
+            'iron_mg': 1.3,
+            'zinc_mg': 1.8,
+            'phosphorus_mg': 170,
+          },
+        ),
+      ],
     ),
   ];
 
@@ -1064,10 +1363,54 @@ class _DemoScanRepository implements ScanRepository {
     ConfirmScanPayload payload,
   ) async {
     final result = _store.consumePendingScan(payload.scanId) ?? _presets.first;
-    final ratio = payload.quantityG / 100.0;
     final dateIso = payload.loggedAtIso.length >= 10
         ? payload.loggedAtIso.substring(0, 10)
         : formatDateIso(DateTime.now());
+
+    if (payload.selectedItems != null && payload.selectedItems!.isNotEmpty) {
+      final byId = <String, AiScanDetectedItemModel>{
+        for (final item in result.items) item.itemId: item,
+      };
+      String? lastLogId;
+      var logged = 0;
+      for (final selected in payload.selectedItems!) {
+        final detected = byId[selected.itemId];
+        if (detected == null) continue;
+        final ratio = selected.quantityG / 100.0;
+        final logId = _store.allocateId('demo-scan-log');
+        final unit = detected.unitLabelVi ?? detected.unitLabel ?? 'phần';
+        _store.addLog(
+          dateIso,
+          FoodLogEntryModel(
+            id: logId,
+            foodId: _store.allocateId('demo-scan-food'),
+            mealType: payload.mealType,
+            quantityG: selected.quantityG,
+            caloriesTotal: detected.caloriesPer100g * ratio,
+            proteinTotalG: detected.proteinG * ratio,
+            carbsTotalG: detected.carbsG * ratio,
+            fatTotalG: detected.fatG * ratio,
+            fiberTotalG: detected.fiberG * ratio,
+            loggedAt: payload.loggedAtIso,
+            displayName: detected.foodNameVi ?? detected.foodName,
+            note: selected.count != null ? '${selected.count} $unit' : null,
+            vitamins: detected.vitamins?.map((k, v) => MapEntry(k, v * ratio)),
+            minerals: detected.minerals?.map((k, v) => MapEntry(k, v * ratio)),
+          ),
+        );
+        lastLogId = logId;
+        logged++;
+      }
+      return ConfirmScanResponseModel(
+        foodId: _store.allocateId('demo-scan-food'),
+        foodLogId: lastLogId,
+        loggedAtIso: payload.loggedAtIso,
+        itemsLogged: logged,
+        message: 'Đã xác nhận và lưu $logged món vào nhật ký',
+      );
+    }
+
+    final ratio = payload.quantityG / 100.0;
     final logId = _store.allocateId('demo-scan-log');
     _store.addLog(
       dateIso,
@@ -1091,6 +1434,7 @@ class _DemoScanRepository implements ScanRepository {
       foodId: _store.allocateId('demo-scan-food'),
       foodLogId: logId,
       loggedAtIso: payload.loggedAtIso,
+      itemsLogged: 1,
       message: 'Đã xác nhận và lưu vào nhật ký',
     );
   }

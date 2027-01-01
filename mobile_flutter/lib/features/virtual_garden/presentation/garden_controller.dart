@@ -1,10 +1,16 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/errors/app_failure.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../../core/storage/secure_storage_keys.dart';
+import '../../dashboard/domain/home_metrics.dart';
 import '../data/garden_repository.dart';
 import '../domain/garden_models.dart';
+import '../domain/living_garden_physics.dart';
 
 enum ThemeSelectResult { applied, requiresPremium, failed }
 
@@ -17,6 +23,8 @@ class GardenViewState {
     this.lastCelebration,
     this.celebrationId = 0,
     this.errorFailure,
+    this.claimedRitualOrbIds = const <String>{},
+    this.ritualDateIso = '',
   });
 
   final GardenStateModel garden;
@@ -25,6 +33,8 @@ class GardenViewState {
   final ClaimMilestoneResult? lastCelebration;
   final int celebrationId;
   final AppFailure? errorFailure;
+  final Set<String> claimedRitualOrbIds;
+  final String ritualDateIso;
 
   GardenViewState copyWith({
     GardenStateModel? garden,
@@ -33,6 +43,8 @@ class GardenViewState {
     Object? lastCelebration = _unset,
     int? celebrationId,
     Object? errorFailure = _unset,
+    Set<String>? claimedRitualOrbIds,
+    String? ritualDateIso,
   }) {
     return GardenViewState(
       garden: garden ?? this.garden,
@@ -47,6 +59,8 @@ class GardenViewState {
       errorFailure: identical(errorFailure, _unset)
           ? this.errorFailure
           : errorFailure as AppFailure?,
+      claimedRitualOrbIds: claimedRitualOrbIds ?? this.claimedRitualOrbIds,
+      ritualDateIso: ritualDateIso ?? this.ritualDateIso,
     );
   }
 }
@@ -56,6 +70,11 @@ const Object _unset = Object();
 class GardenController extends Notifier<GardenViewState> {
   GardenRepository get _repo => ref.read(gardenRepositoryProvider);
 
+  String _currentUserId() =>
+      ref.read(authControllerProvider).backendUser?.id ??
+      ref.read(authControllerProvider).session?.userId ??
+      'anon';
+
   @override
   GardenViewState build() {
     return GardenViewState(garden: GardenStateModel.initial());
@@ -63,6 +82,7 @@ class GardenController extends Notifier<GardenViewState> {
 
   Future<void> loadGarden() async {
     state = state.copyWith(isLoading: true, errorFailure: null);
+    unawaited(loadRitualState());
     try {
       final fetched = await _repo.fetchGardenState();
       state = state.copyWith(
@@ -77,6 +97,69 @@ class GardenController extends Notifier<GardenViewState> {
         isLoading: false,
         errorFailure: const UnknownFailure(),
       );
+    }
+  }
+
+  Future<void> loadRitualState({DateTime? now}) async {
+    final todayIso = formatDateIso(now ?? DateTime.now());
+    try {
+      final store = ref.read(secureStoreProvider);
+      final raw = await store.read(
+        SecureStorageKeys.gardenRitualState(_currentUserId()),
+      );
+      if (raw == null || raw.isEmpty) {
+        if (state.ritualDateIso != todayIso) {
+          state = state.copyWith(
+            ritualDateIso: todayIso,
+            claimedRitualOrbIds: const <String>{},
+          );
+        }
+        return;
+      }
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic> && decoded['date'] == todayIso) {
+        final rawClaimed = decoded['claimed'];
+        final claimed = rawClaimed is List<Object?>
+            ? rawClaimed.whereType<String>().toSet()
+            : <String>{};
+        state = state.copyWith(
+          ritualDateIso: todayIso,
+          claimedRitualOrbIds: claimed,
+        );
+      } else {
+        state = state.copyWith(
+          ritualDateIso: todayIso,
+          claimedRitualOrbIds: const <String>{},
+        );
+      }
+    } catch (_) {
+      // Non-fatal: keep in-memory state if local storage isn't ready in tests.
+    }
+  }
+
+  Future<void> absorbNutrientOrb(NutrientOrb orb, {DateTime? now}) async {
+    final todayIso = formatDateIso(now ?? DateTime.now());
+    final baseIds = state.ritualDateIso == todayIso
+        ? state.claimedRitualOrbIds
+        : const <String>{};
+    if (baseIds.contains(orb.id)) return;
+    final nextIds = <String>{...baseIds, orb.id};
+    state = state.copyWith(
+      ritualDateIso: todayIso,
+      claimedRitualOrbIds: nextIds,
+      celebrationId: state.celebrationId + 1,
+    );
+    try {
+      final store = ref.read(secureStoreProvider);
+      await store.write(
+        SecureStorageKeys.gardenRitualState(_currentUserId()),
+        jsonEncode(<String, Object>{
+          'date': todayIso,
+          'claimed': nextIds.toList(growable: false),
+        }),
+      );
+    } catch (_) {
+      // Non-fatal local persistence failure.
     }
   }
 

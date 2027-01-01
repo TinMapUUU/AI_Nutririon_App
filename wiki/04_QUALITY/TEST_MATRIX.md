@@ -1,5 +1,28 @@
 # Test matrix
 
+> 2027-01-01 · Status: AUTOMATED_TESTED + WEB_DEMO_VERIFIED + RELEASE_BUILD_PROFILED (Stage B Multi-Item Interactive Scan Pins & Living Botanical Garden 2.0) · Scope: UI pin tròn đa món + stepper số lượng/gram + checkbox + 11 vi chất (`—` khi `null`) + Free gating không gửi `selected_items`; Living Botanical Garden 2.0 (`LivingBotanicalPainter`, `SpringSwayState`, `deriveTodayNutrientOrbs`, xóa 7 JPG tĩnh `assets/garden/*.jpg`) · Source: `dart format` (`0 changed`), `flutter analyze` (`0 issues`), 3 contract/hardening gates PASS, `flutter test` (`160/160 passed`), split APKs (`25.1 / 27.2 / 28.5 MB`), Web release (`main.dart.js 4.25 MB`, `Wasm dry run succeeded`), Browser Subagent (`0` console errors, `0/10` failed requests)
+
+## Mupy v2 Stage B — Interactive Multi-Item Scan Pins & Living Botanical Garden 2.0 · 2027-01-01
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| Parse đa món & serialize `selected_items` | Đọc `items[]` (`count`, `unit_label_vi`, `anchor_x/y`, `gramsPerUnit`); `ConfirmScanPayload.toJson()` bỏ `selected_items` khi `null` | `mobile_flutter/test/features/food_scanner/multi_item_scan_pins_test.dart` | `AUTOMATED_TESTED`: PASS |
+| Multi-Item Free vs PRO trên `ScanScreen` | Free hiện pin khóa `🔒` + teaser → `/paywall`, lưu gửi `selectedItems == null`; PRO chạm Pin #3, thấy `—` cho vi lượng `null`, bấm `+1` (`2 → 3 miếng`, `160 → 240g`), bỏ tick #2, lưu chỉ gửi `item_1` & `item_3` | `mobile_flutter/test/features/food_scanner/multi_item_scan_pins_test.dart` | `AUTOMATED_TESTED`: PASS |
+| Vật lý & logic Vườn sống 2.0 | `resolveGardenTimeOfDay` (4 khung giờ), `resolveGardenVitality` (`thirsty/healthy/radiant`), `SpringSwayState` (giảm chấn về `0`), `deriveTodayNutrientOrbs` (tối đa 4 giọt thật) | `mobile_flutter/test/features/virtual_garden/living_garden_and_nourish_ritual_test.dart` | `AUTOMATED_TESTED`: PASS |
+| `GardenScreen` không còn `Image.asset` & lưu giọt dinh dưỡng | `0` `Image`, `>= 2` `LivingBotanicalPainter` khi cuộn tới kệ biome, bấm `garden_nourish_btn` lưu `meal_spark` vào `InMemorySecureStore`, dừng mượt khi `disableAnimations: true` | `mobile_flutter/test/features/virtual_garden/living_garden_and_nourish_ritual_test.dart` | `AUTOMATED_TESTED`: PASS |
+| Release Split APKs & Hardening Gates (sau xóa JPG) | `check_env_config`, `check_quota_sync`, `check_phase6_hardening` PASS; `flutter analyze` `0 issues`; APK `armeabi-v7a 25.1 MB`, `arm64-v8a 27.2 MB`, `x86_64 28.5 MB`; Web `main.dart.js 4.25 MB` | Local CLI builds (`mobile_flutter/`) | `AUTOMATED_TESTED`: PASS |
+| Live Browser Demo Stage B (`http://127.0.0.1:8088/`) | Garden 2.0 sống động (`Ban đêm`, 4 giọt → 3 giọt khi tưới, 3 biome, `Lv.1..5`, Free khóa biome → Paywall); Scan 5 món (`🔒` Free → Paywall; PRO chạm Pin #3/#5 tooltip không cắt cạnh, `+1` `376→564 kcal`, đĩa `1122→1310 kcal`, `—` cho `null`); `0` console error, `0/10` failed, `0` 404 JPG | Browser Subagent (`8d0c20e5`) + `final_step_47.png` | `VERIFIED` (WEB DEMO) |
+
+> 2027-01-01 · Status: AUTOMATED_TESTED + LIVE_DEMO_VERIFIED (Stage A Multi-Item AI Food Scan) · Scope: Tách tối đa 8 món/ảnh + đếm `count`/`unit_label_vi` + tọa độ pin `anchor_x`/`anchor_y` + tổng có trọng số + `POST /ai-scan/confirm` `selected_items` khóa Premium `403` phía server · Source: `pytest` kèm Redis thật (`256 passed, 3 skipped`, `15.39s`), demo live `gpt-4o` trên 4 ảnh iPhone thật (`http://127.0.0.1:8090/`)
+
+## Mupy v2 Stage A — Multi-Item Plate Breakdown & Item Count · 2027-01-01
+
+| Scenario | Expected | Evidence | Result |
+| --- | --- | --- | --- |
+| Parse đa món, đếm đơn vị, clamp pin & tổng có trọng số | Trả `4` món (`count=2 miếng`), clamp `anchor` về `[0.06, 0.94]`, tổng calo khớp tổng từng món, giữ `null` vi lượng | `backend/tests/test_ai_scan.py::test_multi_item_vision_parse_counts_units_clamps_anchors_and_sums_plate` | `AUTOMATED_TESTED`: PASS |
+| Premium gate `POST /ai-scan/confirm` `selected_items` | User Free nhận `403 premium_required`; User Premium lưu `N` dòng `FoodLog` kèm `note`, `fiber_total_g`, `nutrients_snapshot` | `backend/tests/test_ai_scan.py` (`256 passed, 3 skipped`, `15.39s`) | `AUTOMATED_TESTED`: PASS |
+| Live `gpt-4o` trên 4 ảnh iPhone thật tối `2026-12-31` | Tách được dĩa 5 món / 3 món / 3 món / 8 miếng; kiểm chứng trực quan Browser Subagent (`0` console errors, `0` failed requests), phát hiện pin `gpt-4o` lệch ~±8–12% ở `photo_3.jpg` nên ghép pin tròn nhỏ + chip đồng bộ bên dưới | `http://127.0.0.1:8090/` + `final_step_38.png` | `VERIFIED` *(Stage A PoC)* |
+
 > 2027-01-01 · Status: READY_FOR_DEPLOY (Phase 7 Production Release Assets) · Scope: `render.yaml`, `.github/workflows/android-release.yml`, `mobile_flutter/android/key.properties.example`, nâng cấp `.github/workflows/ios-unsigned-ipa.yml`, runbook `PRODUCTION_RELEASE_CHECKLIST.md`, và đồng bộ `RELEASE_STATUS.md` / `USER_ACCEPTANCE.md` · Source: YAML validation + Flutter contract/hardening gates (`check_env_config`, `check_quota_sync`, `check_phase6_hardening`)
 
 ## Mupy v2 Phase 7 (Production Release Infrastructure & Compliance) · 2027-01-01

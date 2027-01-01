@@ -722,5 +722,65 @@
   "food3dAutoRotateOff": "Dừng xoay",
   "food3dHotspotHint": "Chạm các điểm tròn trên mô hình để khám phá dinh dưỡng từng thành phần.",
   "food3dReducedMotionNote": "Đã tạm dừng tự xoay theo cài đặt Giảm chuyển động của thiết bị.",
-  "food3dOpenScannerCta": "Quét món thật bằng AI"
+  "food3dOpenScannerCta": "Quét món thật bằng AI",
+  "scanDetectedItemsBadge": "Phát hiện {count} món",
+  "@scanDetectedItemsBadge": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "scanMultiLockedTitle": "Phát hiện {count} món trên đĩa",
+  "@scanMultiLockedTitle": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "scanMultiLockedBody": "Nâng cấp Mupy Premium để chạm từng món trên ảnh, xem calo & 11 vi chất riêng, chỉnh số lượng từng miếng và lưu thành nhiều dòng nhật ký.",
+  "scanItemIncludeToggle": "Có ăn món này",
+  "scanPerUnitCalories": "≈ {kcal} kcal / {unit}",
+  "@scanPerUnitCalories": {
+    "placeholders": {
+      "kcal": { "type": "int" },
+      "unit": { "type": "String" }
+    }
+  },
+  "scanMultiSelectedCount": "{selected}/{total} món được chọn",
+  "@scanMultiSelectedCount": {
+    "placeholders": {
+      "selected": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "scanMultiSaveSeparateNote": "Khi lưu, Mupy sẽ ghi {count} món đang chọn thành từng dòng riêng trong Nhật ký.",
+  "@scanMultiSaveSeparateNote": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "scanTapPinHint": "Chạm số tròn trên ảnh hoặc thẻ bên dưới để xem chi tiết từng món.",
+  "scanCountLabel": "Số lượng",
+  "gardenVitalityRadiant": "Rực rỡ đầy sức sống",
+  "gardenVitalityHealthy": "Tươi tốt",
+  "gardenVitalityThirsty": "Hơi khát · hãy ghi 1 bữa ăn",
+  "gardenTimeDawn": "Bình minh",
+  "gardenTimeDay": "Ban ngày",
+  "gardenTimeSunset": "Hoàng hôn",
+  "gardenTimeNight": "Ban đêm",
+  "gardenNourishCta": "Tưới dinh dưỡng ({count} giọt)",
+  "@gardenNourishCta": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "gardenNourishDone": "Đã tưới {claimed}/{total} giọt hôm nay",
+  "@gardenNourishDone": {
+    "placeholders": {
+      "claimed": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "gardenNourishEmptyHint": "Ghi 1 bữa ăn hôm nay để tạo giọt dinh dưỡng cho khu vườn.",
+  "gardenOrbAbsorbedToast": "Đã tưới {label}! (+{points} sinh khí)",
+  "@gardenOrbAbsorbedToast": {
+    "placeholders": {
+      "label": { "type": "String" },
+      "points": { "type": "int" }
+    }
+  },
+  "gardenOrbMealSpark": "Tia năng lượng bữa ăn",
+  "gardenOrbProteinDrop": "Giọt Đạm",
+  "gardenOrbFiberLeaf": "Lá Chất xơ",
+  "gardenOrbBalanceSun": "Ánh sáng Cân bằng"
 }

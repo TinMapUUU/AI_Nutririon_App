@@ -3272,6 +3272,150 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Quét món thật bằng AI'**
   String get food3dOpenScannerCta;
+
+  /// No description provided for @scanDetectedItemsBadge.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phát hiện {count} món'**
+  String scanDetectedItemsBadge(int count);
+
+  /// No description provided for @scanMultiLockedTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phát hiện {count} món trên đĩa'**
+  String scanMultiLockedTitle(int count);
+
+  /// No description provided for @scanMultiLockedBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nâng cấp Mupy Premium để chạm từng món trên ảnh, xem calo & 11 vi chất riêng, chỉnh số lượng từng miếng và lưu thành nhiều dòng nhật ký.'**
+  String get scanMultiLockedBody;
+
+  /// No description provided for @scanItemIncludeToggle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Có ăn món này'**
+  String get scanItemIncludeToggle;
+
+  /// No description provided for @scanPerUnitCalories.
+  ///
+  /// In vi, this message translates to:
+  /// **'≈ {kcal} kcal / {unit}'**
+  String scanPerUnitCalories(int kcal, String unit);
+
+  /// No description provided for @scanMultiSelectedCount.
+  ///
+  /// In vi, this message translates to:
+  /// **'{selected}/{total} món được chọn'**
+  String scanMultiSelectedCount(int selected, int total);
+
+  /// No description provided for @scanMultiSaveSeparateNote.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khi lưu, Mupy sẽ ghi {count} món đang chọn thành từng dòng riêng trong Nhật ký.'**
+  String scanMultiSaveSeparateNote(int count);
+
+  /// No description provided for @scanTapPinHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chạm số tròn trên ảnh hoặc thẻ bên dưới để xem chi tiết từng món.'**
+  String get scanTapPinHint;
+
+  /// No description provided for @scanCountLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số lượng'**
+  String get scanCountLabel;
+
+  /// No description provided for @gardenVitalityRadiant.
+  ///
+  /// In vi, this message translates to:
+  /// **'Rực rỡ đầy sức sống'**
+  String get gardenVitalityRadiant;
+
+  /// No description provided for @gardenVitalityHealthy.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tươi tốt'**
+  String get gardenVitalityHealthy;
+
+  /// No description provided for @gardenVitalityThirsty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hơi khát · hãy ghi 1 bữa ăn'**
+  String get gardenVitalityThirsty;
+
+  /// No description provided for @gardenTimeDawn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bình minh'**
+  String get gardenTimeDawn;
+
+  /// No description provided for @gardenTimeDay.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ban ngày'**
+  String get gardenTimeDay;
+
+  /// No description provided for @gardenTimeSunset.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hoàng hôn'**
+  String get gardenTimeSunset;
+
+  /// No description provided for @gardenTimeNight.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ban đêm'**
+  String get gardenTimeNight;
+
+  /// No description provided for @gardenNourishCta.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tưới dinh dưỡng ({count} giọt)'**
+  String gardenNourishCta(int count);
+
+  /// No description provided for @gardenNourishDone.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã tưới {claimed}/{total} giọt hôm nay'**
+  String gardenNourishDone(int claimed, int total);
+
+  /// No description provided for @gardenNourishEmptyHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ghi 1 bữa ăn hôm nay để tạo giọt dinh dưỡng cho khu vườn.'**
+  String get gardenNourishEmptyHint;
+
+  /// No description provided for @gardenOrbAbsorbedToast.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã tưới {label}! (+{points} sinh khí)'**
+  String gardenOrbAbsorbedToast(String label, int points);
+
+  /// No description provided for @gardenOrbMealSpark.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tia năng lượng bữa ăn'**
+  String get gardenOrbMealSpark;
+
+  /// No description provided for @gardenOrbProteinDrop.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giọt Đạm'**
+  String get gardenOrbProteinDrop;
+
+  /// No description provided for @gardenOrbFiberLeaf.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lá Chất xơ'**
+  String get gardenOrbFiberLeaf;
+
+  /// No description provided for @gardenOrbBalanceSun.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ánh sáng Cân bằng'**
+  String get gardenOrbBalanceSun;
 }
 
 class _AppLocalizationsDelegate

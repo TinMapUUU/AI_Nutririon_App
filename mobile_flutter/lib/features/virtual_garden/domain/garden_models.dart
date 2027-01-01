@@ -17,15 +17,6 @@ enum GardenBiome {
     }
     return GardenBiome.classic;
   }
-
-  String assetPathForStage(int stage) {
-    final clamped = stage.clamp(1, 5);
-    return switch (this) {
-      GardenBiome.classic => 'assets/garden/classic_stage_$clamped.jpg',
-      GardenBiome.zenBonsai => 'assets/garden/biome_zen_bonsai.jpg',
-      GardenBiome.tropicalOrchid => 'assets/garden/biome_tropical_orchid.jpg',
-    };
-  }
 }
 
 const List<int> kGardenStageThresholds = <int>[0, 50, 150, 300, 500];

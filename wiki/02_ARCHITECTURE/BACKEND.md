@@ -1,5 +1,18 @@
 # Backend
 
+> 2027-01-01 · Status: AUTOMATED_TESTED + LIVE_DEMO_VERIFIED (Stage A Multi-Item AI Food Scan) · Scope: Nâng cấp `AIScanResult` thêm `items: list[AIScanDetectedItem]` (tối đa 8 món, kèm `count`, `unit_label`/`unit_label_vi`, `fiber_g`, 11 vi lượng `null`-safe, tọa độ `anchor_x`/`anchor_y`), nâng `gpt-4o` `max_tokens=2200` & `detail: high`, tự cộng tổng có trọng số cho cả dĩa; mở rộng `POST /api/v1/ai-scan/confirm` thêm `selected_items` (tạo từng dòng `FoodLog` riêng kèm `fiber_total_g`/`nutrients_snapshot`, **chặn Free bằng `403 premium_required` ở phía server**); giữ tương thích ngược 100% · Source: `compileall`, `pytest` kèm Redis thật (`256 passed, 3 skipped`, `15.39s`), demo thật `gpt-4o` trên 4 ảnh iPhone (`5` món / `3` món / `3` món / `8` miếng)
+
+## Multi-Item Plate Breakdown & Đếm số lượng (Stage A) · 2027-01-01
+
+- **Schemas (`backend/app/schemas/ai_scan.py`):** Thêm `AIScanDetectedItem` (`item_id`, `count` `1..50`, `unit_label`/`unit_label_vi`, `estimated_quantity_g` là tổng gram của cả `count` đơn vị, `fiber_g`, `vitamins`/`minerals`, `anchor_x`/`anchor_y`), thêm `fiber_g` & `items` (tối đa `8`) vào `AIScanResult`, thêm `selected_items: list[ConfirmScanItemInput]` vào `ConfirmScanRequest`. Tách helper `_validate_micronutrient_dict` dùng chung.
+- **OpenAI Vision (`backend/app/services/ai_service.py`):** Dùng `detail: "high"` và `max_tokens=2200`. Khi `gpt-4o` trả mảng `items`, backend clamp `anchor_x`/`anchor_y` về `[0.06, 0.94]`, tách pin nếu khoảng cách `< 0.065`, và tự tính tổng có trọng số vào các field top-level (đảm bảo tổng dĩa luôn khớp tổng các món con, giữ nguyên `null` cho vi lượng không chắc chắn). Vẫn hỗ trợ JSON phẳng cũ cho unit tests.
+- **Confirm & Premium Gate (`backend/app/api/v1/ai_scan.py`):** Bổ sung lưu `fiber_g` + `nutrients_per_100` (`g|mg|ug`, `source: "ai_generated"`) vào `Food` và `fiber_total_g` + `nutrients_snapshot` vào `FoodLog`. Khi truyền `selected_items`, backend bắt buộc kiểm tra `resolve_effective_plan(db, user_id).is_premium` (`403 premium_required` nếu Free), xác thực `item_id` thuộc kết quả quét (`422 invalid_scan_item`), ghi 1 `FoodLog` riêng cho mỗi món (kèm `note = "{count} {unit_label_vi}"`), và trả `food_ids`, `food_log_ids`, `items_logged`.
+- **Kiểm chứng thực tế trên 4 ảnh iPhone thật tối `2026-12-31` (`gpt-4o` live):**
+  - Ảnh hỗn hợp (trước: `1` món *"Gỏi cuốn"*) → **`5 món`** (`Gỏi cuốn 2 cuốn`, `Khoai tây chiên 3 miếng`, `Gà rán sốt cay 1 miếng`, `Salad mì Ý 1 phần`, `Bánh tart trứng 1 cái`, `824 kcal`, `9.67s`).
+  - Ảnh đĩa 3 món (trước: `1` món *"Gà rán"*) → **`3 món`** (`Miếng gà chiên xù 2 miếng`, `Mì Ý sốt kem 1 phần`, `Bánh mè chiên 2 cái`, `882 kcal`, `7.82s`).
+  - Ảnh tráng miệng (trước: `1` món *"Bánh trứng"*) → **`3 món`** (`Bánh trứng 1 cái`, `Dưa hấu 3 lát`, `Xoài chín 5 lát`, `382 kcal`, `7.86s`).
+  - Ảnh gà sốt Hàn Quốc → **`1 món`** đếm đúng **`8 miếng`** (`400 g`, `1120 kcal`, `4.86s`).
+
 > 2027-01-01 · Status: AUTOMATED_TESTED + DOCKER_VERIFIED (Phase 6 Hardening) · Scope: Thêm `SQL_ECHO: bool = False` trong `config.py` / `database.py` (chặn dump ảnh base64 >1MB và PII/email ra stdout logs kể cả ở `development`); đăng ký exception handler `QuotaReservationExpiredError → HTTP 408 {"detail": "quota_reservation_expired"}` trong `main.py` tránh rò rỉ stack trace 500 khi laptop sleep/treo mạng; bổ sung 2 unit test tại `test_startup.py` · Source: Docker recreate, `compileall`, `pytest` kèm Redis thật (`253 passed, 3 skipped`, `16.46s`), `SQL_ECHO_SILENT_OK`, `/health` local & LAN `200 OK`
 
 ## Phase 6 — Tắt SQL Echo mặc định & Chuẩn hóa lỗi Quota hết hạn · 2027-01-01

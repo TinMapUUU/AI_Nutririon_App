@@ -108,6 +108,56 @@ async def _get_food_by_id(db: AsyncSession, food_id: str) -> Food:
     return food
 
 
+NUTRIENT_UNIT_MAP = {
+    "vitamin_a_mcg": "ug",
+    "vitamin_c_mg": "mg",
+    "vitamin_d_mcg": "ug",
+    "vitamin_e_mg": "mg",
+    "vitamin_b12_mcg": "ug",
+    "calcium_mg": "mg",
+    "iron_mg": "mg",
+    "magnesium_mg": "mg",
+    "potassium_mg": "mg",
+    "zinc_mg": "mg",
+    "phosphorus_mg": "mg",
+}
+
+
+def _build_ai_nutrients_per_100(ai_result: dict) -> dict[str, dict]:
+    nutrients: dict[str, dict] = {}
+    for group_key in ("vitamins", "minerals"):
+        group = ai_result.get(group_key)
+        if not isinstance(group, dict):
+            continue
+        for key, raw_value in group.items():
+            unit = NUTRIENT_UNIT_MAP.get(key)
+            if unit is None or isinstance(raw_value, bool) or not isinstance(raw_value, (int, float)):
+                continue
+            value = float(raw_value)
+            if value < 0:
+                continue
+            nutrients[key] = {
+                "amount": round(value, 4),
+                "unit": unit,
+                "source": "ai_generated",
+            }
+    return nutrients
+
+
+def _scale_nutrients_snapshot(nutrients_per_100: dict[str, dict], quantity_g: float) -> dict[str, dict] | None:
+    if not nutrients_per_100:
+        return None
+    multiplier = quantity_g / 100.0
+    return {
+        key: {
+            "amount": round(float(entry["amount"]) * multiplier, 4),
+            "unit": entry["unit"],
+            "source": entry.get("source", "ai_generated"),
+        }
+        for key, entry in nutrients_per_100.items()
+    }
+
+
 async def _get_or_create_food_from_ai_result(
     db: AsyncSession,
     ai_result: dict,
@@ -116,6 +166,8 @@ async def _get_or_create_food_from_ai_result(
     food_name = str(ai_result.get("food_name") or "Unknown food").strip() or "Unknown food"
     food_name_vi = ai_result.get("food_name_vi")
     food_name_vi = str(food_name_vi).strip() if food_name_vi else None
+    fiber_g = float(ai_result.get("fiber_g") or 0.0)
+    nutrients_per_100 = _build_ai_nutrients_per_100(ai_result)
 
     conditions = [Food.name.ilike(_escape_like(food_name), escape="\\")]
     if food_name_vi:
@@ -129,7 +181,10 @@ async def _get_or_create_food_from_ai_result(
             food.protein_g = float(ai_result["protein_g"])
             food.carbs_g = float(ai_result["carbs_g"])
             food.fat_g = float(ai_result["fat_g"])
+            food.fiber_g = fiber_g
             food.serving_size_g = float(ai_result["estimated_quantity_g"])
+            if nutrients_per_100:
+                food.nutrients_per_100 = nutrients_per_100
         _touch_food_scan(food, scanned_at)
         return food
 
@@ -141,6 +196,8 @@ async def _get_or_create_food_from_ai_result(
         protein_g=float(ai_result["protein_g"]),
         carbs_g=float(ai_result["carbs_g"]),
         fat_g=float(ai_result["fat_g"]),
+        fiber_g=fiber_g,
+        nutrients_per_100=nutrients_per_100 or None,
         serving_size_g=float(ai_result["estimated_quantity_g"]),
         source=FoodSource.AI_GENERATED,
         is_verified=False,
@@ -486,6 +543,75 @@ async def confirm_scan(
     logged_at = body.logged_at or confirmed_at
     if logged_at.tzinfo is None:
         logged_at = logged_at.replace(tzinfo=timezone.utc)
+
+    if body.selected_items:
+        effective_plan = await resolve_effective_plan(db, current_user.id)
+        if not effective_plan.is_premium:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "error": "premium_required",
+                    "message": "Phân tách & lưu từng món yêu cầu gói Premium.",
+                },
+            )
+        raw_items = (scan.ai_result or {}).get("items") or []
+        items_by_id = {
+            str(item.get("item_id")): item
+            for item in raw_items
+            if isinstance(item, dict) and item.get("item_id")
+        }
+        food_ids: list[str] = []
+        food_log_ids: list[str] = []
+        for selected in body.selected_items:
+            raw_item = items_by_id.get(selected.item_id)
+            if raw_item is None:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail="invalid_scan_item",
+                )
+            item_food = await _get_or_create_food_from_ai_result(db, raw_item, confirmed_at)
+            food_ids.append(item_food.id)
+            if body.create_log:
+                multiplier = selected.quantity_g / 100.0
+                unit_label = raw_item.get("unit_label_vi") or raw_item.get("unit_label") or "phần"
+                item_note = f"{selected.count} {unit_label}" if selected.count else None
+                item_nutrients = _scale_nutrients_snapshot(
+                    _build_ai_nutrients_per_100(raw_item),
+                    selected.quantity_g,
+                )
+                item_log = FoodLog(
+                    id=str(uuid.uuid4()),
+                    user_id=current_user.id,
+                    food_id=item_food.id,
+                    quantity_g=selected.quantity_g,
+                    meal_type=meal_type,
+                    calories_total=item_food.calories_per_100g * multiplier,
+                    protein_total_g=item_food.protein_g * multiplier,
+                    carbs_total_g=item_food.carbs_g * multiplier,
+                    fat_total_g=item_food.fat_g * multiplier,
+                    fiber_total_g=(item_food.fiber_g or 0.0) * multiplier,
+                    nutrients_snapshot=item_nutrients,
+                    image_url=scan.image_url,
+                    note=item_note,
+                    logged_at=logged_at,
+                )
+                db.add(item_log)
+                await db.flush()
+                food_log_ids.append(item_log.id)
+
+        scan.confirmed_food_id = food_ids[0]
+        scan.is_confirmed = True
+        await db.flush()
+        return {
+            "food_id": food_ids[0],
+            "food_log_id": food_log_ids[0] if food_log_ids else None,
+            "food_ids": food_ids,
+            "food_log_ids": food_log_ids,
+            "items_logged": len(food_log_ids),
+            "logged_at": logged_at.isoformat() if food_log_ids else None,
+            "message": f"Đã xác nhận và lưu {len(food_log_ids)} món vào nhật ký",
+        }
+
     food = await _resolve_confirmed_food(db, scan, body.food_id or scan.confirmed_food_id, confirmed_at)
 
     scan.confirmed_food_id = food.id
@@ -494,6 +620,10 @@ async def confirm_scan(
     food_log_id = None
     if body.create_log:
         multiplier = body.quantity_g / 100
+        nutrients_snapshot = _scale_nutrients_snapshot(
+            _build_ai_nutrients_per_100(scan.ai_result or {}),
+            body.quantity_g,
+        )
         log = FoodLog(
             id=str(uuid.uuid4()),
             user_id=current_user.id,
@@ -504,6 +634,8 @@ async def confirm_scan(
             protein_total_g=food.protein_g * multiplier,
             carbs_total_g=food.carbs_g * multiplier,
             fat_total_g=food.fat_g * multiplier,
+            fiber_total_g=(getattr(food, "fiber_g", 0.0) or 0.0) * multiplier,
+            nutrients_snapshot=nutrients_snapshot,
             image_url=scan.image_url,
             logged_at=logged_at,
         )

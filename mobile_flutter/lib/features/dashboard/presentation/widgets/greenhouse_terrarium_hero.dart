@@ -5,19 +5,21 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/greenhouse_colors.dart';
 import '../../../../core/theme/greenhouse_typography.dart';
 import '../../../virtual_garden/domain/garden_models.dart';
+import '../../../virtual_garden/domain/living_garden_physics.dart';
 import '../../../virtual_garden/presentation/widgets/greenhouse_stage_art.dart';
 import '../../domain/home_metrics.dart';
 import 'calorie_progress_ring.dart';
 
-/// Signature **Mupy Greenhouse** hero card displaying the user's real botanical
-/// conservatory artwork ([GreenhouseStageArt]) synced to their active garden
-/// stage & biome alongside today's calorie arc and Nutrition Balance badge.
+/// Signature **Mupy Greenhouse** hero card displaying the user's real living
+/// botanical sanctuary ([GreenhouseStageArt]) synced to their active garden
+/// stage, biome & vitality mood alongside today's calorie arc.
 class GreenhouseTerrariumHero extends StatelessWidget {
   const GreenhouseTerrariumHero({
     required this.calorieState,
     required this.nutritionBalanceProgress,
     required this.gardenStage,
     required this.gardenBiome,
+    this.vitality = GardenVitalityMood.healthy,
     super.key,
     this.onTapGarden,
   });
@@ -26,6 +28,7 @@ class GreenhouseTerrariumHero extends StatelessWidget {
   final double nutritionBalanceProgress;
   final int gardenStage;
   final GardenBiome gardenBiome;
+  final GardenVitalityMood vitality;
   final VoidCallback? onTapGarden;
 
   @override
@@ -153,6 +156,7 @@ class GreenhouseTerrariumHero extends StatelessWidget {
                       biome: gardenBiome,
                       stage: clampedStage,
                       compact: true,
+                      vitality: vitality,
                     ),
                   ),
                 ),

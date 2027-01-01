@@ -1800,4 +1800,95 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get food3dOpenScannerCta => 'Scan real meal with AI';
+
+  @override
+  String scanDetectedItemsBadge(int count) {
+    return '$count dishes detected';
+  }
+
+  @override
+  String scanMultiLockedTitle(int count) {
+    return '$count dishes detected on this plate';
+  }
+
+  @override
+  String get scanMultiLockedBody =>
+      'Upgrade to Mupy Premium to tap each dish pin on the photo, inspect individual calories & 11 micronutrients, adjust piece counts, and save separate diary rows.';
+
+  @override
+  String get scanItemIncludeToggle => 'Include this dish';
+
+  @override
+  String scanPerUnitCalories(int kcal, String unit) {
+    return '≈ $kcal kcal / $unit';
+  }
+
+  @override
+  String scanMultiSelectedCount(int selected, int total) {
+    return '$selected/$total dishes selected';
+  }
+
+  @override
+  String scanMultiSaveSeparateNote(int count) {
+    return 'Saving logs each of the $count selected dishes as a separate Food Diary entry.';
+  }
+
+  @override
+  String get scanTapPinHint =>
+      'Tap a numbered pin on the photo or a dish chip below to inspect details.';
+
+  @override
+  String get scanCountLabel => 'Quantity';
+
+  @override
+  String get gardenVitalityRadiant => 'Radiant & thriving';
+
+  @override
+  String get gardenVitalityHealthy => 'Healthy & steady';
+
+  @override
+  String get gardenVitalityThirsty => 'A bit thirsty · log a meal';
+
+  @override
+  String get gardenTimeDawn => 'Dawn';
+
+  @override
+  String get gardenTimeDay => 'Daylight';
+
+  @override
+  String get gardenTimeSunset => 'Sunset';
+
+  @override
+  String get gardenTimeNight => 'Night';
+
+  @override
+  String gardenNourishCta(int count) {
+    return 'Nourish Garden ($count orbs)';
+  }
+
+  @override
+  String gardenNourishDone(int claimed, int total) {
+    return 'Nourished $claimed/$total orbs today';
+  }
+
+  @override
+  String get gardenNourishEmptyHint =>
+      'Log a meal today to spawn glowing Nutrient Orbs for your sanctuary.';
+
+  @override
+  String gardenOrbAbsorbedToast(String label, int points) {
+    return 'Absorbed $label! (+$points vitality)';
+  }
+
+  @override
+  String get gardenOrbMealSpark => 'Meal Spark';
+
+  @override
+  String get gardenOrbProteinDrop => 'Protein Drop';
+
+  @override
+  String get gardenOrbFiberLeaf => 'Fiber Leaf';
+
+  @override
+  String get gardenOrbBalanceSun => 'Balance Sun';
 }

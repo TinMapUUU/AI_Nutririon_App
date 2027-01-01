@@ -125,6 +125,97 @@ class ScanController extends Notifier<ScannerState> {
     );
   }
 
+  void selectDetectedItem(String cardKey, String itemId) {
+    state = state.copyWith(
+      results: state.results
+          .map((card) {
+            if (card.key != cardKey) return card;
+            return card.copyWith(selectedItemId: itemId);
+          })
+          .toList(growable: false),
+    );
+  }
+
+  void toggleDetectedItem(String cardKey, String itemId, bool included) {
+    state = state.copyWith(
+      results: state.results
+          .map((card) {
+            if (card.key != cardKey) return card;
+            final item = card.detectedItems
+                .where((entry) => entry.itemId == itemId)
+                .firstOrNull;
+            if (item == null) return card;
+            final current = card.overrideFor(item);
+            final nextOverrides = Map<String, DetectedItemOverride>.from(
+              card.itemOverrides,
+            )..[itemId] = current.copyWith(included: included);
+            return card.copyWith(itemOverrides: nextOverrides);
+          })
+          .toList(growable: false),
+    );
+  }
+
+  void updateDetectedItemCount(String cardKey, String itemId, int nextCount) {
+    final clampedCount = nextCount.clamp(1, 50);
+    state = state.copyWith(
+      results: state.results
+          .map((card) {
+            if (card.key != cardKey) return card;
+            final item = card.detectedItems
+                .where((entry) => entry.itemId == itemId)
+                .firstOrNull;
+            if (item == null) return card;
+            final scaledGrams = (item.gramsPerUnit * clampedCount).clamp(
+              5.0,
+              5000.0,
+            );
+            final nextOverrides =
+                Map<String, DetectedItemOverride>.from(card.itemOverrides)
+                  ..[itemId] = DetectedItemOverride(
+                    included: true,
+                    count: clampedCount,
+                    quantityG: scaledGrams,
+                  );
+            final nextCard = card.copyWith(itemOverrides: nextOverrides);
+            return card.detectedItems.length == 1
+                ? nextCard.copyWith(quantityG: scaledGrams)
+                : nextCard;
+          })
+          .toList(growable: false),
+    );
+  }
+
+  void updateDetectedItemPortion(
+    String cardKey,
+    String itemId,
+    double quantityG,
+  ) {
+    if (!quantityG.isFinite || quantityG <= 0) return;
+    final clampedGrams = quantityG.clamp(5.0, 5000.0);
+    state = state.copyWith(
+      results: state.results
+          .map((card) {
+            if (card.key != cardKey) return card;
+            final item = card.detectedItems
+                .where((entry) => entry.itemId == itemId)
+                .firstOrNull;
+            if (item == null) return card;
+            final current = card.overrideFor(item);
+            final nextOverrides =
+                Map<String, DetectedItemOverride>.from(card.itemOverrides)
+                  ..[itemId] = current.copyWith(
+                    included: true,
+                    quantityG: clampedGrams,
+                  );
+            final nextCard = card.copyWith(itemOverrides: nextOverrides);
+            return card.detectedItems.length == 1
+                ? nextCard.copyWith(quantityG: clampedGrams)
+                : nextCard;
+          })
+          .toList(growable: false),
+    );
+  }
+
   void deleteResult(String key) {
     final updated = state.results
         .map((card) => card.key == key ? card.copyWith(deleted: true) : card)
@@ -321,6 +412,7 @@ class ScanController extends Notifier<ScannerState> {
     }
 
     state = state.copyWith(isSaving: true, screenError: null);
+    final isPremium = ref.read(subscriptionControllerProvider).isPremium;
     final selectedDateIso = ref
         .read(dashboardControllerProvider)
         .selectedDateIso;
@@ -333,16 +425,36 @@ class ScanController extends Notifier<ScannerState> {
 
     for (final card in pending) {
       try {
-        await _repo.confirmScan(
-          ConfirmScanPayload(
-            scanId: card.scanId!,
-            quantityG: card.quantityG,
-            mealType: card.mealType,
-            loggedAtIso: loggedAt,
-          ),
-        );
+        final useSelectedItems =
+            isPremium &&
+            card.detectedItems.isNotEmpty &&
+            card.includedItems.isNotEmpty;
+        final payload = useSelectedItems
+            ? ConfirmScanPayload(
+                scanId: card.scanId!,
+                quantityG: card.multiItemTotalGrams > 0
+                    ? card.multiItemTotalGrams
+                    : card.quantityG,
+                mealType: card.mealType,
+                loggedAtIso: loggedAt,
+                selectedItems: <ConfirmScanItemInputModel>[
+                  for (final item in card.includedItems)
+                    ConfirmScanItemInputModel(
+                      itemId: item.itemId,
+                      quantityG: card.overrideFor(item).quantityG,
+                      count: card.overrideFor(item).count,
+                    ),
+                ],
+              )
+            : ConfirmScanPayload(
+                scanId: card.scanId!,
+                quantityG: card.quantityG,
+                mealType: card.mealType,
+                loggedAtIso: loggedAt,
+              );
+        final response = await _repo.confirmScan(payload);
         savedKeys.add(card.key);
-        savedCount++;
+        savedCount += response.itemsLogged ?? 1;
       } on AppFailure catch (failure) {
         failedMessages[card.key] = failure.errorCode ?? 'save_failed';
         failedCount++;
@@ -401,6 +513,16 @@ class ScanController extends Notifier<ScannerState> {
         ? BatchScanStatus.aiError
         : (item?.status ?? BatchScanStatus.backendError);
     final validResult = hasValid ? item.result : null;
+    final detectedItems =
+        validResult?.items ?? const <AiScanDetectedItemModel>[];
+    final initialOverrides = <String, DetectedItemOverride>{
+      for (final detected in detectedItems)
+        detected.itemId: DetectedItemOverride(
+          included: true,
+          count: detected.count,
+          quantityG: detected.estimatedQuantityG,
+        ),
+    };
 
     return BatchResultCard(
       key: forcedKey ?? '$imageIndex:${draft.id}',
@@ -413,6 +535,10 @@ class ScanController extends Notifier<ScannerState> {
       backendErrorMessage: item?.errorMessage,
       quantityG: validResult?.defaultPortionG ?? 100.0,
       mealType: MealType.lunch,
+      selectedItemId: detectedItems.isNotEmpty
+          ? detectedItems.first.itemId
+          : null,
+      itemOverrides: initialOverrides,
     );
   }
 }

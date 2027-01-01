@@ -1804,4 +1804,95 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get food3dOpenScannerCta => 'Quét món thật bằng AI';
+
+  @override
+  String scanDetectedItemsBadge(int count) {
+    return 'Phát hiện $count món';
+  }
+
+  @override
+  String scanMultiLockedTitle(int count) {
+    return 'Phát hiện $count món trên đĩa';
+  }
+
+  @override
+  String get scanMultiLockedBody =>
+      'Nâng cấp Mupy Premium để chạm từng món trên ảnh, xem calo & 11 vi chất riêng, chỉnh số lượng từng miếng và lưu thành nhiều dòng nhật ký.';
+
+  @override
+  String get scanItemIncludeToggle => 'Có ăn món này';
+
+  @override
+  String scanPerUnitCalories(int kcal, String unit) {
+    return '≈ $kcal kcal / $unit';
+  }
+
+  @override
+  String scanMultiSelectedCount(int selected, int total) {
+    return '$selected/$total món được chọn';
+  }
+
+  @override
+  String scanMultiSaveSeparateNote(int count) {
+    return 'Khi lưu, Mupy sẽ ghi $count món đang chọn thành từng dòng riêng trong Nhật ký.';
+  }
+
+  @override
+  String get scanTapPinHint =>
+      'Chạm số tròn trên ảnh hoặc thẻ bên dưới để xem chi tiết từng món.';
+
+  @override
+  String get scanCountLabel => 'Số lượng';
+
+  @override
+  String get gardenVitalityRadiant => 'Rực rỡ đầy sức sống';
+
+  @override
+  String get gardenVitalityHealthy => 'Tươi tốt';
+
+  @override
+  String get gardenVitalityThirsty => 'Hơi khát · hãy ghi 1 bữa ăn';
+
+  @override
+  String get gardenTimeDawn => 'Bình minh';
+
+  @override
+  String get gardenTimeDay => 'Ban ngày';
+
+  @override
+  String get gardenTimeSunset => 'Hoàng hôn';
+
+  @override
+  String get gardenTimeNight => 'Ban đêm';
+
+  @override
+  String gardenNourishCta(int count) {
+    return 'Tưới dinh dưỡng ($count giọt)';
+  }
+
+  @override
+  String gardenNourishDone(int claimed, int total) {
+    return 'Đã tưới $claimed/$total giọt hôm nay';
+  }
+
+  @override
+  String get gardenNourishEmptyHint =>
+      'Ghi 1 bữa ăn hôm nay để tạo giọt dinh dưỡng cho khu vườn.';
+
+  @override
+  String gardenOrbAbsorbedToast(String label, int points) {
+    return 'Đã tưới $label! (+$points sinh khí)';
+  }
+
+  @override
+  String get gardenOrbMealSpark => 'Tia năng lượng bữa ăn';
+
+  @override
+  String get gardenOrbProteinDrop => 'Giọt Đạm';
+
+  @override
+  String get gardenOrbFiberLeaf => 'Lá Chất xơ';
+
+  @override
+  String get gardenOrbBalanceSun => 'Ánh sáng Cân bằng';
 }

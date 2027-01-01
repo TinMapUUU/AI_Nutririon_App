@@ -13,6 +13,7 @@ import '../../../../shared/widgets/greenhouse_card.dart';
 import '../../../../shared/widgets/safe_screen.dart';
 import '../../../../shared/widgets/skeleton.dart';
 import '../../../virtual_garden/domain/garden_models.dart';
+import '../../../virtual_garden/domain/living_garden_physics.dart';
 import '../../domain/dashboard_models.dart';
 import '../../domain/home_metrics.dart';
 import '../widgets/greenhouse_terrarium_hero.dart';
@@ -100,6 +101,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         (!sub.isPremium && gardenView.garden.activeTheme.isPremium)
         ? GardenBiome.classic
         : gardenView.garden.activeTheme;
+    final vitality = resolveGardenVitality(
+      summary: dashboard.summary,
+      garden: gardenView.garden,
+      claimedOrbsToday: gardenView.claimedRitualOrbIds.length,
+    );
     final insightText = _buildHonestInsight(
       calorieState: calorieState,
       proteinG: summary.totalProteinG,
@@ -254,6 +260,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 nutritionBalanceProgress: nutritionBalance,
                 gardenStage: gardenView.garden.growthStage,
                 gardenBiome: activeBiome,
+                vitality: vitality,
                 onTapGarden: () => context.go(RoutePaths.garden),
               ),
               SizedBox(height: spacing.md),

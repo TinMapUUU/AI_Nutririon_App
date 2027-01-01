@@ -13,7 +13,7 @@ from app.models.ai_scan import ScanModel
 from app.models.food import FoodSource
 from app.models.food_log import FoodLog
 from app.models.payment import UsagePoolType
-from app.schemas.ai_scan import AIScanResponse, AIScanResult, ConfirmScanRequest
+from app.schemas.ai_scan import AIScanResponse, AIScanResult, ConfirmScanItemInput, ConfirmScanRequest
 from app.services import ai_service, usage_service
 
 
@@ -504,3 +504,266 @@ async def test_resolve_confirmed_food_ignores_legacy_vn_food_id_and_has_no_vn_lo
     assert food.source == FoodSource.AI_GENERATED
     assert food.vn_food_id is None
     assert food.calories_per_100g == 110
+
+
+@pytest.mark.asyncio
+async def test_multi_item_vision_parse_counts_units_clamps_anchors_and_sums_plate(monkeypatch):
+    payload = {
+        "items": [
+            {
+                "item_id": "item_1",
+                "food_name": "Mac and cheese",
+                "food_name_vi": "Nui phô mai (Mac & Cheese)",
+                "count": 1,
+                "unit_label": "serving",
+                "unit_label_vi": "phần",
+                "confidence": 0.92,
+                "estimated_quantity_g": 150,
+                "calories_per_100g": 180,
+                "protein_g": 7.0,
+                "carbs_g": 20.0,
+                "fat_g": 8.0,
+                "fiber_g": 1.2,
+                "anchor_x": 0.01,
+                "anchor_y": 0.25,
+                "vitamins": {"vitamin_a_mcg": 120, "vitamin_c_mg": None},
+                "minerals": {"calcium_mg": 180, "iron_mg": 1.1},
+            },
+            {
+                "item_id": "item_2",
+                "food_name": "Korean fried chicken",
+                "food_name_vi": "Gà rán sốt Hàn Quốc",
+                "count": 2,
+                "unit_label": "piece",
+                "unit_label_vi": "miếng",
+                "confidence": 0.95,
+                "estimated_quantity_g": 200,
+                "calories_per_100g": 260,
+                "protein_g": 18.0,
+                "carbs_g": 12.0,
+                "fat_g": 15.0,
+                "fiber_g": 0.5,
+                "anchor_x": 0.62,
+                "anchor_y": 0.35,
+                "vitamins": {"vitamin_a_mcg": None, "vitamin_c_mg": 2.0},
+                "minerals": {"calcium_mg": 25, "iron_mg": 1.3},
+            },
+            {
+                "item_id": "item_3",
+                "food_name": "Cheese sweet potato fries",
+                "food_name_vi": "Khoai lang lắc phô mai",
+                "count": 1,
+                "unit_label": "serving",
+                "unit_label_vi": "phần",
+                "confidence": 0.88,
+                "estimated_quantity_g": 100,
+                "calories_per_100g": 220,
+                "protein_g": 3.0,
+                "carbs_g": 32.0,
+                "fat_g": 9.0,
+                "fiber_g": 3.0,
+                "anchor_x": 0.30,
+                "anchor_y": 0.72,
+                "vitamins": {"vitamin_a_mcg": 400, "vitamin_c_mg": 10.0},
+                "minerals": {"calcium_mg": 60, "iron_mg": 0.8},
+            },
+            {
+                "item_id": "item_4",
+                "food_name": "Egg tart",
+                "food_name_vi": "Tart trứng",
+                "count": 1,
+                "unit_label": "tart",
+                "unit_label_vi": "cái",
+                "confidence": 0.94,
+                "estimated_quantity_g": 50,
+                "calories_per_100g": 290,
+                "protein_g": 6.0,
+                "carbs_g": 28.0,
+                "fat_g": 17.0,
+                "fiber_g": 0.4,
+                "anchor_x": 0.99,
+                "anchor_y": 0.99,
+                "vitamins": {"vitamin_a_mcg": 90, "vitamin_c_mg": None},
+                "minerals": {"calcium_mg": 55, "iron_mg": 0.9},
+            },
+        ],
+        "alternatives": [],
+    }
+
+    class FakeCompletions:
+        async def create(self, **_kwargs):
+            return SimpleNamespace(
+                choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(payload)))]
+            )
+
+    monkeypatch.setattr(
+        ai_service,
+        "AsyncOpenAI",
+        lambda **_kwargs: SimpleNamespace(chat=SimpleNamespace(completions=FakeCompletions())),
+    )
+    monkeypatch.setattr(ai_service.settings, "AI_SCAN_OPENAI_FALLBACK_ENABLED", True)
+    monkeypatch.setattr(ai_service.settings, "OPENAI_API_KEY", "sk-test")
+
+    result = await ai_service.analyze_food_image("data:image/jpeg;base64,plate", locale="vi")
+
+    assert len(result.items) == 4
+    assert result.items[1].count == 2
+    assert result.items[1].unit_label_vi == "miếng"
+    assert result.items[0].anchor_x == pytest.approx(0.06)
+    assert result.items[3].anchor_x == pytest.approx(0.94)
+    assert result.items[3].anchor_y == pytest.approx(0.94)
+    assert result.estimated_quantity_g == pytest.approx(500.0)
+    expected_total_kcal = 150 * 1.8 + 200 * 2.6 + 100 * 2.2 + 50 * 2.9
+    actual_total_kcal = result.calories_per_100g * (result.estimated_quantity_g / 100.0)
+    assert actual_total_kcal == pytest.approx(expected_total_kcal, abs=0.2)
+    assert result.vitamins["vitamin_d_mcg"] is None
+    assert "+2 món" in result.food_name_vi
+
+
+@pytest.mark.asyncio
+async def test_confirm_scan_selected_items_requires_premium_for_free_user(monkeypatch):
+    scan = SimpleNamespace(
+        id="scan-multi",
+        is_confirmed=False,
+        confirmed_food_id=None,
+        image_url="data:image/jpeg;base64,plate",
+        ai_result={
+            "items": [
+                {
+                    "item_id": "item_1",
+                    "food_name": "Korean chicken",
+                    "food_name_vi": "Gà sốt Hàn Quốc",
+                    "count": 2,
+                    "unit_label_vi": "miếng",
+                    "estimated_quantity_g": 180,
+                    "calories_per_100g": 260,
+                    "protein_g": 18,
+                    "carbs_g": 12,
+                    "fat_g": 15,
+                    "fiber_g": 0.5,
+                }
+            ]
+        },
+    )
+
+    class Result:
+        def scalar_one_or_none(self):
+            return scan
+
+    class FakeDb:
+        async def execute(self, _query):
+            return Result()
+
+    async def fake_plan(_db, _uid):
+        return SimpleNamespace(is_premium=False)
+
+    monkeypatch.setattr(ai_scan, "resolve_effective_plan", fake_plan)
+
+    with pytest.raises(HTTPException) as raised:
+        await ai_scan.confirm_scan(
+            body=ConfirmScanRequest(
+                scan_id="scan-multi",
+                quantity_g=180,
+                meal_type="dinner",
+                selected_items=[ConfirmScanItemInput(item_id="item_1", quantity_g=180, count=2)],
+            ),
+            current_user=SimpleNamespace(id="user-free"),
+            db=FakeDb(),
+        )
+
+    assert raised.value.status_code == 403
+    assert raised.value.detail["error"] == "premium_required"
+
+
+@pytest.mark.asyncio
+async def test_confirm_scan_selected_items_logs_each_item_for_premium(monkeypatch):
+    scan = SimpleNamespace(
+        id="scan-multi-pro",
+        is_confirmed=False,
+        confirmed_food_id=None,
+        image_url="data:image/jpeg;base64,plate",
+        ai_result={
+            "items": [
+                {
+                    "item_id": "item_1",
+                    "food_name": "Korean chicken",
+                    "food_name_vi": "Gà sốt Hàn Quốc",
+                    "count": 2,
+                    "unit_label_vi": "miếng",
+                    "estimated_quantity_g": 180,
+                    "calories_per_100g": 250,
+                    "protein_g": 18,
+                    "carbs_g": 10,
+                    "fat_g": 14,
+                    "fiber_g": 0.5,
+                    "vitamins": {"vitamin_c_mg": 2.0},
+                    "minerals": {"iron_mg": 1.2},
+                },
+                {
+                    "item_id": "item_2",
+                    "food_name": "Egg tart",
+                    "food_name_vi": "Tart trứng",
+                    "count": 1,
+                    "unit_label_vi": "cái",
+                    "estimated_quantity_g": 55,
+                    "calories_per_100g": 290,
+                    "protein_g": 6,
+                    "carbs_g": 28,
+                    "fat_g": 17,
+                    "fiber_g": 0.4,
+                    "minerals": {"calcium_mg": 50},
+                },
+            ]
+        },
+    )
+
+    class Result:
+        def __init__(self, value):
+            self.value = value
+
+        def scalar_one_or_none(self):
+            return self.value
+
+    class FakeDb:
+        def __init__(self):
+            self.results = iter([scan, None, None])
+            self.added = []
+
+        async def execute(self, _query):
+            return Result(next(self.results))
+
+        def add(self, value):
+            self.added.append(value)
+
+        async def flush(self):
+            return None
+
+    async def fake_plan(_db, _uid):
+        return SimpleNamespace(is_premium=True)
+
+    monkeypatch.setattr(ai_scan, "resolve_effective_plan", fake_plan)
+    db = FakeDb()
+    response = await ai_scan.confirm_scan(
+        body=ConfirmScanRequest(
+            scan_id="scan-multi-pro",
+            quantity_g=235,
+            meal_type="dinner",
+            selected_items=[
+                ConfirmScanItemInput(item_id="item_1", quantity_g=180, count=2),
+                ConfirmScanItemInput(item_id="item_2", quantity_g=55, count=1),
+            ],
+        ),
+        current_user=SimpleNamespace(id="user-pro"),
+        db=db,
+    )
+
+    logs = [obj for obj in db.added if isinstance(obj, FoodLog)]
+    assert len(logs) == 2
+    assert response["items_logged"] == 2
+    assert logs[0].note == "2 miếng"
+    assert logs[0].calories_total == pytest.approx(450.0)
+    assert logs[0].fiber_total_g == pytest.approx(0.9)
+    assert logs[0].nutrients_snapshot["vitamin_c_mg"]["unit"] == "mg"
+    assert logs[1].note == "1 cái"
+    assert logs[1].calories_total == pytest.approx(159.5)
+    assert scan.is_confirmed is True

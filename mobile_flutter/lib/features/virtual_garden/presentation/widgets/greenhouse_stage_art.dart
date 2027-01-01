@@ -1,34 +1,50 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/services.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/generated/app_localizations.dart';
+import '../../../../shared/motion/greenhouse_haptics.dart';
 import '../../../../shared/motion/reduced_motion.dart';
 import '../../domain/garden_models.dart';
+import '../../domain/living_garden_physics.dart';
+import 'living_botanical_painter.dart';
 
-/// Multi-layer 60fps botanical conservatory stage powered by curated painterly
-/// illustrations (`assets/garden/*.jpg`) with volumetric sunbeams, floating
-/// pollen/fireflies, breathing sway, glass dome sheen, and interactive tap
-/// energy bursts.
+/// Interactive **Living Botanical Virtual Garden 2.0** stage powered by
+/// [LivingBotanicalPainter] (60 FPS procedural vector flora, time-of-day skies,
+/// butterflies/fireflies, elastic damped spring sway physics, and Nourish
+/// Ritual energy orbs).
 ///
-/// Designed as a clean drop-in seam for interactive Rive `.riv` state machines
-/// in Phase 5A (`rive ^0.15.0`).
+/// Keeps a clean [engine] seam for future `.riv` Rive state machines while
+/// strictly respecting Reduced Motion, `RepaintBoundary`, and `Semantics`.
 class GreenhouseStageArt extends StatefulWidget {
   const GreenhouseStageArt({
     required this.biome,
     required this.stage,
     super.key,
     this.compact = false,
+    this.staticPreview = false,
     this.celebrationSignal = 0,
+    this.vitality = GardenVitalityMood.healthy,
+    this.timeOfDayOverride,
+    this.orbs = const <NutrientOrb>[],
+    this.engine = GardenVisualEngine.livingProcedural,
     this.onTap,
+    this.onNourishOrb,
   });
 
   final GardenBiome biome;
   final int stage;
   final bool compact;
+  final bool staticPreview;
   final int celebrationSignal;
+  final GardenVitalityMood vitality;
+  final GardenTimeOfDay? timeOfDayOverride;
+  final List<NutrientOrb> orbs;
+  final GardenVisualEngine engine;
   final VoidCallback? onTap;
+  final ValueChanged<NutrientOrb>? onNourishOrb;
 
   @override
   State<GreenhouseStageArt> createState() => _GreenhouseStageArtState();
@@ -36,63 +52,122 @@ class GreenhouseStageArt extends StatefulWidget {
 
 class _GreenhouseStageArtState extends State<GreenhouseStageArt>
     with TickerProviderStateMixin {
-  late final AnimationController _ambientController = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 6200),
-  );
-  late final AnimationController _sparkController = AnimationController(
+  final SpringSwayState _spring = SpringSwayState();
+  Ticker? _ticker;
+  Duration _lastTick = Duration.zero;
+  double _ambientPhase = 0.0;
+  bool _reduceMotion = false;
+
+  late final AnimationController _bloomController = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 900),
   );
+  late final AnimationController _nourishController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 620),
+  );
 
-  bool _reduceMotion = false;
+  Offset? _nourishOriginNormalized;
+  String? _floatingPointsLabel;
+  Offset? _floatingPointsNormalized;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker(_onTick);
+  }
+
+  void _onTick(Duration elapsed) {
+    final dt = _lastTick == Duration.zero
+        ? 0.016
+        : ((elapsed - _lastTick).inMicroseconds / 1000000.0).clamp(0.0, 0.05);
+    _lastTick = elapsed;
+    setState(() {
+      _ambientPhase = (_ambientPhase + dt / 12.0) % 1.0;
+      _spring.step(dt);
+    });
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _reduceMotion = context.shouldReduceMotion;
-    if (_reduceMotion) {
-      _ambientController.stop();
-      _sparkController.value = 0;
-    } else if (!_ambientController.isAnimating) {
-      unawaited(_ambientController.repeat());
-    }
+    _syncTicker();
   }
 
   @override
   void didUpdateWidget(covariant GreenhouseStageArt oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.staticPreview != widget.staticPreview) {
+      _syncTicker();
+    }
     if (widget.celebrationSignal != oldWidget.celebrationSignal &&
-        !_reduceMotion) {
-      unawaited(_sparkController.forward(from: 0));
+        !_reduceMotion &&
+        !widget.staticPreview) {
+      _spring.impulse(2.8);
+      unawaited(_bloomController.forward(from: 0));
+    }
+  }
+
+  void _syncTicker() {
+    if (_reduceMotion || widget.staticPreview) {
+      _ticker?.stop();
+      _lastTick = Duration.zero;
+      _spring
+        ..angle = 0
+        ..velocity = 0;
+      _bloomController.value = 0;
+      _nourishController.value = 0;
+    } else if (!(_ticker?.isActive ?? false)) {
+      _lastTick = Duration.zero;
+      unawaited(_ticker?.start());
     }
   }
 
   @override
   void dispose() {
-    _ambientController.dispose();
-    _sparkController.dispose();
+    _ticker?.dispose();
+    _bloomController.dispose();
+    _nourishController.dispose();
     super.dispose();
   }
 
-  void _handleTap() {
-    if (!_reduceMotion) {
-      unawaited(HapticFeedback.lightImpact());
-      unawaited(_sparkController.forward(from: 0));
+  void _handleCanvasTap(TapDownDetails details, double width) {
+    final normX = width > 0 ? (details.localPosition.dx / width) : 0.5;
+    final impulseDir = normX < 0.5 ? 2.4 : -2.4;
+    if (!_reduceMotion && !widget.staticPreview) {
+      _spring.impulse(impulseDir);
+      unawaited(GreenhouseHaptics.selection(context));
+      unawaited(_bloomController.forward(from: 0));
     }
     widget.onTap?.call();
   }
 
+  void _handleOrbTap(NutrientOrb orb, Offset normalizedPos) {
+    if (!_reduceMotion && !widget.staticPreview) {
+      _spring.impulse(normalizedPos.dx < 0.5 ? 3.2 : -3.2);
+      setState(() {
+        _nourishOriginNormalized = normalizedPos;
+        _floatingPointsLabel = '+${orb.vitalityPoints}';
+        _floatingPointsNormalized = normalizedPos;
+      });
+      unawaited(GreenhouseHaptics.medium(context));
+      unawaited(_nourishController.forward(from: 0));
+      unawaited(_bloomController.forward(from: 0));
+    }
+    widget.onNourishOrb?.call(orb);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final assetPath = widget.biome.assetPathForStage(widget.stage);
+    final l10n = AppLocalizations.of(context);
+    final timeOfDay =
+        widget.timeOfDayOverride ?? resolveGardenTimeOfDay(DateTime.now().hour);
     final accentTint = switch (widget.biome) {
       GardenBiome.classic => const Color(0xFF86D3A0),
       GardenBiome.zenBonsai => const Color(0xFFF6C2C7),
-      GardenBiome.tropicalOrchid => const Color(0xFFD6B4FC),
+      GardenBiome.tropicalOrchid => const Color(0xFF8BE8E5),
     };
-    final glowWarm = const Color(0xFFFFE6A7);
-
     final langCode = Localizations.localeOf(context).languageCode;
     final biomeLabel = switch (widget.biome) {
       GardenBiome.classic => langCode == 'en' ? 'Classic' : 'Cổ điển',
@@ -101,324 +176,204 @@ class _GreenhouseStageArtState extends State<GreenhouseStageArt>
         langCode == 'en' ? 'Tropical Orchid' : 'Phong lan nhiệt đới',
     };
     final semanticLabel = langCode == 'en'
-        ? 'Greenhouse $biomeLabel plant stage ${widget.stage.clamp(1, 5)} of 5'
-        : 'Cây Greenhouse $biomeLabel giai đoạn ${widget.stage.clamp(1, 5)} trên 5';
+        ? 'Greenhouse $biomeLabel living plant stage ${widget.stage.clamp(1, 5)} of 5'
+        : 'Cây sống Greenhouse $biomeLabel giai đoạn ${widget.stage.clamp(1, 5)} trên 5';
 
-    final stageWidget = Semantics(
+    final unclaimedOrbs = (!widget.compact && !widget.staticPreview)
+        ? widget.orbs.where((o) => !o.claimed).toList(growable: false)
+        : const <NutrientOrb>[];
+
+    return Semantics(
       image: true,
       button: !(widget.onTap == null && widget.compact),
       label: semanticLabel,
       child: RepaintBoundary(
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap == null && widget.compact ? null : _handleTap,
-          child: AnimatedBuilder(
-            animation: Listenable.merge(<Listenable>[
-              _ambientController,
-              _sparkController,
-            ]),
-            builder: (context, child) {
-              final phase = _reduceMotion ? 0.0 : _ambientController.value;
-              final spark = _reduceMotion ? 0.0 : _sparkController.value;
-              final breath = math.sin(phase * 2 * math.pi);
-              final sparkPulse = spark > 0 && spark < 1
-                  ? math.sin(spark * math.pi)
-                  : 0.0;
-              final scale = 1.0 + (breath * 0.018) + (sparkPulse * 0.045);
-              final tilt = breath * 0.012;
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final height = constraints.maxHeight;
 
-              return ClipRRect(
-                borderRadius: BorderRadius.circular(widget.compact ? 22 : 28),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0E1B14),
-                    border: Border.all(
-                      color: accentTint.withValues(
-                        alpha: widget.compact ? 0.28 : 0.35,
-                      ),
-                      width: 1.2,
+            return ClipRRect(
+              borderRadius: BorderRadius.circular(widget.compact ? 20 : 28),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0E1B14),
+                  border: Border.all(
+                    color: accentTint.withValues(
+                      alpha: widget.compact ? 0.28 : 0.38,
                     ),
-                    borderRadius: BorderRadius.circular(
-                      widget.compact ? 22 : 28,
-                    ),
+                    width: 1.2,
                   ),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: <Widget>[
-                      // Ambient radial canopy halo matching active biome.
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: RadialGradient(
-                            center: const Alignment(0, -0.08),
-                            radius: 0.85,
-                            colors: <Color>[
-                              accentTint.withValues(
-                                alpha: 0.14 + sparkPulse * 0.16,
-                              ),
-                              const Color(0xFF0E1B14),
-                            ],
+                  borderRadius: BorderRadius.circular(widget.compact ? 20 : 28),
+                ),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapDown: widget.compact && widget.onTap == null
+                      ? null
+                      : (details) => _handleCanvasTap(details, width),
+                  onHorizontalDragUpdate: widget.staticPreview || widget.compact
+                      ? null
+                      : (details) {
+                          if (!_reduceMotion) {
+                            _spring.impulse(details.delta.dx * 0.08);
+                          }
+                        },
+                  child: AnimatedBuilder(
+                    animation: Listenable.merge(<Listenable>[
+                      _bloomController,
+                      _nourishController,
+                    ]),
+                    builder: (context, _) {
+                      return Stack(
+                        fit: StackFit.expand,
+                        children: <Widget>[
+                          CustomPaint(
+                            painter: LivingBotanicalPainter(
+                              biome: widget.biome,
+                              stage: widget.stage,
+                              timeOfDay: timeOfDay,
+                              vitality: widget.vitality,
+                              ambientPhase:
+                                  _reduceMotion || widget.staticPreview
+                                  ? 0.25
+                                  : _ambientPhase,
+                              swayAngle: _spring.angle,
+                              nourishProgress: _nourishController.value,
+                              nourishOriginNormalized: _nourishOriginNormalized,
+                              bloomBurstProgress: _bloomController.value,
+                              compact: widget.compact,
+                              reducedMotion: _reduceMotion,
+                            ),
                           ),
-                        ),
-                      ),
-                      // Volumetric sunlit shafts behind the plant.
-                      CustomPaint(
-                        painter: _SunbeamPainter(
-                          phase: phase,
-                          tint: glowWarm,
-                          intensity: widget.compact ? 0.55 : 0.9,
-                        ),
-                      ),
-                      // Breathing, swaying painterly botanical artwork seamlessly masked.
-                      Center(
-                        child: Transform.rotate(
-                          angle: tilt,
-                          child: Transform.scale(
-                            scale: scale,
-                            child: AnimatedSwitcher(
-                              duration: _reduceMotion
-                                  ? Duration.zero
-                                  : const Duration(milliseconds: 520),
-                              switchInCurve: Curves.easeOutCubic,
-                              switchOutCurve: Curves.easeInCubic,
-                              child: ShaderMask(
-                                key: ValueKey<String>(assetPath),
-                                shaderCallback: (rect) => const RadialGradient(
-                                  radius: 0.52,
-                                  stops: <double>[0.58, 1.0],
-                                  colors: <Color>[
-                                    Colors.white,
-                                    Colors.transparent,
-                                  ],
-                                ).createShader(rect),
-                                blendMode: BlendMode.dstIn,
-                                child: Image.asset(
-                                  assetPath,
-                                  cacheWidth: widget.compact ? 480 : 960,
-                                  fit: BoxFit.contain,
-                                  filterQuality: FilterQuality.high,
-                                  errorBuilder: (_, _, _) => Icon(
-                                    Icons.park_rounded,
-                                    size: widget.compact ? 54 : 96,
-                                    color: accentTint,
+                          if (unclaimedOrbs.isNotEmpty &&
+                              width > 80 &&
+                              height > 80)
+                            for (final orb in unclaimedOrbs)
+                              _buildOrbButton(
+                                context: context,
+                                l10n: l10n,
+                                orb: orb,
+                                width: width,
+                                height: height,
+                              ),
+                          if (_floatingPointsLabel != null &&
+                              _floatingPointsNormalized != null &&
+                              _bloomController.isAnimating)
+                            Positioned(
+                              left: (_floatingPointsNormalized!.dx * width - 24)
+                                  .clamp(8.0, math.max(8.0, width - 56.0)),
+                              top:
+                                  (_floatingPointsNormalized!.dy * height -
+                                          12 -
+                                          _bloomController.value * 36)
+                                      .clamp(8.0, math.max(8.0, height - 28.0)),
+                              child: IgnorePointer(
+                                child: Opacity(
+                                  opacity: (1 - _bloomController.value).clamp(
+                                    0.0,
+                                    1.0,
+                                  ),
+                                  child: Text(
+                                    _floatingPointsLabel!,
+                                    style: const TextStyle(
+                                      color: Color(0xFFFFF2B2),
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                      shadows: <Shadow>[
+                                        Shadow(
+                                          color: Color(0xCC000000),
+                                          blurRadius: 6,
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                        ),
-                      ),
-                      // Floating pollen / fireflies & interactive tap burst particles.
-                      IgnorePointer(
-                        child: CustomPaint(
-                          painter: _FireflyAndBurstPainter(
-                            phase: phase,
-                            sparkProgress: spark,
-                            accent: accentTint,
-                            warm: glowWarm,
-                            compact: widget.compact,
-                          ),
-                        ),
-                      ),
-                      // Subtle glass conservatory arch highlight.
-                      IgnorePointer(
-                        child: CustomPaint(
-                          painter: _ConservatoryRimPainter(
-                            compact: widget.compact,
-                            tint: accentTint,
-                          ),
-                        ),
-                      ),
-                    ],
+                        ],
+                      );
+                    },
                   ),
                 ),
-              );
-            },
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOrbButton({
+    required BuildContext context,
+    required AppLocalizations l10n,
+    required NutrientOrb orb,
+    required double width,
+    required double height,
+  }) {
+    final bob = _reduceMotion
+        ? 0.0
+        : math.sin(_ambientPhase * 2 * math.pi * 2 + orb.orbitAngle) * 5.0;
+    final normX = (0.5 + math.cos(orb.orbitAngle) * orb.orbitRadius).clamp(
+      0.12,
+      0.88,
+    );
+    final normY = (0.46 + math.sin(orb.orbitAngle) * 0.22).clamp(0.18, 0.72);
+    final cx = normX * width;
+    final cy = normY * height + bob;
+
+    final (icon, color, label) = switch (orb.kind) {
+      NutrientOrbKind.mealSpark => (
+        Icons.bolt_rounded,
+        const Color(0xFFFFD166),
+        l10n.gardenOrbMealSpark,
+      ),
+      NutrientOrbKind.proteinDrop => (
+        Icons.egg_alt_outlined,
+        const Color(0xFF7CE8FF),
+        l10n.gardenOrbProteinDrop,
+      ),
+      NutrientOrbKind.fiberLeaf => (
+        Icons.eco_rounded,
+        const Color(0xFF86D3A0),
+        l10n.gardenOrbFiberLeaf,
+      ),
+      NutrientOrbKind.balanceSun => (
+        Icons.wb_sunny_rounded,
+        const Color(0xFFFFB27D),
+        l10n.gardenOrbBalanceSun,
+      ),
+    };
+
+    return Positioned(
+      left: cx - 22,
+      top: cy - 22,
+      child: Semantics(
+        button: true,
+        label: '$label (+${orb.vitalityPoints})',
+        child: GestureDetector(
+          key: ValueKey<String>('garden_orb_${orb.id}'),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _handleOrbTap(orb, Offset(normX, normY)),
+          child: Container(
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: const Color(0xD914231B),
+              border: Border.all(color: color, width: 1.8),
+              boxShadow: <BoxShadow>[
+                BoxShadow(
+                  color: color.withValues(alpha: 0.45),
+                  blurRadius: 12,
+                  spreadRadius: 1,
+                ),
+              ],
+            ),
+            child: Icon(icon, size: 20, color: color),
           ),
         ),
       ),
     );
-
-    return stageWidget;
   }
-}
-
-class _SunbeamPainter extends CustomPainter {
-  const _SunbeamPainter({
-    required this.phase,
-    required this.tint,
-    required this.intensity,
-  });
-
-  final double phase;
-  final Color tint;
-  final double intensity;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final sway = math.sin(phase * 2 * math.pi) * size.width * 0.04;
-    final beamPaint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: <Color>[
-          tint.withValues(alpha: 0.13 * intensity),
-          tint.withValues(alpha: 0.0),
-        ],
-      ).createShader(Offset.zero & size);
-
-    final path1 = Path()
-      ..moveTo(size.width * 0.12 + sway, 0)
-      ..lineTo(size.width * 0.36 + sway, 0)
-      ..lineTo(size.width * 0.72 + sway * 0.5, size.height)
-      ..lineTo(size.width * 0.42 + sway * 0.5, size.height)
-      ..close();
-    canvas.drawPath(path1, beamPaint);
-
-    final path2 = Path()
-      ..moveTo(size.width * 0.48 - sway * 0.4, 0)
-      ..lineTo(size.width * 0.64 - sway * 0.4, 0)
-      ..lineTo(size.width * 0.96, size.height * 0.85)
-      ..lineTo(size.width * 0.74, size.height * 0.85)
-      ..close();
-    canvas.drawPath(
-      path2,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomRight,
-          colors: <Color>[
-            tint.withValues(alpha: 0.08 * intensity),
-            tint.withValues(alpha: 0.0),
-          ],
-        ).createShader(Offset.zero & size),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _SunbeamPainter oldDelegate) =>
-      oldDelegate.phase != phase ||
-      oldDelegate.tint != tint ||
-      oldDelegate.intensity != intensity;
-}
-
-class _FireflyAndBurstPainter extends CustomPainter {
-  const _FireflyAndBurstPainter({
-    required this.phase,
-    required this.sparkProgress,
-    required this.accent,
-    required this.warm,
-    required this.compact,
-  });
-
-  final double phase;
-  final double sparkProgress;
-  final Color accent;
-  final Color warm;
-  final bool compact;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final count = compact ? 6 : 12;
-    for (var i = 0; i < count; i++) {
-      final seed = (i + 1) * 1.618;
-      final baseX = (0.14 + ((seed * 0.67) % 0.72)) * size.width;
-      final baseY = (0.18 + ((seed * 0.43) % 0.64)) * size.height;
-      final driftX = math.sin((phase * 2 * math.pi) + seed * 3) * 8;
-      final driftY = math.cos((phase * 2 * math.pi) + seed * 2.1) * 10;
-      final twinkle = (0.35 + 0.65 * math.sin((phase * 4 * math.pi) + seed))
-          .clamp(0.0, 1.0);
-      final center = Offset(baseX + driftX, baseY + driftY);
-      final radius = (compact ? 1.5 : 2.1) + twinkle * 0.8;
-      final color = i.isEven ? warm : accent;
-
-      canvas.drawCircle(
-        center,
-        radius * 2.6,
-        Paint()..color = color.withValues(alpha: twinkle * 0.14),
-      );
-      canvas.drawCircle(
-        center,
-        radius,
-        Paint()..color = color.withValues(alpha: twinkle * 0.72),
-      );
-    }
-
-    if (sparkProgress > 0 && sparkProgress < 1) {
-      final center = Offset(size.width * 0.5, size.height * 0.46);
-      final fade = (1.0 - sparkProgress).clamp(0.0, 1.0);
-      final maxR = math.min(size.width, size.height) * 0.42;
-      canvas.drawCircle(
-        center,
-        maxR * sparkProgress,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.0 * fade
-          ..color = accent.withValues(alpha: fade * 0.55),
-      );
-      const burstCount = 10;
-      for (var i = 0; i < burstCount; i++) {
-        final angle = (i / burstCount) * 2 * math.pi;
-        final dist = (maxR * 0.28) + maxR * 0.72 * sparkProgress;
-        final p = Offset(
-          center.dx + math.cos(angle) * dist,
-          center.dy + math.sin(angle) * dist,
-        );
-        canvas.drawCircle(
-          p,
-          3.2 * fade,
-          Paint()..color = warm.withValues(alpha: fade * 0.9),
-        );
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _FireflyAndBurstPainter oldDelegate) =>
-      oldDelegate.phase != phase ||
-      oldDelegate.sparkProgress != sparkProgress ||
-      oldDelegate.accent != accent;
-}
-
-class _ConservatoryRimPainter extends CustomPainter {
-  const _ConservatoryRimPainter({required this.compact, required this.tint});
-
-  final bool compact;
-  final Color tint;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final stroke = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = compact ? 1.0 : 1.3
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: <Color>[
-          tint.withValues(alpha: 0.34),
-          Colors.white.withValues(alpha: 0.08),
-          Colors.transparent,
-        ],
-      ).createShader(Offset.zero & size);
-
-    final archRect = Rect.fromLTWH(
-      size.width * 0.06,
-      size.height * 0.05,
-      size.width * 0.88,
-      size.height * 0.9,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndCorners(
-        archRect,
-        topLeft: Radius.circular(size.width * 0.44),
-        topRight: Radius.circular(size.width * 0.44),
-        bottomLeft: const Radius.circular(18),
-        bottomRight: const Radius.circular(18),
-      ),
-      stroke,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _ConservatoryRimPainter oldDelegate) =>
-      oldDelegate.compact != compact || oldDelegate.tint != tint;
 }

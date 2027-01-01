@@ -26,10 +26,15 @@ abstract final class SecureStorageKeys {
   static String recipeLibrary(String userId) =>
       'ai_nutrition.recipe_library.$userId';
 
+  /// Per-user daily garden nourish ritual state. Cleared on signOut / deleteAccount.
+  static String gardenRitualState(String userId) =>
+      'mupy.garden.ritual.$userId';
+
   static List<String> userScopedKeys(String userId) => <String>[
     adInterstitialStats(userId),
     passwordReminderStats(userId),
     recipeLibrary(userId),
+    gardenRitualState(userId),
   ];
 }
 
